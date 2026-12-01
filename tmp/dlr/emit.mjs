@@ -1,6 +1,10 @@
 // One-off generator: turns tmp/dlr/cards.json into the shipped release file.
-// Rerun it, never hand-edit server/catalog/local-releases.json.
+// Rerun it, never hand-edit server/catalog/releases/en.json.
 import fs from 'node:fs'
+import { readRelease, writeRelease } from '../release-file.mjs'
+
+const FILE = 'server/catalog/releases/en.json'
+const base = readRelease(FILE)
 
 const cards = JSON.parse(fs.readFileSync('tmp/dlr/cards.json', 'utf8'))
 
@@ -21,6 +25,8 @@ const TYPE = {
 }
 
 const out = {
+  line: 'en',
+  label: 'Releases upstream has not published (English line)',
   release: 'Delta Reign and the 30th Celebration Wave 4 products, 2026-11-06',
   note: 'Releases newer than the upstream catalog. Card identity, numbering and rarity from the published Delta Reign card list (Serebii + YesTCG), prices are TCGplayer market as relayed by YesTCG on 2026-11-05, images from the same image service the catalog uses. Supertype/subtype/type/HP come from Serebii cards. Subtypes of Pokémon are not published in the sources read here, so they stay null rather than being guessed.',
   sets: [
@@ -79,8 +85,15 @@ const out = {
 }
 
 fs.mkdirSync('server/catalog', { recursive: true })
-fs.writeFileSync('server/catalog/local-releases.json', JSON.stringify(out, null, 1) + '\n')
-console.log('wrote server/catalog/local-releases.json', out.sets.length, 'set(s),', out.cards.length, 'card(s),', out.products.length, 'product(s)')
+// This pass owns Delta Reign and the 30th Celebration wave; the promo set is the
+// MEP merge's (and, before either, whatever the file already holds).
+const mine = new Set([...out.sets.map((s) => s.id), ...out.products.map((p) => p.set_id)])
+out.sets = [...out.sets, ...base.sets.filter((s) => !mine.has(s.id))]
+out.cards = [...out.cards, ...base.cards.filter((c) => !mine.has(c.set_id))]
+const products = new Set(out.products.map((p) => p.id))
+out.products = [...out.products, ...base.products.filter((p) => !products.has(p.id))]
+writeRelease(FILE, out)
+console.log('wrote', FILE, out.sets.length, 'set(s),', out.cards.length, 'card(s),', out.products.length, 'product(s)')
 const byRarity = {}
 for (const c of out.cards) byRarity[c.rarity] = (byRarity[c.rarity] || 0) + 1
 console.log('rarities', byRarity)

@@ -85,6 +85,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS sealed_box_open (
 )`)
 // Migrations for databases created before these columns existed.
 try { db.exec('ALTER TABLE activity_log ADD COLUMN href TEXT') } catch { /* exists */ }
+// A set's language and region (roadmap 2.0, phase 0.1). Older saves describe the
+// Simplified Chinese line only in `series`, so the default is the answer until
+// localcatalog.backfillSetRegions() reads that back out.
+try { db.exec("ALTER TABLE sets ADD COLUMN language TEXT NOT NULL DEFAULT 'en'") } catch { /* exists */ }
+try { db.exec("ALTER TABLE sets ADD COLUMN region TEXT NOT NULL DEFAULT 'US'") } catch { /* exists */ }
+// Created here rather than in schema.sql: the schema runs before these ALTERs,
+// so an older save would try to index a column it does not have yet.
+db.exec('CREATE INDEX IF NOT EXISTS idx_sets_language ON sets (language)')
 try { db.exec('ALTER TABLE pack_products ADD COLUMN image_url TEXT') } catch { /* exists */ }
 try { db.exec("INSERT INTO supplies (kind, quantity) VALUES ('mailer', 0)") } catch { /* exists */ }
 try { db.exec("ALTER TABLE inventory ADD COLUMN protection TEXT") } catch { /* exists */ }

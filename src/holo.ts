@@ -180,9 +180,12 @@ export function holoFor(input: { variant?: string | null; rarity?: string | null
   // The printing database answers first, and its answers carry evidence.
   const dbPrinting = printingFor({ cardId: input.cardId, rarity, variant: input.variant })
   if (dbPrinting) {
-    // A special treatment can still be a REVERSE finish — the BW39 Battle City
-    // promo is a Poké Ball reverse — so the record's own variant decides.
-    if (dbPrinting.pattern === 'special-treatment') {
+    // A printing with no paper named — an unresolved record, or a special treatment
+    // this build has not painted — renders plain foil. It must not fall through to
+    // the era style below, which is a claim about a different paper.
+    // (A special treatment can still be a REVERSE finish — the BW39 Battle City
+    // promo is a Poké Ball reverse — so the record's own variant decides.)
+    if (dbPrinting.pattern === 'special-treatment' || dbPrinting.pattern === 'unresolved') {
       return { style: 'etched', reverse: dbPrinting.variant === 'reverse', pattern: dbPrinting.pattern }
     }
     if (dbPrinting.pattern.startsWith('reverse-')) return { style: setId ? eraPattern(setId) : 'mirage', reverse: true, pattern: dbPrinting.pattern }

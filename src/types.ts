@@ -52,6 +52,10 @@ export type SetRow = {
   release_date: string
   symbol_url: string | null
   logo_url: string | null
+  /** Printing language: 'en', 'zh-CN', 'ja', … */
+  language?: string
+  /** Where the product was sold: 'US', 'CN', 'JP', … */
+  region?: string
   cards_synced?: number
   /** Cards in this set the player owns (collection + in-grading), distinct. */
   owned?: number
@@ -411,6 +415,22 @@ export type CardDetailResponse = {
   bestRoi?: { serviceId: string; serviceName: string; cost: number; gemChance: number; pristineChance: number | null; evNet: number; roi: number; recommended: boolean }[] | undefined
   owned: InventoryRow[]
   wishlisted: boolean
+  /** Where copies of this card actually come from, from the catalogue's record. */
+  acquisitions?: CardAcquisition[]
+}
+
+export type CardAcquisition = {
+  cardId: string
+  printing: string
+  route: string
+  /** Server-rendered name for the route, e.g. "Elite Trainer Box". */
+  label: string
+  place: string | null
+  country: string | null
+  windowStart: string | null
+  windowEnd: string | null
+  condition: string | null
+  source: string
 }
 
 export type SetDetailResponse = {

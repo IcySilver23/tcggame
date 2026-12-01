@@ -15,7 +15,7 @@ you, and the market does not care how much you paid.
 - **Open real sealed product** — boosters, bundles, Elite Trainer Boxes, displays,
   tins, blisters and promos at real MSRP, with pulls and odds built from each
   set's actual rarity ladder. You tear the pack open yourself.
-- **Chase the cards** — 20,898 cards across 178 sets with official artwork,
+- **Chase the cards** — 23,491 cards across 194 sets with official artwork,
   binders, set completion, wishlists and a pull history that crowns your best rip.
 - **Buy and sell** — a marketplace feed anchored to real TCGplayer prices, local
   meetups, auctions, buylists and buyers who take their time to pay.
@@ -53,8 +53,9 @@ game is put together.
 
 No player's game is committed: `data/tcglife.db`, the `saves/` archives and
 `release/` are gitignored. First boot writes a brand-new save — **$1,000, day 1,
-an empty collection** — and seeds the full 20,898-card catalogue offline from the
-tracked `data/catalog-seed.db`, so playing needs no API key and no network.
+an empty collection** — and seeds the catalogue offline from the tracked
+`data/catalog-seed.db`, then applies the bundled local and regional releases,
+landing at 194 sets and 23,491 cards, so playing needs no API key and no network.
 
 Delete `data/tcglife.db` to start over, or use **Settings → Reset save** to reset
 the game while keeping the catalogue.

@@ -28,7 +28,7 @@ if (!existsSync(seedFile)) {
 // Import only after the home and seed are known: db.ts binds on module load.
 const { db } = await import('../../server/lib/db')
 const { applyCatalogSeed } = await import('../../server/services/sync')
-const { applyLocalReleases } = await import('../../server/services/localcatalog')
+const { applyReleaseLines } = await import('../../server/services/localcatalog')
 const { ensureFullCatalog } = await import('../../server/services/sealed')
 const { ensureMiniPacks } = await import('../../server/services/gmpacks')
 const { buildPullTable } = await import('../../server/services/packs')
@@ -41,7 +41,7 @@ if (!seeded.applied) {
 
 // Delta Reign and the 30th Celebration Wave 4 products are newer than the
 // upstream catalogue. This is the same loader the server runs at boot.
-applyLocalReleases()
+applyReleaseLines()
 ensureFullCatalog()
 ensureMiniPacks()
 

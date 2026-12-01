@@ -1,6 +1,70 @@
 {
+ "line": "en",
+ "label": "Releases upstream has not published (English line)",
+ "marker": "catalog:localReleases",
  "release": "Delta Reign and the 30th Celebration Wave 4 products, 2026-11-06 + MEP promos",
  "note": "Releases newer than the upstream catalog. Card identity, numbering and rarity from the published Delta Reign card list (Serebii + YesTCG), prices are TCGplayer market as relayed by YesTCG on 2026-11-05, images from the same image service the catalog uses. Supertype/subtype/type/HP come from Serebii cards. Subtypes of Pokémon are not published in the sources read here, so they stay null rather than being guessed. The MEP Black Star Promos are added from TCGdex: identity, numbering, rarity, artwork and TCGplayer USD market prices as published there, with the four Build & Battle Box promos TCGdex omits (MEP 111-114) taken from the TCGplayer mirror tcgcsv, which publishes no illustrator or Pokédex number for them. MEP 115-116 and 118 are not imported: Bulbapedia's promo pages for them redirect to the set printings they reprint (Spritzee Perfect Order 35, Seel Perfect Order 18, Mega Rayquaza ex Delta Reign 84), so the products that carry them hand over those set cards. MEP 117 is imported, because it is a printing of its own: the Delta Reign Elite Trainer Box promo is the Kyogre illustration rare (the Japanese Storm Emeralda artwork) that the English set left out, not the set's standard-frame Kyogre 26/103 that the $15 store promo reprints, and TCGplayer sells it as its own product (market $10.00 holofoil, 22 November 2026). The set is the promo programme, not a booster line, so it ships no sealed product of its own; its cards exist so the 30th Celebration, Ascended Heroes and Delta Reign boxes can hand out the promo they actually contain. The MEP artwork deserves its own sentence: the image service the rest of the catalogue uses answers most MEP numbers with the same card-back placeholder rather than a scan, so the promos the game can hand out take their photographs from TCGplayer's own product images for the group (tmp/fill-mep-art.mjs re-runs the match), and the one MEP card TCGplayer does not sell — Pikachu at the Museum — carries no image at all rather than a card back pretending to be one.",
+ "sources": [
+  {
+   "id": "serebii-dlr",
+   "kind": "page",
+   "url": "https://www.serebii.net/card/deltareign",
+   "fetched": "2026-11-05",
+   "proves": "Delta Reign's published card list: the 141 cards' names, numbers, types, HP and rarity."
+  },
+  {
+   "id": "tcgdex-mep",
+   "kind": "page",
+   "url": "https://api.tcgdex.net/v2/en/sets/mep",
+   "fetched": "2026-11-22",
+   "proves": "MEP's card list, numbering, rarity, artwork and TCGplayer USD market prices as TCGdex publishes them."
+  },
+  {
+   "id": "tcgcsv-mep",
+   "kind": "list",
+   "url": "https://tcgcsv.com/tcgplayer/3/groups",
+   "fetched": "2026-11-22",
+   "proves": "The TCGplayer mirror tcgcsv: the four Build & Battle promos TCGdex omits (MEP 111-114), which it carries with no illustrator and no Pokédex number."
+  },
+  {
+   "id": "scrydex-art",
+   "kind": "image",
+   "url": "https://images.scrydex.com/pokemon/me6-1/small",
+   "fetched": "2026-11-05",
+   "proves": "The image service the rest of the catalogue uses: me6 artwork resolves as <card id>/small and /large."
+  },
+  {
+   "id": "en-price",
+   "kind": "market",
+   "url": null,
+   "fetched": "2026-11-22",
+   "proves": "TCGplayer market as YesTCG relays it for me6 (2026-11-05) and as TCGdex publishes it for MEP: a current listing, not a sale of these printings."
+  },
+  {
+   "id": "mep-art",
+   "kind": "internal",
+   "url": null,
+   "fetched": "2026-11-22",
+   "proves": "TCGplayer's own product images for the MEP group, matched card by card in tmp/fill-mep-art.mjs, because the image service answers most MEP numbers with a card-back placeholder."
+  },
+  {
+   "id": "upstream-gap",
+   "kind": "internal",
+   "url": null,
+   "fetched": "2026-11-05",
+   "proves": "The catalogue API's newest set on 2026-11-05 was me55 from September: no me6 row and no 30th Celebration Wave 4 product existed upstream."
+  },
+  {
+   "id": "wave4-products",
+   "kind": "internal",
+   "url": null,
+   "fetched": "2026-11-05",
+   "proves": "The 30th Celebration Wave 4 shelf that went on sale 2026-11-06 on me55: day and night UPCs, the Ditto premium and the Mew and Mewtwo figures."
+  }
+ ],
+ "cardSources": [
+  "en-price"
+ ],
  "sets": [
   {
    "id": "me6",
@@ -11,7 +75,12 @@
    "ptcgo_code": "DLR",
    "release_date": "2026/11/06",
    "symbol_url": "https://images.scrydex.com/pokemon/me6-symbol/symbol",
-   "logo_url": "https://images.scrydex.com/pokemon/me6-logo/logo"
+   "logo_url": "https://images.scrydex.com/pokemon/me6-logo/logo",
+   "sources": [
+    "serebii-dlr",
+    "upstream-gap",
+    "scrydex-art"
+   ]
   },
   {
    "id": "mep",
@@ -22,7 +91,12 @@
    "ptcgo_code": "MEP",
    "release_date": "2025/09/26",
    "symbol_url": "https://images.scrydex.com/pokemon/mep-symbol/symbol",
-   "logo_url": "https://images.scrydex.com/pokemon/mep-logo/logo"
+   "logo_url": "https://images.scrydex.com/pokemon/mep-logo/logo",
+   "sources": [
+    "tcgdex-mep",
+    "tcgcsv-mep",
+    "mep-art"
+   ]
   }
  ],
  "cards": [
@@ -6139,7 +6213,10 @@
    "packs": 1,
    "cards_per_pack": 6,
    "release_date": "2026/09/16",
-   "description": "Six cards per pack: five foil cards, one of them a guaranteed Pikachu, and a foil Basic Energy."
+   "description": "Six cards per pack: five foil cards, one of them a guaranteed Pikachu, and a foil Basic Energy.",
+   "sources": [
+    "wave4-products"
+   ]
   },
   {
    "id": "me55-bundle",
@@ -6150,7 +6227,10 @@
    "packs": 6,
    "cards_per_pack": 6,
    "release_date": "2026/10/02",
-   "description": "Six booster packs."
+   "description": "Six booster packs.",
+   "sources": [
+    "wave4-products"
+   ]
   },
   {
    "id": "me55-etb",
@@ -6161,7 +6241,10 @@
    "packs": 9,
    "cards_per_pack": 6,
    "release_date": "2026/09/16",
-   "description": "Nine booster packs, sleeves, dice, a coin and the Nidorina promo."
+   "description": "Nine booster packs, sleeves, dice, a coin and the Nidorina promo.",
+   "sources": [
+    "wave4-products"
+   ]
   },
   {
    "id": "me6-booster",
@@ -6216,7 +6299,10 @@
    "packs": 30,
    "cards_per_pack": 6,
    "release_date": "2026/11/06",
-   "description": "29 30th Celebration packs plus one three-card Classic Collection pack, Pikachu ex and Espeon ex promos, playmat, sleeves, deck box and coin."
+   "description": "29 30th Celebration packs plus one three-card Classic Collection pack, Pikachu ex and Espeon ex promos, playmat, sleeves, deck box and coin.",
+   "sources": [
+    "wave4-products"
+   ]
   },
   {
    "id": "me55-upc-night",
@@ -6227,7 +6313,10 @@
    "packs": 30,
    "cards_per_pack": 6,
    "release_date": "2026/11/06",
-   "description": "29 30th Celebration packs plus one three-card Classic Collection pack, Pikachu ex and Umbreon ex promos, playmat, sleeves, deck box and coin."
+   "description": "29 30th Celebration packs plus one three-card Classic Collection pack, Pikachu ex and Umbreon ex promos, playmat, sleeves, deck box and coin.",
+   "sources": [
+    "wave4-products"
+   ]
   },
   {
    "id": "me55-ditto-premium",
@@ -6238,7 +6327,10 @@
    "packs": 8,
    "cards_per_pack": 6,
    "release_date": "2026/11/06",
-   "description": "Eight booster packs, a Ditto promo and an acrylic card display."
+   "description": "Eight booster packs, a Ditto promo and an acrylic card display.",
+   "sources": [
+    "wave4-products"
+   ]
   },
   {
    "id": "me55-figure-mew",
@@ -6249,7 +6341,10 @@
    "packs": 5,
    "cards_per_pack": 6,
    "release_date": "2026/11/06",
-   "description": "Five booster packs, a Mew foil promo and oversize card, and a sculpted figure."
+   "description": "Five booster packs, a Mew foil promo and oversize card, and a sculpted figure.",
+   "sources": [
+    "wave4-products"
+   ]
   },
   {
    "id": "me55-figure-mewtwo",
@@ -6260,7 +6355,10 @@
    "packs": 5,
    "cards_per_pack": 6,
    "release_date": "2026/11/06",
-   "description": "Five booster packs, a Mewtwo foil promo and oversize card, and a sculpted figure."
+   "description": "Five booster packs, a Mewtwo foil promo and oversize card, and a sculpted figure.",
+   "sources": [
+    "wave4-products"
+   ]
   }
  ]
 }

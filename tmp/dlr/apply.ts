@@ -1,5 +1,5 @@
-import { applyLocalReleases, localReleaseStatus } from '../../server/services/localcatalog'
-const r = applyLocalReleases()
+import { applyReleaseLine, releaseStatuses } from '../../server/services/localcatalog'
+const r = applyReleaseLine('en')
 console.log('apply:', r)
-console.log('status:', localReleaseStatus())
-console.log('second run:', applyLocalReleases())
+console.log('status:', releaseStatuses().find((l) => l.line === 'en'))
+console.log('second run:', applyReleaseLine('en'))

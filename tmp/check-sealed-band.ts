@@ -9,7 +9,7 @@
 // box is a genuine $2,190 box (1.38x a $44.12 wrapper), and the wrapper quote is
 // now what the shop charges instead of the $9.60 the card model guessed.
 import { db } from '../server/lib/db'
-import { ensureFullCatalog, priceOf, shelfFacts, DISPLAY_PACK_CAP, SEALED_REALIZATION, wrapperQuoteAgreesWithBox } from '../server/services/sealed'
+import { ensureFullCatalog, priceOf, shelfFacts, DISPLAY_PACK_CAP, SEALED_REALIZATION, WRAPPER_BOX_BAND, wrapperQuoteAgreesWithBox } from '../server/services/sealed'
 import { shelfPriceFor } from '../server/catalog/sealed-evidence'
 import { expectedPackValue } from '../server/services/packodds'
 
@@ -74,21 +74,18 @@ const quotedDisplays = rows.filter((r) => priceOf(r.id).source !== 'estimated').
 ok(quotedDisplays >= 70, `most displays are priced off a quote (${quotedDisplays} of ${rows.length})`)
 ok(priceOf('base1-display').market === 40000 && priceOf('base1-display').source === 'pricecharting', `Base Set's box is its sold value ($${priceOf('base1-display').market.toFixed(2)})`)
 ok(priceOf('sm1-display').market === 1032.84, `Sun & Moon's box is its TCGplayer market ($${priceOf('sm1-display').market.toFixed(2)})`)
-ok(priceOf('bw8-display').source === 'estimated', 'Plasma Storm stays modelled: its page disagrees with its own sales')
+ok(priceOf('bw8-display').source === 'pricecharting' && Math.round(priceOf('bw8-display').market) === 31994, 'Plasma Storm is priced from its sold rows now ($31994)')
 ok(priceOf('base6-display').market === 110200, `Legendary Collection is admitted on its sold median ($${priceOf('base6-display').market.toFixed(2)})`)
-ok(priceOf('gym2-display').source === 'estimated', 'Gym Challenge stays modelled: its value is 1.5x its sold median')
+ok(priceOf('gym2-display').source === 'pricecharting' && Math.round(priceOf('gym2-display').market) === 19385, 'Gym Challenge is priced from its unlimited sold rows ($19385)')
 ok(priceOf('ex12-display').source === 'estimated', 'Legend Maker stays modelled: only two completed sales')
 ok(priceOf('xy9-display').source === 'estimated', 'BREAKpoint stays modelled: its value is 6.9x its sold median')
 ok(priceOf('ex1-display').source === 'estimated', 'a set with no PriceCharting box page stays modelled')
 
-// A modelled box has to be in the right order of magnitude. These are the sold
-// medians of the pages whose quotes were refused: 23 boxes the model still prices,
-// each against what it actually sold for.
+// A modelled box has to be in the right order of magnitude. What is left on the
+// model with a sold median is the BW run whose pages were never priced: Plasma
+// Storm moved onto its rows, so these are the boxes no second pass has read yet.
 const SOLD_MEDIAN: Record<string, number> = {
-  base3: 8800, base4: 10499, gym1: 9000, gym2: 13000, neo1: 23197, neo4: 13500,
-  ecard1: 50000, ex5: 8200, ex13: 18863, ex16: 13526, dp3: 6100, dp4: 4050, pl2: 5500,
-  bw2: 2500, bw3: 2296, bw4: 3500, bw5: 5000, bw6: 4158, bw7: 4350, bw8: 6000, bw9: 3900,
-  bw10: 3400, bw11: 4550,
+  bw3: 2296, bw4: 3500, bw5: 5000, bw6: 4158, bw7: 4350, bw9: 3900, bw10: 3400,
 }
 let worstBoxFactor = 0
 for (const [setId, sold] of Object.entries(SOLD_MEDIAN)) {
@@ -100,7 +97,7 @@ for (const [setId, sold] of Object.entries(SOLD_MEDIAN)) {
 }
 ok(worstBoxFactor <= 3.5, `every modelled box with a sold median is in the right order of magnitude (worst ${worstBoxFactor.toFixed(2)}x)`)
 ok(priceOf('gym2-display').market < 32000, `Gym Challenge is no longer priced above its whole set ($${priceOf('gym2-display').market.toFixed(0)} vs a $13,000 sold median)`)
-ok(priceOf('bw8-display').market > 3000, `Plasma Storm is no longer priced at a fraction of its sold median ($${priceOf('bw8-display').market.toFixed(0)} vs $6,000)`)
+ok(priceOf('bw8-display').market > 30000, `Plasma Storm is priced at its sold median, not a fraction of it (${priceOf('bw8-display').market.toFixed(0)} vs $31,994)`)
 
 // The ceiling is set from the gap in the data, not from its edge: above every
 // measured box (2.74x) and below the 6x a six-box case starts at. A thin outlier
@@ -117,7 +114,7 @@ ok(swsh7Half <= swsh7Full + 0.01, `and a cheaper half is left alone ($${swsh7Hal
 
 // The badge and the price agree: a refused quote is not cited as this row's source.
 const bw8Facts = shelfFacts('bw8-booster')
-ok(bw8Facts.source === 'estimated' && priceOf('bw8-booster').source === 'estimated', `a refused quote is not the badge either (${bw8Facts.source})`)
+ok(bw8Facts.source === 'tcgplayer' && priceOf('bw8-booster').source === 'tcgplayer', `an accepted quote badges as its own source (${bw8Facts.source})`)
 const swsh7Facts = shelfFacts('swsh7-booster')
 ok(swsh7Facts.source === priceOf('swsh7-booster').source, `an accepted quote badges as its own source (${swsh7Facts.source})`)
 
@@ -126,14 +123,35 @@ ok(swsh7Facts.source === priceOf('swsh7-booster').source, `an accepted quote bad
 // against a $656 box that the twice-charged scarcity model had made 5x too cheap,
 // and TCGplayer's own pack listing (98553) carries that market beside a $3,569 box.
 ok(wrapperQuoteAgreesWithBox('bw1', 187.99), 'accepts the $187.99 Black & White wrapper now that its box is $3,569')
-ok(!wrapperQuoteAgreesWithBox('bw8', 651.13), 'refuses the $651.13 Plasma Storm wrapper, 3.3x its box per pack')
+ok(wrapperQuoteAgreesWithBox('bw8', 651.13), 'accepts the $651.13 Plasma Storm wrapper now that its box is $31994')
 ok(wrapperQuoteAgreesWithBox('swsh7', 44.12), 'accepts the $44.12 Evolving Skies wrapper beside a $2,190 box')
 ok(wrapperQuoteAgreesWithBox('sv8', 9.03), 'accepts the $9.03 Surging Sparks wrapper beside a $303 box')
 ok(wrapperQuoteAgreesWithBox('xy4', 229.72), 'accepts the $229.72 Phantom Forces wrapper beside its $16,763 box')
+
+// The divisor is the box's own pack count. Vivid Portrayals (CS2) is the case that
+// exposed the old 36: its box holds thirty packs, and screening at thirty-six read
+// every wrapper on that line 17% cheap — enough to admit a quote 10% past the band.
+const cs2Box = priceOf('cs2a-box').market
+const cs2PerPack = cs2Box / 30
+const cs2Quote = cs2PerPack / (WRAPPER_BOX_BAND.max * 1.1)
+ok(cs2Box > 0 && cs2Box !== priceOf('cs2a-booster').market, `the thirty-pack box is its own product ($${cs2Box.toFixed(2)})`)
+ok(
+  !wrapperQuoteAgreesWithBox('cs2a', cs2Quote),
+  `a wrapper 10% past the band is refused at the box's own pack count ($${cs2Quote.toFixed(2)}, ${(cs2PerPack / cs2Quote).toFixed(2)}x)`,
+)
+ok(
+  cs2Box / 36 / cs2Quote <= WRAPPER_BOX_BAND.max,
+  `which the 36-pack divisor would have accepted (${(cs2Box / 36 / cs2Quote).toFixed(2)}x)`,
+)
+ok(wrapperQuoteAgreesWithBox('cs2a', cs2PerPack * 0.9), 'a wrapper just under the box\u2019s per-pack price is accepted')
 const bw1 = priceOf('bw1-booster')
 ok(bw1.source === 'tcgplayer' && Math.round(bw1.market) === 188, `the Black & White wrapper is priced at its marketplace quote ($${bw1.market.toFixed(2)} ${bw1.source})`)
 const bw8 = priceOf('bw8-booster')
-ok(bw8.source === 'estimated', `the refused Plasma Storm wrapper falls back to its model ($${bw8.market.toFixed(2)} ${bw8.source})`)
+// The $651.13 wrapper was refused for 3.3x its $7,668 model, not for being a bad
+// quote: once the box moved onto its $31,994 sold median, the wrapper is 0.73x the
+// box per pack and the screen accepts it. A screen judged against a model inherits
+// the model's error, which is why the box had to be priced first.
+ok(bw8.source === 'tcgplayer' && Math.round(bw8.market) === 651, `the Plasma Storm wrapper is priced at its marketplace quote ($${bw8.market.toFixed(2)} ${bw8.source})`)
 // In-print wrappers are retail stickers, not resale quotes, and are not screened.
 const me55 = priceOf('me55-booster')
 ok(me55.source === 'tcgplayer', `an in-print wrapper keeps its shelf sticker ($${me55.market.toFixed(2)} ${me55.source})`)

@@ -3,14 +3,14 @@
 //
 // Run: node node_modules/tsx/dist/cli.mjs tmp/mep/apply.ts
 
-import { applyLocalReleases } from '../../server/services/localcatalog'
+import { applyReleaseLine } from '../../server/services/localcatalog'
 import { db } from '../../server/lib/db'
 import { holoFor } from '../../src/holo'
 import { printingFor } from '../../src/foil/printing-db'
 
 // The game may be running; wait for its write lock instead of failing outright.
 db.pragma('busy_timeout = 20000')
-const result = applyLocalReleases()
+const result = applyReleaseLine('en')
 console.log('apply:', JSON.stringify(result))
 
 const NEEDED = [

@@ -133,7 +133,7 @@ if (chances) {
   const count = (slot: string) => plan.filter((s) => s.slot === slot).reduce((n, s) => n + s.count, 0)
   const hitRows = ascendedRows.filter((r) => r.slot === 'hit')
   const normalValue = (slot: string) => weightedAvg(ascendedRows.filter((r) => r.slot === slot).map((r) => ({ weight: r.weight, v: valueOf(r.card_id) })))
-  const hitChance = Math.min(0.85, hitRows.reduce((n, r) => n + Math.max(0, r.weight), 0))
+  const hitChance = Math.min(1, hitRows.reduce((n, r) => n + Math.max(0, r.weight), 0))
   // A rare-slot miss draws the plain Rare from the holo pool, not an Energy.
   const fallback = ascendedRows.filter((r) => r.slot === 'holo').map((r) => ({ weight: r.weight, v: finishValue(r) }))
   const finalValue = hitChance * weightedAvg(hitRows.map((r) => ({ weight: r.weight, v: finishValue(r) }))) + (1 - hitChance) * weightedAvg(fallback)

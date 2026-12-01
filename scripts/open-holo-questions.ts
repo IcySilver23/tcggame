@@ -167,9 +167,8 @@ const BUG_EVIDENCE: Record<string, string> = {
 }
 
 const PHASE_EVIDENCE: Record<string, string> = {
-  '14': 'Catalogue rows for the Japanese and Chinese printings — set ids, collector numbers and a source per language for that language’s foil — so the language axis resolves its own claim rather than borrowing the English one. Japanese cards also foil the border, which is a different mask from the one shipped.',
   '15': 'A treatment a source names that is not already one of the painted families. The phase stays empty until a source describes a foil this build has not catalogued.',
-  '23': 'An import path from the publisher or API into `pack_product_cards` and the price tables per release, so a new set is playable without a hand-written entry in `server/catalog/local-releases.json`.',
+  '23': 'An import path from the publisher or API into `pack_product_cards` and the price tables per release, so a new set is playable without a hand-written entry in `server/catalog/releases/en.json`.',
 }
 
 // ---------------------------------------------------------------------------

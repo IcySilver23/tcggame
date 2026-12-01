@@ -1,4 +1,4 @@
-// Generate the Gem Pack volumes in server/catalog/regional-releases.json.
+// Generate the Gem Pack volumes in server/catalog/releases/zh-cn.json.
 //
 //   node tmp/emit-gempacks.mjs
 //
@@ -16,10 +16,11 @@
 import fs from 'node:fs'
 import Database from 'better-sqlite3'
 import { RELEASE, applyGemArt, assignArt } from './regional-shared.mjs'
+import { writeRelease } from './release-file.mjs'
 
 const db = new Database('data/tcglife.db', { readonly: true })
 const bulba = JSON.parse(fs.readFileSync('tmp/gems/bulba.json', 'utf8'))
-const existing = JSON.parse(fs.readFileSync('server/catalog/regional-releases.json', 'utf8'))
+const existing = JSON.parse(fs.readFileSync('server/catalog/releases/zh-cn.json', 'utf8'))
 
 // Box size is not constant down the line. Vols. 1-3 ship 15 packs (Vol. 1's own
 // product listing reads 整盒（15包）, Vol. 2 and Vol. 3 are listed at 15 by
@@ -215,8 +216,10 @@ console.log(`art: ${art.exact} same print · ${art.sibling} sibling set · ${art
 console.log(`art: ${applyGemArt(cards)} rows carry the Simplified Chinese scan`)
 
 // Sets carry `id`, cards and products carry `set_id`.
-const keep = (rows) => rows.filter((r) => (r.set_id ?? r.id) === 'cbb7')
+const mine = new Set(sets.map((s) => s.id))
 const out = {
+  line: 'zh-CN',
+  label: 'Simplified Chinese line',
   release: RELEASE,
   note:
     'Products the English catalogue cannot carry: the Gem Pack booster line, sold only in mainland China. ' +
@@ -230,15 +233,20 @@ const out = {
     'Every card carries the Simplified Chinese card itself, all 1,175 of them: the product scans on simplifiedcollector.com\'s per-volume card lists, downscaled to 260px wide rather than shipped at print size. Fourteen of those (Captain Pikachu, Vol. 1 0701-0709 and Vol. 5 0101-0107) had no English printing to borrow in the first place — Bulbapedia records it as not yet released in English — and its two chase treatments 0709 and 0107 come from Bulbapedia\'s own card images. Three spots on the source lists needed a hand, all checked against the printed number: Vol. 1 18 01/06 (Basic Grass Energy) is filed there under a group number its card does not print, and Vol. 4\'s Pinsir and Chatot are filed with a duplicate suffix and an alt text that omits their numbers. ' +
     'Each volume also ships its published packaging and marks, all Bulbagarden\'s own files for that volume: the booster wrapper as the pack\'s picture (Vols. 6 and 7 checked against the publisher\'s page, which shows the same wrapper), the set symbol, and the logo — Vol. 4 publishes no logo, so its symbol stands in. The box carries the volume\'s mark rather than a wrapper, because no box photograph was reachable. ' +
     'A pack is the wrapper the publisher prints: four cards, collated as two ●, one ◆ and one hit drawn from ★ or ★★ or ★★★, so no pack holds three commons or two art rares. The hit is divided by the volume\'s own printed ratio table — ● 50.00% and ◆ 25.00% in every volume, then ★ / ★★ / ★★★ at 17.90% / 4.93% / 2.17% (Vol. 1), 18.13% / 4.70% / 2.17% (Vol. 2), 18.42% / 4.77% / 1.81% (Vol. 3) and 17.39% / 5.80% / 1.81% (Vols. 4-7) — which makes a Vol. 4-7 hit 69.6% ★, 23.2% ★★ and 7.24% ★★★: one art rare in 13.8 packs, about one and a third in an eighteen-pack box. Every weight in the pull table is share ÷ cards at that tier, so the ladder can be recomputed from this note and the set. At these anchors the packs sit at their ¥10 sticker.',
-  sets: [...sets, ...keep(existing.sets)],
-  cards: [...cards, ...keep(existing.cards)],
-  products: [...products, ...keep(existing.products)],
-  // Vol. 7's table is emitted by its own pass, which runs before this one; this
-  // keeps the key present so a rebuild of Vols. 1-6 leaves Vol. 7's ladder intact.
-  ladderPacks: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((v) => [`cbb${v}`, gemLadder(v)])),
+  // This pass owns Gem Packs 1-6. Everything else the file holds — Vol. 7, the
+  // Black Bolt and Collection 151 blocks, the six Sword & Shield sets, each with
+  // its own ladder and its own citations — is carried through untouched, so a
+  // re-run cannot depend on another pass coming after it to put them back.
+  sets: [...sets, ...existing.sets.filter((s) => !mine.has(s.id))],
+  cards: [...cards, ...existing.cards.filter((c) => !mine.has(c.set_id))],
+  products: [...products, ...existing.products.filter((p) => !mine.has(p.set_id))],
+  ladderPacks: {
+    ...existing.ladderPacks,
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((v) => [`cbb${v}`, gemLadder(v)])),
+  },
 }
 
-fs.writeFileSync('server/catalog/regional-releases.json', JSON.stringify(out, null, 1) + '\n')
+writeRelease('server/catalog/releases/zh-cn.json', out)
 console.log(`sets ${out.sets.length} · cards ${out.cards.length} · products ${out.products.length}`)
 for (const v of VOLUMES) {
   const n = cards.filter((c) => c.set_id === `cbb${v.vol}`)

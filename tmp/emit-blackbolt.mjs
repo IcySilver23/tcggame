@@ -1,5 +1,5 @@
 // Generate Simplified Chinese Black Bolt (CSV10.5C) and White Flare (CSV10.6C)
-// in server/catalog/regional-releases.json.
+// in server/catalog/releases/zh-cn.json.
 //
 //   node tmp/crawl-bb.mjs && node tmp/emit-blackbolt.mjs
 //
@@ -20,11 +20,12 @@
 // Chinese copy of this set has a recorded sale; they are an upper bound on what a
 // Chinese copy trades at.
 import fs from 'node:fs'
-import { anchorFor, marketOf, openCatalog, pick, scaleToWrapper, tidy } from './regional-shared.mjs'
+import { RELEASE, anchorFor, applyCnScans, assignArt, marketOf, openCatalog, pick, scaleToWrapper, setArt, tidy } from './regional-shared.mjs'
+import { writeRelease } from './release-file.mjs'
 
 const db = openCatalog()
 const crawl = JSON.parse(fs.readFileSync('tmp/gems/bb.json', 'utf8'))
-const file = 'server/catalog/regional-releases.json'
+const file = 'server/catalog/releases/zh-cn.json'
 const out = JSON.parse(fs.readFileSync(file, 'utf8'))
 
 const SETS = [
@@ -101,6 +102,7 @@ for (const s of SETS) {
   const sorted = src.cards
     .filter((c) => !DROPPED(c))
     .sort((a, b) => Number(a.number.split('/')[0]) - Number(b.number.split('/')[0]))
+  const brand = setArt(db, s.english)
   sets.push({
     id: s.id,
     name: s.name,
@@ -109,8 +111,8 @@ for (const s of SETS) {
     total: sorted.length,
     ptcgo_code: s.code,
     release_date: '2026/11/06',
-    symbol_url: null,
-    logo_url: null,
+    symbol_url: brand.symbol_url,
+    logo_url: brand.logo_url,
   })
 
   const drafted = []
@@ -174,6 +176,14 @@ for (const s of SETS) {
     packUsd: PACK_USD,
   })
   for (const c of toScale) cards.push(c)
+  // Art: TCG Collector publishes a Simplified Chinese page per set whose image
+  // titles carry each card's printed number, so every card wears its own Chinese
+  // scan; `assignArt` fills the borrowed fallback first and `applyCnScans` replaces
+  // it wherever a scan shipped (the two China-only Special Illustration Rares at
+  // 173/086 included, which have no English twin at all).
+  const art = assignArt(db, cards.filter((c) => c.set_id === s.id), { siblingSetId: s.english })
+  const own = applyCnScans(cards.filter((c) => c.set_id === s.id), [s.id])
+  console.log(`${s.id}: art ${own} own scan · ${art.none} without`)
   console.log(`${s.id}: English-comparable pack EV $${scaled.ev.toFixed(2)} → scaled ×${scaled.k.toFixed(3)}, pack EV $${scaled.packEv.toFixed(2)}`)
 
   products.push(
@@ -205,12 +215,12 @@ for (const s of SETS) {
 out.sets = [...out.sets.filter((s) => !SETS.some((x) => x.id === s.id)), ...sets]
 out.cards = [...out.cards.filter((c) => !SETS.some((x) => x.id === c.set_id)), ...cards]
 out.products = [...out.products.filter((p) => !SETS.some((x) => x.id === p.set_id)), ...products]
-out.release = 'Gem Pack Vol. 1-7 and Black Bolt / White Flare (Simplified Chinese)'
+out.release = RELEASE
 out.ladderPacks = { ...(out.ladderPacks ?? {}), csv10pt5: LADDER, csv10pt6: LADDER }
 out.note =
-  "Three things are modelled rather than measured. The Gem Pack ladder uses the publisher's ratio table (★ 17.39%, ★★ 5.80%, ★★★ 1.81%; ● and ◆ take the remainder), printed for Vols. 6 and 7 and applied to 1-5 as the line's figure; Black Bolt and White Flare use their own spec sheet (13.23%, 6.04%, 0.73% of cards dealt). No Chinese card in either line has a recorded sale, so every value is anchored to the same card's English printing — the cheapest plain listing, which is an upper bound on what the Chinese copy trades at — and Black Bolt and White Flare are then scaled so a five-card pack is worth 85% of its ¥10 sticker, because at English values that wrapper would hold eight dollars of cards. Black Bolt and White Flare carry the card lists Bulbapedia publishes (171 and 172 cards after Victini's unsupported Black White Rare entry is dropped, against the Chinese release's 174), with the tail numbered as the cards print: both China-only Special Illustration Rares at 173/086 and Zekrom ex and Reshiram ex at 174/086. The numbers Bulbapedia used for those slots are left unused rather than filled with a guess, so Black Bolt skips 170-172 and White Flare skips 171-172."
+  "Three things are modelled rather than measured. The Gem Pack ladder uses the publisher's ratio table (★ 17.39%, ★★ 5.80%, ★★★ 1.81%; ● and ◆ take the remainder), printed for Vols. 6 and 7 and applied to 1-5 as the line's figure; Black Bolt and White Flare use their own spec sheet (13.23%, 6.04%, 0.73% of cards dealt). No Chinese card in either line has a recorded sale, so every value is anchored to the same card's English printing — the cheapest plain listing, which is an upper bound on what the Chinese copy trades at — and Black Bolt and White Flare are then scaled so a five-card pack is worth 85% of its ¥10 sticker, because at English values that wrapper would hold eight dollars of cards. Black Bolt and White Flare carry the card lists Bulbapedia publishes (171 and 172 cards after Victini's unsupported Black White Rare entry is dropped, against the Chinese release's 174), with the tail numbered as the cards print: both China-only Special Illustration Rares at 173/086 and Zekrom ex and Reshiram ex at 174/086. The numbers Bulbapedia used for those slots are left unused rather than filled with a guess, so Black Bolt skips 170-172 and White Flare skips 171-172. Every card wears its own Simplified Chinese scan: TCG Collector's Black Bolt and White Flare pages picture every printed number, including the two China-only Special Illustration Rares at 173/086. The set logos and symbols are the English sets'."
 
-fs.writeFileSync(file, JSON.stringify(out, null, 1) + '\n')
+writeRelease(file, out)
 console.log(`sets ${out.sets.length} · cards ${out.cards.length} · products ${out.products.length}`)
 for (const s of sets) {
   const mine = cards.filter((c) => c.set_id === s.id)

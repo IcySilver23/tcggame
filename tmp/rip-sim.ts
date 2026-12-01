@@ -20,7 +20,7 @@ process.chdir(HOME)
 const { rollPack } = await import(packsUrl)
 // The printed tier of every card, straight from the released catalogue.
 const tierOf = new Map<string, string>(
-  JSON.parse(fs.readFileSync(new URL('../server/catalog/regional-releases.json', import.meta.url), 'utf8'))
+  JSON.parse(fs.readFileSync(new URL('../server/catalog/releases/zh-cn.json', import.meta.url), 'utf8'))
     .cards.filter((c: any) => c.tier)
     .map((c: any) => [c.id, c.tier]),
 )

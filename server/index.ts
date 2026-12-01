@@ -8,6 +8,7 @@ import { db, getMeta, setMeta, getSetting, setSetting, logActivity, nowIso } fro
 import { gameDayMs, gameDayStart, gameDayEnd, gameDayNumber, gameDayHours, resetGameDayCache } from './lib/gameday'
 import { clockOffsetMs, installClock } from './lib/clock'
 import * as sync from './services/sync'
+import * as acquisitions from './services/acquisitions'
 import * as market from './services/market'
 import * as daypass from './services/daypass'
 import * as deliveries from './services/deliveries'
@@ -51,7 +52,7 @@ import * as buylist from './services/buylist'
 import * as pawn from './services/pawn'
 import * as yardsale from './services/yardsale'
 import * as estatebuyout from './services/estatebuyout'
-import { applyLocalReleases, applyRegionalReleases, reapplyLadderTables } from './services/localcatalog'
+import { applyReleaseLines, backfillSetRegions, reapplyLadderTables } from './services/localcatalog'
 import * as forum from './services/forum'
 import * as wishlistAgents from './services/wishlistagents'
 import * as psarush from './services/psarush'
@@ -692,6 +693,9 @@ app.get('/api/activity', (c) => {
 // ---------------------------------------------------------------------------
 
 app.get('/api/sets', (c) => {
+  // A language filter is how the Simplified Chinese line becomes a line rather
+  // than 16 rows you scroll past (roadmap 2.0, phase 0.1).
+  const language = c.req.query('language') || null
   // One pass for owned counts rather than a correlated subquery per set: the
   // gallery needs a completion bar on every row, and it needs to be cheap
   // enough to refetch on every visit. Same statuses the set page counts
@@ -707,8 +711,9 @@ app.get('/api/sets', (c) => {
     FROM sets s
     LEFT JOIN cards c ON c.set_id = s.id
     LEFT JOIN owned o ON o.set_id = s.id
+    ${language ? 'WHERE s.language = ?' : ''}
     GROUP BY s.id ORDER BY s.release_date DESC
-  `).all()
+  `).all(...(language ? [language] : []))
   return c.json(jsonRows(rows))
 })
 
@@ -888,6 +893,9 @@ app.get('/api/cards/:id', (c) => {
     bestRoi,
     owned: ownedDecorated,
     wishlisted,
+    // Recorded routes only: a card with no row shows nothing rather than a
+    // guessed "probably a booster".
+    acquisitions: acquisitions.acquisitionsFor(id).map((a) => ({ ...a, label: acquisitions.routeLabel(a.route) })),
   })
 })
 
@@ -3125,13 +3133,20 @@ repairBlackWhiteRarities()
 // pack. Relabel it before the pack tables are built.
 repairCelebrationsSecrets()
 import { applyPromoCards } from './catalog/promo-cards'
-applyLocalReleases()
-// Regional products the English catalogue never carries (the Simplified Chinese
-// Gem Pack line). Same loader, its own applied marker, additive and idempotent.
-applyRegionalReleases()
+// Every release line, each with its own file and applied marker: the English
+// line upstream has not published, and the Simplified Chinese line the English
+// catalogue never carries. Additive and idempotent.
+applyReleaseLines()
 // Two SVP promos the upstream catalogue has not published yet: without rows the
 // Black Bolt and White Flare ETB rows cannot resolve the card that was inside.
 applyPromoCards()
+// A set's language and region are columns now, not a suffix inside `series`
+// (roadmap 2.0, phase 0.1). Idempotent, and it runs after the releases so the
+// rows it reads are the ones they just wrote.
+backfillSetRegions()
+// How a card got into a binder, recorded instead of described in a comment
+// (roadmap 2.0, phase 0.4). Seeds only rows a source states; idempotent.
+acquisitions.seedAcquisitions()
 migratePullTableRarities()
 backfillAcquiredRefs()
 backfillNetWorthHistory()

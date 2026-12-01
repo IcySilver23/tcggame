@@ -20,7 +20,8 @@ export const api = {
   state: () => req<import('./types').GameStateResponse>('/api/state'),
   activity: () => req<import('./types').ActivityRow[]>('/api/activity'),
 
-  sets: () => req<import('./types').SetRow[]>('/api/sets'),
+  sets: (language?: string) =>
+    req<import('./types').SetRow[]>(`/api/sets${language ? `?language=${encodeURIComponent(language)}` : ''}`),
   setDetail: (id: string) => req<import('./types').SetDetailResponse>(`/api/sets/${encodeURIComponent(id)}`),
 
   cardsSearch: (params: Record<string, string | number | undefined>) => {

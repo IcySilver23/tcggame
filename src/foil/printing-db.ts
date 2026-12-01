@@ -59,10 +59,43 @@ export const SOURCES = {
   sleevenocardbehind: 'https://sleevenocardbehind.com/pokemon-151-secret-variants/',
 } as const
 
-export type PrintingLanguage = 'en' | 'ja' | 'ko' | 'zh' | 'fr' | 'de' | 'it' | 'es' | 'pt'
+/** Every language code this file knows, so `normalizeLanguage` cannot drift from the type. */
+export const PRINTING_LANGUAGES = ['en', 'ja', 'ko', 'zh', 'fr', 'de', 'it', 'es', 'pt'] as const
+export type PrintingLanguage = (typeof PRINTING_LANGUAGES)[number]
 
-/** Only English is catalogued. Other languages make no claim rather than a guess. */
-export const CATALOGUED_LANGUAGES: PrintingLanguage[] = ['en']
+/**
+ * The languages whose printings this database describes: English, and the
+ * Simplified Chinese line this catalogue carries. A Japanese or Korean card still
+ * makes no claim rather than borrowing an English paper.
+ */
+export const CATALOGUED_LANGUAGES: PrintingLanguage[] = ['en', 'zh']
+
+/**
+ * The catalogue's Simplified Chinese line, by set id: the six Sword & Shield sets,
+ * their two enhancement subsets, the Gem Packs, Black Bolt / White Flare and
+ * Collection 151.
+ *
+ * The language belongs to the SET. Set ids are language-specific here, so a card
+ * resolves as the printing it is even when no caller passes a language — and a card
+ * from an English set cannot be resolved as a Chinese one. `tmp/check-zh-foil.ts`
+ * pins this list against the save's own `sets.language`, so it cannot drift.
+ */
+export const ZH_SETS = [
+  'cs2a', 'cs2b', 'cs5a', 'cs5b', 'cs5pt5', 'cs6a', 'cs6b', 'cs6pt5',
+  'csv10pt5', 'csv10pt6', 'csv151c',
+  // The ten Scarlet & Violet expansions of the mainland line, and the CSV9.5 subset
+  // beside them. They were missing from this list while they were being imported one at
+  // a time, so their cards resolved through the English era rules; the first set an audit
+  // caught it on was Sparkling Fable. Every set joins this list in the same piece of work
+  // that adds it: CSV10 resolved 89 non-rares through the English rules until it did.
+  'csv1', 'csv2', 'csv3', 'csv4', 'csv5', 'csv6', 'csv7', 'csv8', 'csv9', 'csv10', 'csv9pt5',
+  'cbb1', 'cbb2', 'cbb3', 'cbb4', 'cbb5', 'cbb6', 'cbb7',
+]
+
+/** The language a set was printed in, or null for an English set. */
+export function languageForSet(setId: string): PrintingLanguage | null {
+  return ZH_SETS.includes(setId) ? 'zh' : null
+}
 
 /**
  * The physical versions this database distinguishes. `promo` is its own
@@ -179,8 +212,7 @@ function numberOf(cardId: string): string {
 
 function normalizeLanguage(language: string | null | undefined): PrintingLanguage {
   const raw = (language ?? 'en').toLowerCase().slice(0, 2)
-  const known: PrintingLanguage[] = ['en', 'ja', 'ko', 'zh', 'fr', 'de', 'it', 'es', 'pt']
-  return (known.includes(raw as PrintingLanguage) ? raw : 'en') as PrintingLanguage
+  return (PRINTING_LANGUAGES as readonly string[]).includes(raw) ? (raw as PrintingLanguage) : 'en'
 }
 
 // ---------------------------------------------------------------------------
@@ -350,6 +382,8 @@ export const POP_HOLO_UNDOCUMENTED = [
 export function nonHoloFor(input: PrintingInput): NonHoloPrinting | null {
   const cardId = input.cardId
   if (!cardId) return null
+  // A language with no claim is a different physical card, so no promo table answers it.
+  if (!CATALOGUED_LANGUAGES.includes(normalizeLanguage(input.language))) return null
   const setId = setOf(cardId)
   const reason = POP_NON_HOLO_SETS[setId]
   if (!reason) {
@@ -366,7 +400,6 @@ export function nonHoloFor(input: PrintingInput): NonHoloPrinting | null {
       const bucket = promoBucketClaimFor(cardId)
       const plain = bucket?.treatment === 'non-holo' || bucket?.alsoOn?.includes('non-holo') === true
       if (!bucket || !plain) return null
-      if (!CATALOGUED_LANGUAGES.includes(normalizeLanguage(input.language))) return null
       if ((input.variant ?? '').toLowerCase().includes('reverse')) return null
       const meta = PROMO_BUCKET_SETS[bucket.setId as keyof typeof PROMO_BUCKET_SETS]
       return {
@@ -382,7 +415,6 @@ export function nonHoloFor(input: PrintingInput): NonHoloPrinting | null {
         note: `${meta.name}: a source classifies this card as non-holo, so a marketplace “holofoil” flag cannot invent a foil. ${meta.note}`,
       }
     }
-    if (!CATALOGUED_LANGUAGES.includes(normalizeLanguage(input.language))) return null
     if ((input.variant ?? '').toLowerCase().includes('reverse')) return null
     return {
       printingId: `${cardId}:en:non-holo`,
@@ -397,7 +429,6 @@ export function nonHoloFor(input: PrintingInput): NonHoloPrinting | null {
       note: 'Pokumon catalogues this promo as a non-holo printing: the card in that product carries no foil, so a marketplace “holofoil” flag cannot invent one.',
     }
   }
-  if (!CATALOGUED_LANGUAGES.includes(normalizeLanguage(input.language))) return null
   if ((input.variant ?? '').toLowerCase().includes('reverse')) return null
   // A named holo version of this card is a different printing; the caller has to
   // say which one it owns, and printingFor answers when it does.
@@ -802,20 +833,90 @@ function yearForSet(setId: string): number | undefined {
 /** The δ holo rares, resolved once from the catalogue into a generated index. */
 const DELTA_SPECIES_HOLO_RARE_IDS = new Set(DELTA_SPECIES_HOLO_RARES.map((r) => r.cardId))
 
+// ---------------------------------------------------------------------------
+// 0. The language axis: the Simplified Chinese line
+// ---------------------------------------------------------------------------
+//
+// These sets are their own printings, not English cards with a different picture,
+// so no English era rule may answer for them. What the sources say is narrow:
+//
+//   * six set pages add "this set also includes Reverse Type Holofoil prints of all
+//     Common, Uncommon and Rare cards, which are exclusive to Simplified Chinese
+//     sets";
+//   * the printed R symbol marks a holofoil card (Bulbapedia, Holofoil: cards
+//     "designated with the R symbol" are "always holofoil when pulled from a
+//     booster pack");
+//   * no source read here names the paper those standard holos are printed on.
+//
+// So a Chinese card makes one of two claims: its documented reverse print, or an
+// unresolved record saying it is foil and its paper is unknown. It never falls
+// through to Cosmos, Tinsel, Line or Mirage, which describe other languages' cards.
+
+/** Where the reverse print is stated, by set. A split set's two halves share a page. */
+const ZH_REVERSE_PRINT: Record<string, { set: string; source: string }> = {
+  cs2a: { set: 'Vivid Portrayals', source: 'https://bulbapedia.bulbagarden.net/wiki/Vivid_Portrayals_(ATCG)' },
+  cs2b: { set: 'Vivid Portrayals', source: 'https://bulbapedia.bulbagarden.net/wiki/Vivid_Portrayals_(ATCG)' },
+  cs5a: { set: 'Gallant Galaxy', source: 'https://bulbapedia.bulbagarden.net/wiki/Gallant_Galaxy_(ATCG)' },
+  cs5b: { set: 'Gallant Galaxy', source: 'https://bulbapedia.bulbagarden.net/wiki/Gallant_Galaxy_(ATCG)' },
+  cs6a: { set: 'Marine Shadow', source: 'https://bulbapedia.bulbagarden.net/wiki/Marine_Shadow_(ATCG)' },
+  cs6b: { set: 'Marine Shadow', source: 'https://bulbapedia.bulbagarden.net/wiki/Marine_Shadow_(ATCG)' },
+}
+
+/** The rarities a source gives a reverse print, and the rarities that are foil. */
+const ZH_REVERSE_RARITY = /^(common|uncommon|rare holo)$/i
+const ZH_HOLO_RARITY = /^(rare holo|rare holo v|rare holo vstar|rare holo vmax|double rare)$/i
+
+function zhPrinting(
+  cardId: string,
+  setId: string,
+  number: string,
+  rarity: string,
+  reverse: boolean,
+): FoilPrinting | null {
+  if (reverse) {
+    const page = ZH_REVERSE_PRINT[setId]
+    // A V, VSTAR or ultra rare has no reverse print in these sets, so a marketplace
+    // flag on one must not invent it.
+    if (!page || !ZH_REVERSE_RARITY.test(rarity)) return null
+    return record({
+      cardId, setId, number, language: 'zh', variant: 'reverse',
+      product: `${page.set} booster pack (reverse slot)`,
+      pattern: 'reverse-tile', mask: 'outside-art', maskVerified: false,
+      status: 'inferred', matchedRule: 'expansion', source: page.source,
+      note: `Bulbapedia's ${page.set} page says this set “includes Reverse Type Holofoil prints of all Common, Uncommon and Rare cards, which are exclusive to Simplified Chinese sets”. The finish is the source's; the pattern is the Sword & Shield reverse paper — tiles carrying the card's own type symbol — extended to this print, because no source describes a separate Chinese design. So the pattern is inferred and the body mask modelled.`,
+    })
+  }
+  if (!ZH_HOLO_RARITY.test(rarity)) return null
+  return record({
+    cardId, setId, number, language: 'zh', variant: 'holo',
+    product: 'Simplified Chinese booster pack',
+    pattern: 'unresolved', mask: 'art', maskVerified: false,
+    status: 'unresolved', matchedRule: 'unresolved', source: SOURCES.bulbapediaHolofoil,
+    note: 'A Simplified Chinese holo card: Bulbapedia says the printed R symbol marks a card that is “always holofoil when pulled from a booster pack”, so it is foil. No source read here names the paper this line prints, and the English era rule is a claim about English cards, so no sheet is borrowed — it renders plain foil until a source names its paper.',
+  })
+}
+
 function resolvePrinting(input: PrintingInput): FoilPrinting | null {
   const cardId = input.cardId
   if (!cardId) return null
   const setId = setOf(cardId)
   if (!setId) return null
   const number = numberOf(cardId)
-  const language = normalizeLanguage(input.language)
+  // The set knows its language; a caller's own statement must agree with it, so a
+  // Chinese card cannot be resolved as an English one (or the reverse).
+  const stated = input.language ? normalizeLanguage(input.language) : null
+  const language = languageForSet(setId) ?? stated ?? 'en'
+  if (stated && stated !== language) return null
   const rarity = input.rarity ?? ''
   const variantRaw = (input.variant ?? '').toLowerCase()
   const reverse = variantRaw.includes('reverse')
 
-  // Only English is catalogued. Returning null here is the honest answer for a
+  // A language with no claim returns null, which is the honest answer for a
   // Japanese or Korean card: its printing is a different physical object.
   if (!CATALOGUED_LANGUAGES.includes(language)) return null
+
+  // 0. The language axis answers before any English table can.
+  if (language === 'zh') return zhPrinting(cardId, setId, number, rarity, reverse)
 
   // 1. Cracked Ice: one named printing, and it outranks its expansion's era rule.
   const ice = CRACKED_ICE_BY_KEY.get(`${setId}:${number.toUpperCase()}`)

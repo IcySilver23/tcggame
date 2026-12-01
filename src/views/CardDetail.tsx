@@ -190,6 +190,31 @@ export function CardDetailModal() {
             {card.hp && <span className="badge">{card.hp} HP</span>}
           </div>
 
+          {/* Where copies come from. Only cards the catalogue has a recorded route
+              for show this — an empty panel would imply we know and are hiding it. */}
+          {detail.acquisitions && detail.acquisitions.length > 0 && (
+            <div className="panel" style={{ margin: '12px 0 0', padding: '10px 12px' }}>
+              <div className="faint small" style={{ letterSpacing: 1, marginBottom: 8 }}>■ WHERE COPIES COME FROM</div>
+              {detail.acquisitions.map((a, i) => (
+                <div key={`${a.route}-${a.place}-${i}`} style={{ marginTop: i ? 9 : 0 }}>
+                  <div className="small" style={{ fontWeight: 650 }}>
+                    {a.label}{a.printing !== 'plain' ? ` · ${a.printing}` : ''}
+                  </div>
+                  {a.place && <div className="faint small">{a.place}</div>}
+                  <div className="faint small">
+                    {a.windowStart
+                      ? a.windowEnd && a.windowEnd !== a.windowStart ? `${a.windowStart} → ${a.windowEnd}` : `from ${a.windowStart}`
+                      : 'no date stated'}
+                    {a.country ? ` · ${a.country}` : ''}
+                  </div>
+                </div>
+              ))}
+              <div className="faint small" style={{ marginTop: 8, opacity: 0.8 }}>
+                Recorded routes only — the catalogue does not guess where a card could be found.
+              </div>
+            </div>
+          )}
+
           {compareRow && <SellRoutes inventoryId={compareRow.id} compact onSold={() => { refreshState(); refreshDetail(); closeCard() }} />}
           {ownedSlabs.length > 0 && (
             <div className="panel" style={{ margin: '12px 0 0', padding: '10px 12px' }}>

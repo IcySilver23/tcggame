@@ -99,7 +99,7 @@ const ETB_PROMOS: Record<string, string[]> = {
  * Flare's seals Tornadus (SVP 210); upstream has not published those rows, so
  * catalog/promo-cards.ts seeds them and these ids point at them.
  */
-const ETB_PROMO_IDS: Record<string, string[]> = {
+export const ETB_PROMO_IDS: Record<string, string[]> = {
   sv1: ['svp-14', 'svp-13'],
   sv2: ['svp-27'],
   sv3: ['svp-44'],
@@ -560,7 +560,7 @@ const MEGA_SOURCE = (name: string, slug: string): EvidenceSource => ({
 })
 
 const LOCAL_RELEASE: EvidenceSource = {
-  label: 'server/catalog/local-releases.json — published product copy',
+  label: 'server/catalog/releases/en.json — published product copy',
   url: null,
 }
 
@@ -2451,16 +2451,135 @@ export const LATE_BOX_SHELF: Readonly<Record<string, { market: number; productId
 // times refused a set the sales actually support — both corrected here, and 'sales'
 // is now the count of completed sales read, not of figures seen.
 //
-// Refused on disagreement with its own sales: base3 (2.1x), base4 (2.1x), gym1
-// (2.9x), neo1 (2.3x), neo4 (0.4x), ecard1 (3.3x), ex5 (2.1x), ex13 (0.66x), ex16
-// (1.5x), dp3 (1.9x), dp4 (0.5x), pl2 (1.6x), and every Black & White box that has a
-// page (2.9x to 5.5x).
+// Refused as GUIDE quotes on disagreement with their own sales: base3 (2.1x),
+// base4 (2.1x), gym1 (2.9x), neo1 (2.3x), neo4 (0.4x), ecard1 (3.3x), ex5 (2.1x),
+// ex13 (0.66x), ex16 (1.5x), dp3 (1.9x), dp4 (0.5x), pl2 (1.6x), and every Black &
+// White box that has a page (2.9x to 5.5x). Seven of those are priced below from
+// their sold rows instead (PC_BOX_SOLD_SHELF), because on those pages it is the
+// average that is wrong rather than the market. A second pass read nine more pages
+// the guide refused only for disagreeing with it, and those are quoted below too;
+// what has no sale to stand on keeps the model.
 // Too few completed sales to price anything: neo3, ex9, ex10, ex12, ex14, dp5,
 // ex15 (one or two each).
 // No PriceCharting product page at all: ex1, ex2, ex3, ex4, ex6, dp1, hgss1, bw1.
 // Mysterious Treasures is here even though TCGplayer shows an $18,000 market: its
 // own ask is $35,000 and PriceCharting's $14,211 matches its sold median exactly, so
 // the figure that agrees with its evidence is the one used.
+
+// Boxes the guide refused are priced from their own sold rows instead.
+//
+// The rule above asks the site's published value to agree with the median of the
+// page's sales and refuses the quote when it does not. On these seven pages the
+// value is not the only thing wrong with the page: it is an average of every sale
+// in its table, and four of those tables carry sales that are not boxes at all.
+// Neo Destiny lists two EMPTY boxes at $28.70 and $73.64, Great Encounters an
+// empty one at $85, Holon Phantoms one at $75.96, and Hidden Legends two OPENED
+// boxes ($8,000 and $7,500) among its sealed ones. An average dragged down by an
+// empty box is not evidence about a sealed box, which is why those guides read
+// $5,364 (Neo Destiny) and $2,025 (Great Encounters) against pages whose sealed
+// boxes sell for $13,500 and $4,050.
+//
+// So the price here is the median of the three most recent factory-sealed boxes
+// that actually sold on the page, read 25 November 2026, with the emptied and
+// opened rows dropped. Three is the smallest set a median can be taken over
+// without it being one sale wearing a coat, and recency is the point: Legendary
+// Treasures sold 27 sealed boxes between November 2023 and November 2026, from
+// $3,100 to $33,500, so the median of all of them ($9,000) describes 2024 rather
+// than today. Each row records the three sales and their dates, and the guide's
+// own figure is kept beside them so a reader can see the disagreement.
+//
+// What the quotes do to the shelf (model → quote): Hidden Legends $23,455 →
+// $20,000 · Legendary Treasures $12,729 → $21,500 · Rising Rivals $15,338 →
+// $8,995 · Neo Destiny $33,947 → $13,500 · Great Encounters $9,121 → $4,050 ·
+// Holon Phantoms $41,916 → $18,863 · Secret Wonders $13,425 → $11,400. Six of the
+// seven come DOWN: the model was reading a collector premium into boxes that sell
+// on volume, and each of these was 2.2x to 2.9x off its own sales. Legendary
+// Treasures is the one that goes UP, because its model was under its market, not
+// over it. The boxes that keep the model are the ones with no sale to stand on
+// (see the note under PC_BOX_SHELF above).
+//
+// The limits, stated: three sales is thin, no sale is younger than eight months on
+// four of these pages, and Rising Rivals has not sold a box since March 2025. The
+// number is the median of what sold, not a forecast, and the badge cites
+// PriceCharting's sold rows rather than claiming a market truth.
+// The second pass, 25 November 2026, read nine pages that were refused only for
+// disagreeing with their own guide: Neo Genesis $16,736 -> $53,501, Expedition
+// $66,114 -> $112,500, Plasma Storm $7,668 -> $31,994, Base Set 2 $11,716 ->
+// $21,733, Gym Heroes $17,814 -> $18,750, Gym Challenge $26,910 -> $19,385,
+// Fossil $11,685 -> $13,499.70, Power Keepers $14,816 -> $13,526, Emerging Powers
+// $3,711 -> $11,099. Three move down and six up, which is what a market that has
+// run since the models were fitted looks like: the model was reading a collector
+// premium into boxes that sell on volume, and it was also missing the volume.
+export const PC_BOX_SOLD_SHELF: Readonly<Record<string, { market: number; sold: number; dates: string; guide: number; page: string }>> = {
+  // Sealed $20,000 (2026-03-09), $21,000 (2026-02-25), $19,100 (2025-12-17). Two
+  // opened boxes at $8,000 and $7,500 dropped; guide $17,150 agrees within 17%.
+  'ex5-display': { market: 20000, sold: 3, dates: '2025-12 to 2026-03', guide: 17150, page: 'https://www.pricecharting.com/game/pokemon-hidden-legends/booster-box' },
+  // Sealed $20,000 (2026-11-20), $33,500 (2026-10-23), $21,500 (2026-08-17);
+  // guide $20,867.29 sits inside 3% of the median.
+  'bw11-display': { market: 21500, sold: 3, dates: '2026-08 to 2026-11', guide: 20867.29, page: 'https://www.pricecharting.com/game/pokemon-legendary-treasures/booster-box' },
+  // Sealed $8,995 (2025-03-14), $8,995 (2025-01-18), $4,250 (2023-09-11); guide
+  // $8,963.62 agrees with the two 2025 sales, the older rows pull a median of all
+  // six down to $5,400. No box has sold on this page since March 2025.
+  'pl2-display': { market: 8995, sold: 3, dates: '2023-09 to 2025-03', guide: 8963.62, page: 'https://www.pricecharting.com/game/pokemon-rising-rivals/booster-box' },
+  // Sealed $10,700 (2026-09-18), $16,000 and $13,500 (both 2024-07); two empty
+  // boxes at $28.70 and $73.64 dropped, and they are what the $5,364 guide averages.
+  'neo4-display': { market: 13500, sold: 3, dates: '2024-07 to 2026-09', guide: 5364.35, page: 'https://www.pricecharting.com/game/pokemon-neo-destiny/booster-box' },
+  // Sealed $7,000 (2025-01-26), $4,050 (2023-09-25), $3,550.01 (2023-06-26); the
+  // $85 empty box dropped, and it is what the $2,025 guide averages.
+  'dp4-display': { market: 4050, sold: 3, dates: '2023-06 to 2025-01', guide: 2025, page: 'https://www.pricecharting.com/game/pokemon-great-encounters/booster-box' },
+  // $12,436.71 (2026-10-22), $18,862.66 (2025-03-23), $22,000 (2023-10-02); the
+  // $75.96 empty box dropped. Only three sealed boxes have ever sold on this page
+  // and the spread is 1.8x, the widest of the seven.
+  'ex13-display': { market: 18862.66, sold: 3, dates: '2023-10 to 2026-10', guide: 12436.71, page: 'https://www.pricecharting.com/game/pokemon-holon-phantoms/booster-box' },
+  // $13,600 (2025-08-01), $11,400 (2025-06-11), $5,210 (2023-10-15); guide $11,400
+  // agrees with the median exactly.
+  'dp3-display': { market: 11400, sold: 3, dates: '2023-10 to 2025-08', guide: 11400, page: 'https://www.pricecharting.com/game/pokemon-secret-wonders/booster-box' },
+
+  // --- Second pass: the nine that still had a sold median and no quote. ---
+  //
+  // Same reading, one more exclusion the first seven never met: a Wizards-era page
+  // lists 1st Edition and unlimited boxes together, and they are different
+  // products. The catalogue's display is the unlimited box the set shipped in, so
+  // the 1st Edition rows are dropped and the page's own guide — which averages
+  // both — is the reason three of these were refused in the first place.
+  //
+  // Unlimited only: $19,100 (2026-09-04), $32,278.40 (2026-07-24), $19,385
+  // (2026-06-03). The 1st Edition boxes at $42,500 and $38,750 are dropped, and
+  // they are what the $30,800 guide averages in.
+  'gym2-display': { market: 19385, sold: 3, dates: '2026-06 to 2026-09', guide: 30800, page: 'https://www.pricecharting.com/game/pokemon-gym-challenge/booster-box' },
+  // Unlimited only: $24,995 (2026-05-05), $18,750 (2026-04-16), $8,100
+  // (2025-01-11). Two 1st Edition boxes ($35,000 and $42,500) dropped.
+  'gym1-display': { market: 18750, sold: 3, dates: '2025-01 to 2026-05', guide: 25747.5, page: 'https://www.pricecharting.com/game/pokemon-gym-heroes/booster-box' },
+  // Unlimited only: $16,250 (2026-07-23), $13,499.70 (2026-02-09), $11,000
+  // (2026-01-02). The 1st Edition rows ($38,750 and $9,750) are dropped, and the
+  // guide's $18,415.28 sits between the two editions rather than on this one.
+  'base3-display': { market: 13499.7, sold: 3, dates: '2026-01 to 2026-07', guide: 18415.28, page: 'https://www.pricecharting.com/game/pokemon-fossil/booster-box' },
+  // No 1st Edition to separate: $26,250 (2026-10-01), $21,733 (2026-06-04),
+  // $21,400 (2026-06-25). The guide agrees to within 1%, which is what an honest
+  // page looks like.
+  'base4-display': { market: 21733, sold: 3, dates: '2026-06 to 2026-10', guide: 21566.5, page: 'https://www.pricecharting.com/game/pokemon-base-set-2/booster-box' },
+  // Three sealed boxes in seven weeks: $57,500 (2026-10-15), $53,501 (2026-10-01),
+  // $53,405 (2026-09-24). The sale before them was $23,196.60 in April 2025, so
+  // this median describes October 2026 and the note says so.
+  'neo1-display': { market: 53501, sold: 3, dates: '2026-09 to 2026-10', guide: 53501, page: 'https://www.pricecharting.com/game/pokemon-neo-genesis/booster-box' },
+  // $212,500 (2026-10-15), $112,500 (2026-07-23), $50,000 (2025-11-12): a 4.25x
+  // spread, the widest of any box priced here, on a page its own volume note
+  // calls one sale a year. The median is the middle sale; the guide reads higher.
+  'ecard1-display': { market: 112500, sold: 3, dates: '2025-11 to 2026-10', guide: 162500, page: 'https://www.pricecharting.com/game/pokemon-expedition/booster-box' },
+  // $46,500 (2026-03-22) is the outlier. Two boxes sold for exactly $13,526.00
+  // on consecutive September days in 2025, and the median is that figure rather
+  // than the one sale that broke away.
+  'ex16-display': { market: 13526, sold: 3, dates: '2025-09 to 2026-03', guide: 20298.73, page: 'https://www.pricecharting.com/game/pokemon-power-keepers/booster-box' },
+  // $11,099 (2026-10-23, sold with an acrylic case), $14,026 (2026-09-24), $4,800
+  // (2026-08-30, best offer from an $8,200 ask). The $7,808.50 "blister box" of
+  // 2026-09-17 is a retailer display of blisters, not a booster box, so it is
+  // dropped — the median is $11,099 whether or not it is counted.
+  'bw2-display': { market: 11099, sold: 3, dates: '2026-08 to 2026-10', guide: 9453.75, page: 'https://www.pricecharting.com/game/pokemon-emerging-powers/booster-box' },
+  // $31,994 (2026-11-11), $38,000 (2026-10-04, best offer from $45,000), $24,897.75
+  // (2026-04-26). The guide agrees within 2%, and the box has roughly tripled
+  // since the $6,000 median that left it reading as modelled.
+  'bw8-display': { market: 31994, sold: 3, dates: '2026-04 to 2026-11', guide: 31281.41, page: 'https://www.pricecharting.com/game/pokemon-plasma-storm/booster-box' },
+}
 
 export const PC_BOX_SHELF: Readonly<Record<string, { market: number; sales: number; slug: string }>> = {
   'base1-display': { market: 40000, sales: 28, slug: 'pokemon-base-set' },
@@ -2521,6 +2640,15 @@ const SHELF_PRICES = new Map<string, { market: number; source: EvidenceSource; a
         market: q.market,
         source: PRICECHARTING_SHELF(`Booster Box (${id.replace('-display', '')})`, `https://www.pricecharting.com/game/${q.slug}/booster-box`),
         asOf: '2026-11-24',
+        kind: 'pricecharting' as const,
+      }] as const,
+  ),
+  ...Object.entries(PC_BOX_SOLD_SHELF).map(
+    ([id, q]) =>
+      [id, {
+        market: q.market,
+        source: PRICECHARTING_SHELF(`Booster Box (${id.replace('-display', '')}) — median of ${q.sold} sold`, q.page),
+        asOf: '2026-11-25',
         kind: 'pricecharting' as const,
       }] as const,
   ),
@@ -2826,8 +2954,51 @@ export const UNSELLABLE_PRODUCTS: Readonly<Record<string, string>> = {
   'mcd21-display': 'McDonald’s Collection 2021 was four-card Happy Meal packs; the promotion never shipped a 36-pack display.',
   'mcd21-etb': 'McDonald’s Collection 2021 was four-card Happy Meal packs; the promotion never shipped an Elite Trainer Box.',
   'mcd22-bundle': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped a Booster Bundle.',
+
+  // Gem Pack is a mainland-China line with no English or Japanese equivalent: a
+  // four-card foil pack at ¥10 and a fifteen-pack box, and nothing else. The era
+  // template still sees a 2026 set and offers it a bundle, an ETB and a 36-pack
+  // display; China prints none of those (see catalog/releases/zh-cn.json).
+  'cbb7-bundle': 'Gem Pack Vol. 7 shipped a four-card pack and a fifteen-pack box; the line has never had a Booster Bundle.',
+  'cbb7-etb': 'Gem Pack Vol. 7 never shipped an Elite Trainer Box; the line is packs and a fifteen-pack box.',
+  'cbb7-display': 'Gem Pack Vol. 7 never shipped a 36-pack display; its box holds fifteen four-card packs.',
   'mcd22-display': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped a 36-pack display.',
   'mcd22-etb': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped an Elite Trainer Box.',
+
+  // Vivid Portrayals (CS2) is the first mainland set whose own page states its box,
+  // and the box is the one this build cannot generate: the shape template fills a
+  // display at thirty-six packs, the page says thirty. The set's box is in the
+  // release file at its own count (`cs2a-box`, thirty packs), so the template's
+  // thirty-six must stay refused — otherwise the shelf offers a 36-pack display
+  // this set never printed, at 36 × a pack price. The bundle and the Elite
+  // Trainer Box were never shipped either.
+  'cs2a-bundle': 'Vivid Portrayals · Obsidian was sold as ¥10 five-card packs; no source read here names a Booster Bundle for the line.',
+  'cs2a-etb': 'Vivid Portrayals · Obsidian never shipped an Elite Trainer Box; the mainland line is the ¥10 wrapper and its box.',
+  'cs2a-display': 'Vivid Portrayals · Obsidian shipped a thirty-pack box of five-card packs, stocked as its own product; the 36-pack display this template fills was never printed.',
+  'cs2b-bundle': 'Vivid Portrayals · Indigo was sold as ¥10 five-card packs; no source read here names a Booster Bundle for the line.',
+  'cs2b-etb': 'Vivid Portrayals · Indigo never shipped an Elite Trainer Box; the mainland line is the ¥10 wrapper and its box.',
+  'cs2b-display': 'Vivid Portrayals · Indigo shipped a thirty-pack box of five-card packs, stocked as its own product; the 36-pack display this template fills was never printed.',
+
+  // The six Sword & Shield sets that carry the redrawn Pokémon GO cards were
+  // sold in mainland China as one thing: a ¥10 wrapper of five cards, one of
+  // them foil (catalog/releases/zh-cn.json). No product page read here names
+  // a six-pack bundle, an Elite Trainer Box or a 36-pack display for any of
+  // them, and the line's own box count is unpublished — so the era template's
+  // three extra shapes are refused rather than generated and explained away.
+  ...Object.fromEntries(
+    [
+      ['cs5a', 'Gallant Galaxy · Charm'],
+      ['cs5b', 'Gallant Galaxy · Brave'],
+      ['cs5pt5', 'Overshadowed Radiance', true],
+      ['cs6a', 'Marine Shadow · Roar'],
+      ['cs6b', 'Marine Shadow · Banish'],
+      ['cs6pt5', 'Victory Lodestar', true],
+    ].flatMap(([setId, name, half]) => [
+      [`${setId}-bundle`, `${name} was sold as ¥10 five-card packs; no source read here names a Booster Bundle for the line.`],
+      [`${setId}-etb`, `${name} never shipped an Elite Trainer Box; the mainland line is the ¥10 wrapper${half ? '' : ' and the retailer’s separate half-packs'}.`],
+      [`${setId}-display`, `${name} has no published box count, so a 36-pack Booster Display is not claimed; the line sells the ¥10 five-card wrapper.`],
+    ]),
+  ),
 }
 
 export function unsellableReason(productId: string): string | null {

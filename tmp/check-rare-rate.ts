@@ -64,7 +64,7 @@ for (const s of pre2011) {
   //    uncommons, energy, reverse and any hit tier on top).
   const plan = planFor(s.id, 10)
   const hitRows = db.prepare(`SELECT SUM(weight) w FROM pack_product_cards WHERE pack_product_id = ? AND slot = 'hit'`).get(`${s.id}-booster`) as { w: number | null }
-  const chance = Math.min(0.85, hitRows.w ?? 0)
+  const chance = Math.min(1, hitRows.w ?? 0)
   const otherSlots = plan.filter((p) => p.slot !== 'hit').reduce((a, p) => a + p.count, 0)
   const ev = expectedPackValue(s.id)
   ok(ev > model, `${s.id}: the pack EV ($${ev.toFixed(2)}) is above the rare slot alone ($${model.toFixed(2)})`)
@@ -83,19 +83,31 @@ for (const id of ['wotc', 'ex'] as const) {
   ok(Math.abs(profileFor(`${id === 'wotc' ? 'base1' : 'ex5'}`).rare.holo - 1 / 3) < 0.01, `${id}'s profile carries the counted 1-in-3 holo rate`)
 }
 
-// The boxes the rate feeds must still land within the tolerance the release set.
-const SOLD: [string, number][] = [
-  ['base3', 8800], ['base4', 10499], ['gym1', 9000], ['gym2', 13000], ['neo1', 23197], ['neo4', 13500],
-  ['ecard1', 50000], ['ex5', 8200], ['ex13', 18863], ['ex16', 13526], ['dp3', 6100], ['dp4', 4050],
-  ['pl2', 5500], ['bw2', 2500], ['bw8', 6000], ['bw11', 4550],
+// Every display with a sold median to stand on is now priced from that median, so
+// there is no modelled box left for this tolerance to cover. What the old band
+// asserted is now asserted the other way round: these nine used to be "modelled
+// within 3.5x" and are quoted instead, and the seven from the first pass still are.
+const QUOTED_MEDIAN: [string, number][] = [
+  ['base3', 13499.7], ['base4', 21733], ['gym1', 18750], ['gym2', 19385], ['neo1', 53501],
+  ['ecard1', 112500], ['ex16', 13526], ['bw2', 11099], ['bw8', 31994],
 ]
-let worst = 0
-for (const [setId, sold] of SOLD) {
+for (const [setId, median] of QUOTED_MEDIAN) {
   const p = priceOf(`${setId}-display`)
-  if (p.source !== 'estimated') continue
-  worst = Math.max(worst, p.market / sold, sold / p.market)
+  ok(p.source === 'pricecharting', `${setId}: the box is priced off its sold rows (${p.source})`)
+  ok(Math.abs(p.market - median) < 0.02, `${setId}: at ${p.market.toFixed(2)}, the median of its last three sealed-box sales`)
 }
-ok(worst <= 3.5, `every modelled box is still within 3.5x of its sold median (worst ${worst.toFixed(2)}x)`)
+
+// A box priced from its sold rows has to keep that price: a change to the model,
+// the band or the floor must not quietly put a quote back under a guess.
+const QUOTED: [string, number][] = [
+  ['ex5', 20000], ['bw11', 21500], ['pl2', 8995], ['neo4', 13500],
+  ['dp4', 4050], ['ex13', 18862.66], ['dp3', 11400],
+]
+for (const [setId, median] of QUOTED) {
+  const p = priceOf(`${setId}-display`)
+  ok(p.source === 'pricecharting', `${setId}: the box is priced off its sold rows (${p.source})`)
+  ok(Math.abs(p.market - median) < 0.02, `${setId}: at $${p.market.toFixed(2)}, the median of its last three sealed-box sales`)
+}
 
 console.log(`\nrare rate: ${fails === 0 ? 'the holo rate is the rare slot' : `${fails} problem(s)`}`)
 process.exit(fails === 0 ? 0 : 1)

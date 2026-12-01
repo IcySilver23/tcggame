@@ -49,7 +49,7 @@ four deliberate refusals, three evidence gaps, four open bugs and three unstarte
 | --- | --- | --- | --- |
 | 0 | Audit and stabilize | **In progress** | This document + corrections list below |
 | 1 | Universal rendering engine | **Partial** | Multi-layer frames, per-region reflectivity, normal-map surface pass live for textured tiers; no GPU path or device motion |
-| 2 | Printing database | **Implemented** | Rule provenance (`matchedRule`), `surfaceTexture`/`name`/`year` fields, promo variant; English only |
+| 2 | Printing database | **Implemented** | Rule provenance (`matchedRule`), `surfaceTexture`/`name`/`year` fields, promo variant; English and the Simplified Chinese line (0.94.43), other languages make no claim |
 | 3 | Radiant Collection | **Implemented** | 57/57 configured; 27 foil + 13 non-foil verified, 17 modelled; report per card |
 | 4 | Cosmos / Galaxy | **Implemented** | 1,055 printings resolved; 2 papers; concept textures. The 50 δ Delta Species holo rares left this count in 0.59.5 — they are plain foil, not Cosmos (B3). |
 | 5 | Reverse holo | **Complete** | 112 expansions mapped, 10 papers painted, **112 validated**; the four EX papers and the modern tile papers are all proved per expansion |
@@ -61,7 +61,7 @@ four deliberate refusals, three evidence gaps, four open bugs and three unstarte
 | 11 | Ultra rare and textured | **Partial** | Two modelled etched normal maps split by era (deep BW/XY, fine later); mask- and tilt-gated; no scan or per-card evidence |
 | 12 | Shiny / Radiant / specialty | **Partial** | Four papers behind four families; `src/foil/shiny-db.ts` read by `printing-db.ts` at branch 1g; 377 rows resolve their own claim, 18 draw from a shipped sheet (Neo Revelation's Cosmos, the fifteen Radiant Pokémon and the 30th Celebration Shining Celebi's Confetti); Radiant Pokémon painted as a procedural etched lattice, unverified; Shiny Vault's embossed/etched finish identified per set (316 rows) with no repeat borrowed; Pokémon-only and various-parts areas approximated by the window and marked unverified |
 | 13 | Promotional printings | **Partial** | Four pre-2012 programmes classified card by card (174 rows: 101 Cosmos, 64 non-holo, 4 Cracked Ice, 2 French Cosmos, 3 reverse); BW Black Star Promos 100 claims + 1 unlisted; Southern Islands, Pokémon Rumble and Best of Game classified; 38 named POP holo versions; no product pipeline |
-| 14 | Japanese / Chinese exclusives | **Not started** | `language` axis exists; only `en` catalogued. Japanese and Chinese-exclusive cards need their own rows, set ids and foil evidence |
+| 14 | Japanese / Chinese exclusives | **Partial** | The language axis resolves the Simplified Chinese line by set id (0.94.43, now 29 sets at 0.94.60): the six Sword & Shield sets claim their documented Reverse Type Holofoil on 615 cards, and 1,480 Chinese standard holos are recorded `unresolved` rather than borrowing an English sheet. Japanese rows are still absent, and the Gem Packs, Black Bolt / White Flare and Collection 151 have no reverse paper read for them |
 | 15 | Miscellaneous treatments | **Not started** | — |
 | 16 | Automatic identification | **Implemented** | Rule engine + exclusions; no human review UI |
 | 17 | Reference/asset pipeline | **Partial** | Generators, metadata, rights note; no photos |

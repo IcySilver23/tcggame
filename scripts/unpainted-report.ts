@@ -311,7 +311,7 @@ ${classified
             ? ALIASES[r.id].why
             : r.status === 'unnamed-finish'
               ? r.missing
-              : 'A row whose foil nothing in this repository names; no Cosmos or other paper is applied.'
+              : 'A row whose paper nothing in this repository names; no Cosmos or other paper is applied.'
       } |`,
   )
   .join('\n')}
@@ -320,7 +320,7 @@ ${classified
 documented but whose *paper* no source names (the Shiny Vault's embossed/etched sets, Gold Star's
 gold tint, the Neo Destiny sheen). They cannot be painted without a source that names a pattern, and
 painting them with an era sheet would be the exact error the printing database exists to prevent. A
-further ${unknownRows} rows carry the \`unresolved\` pattern: nothing is claimed for them at all.
+further ${unknownRows} rows carry the \`unresolved\` pattern: the card is foil, the sheet is not named.
 
 ## What "identified" means here, and what it does not
 

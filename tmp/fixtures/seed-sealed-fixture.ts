@@ -3,7 +3,7 @@
 // available (or when SEALED_AUDIT_USE_FIXTURE=1 is set).
 //
 // The fixture is deliberately synthetic: one Scarlet & Violet set with five
-// commons, three uncommons, one Rare and one Double Rare, all priced at $5.
+// commons, three uncommons, one Rare and one Double Rare, all priced at $1.
 // That is enough for the audit's ten-card SV blueprint, a non-zero pack EV and
 // the sv1-booster failure hook, without shipping a real catalog database.
 import { readFileSync } from 'node:fs'
@@ -62,7 +62,9 @@ fixture.cards.forEach((card, index) => {
   )
 })
 
-// Every slot prices from the same real-looking anchor. valueOf() falls back
+// Every slot prices from the same anchor. $1 a card keeps a ten-card pack's EV well
+// under every modern box's shelf price, so the clean audit has nothing to flag (the
+// failure hook quotes the booster deliberately below its EV). valueOf() falls back
 // through holofoil/normal, but seeding all three makes the intent explicit.
 const insertPrice = db.prepare(
   `INSERT OR IGNORE INTO price_records
@@ -71,7 +73,7 @@ const insertPrice = db.prepare(
 )
 for (const card of fixture.cards) {
   for (const variant of ['normal', 'holofoil', 'reverseHolofoil']) {
-    insertPrice.run(card.id, variant, 5, 5, 5, 5, null, 5, 5, 5, now)
+    insertPrice.run(card.id, variant, 1, 1, 1, 1, null, 1, 1, 1, now)
   }
 }
 

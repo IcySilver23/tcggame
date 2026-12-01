@@ -5,6 +5,75 @@ import { ascendedVariantFor } from '../../src/foil/ball-stamps'
 import { holoFinishFor, isFoilRare, rareVariantFor } from './finish-odds'
 import type { FinishId } from '../../src/foil/finishes'
 import { BALL_VARIANTS, ballEligible, isSpecialSet, specialSlotChancesFor } from './special-reverse'
+import { allLadderPacks, allReleaseCards, type LadderGroup } from '../catalog/releases'
+
+type LadderCard = { set_id: string; tier?: string | null; rarity?: string | null }
+// Read through the registry, not the Chinese file: whichever line declares a
+// ladder is the line that prices it, so a Japanese ladder needs no code here.
+const LADDER_PACKS = allLadderPacks()
+const LADDER_CARDS: LadderCard[] = allReleaseCards()
+
+/** Which rarities the cards of each named tier print, so a treatment can be priced as a rarity. */
+function tierRarities(setId: string): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>()
+  for (const c of LADDER_CARDS) {
+    if (c.set_id !== setId || !c.tier) continue
+    const rarity = c.rarity ?? ''
+    const inner = out.get(c.tier) ?? new Map<string, number>()
+    inner.set(rarity, (inner.get(rarity) ?? 0) + 1)
+    out.set(c.tier, inner)
+  }
+  return out
+}
+
+/**
+ * A set's hit-tier shares as shipped, read from the release file's `ladderPacks`.
+ *
+ * The ladder IS the pull table: the loader writes those groups into
+ * `pack_product_cards`, so a second copy of the numbers anywhere else is a copy
+ * that can drift. The odds audit and the upgrade panel both ask here instead,
+ * and the answer is the same bytes the table was built from.
+ *
+ * Two kinds of group name their hit tiers differently and both resolve here.
+ * A group can name the CARD rarities it holds (the Simplified Chinese wrapper:
+ * "Rare Holo", "Illustration Rare"), or the FOIL TREATMENT it prints — the Gem
+ * Pack ladder says "Gem R", "Gem RR", "Gem RRR", which are ★, ★★ and ★★★. The
+ * second kind is read back through the cards that carry that tier, because the
+ * pull table weights each card at share / cards-in-group, so a rarity's total
+ * is the group's share split by how many of its cards print that rarity. The
+ * catalogue files ★ and ★★ as Rare Holo, so those two land on one row exactly
+ * as the table does: Vols. 4-7 print ★ 17.39% / ★★ 5.80% / ★★★ 1.81% (69.56 /
+ * 23.20 / 7.24 of the slot), Vol. 2 18.13 / 4.70 / 2.17 (72.52 / 18.80 / 8.68),
+ * Vol. 1 17.90 / 4.93 / 2.17 (71.60 / 19.72 / 8.68) and Vol. 3 18.42 / 4.77 /
+ * 1.81 (73.68 / 19.08 / 7.24).
+ *
+ * Null means the set has no published ladder (every set that rips from the
+ * standard ten-card shape), and the caller falls back to its own table.
+ */
+export function ladderTierShares(setId: string): Record<string, number> | null {
+  const groups = LADDER_PACKS[setId]
+  if (!groups?.length) return null
+  const byTier = groups.some((g) => g.slot === 'hit' && !g.rarities?.length) ? tierRarities(setId) : null
+  const out: Record<string, number> = {}
+  for (const g of groups) {
+    if (g.slot !== 'hit') continue
+    if (g.rarities?.length) {
+      for (const name of g.rarities) out[name] = (out[name] ?? 0) + g.share
+      continue
+    }
+    const counts = new Map<string, number>()
+    let total = 0
+    for (const tier of g.tiers ?? []) {
+      for (const [rarity, n] of byTier?.get(tier) ?? []) {
+        counts.set(rarity, (counts.get(rarity) ?? 0) + n)
+        total += n
+      }
+    }
+    if (total === 0) continue
+    for (const [rarity, n] of counts) out[rarity] = (out[rarity] ?? 0) + (g.share * n) / total
+  }
+  return Object.keys(out).length ? out : null
+}
 
 // ---------------------------------------------------------------------------
 // Real pack structure and hit odds, by era
@@ -224,21 +293,9 @@ export const SET_UPGRADE_OVERRIDE: Record<string, Record<string, number>> = {
     // "Mew (Secret)", Rarity=Secret Rare, and that is the label its row carries.
     'Secret Rare': 1 / 150,
   },
-  // The Gem Packs print their own ratio table on the box, so their hit slot's
-  // per-rarity odds are the publisher's figures rather than an estimate: the
-  // ★★ and ★★★ shares over the hit slot's total, which is what a card lands at
-  // once the two ● and the ◆ are fixed. Vols. 4-7 print ★ 17.39% / ★★ 5.80% /
-  // ★★★ 1.81% (69.56 / 23.20 / 7.24 of the slot); Vol. 2 prints 18.13 / 4.70 /
-  // 2.17 (72.52 / 18.80 / 8.68) and Vol. 1 prints 17.90 / 4.93 / 2.17 (71.60 /
-  // 19.72 / 8.68), Vol. 3 18.42 / 4.77 / 1.81 (73.68 / 19.08 / 7.24). The
-  // catalogue files ★ and ★★ as Rare Holo, so those two share one row.
-  cbb1: { 'Rare Holo': 0.9132, 'Illustration Rare': 0.0868 },
-  cbb2: { 'Rare Holo': 0.9132, 'Illustration Rare': 0.0868 },
-  cbb3: { 'Rare Holo': 0.9276, 'Illustration Rare': 0.0724 },
-  cbb4: { 'Rare Holo': 0.9276, 'Illustration Rare': 0.0724 },
-  cbb5: { 'Rare Holo': 0.9276, 'Illustration Rare': 0.0724 },
-  cbb6: { 'Rare Holo': 0.9276, 'Illustration Rare': 0.0724 },
-  cbb7: { 'Rare Holo': 0.9276, 'Illustration Rare': 0.0724 },
+  // The Gem Packs are not here: their per-tier odds come from the printed ratio
+  // table in `ladderPacks`, read back as rarities by ladderTierShares(). A row
+  // here would be a second copy of the same numbers.
   sv4pt5: {
     'Double Rare': 0.1589,
     'Ultra Rare': 0.0661,
@@ -359,6 +416,23 @@ const GEM_PACK: SlotPlan[] = [
 ]
 
 /**
+ * The Simplified Chinese five-card wrapper: four body cards and one foil.
+ *
+ * The publisher's product copy for the line is "10元/包（内含 5张卡，1张闪卡）" —
+ * five cards, one of them foil. The four body cards draw from the commons and
+ * uncommons together, and the foil card is the set's own ladder: Gallant Galaxy
+ * and its siblings are 2024 Sword & Shield compilations, so their foil slot
+ * holds the plain rare and every tier above it, weighted per set by
+ * `ladderPacks` in catalog/releases/zh-cn.json. No source read here
+ * publishes this line's ratio table, so those weights are the era-typical
+ * per-pack figures this file already uses, normalised onto the one foil card.
+ */
+const CHINESE_FIVE: SlotPlan[] = [
+  { slot: 'common', count: 4 },
+  { slot: 'hit', count: 1 },
+]
+
+/**
  * Documented pack structures that are not the standard ten-card shape:
  * 30th Celebration (2 commons + 1 flex + 1 rare + a guaranteed Pikachu + a
  * foil Basic Energy in six cards, stretched to this game's ten) and the two
@@ -411,7 +485,7 @@ export const BLUEPRINTS: Record<string, SlotPlan[]> = {
   // which is what "1.81% of production, 4 cards a pack" works out to. Vols. 1-7
   // hold 115, 140, 136 then 196 cards, so each volume is listed rather than
   // derived; the shares live per set in `ladderPacks` in
-  // catalog/regional-releases.json, applied by the loader as share ÷ cards-at-tier.
+  // catalog/releases/zh-cn.json, applied by the loader as share ÷ cards-at-tier.
   cbb1: GEM_PACK,
   cbb2: GEM_PACK,
   cbb3: GEM_PACK,
@@ -441,6 +515,54 @@ export const BLUEPRINTS: Record<string, SlotPlan[]> = {
   // or better — is not modelled as a separate slot, because the estimate counts
   // reverse holos of common cards as commons.
   csv151c: [{ slot: 'holo', count: 5 }],
+  // The six Simplified Chinese Sword & Shield sets that carry the redrawn
+  // Pokémon GO cards — Gallant Galaxy's Charm and Brave halves, Overshadowed
+  // Radiance, Marine Shadow's Roar and Banish halves, and Victory Lodestar.
+  // Vivid Portrayals is the same five-card wrapper, and the first Chinese set here
+  // whose own page states it: one card is a reverse holo or Rare or above, thirty
+  // packs to a box. Its ladder is the widest on the line (Amazing Rare and the two
+  // shiny tiers included), so `ladderPacks` in the release file is what weights it.
+  // Ancient Times, Future Progress (CSV1) is the first Scarlet & Violet wrapper on
+  // the line, and the first whose odds are published rather than modelled: five
+  // cards, one of them a foil, at ¥10 with fifteen to a box, and a production-ratio
+  // row of 80.00% plain / 14.53% Poké Ball pattern / 4.74% R-band / 0.73% premium.
+  // Those sum to the wrapper — four plain cards are 80% of five — so the foil slot
+  // is the printed 4.74 : 0.73 and `ladderPacks` weights it. The Poké Ball band is
+  // documented and not dealt, because the line makes no Chinese reverse paper claim:
+  // the pack still holds its one foil, drawn from the two bands that are dealt.
+  csv1: CHINESE_FIVE,
+  // Miracle Journey and Fearless Terastal are the same five-card wrapper as the set
+  // before them, each with its own published ratio row (80.00 / 14.53 / 4.74 / 0.73)
+  // in `ladderPacks`.
+  csv2: CHINESE_FIVE,
+  csv3: CHINESE_FIVE,
+  csv4: CHINESE_FIVE,
+  csv5: CHINESE_FIVE,
+  csv6: CHINESE_FIVE,
+  csv7: CHINESE_FIVE,
+  csv8: CHINESE_FIVE,
+  csv9: CHINESE_FIVE,
+  // Together in Pursuit of Glory is the line's five-card wrapper again, after the
+  // ten-card subset: four plain cards and one foil, with its own published row of
+  // 80.00 / 14.01 / 5.26 / 0.73 in `ladderPacks`. It publishes fifteen to a box, so the
+  // box is stocked — Terastal Gathering's is not, because that set states no count.
+  csv10: CHINESE_FIVE,
+  // Terastal Gathering is the line's ten-card wrapper — ¥30, seven plain cards and three
+  // foil — and its ladder (`ladderPacks`) is the set's own 85.60 / 13.00 / 1.40 for the
+  // foil position. The 85.60 band reuses the C/U/R rows the body deals: those are the
+  // Poké Ball and Master Ball pattern prints' own cards, one row per printed number.
+  csv9pt5: [
+    { slot: 'common', count: 7 },
+    { slot: 'hit', count: 3 },
+  ],
+  cs2a: CHINESE_FIVE,
+  cs2b: CHINESE_FIVE,
+  cs5a: CHINESE_FIVE,
+  cs5b: CHINESE_FIVE,
+  cs5pt5: CHINESE_FIVE,
+  cs6a: CHINESE_FIVE,
+  cs6b: CHINESE_FIVE,
+  cs6pt5: CHINESE_FIVE,
   // Celebrations' real pack is four cards, all foil, in a fixed order: two
   // main-set cards, a third that is a Classic Collection reprint in two packs
   // of five (else a main-set card), and a fourth that is a main-set card or the
@@ -951,7 +1073,7 @@ export function finishOddsFor(setId: string, slot: 'rare' | 'hit' | 'reverse'): 
 
 /** The tier odds a set actually rolls, with its own SIR figure applied. */
 export function upgradeOdds(setId: string): Record<string, number> {
-  const odds = { ...profileFor(setId).upgrade, ...SET_UPGRADE_OVERRIDE[setId] }
+  const odds = { ...profileFor(setId).upgrade, ...(ladderTierShares(setId) ?? SET_UPGRADE_OVERRIDE[setId]) }
   const sir = SET_SIR_OVERRIDE[setId]
   if (sir !== undefined && 'Special Illustration Rare' in odds) odds['Special Illustration Rare'] = sir
   // A measured second slot outranks the era's ladder for the tiers it covers:
@@ -1235,7 +1357,12 @@ export function expectedPackValue(setId: string, cardsPerPack = 10): number {
   // Same rule as the roller: the pool's summed weights ARE the per-pack odds.
   // The rare slot upgrades at those odds and otherwise draws the plain/holo
   // rare the era's split describes — one card, not two.
-  const chance = Math.min(0.85, hitPool.reduce((a, r) => a + Math.max(0, r.weight), 0))
+  // The pool's weights ARE the per-pack chance its rare slot upgrades, so the only cap
+  // that means anything is 1: a summed pool above 1 is a ratio table, and clamping it
+  // to 0.85 paid a plain rare for the difference — a card a five-card wrapper never
+  // prints, so those packs read 15% low. A ten-card set whose pool sums to 0.2 is
+  // unaffected: the base rare still takes the rest.
+  const chance = Math.min(1, hitPool.reduce((a, r) => a + Math.max(0, r.weight), 0))
   const rarePool = withValue('holo')
   const finalValue = chance * weightedAvg(hitPool) + (1 - chance) * rareSlotValue(setId, rarePool)
   let total = 0

@@ -1,12 +1,12 @@
 # Sealed products, every product
 
-Swept 551 sealed products across 133 sets; 544 offered for sale, 4 hidden pull-table hosts, 3 mini packs with their own composition. Each set is dealt 40 packs.
+Swept 636 sealed products across 157 sets; 629 offered for sale, 4 hidden pull-table hosts, 3 mini packs with their own composition. Each set is dealt 40 packs.
 
 ## Summary
 
 | | Products |
 |---|---:|
-| Offered for sale | 544 |
+| Offered for sale | 629 |
 | Hidden (pull-table hosts) | 4 |
 | Mini packs (own composition) | 3 |
 | Failures | 0 |
@@ -48,6 +48,16 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 
 | Product | Set | Kind | Cards | Dealt | Pool |
 |---|---|---|---:|---:|---:|
+| cbb7-booster | Gem Pack Vol. 7 | booster | 4 | 4 (avg 4.00) | 196 |
+| cbb7-box | Gem Pack Vol. 7 | display | 4 | 4 (avg 4.00) | 196 |
+| csv10pt5-booster | Black Bolt | pack | 5 | 5 (avg 5.00) | 171 |
+| csv10pt5-box | Black Bolt | display | 5 | 5 (avg 5.00) | 171 |
+| csv10pt5-etb | Black Bolt | etb | 5 | 5 (avg 5.00) | 171 |
+| csv10pt6-booster | White Flare | pack | 5 | 5 (avg 5.00) | 172 |
+| csv10pt6-box | White Flare | display | 5 | 5 (avg 5.00) | 172 |
+| csv10pt6-bundle | White Flare | bundle | 5 | 5 (avg 5.00) | 172 |
+| csv10pt6-display | White Flare | display | 5 | 5 (avg 5.00) | 172 |
+| csv10pt6-etb | White Flare | etb | 5 | 5 (avg 5.00) | 172 |
 | me6-booster | Delta Reign | booster | 10 | 10 (avg 10.00) | 141 |
 | me6-build-battle | Delta Reign | special | 10 | 10 (avg 10.00) | 141 |
 | me6-bundle | Delta Reign | bundle | 10 | 10 (avg 10.00) | 141 |
@@ -73,6 +83,11 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | me55-tech-sticker | 30th Celebration | special | 6 | 6 (avg 6.00) | 161 |
 | me55-upc-day | 30th Celebration | special | 6 | 6 (avg 6.00) | 161 |
 | me55-upc-night | 30th Celebration | special | 6 | 6 (avg 6.00) | 161 |
+| cbb6-booster | Gem Pack Vol. 6 | booster | 4 | 4 (avg 4.00) | 196 |
+| cbb6-box | Gem Pack Vol. 6 | display | 4 | 4 (avg 4.00) | 196 |
+| cbb6-bundle | Gem Pack Vol. 6 | bundle | 4 | 4 (avg 4.00) | 196 |
+| cbb6-display | Gem Pack Vol. 6 | display | 4 | 4 (avg 4.00) | 196 |
+| cbb6-etb | Gem Pack Vol. 6 | etb | 4 | 4 (avg 4.00) | 196 |
 | me5-booster | Pitch Black | booster | 10 | 10 (avg 10.00) | 120 |
 | me5-build-battle | Pitch Black | special | 10 | 10 (avg 10.00) | 120 |
 | me5-bundle | Pitch Black | bundle | 10 | 10 (avg 10.00) | 120 |
@@ -87,12 +102,22 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | me4-etb-pc | Chaos Rising | etb | 10 | 10 (avg 10.00) | 122 |
 | me4-single-blister | Chaos Rising | special | 10 | 10 (avg 10.00) | 122 |
 | me4-triple-blister | Chaos Rising | special | 10 | 10 (avg 10.00) | 122 |
+| cbb5-booster | Gem Pack Vol. 5 | booster | 4 | 4 (avg 4.00) | 196 |
+| cbb5-box | Gem Pack Vol. 5 | display | 4 | 4 (avg 4.00) | 196 |
+| cbb5-bundle | Gem Pack Vol. 5 | bundle | 4 | 4 (avg 4.00) | 196 |
+| cbb5-display | Gem Pack Vol. 5 | display | 4 | 4 (avg 4.00) | 196 |
+| cbb5-etb | Gem Pack Vol. 5 | etb | 4 | 4 (avg 4.00) | 196 |
 | me3-booster | Perfect Order | booster | 10 | 10 (avg 10.00) | 124 |
 | me3-build-battle | Perfect Order | special | 10 | 10 (avg 10.00) | 124 |
 | me3-bundle | Perfect Order | bundle | 10 | 10 (avg 10.00) | 124 |
 | me3-display | Perfect Order | display | 10 | 10 (avg 10.00) | 124 |
 | me3-etb | Perfect Order | etb | 10 | 10 (avg 10.00) | 124 |
 | me3-etb-pc | Perfect Order | etb | 10 | 10 (avg 10.00) | 124 |
+| cbb4-booster | Gem Pack Vol. 4 | booster | 4 | 4 (avg 4.00) | 196 |
+| cbb4-box | Gem Pack Vol. 4 | display | 4 | 4 (avg 4.00) | 196 |
+| cbb4-bundle | Gem Pack Vol. 4 | bundle | 4 | 4 (avg 4.00) | 196 |
+| cbb4-display | Gem Pack Vol. 4 | display | 4 | 4 (avg 4.00) | 196 |
+| cbb4-etb | Gem Pack Vol. 4 | etb | 4 | 4 (avg 4.00) | 196 |
 | me2pt5-2pack-blister | Ascended Heroes | special | 10 | 10 (avg 10.00) | 295 |
 | me2pt5-booster | Ascended Heroes | booster | 10 | 10 (avg 10.00) | 295 |
 | me2pt5-bundle | Ascended Heroes | bundle | 10 | 10 (avg 10.00) | 295 |
@@ -114,6 +139,16 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | me2-single-blister | Phantasmal Flames | special | 10 | 10 (avg 10.00) | 130 |
 | me2-triple-blister | Phantasmal Flames | special | 10 | 10 (avg 10.00) | 130 |
 | me2-upc-mega-charizard-x | Phantasmal Flames | special | 10 | 10 (avg 10.00) | 130 |
+| csv6-booster | Arcane Truth | booster | 5 | 5 (avg 5.00) | 163 |
+| csv6-box | Arcane Truth | display | 5 | 5 (avg 5.00) | 163 |
+| csv6-bundle | Arcane Truth | bundle | 5 | 5 (avg 5.00) | 163 |
+| csv6-display | Arcane Truth | display | 5 | 5 (avg 5.00) | 163 |
+| csv6-etb | Arcane Truth | etb | 5 | 5 (avg 5.00) | 163 |
+| cbb3-booster | Gem Pack Vol. 3 | booster | 4 | 4 (avg 4.00) | 136 |
+| cbb3-box | Gem Pack Vol. 3 | display | 4 | 4 (avg 4.00) | 136 |
+| cbb3-bundle | Gem Pack Vol. 3 | bundle | 4 | 4 (avg 4.00) | 136 |
+| cbb3-display | Gem Pack Vol. 3 | display | 4 | 4 (avg 4.00) | 136 |
+| cbb3-etb | Gem Pack Vol. 3 | etb | 4 | 4 (avg 4.00) | 136 |
 | me1-booster | Mega Evolution | booster | 10 | 10 (avg 10.00) | 188 |
 | me1-build-battle | Mega Evolution | special | 10 | 10 (avg 10.00) | 188 |
 | me1-bundle | Mega Evolution | bundle | 10 | 10 (avg 10.00) | 188 |
@@ -124,6 +159,16 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | me1-etb-pc-lucario | Mega Evolution | etb | 10 | 10 (avg 10.00) | 188 |
 | me1-single-blister | Mega Evolution | special | 10 | 10 (avg 10.00) | 188 |
 | me1-triple-blister | Mega Evolution | special | 10 | 10 (avg 10.00) | 188 |
+| csv5-booster | Ardent Obsidian | booster | 5 | 5 (avg 5.00) | 164 |
+| csv5-box | Ardent Obsidian | display | 5 | 5 (avg 5.00) | 164 |
+| csv5-bundle | Ardent Obsidian | bundle | 5 | 5 (avg 5.00) | 164 |
+| csv5-display | Ardent Obsidian | display | 5 | 5 (avg 5.00) | 164 |
+| csv5-etb | Ardent Obsidian | etb | 5 | 5 (avg 5.00) | 164 |
+| csv4-booster | Bonus Round | booster | 5 | 5 (avg 5.00) | 165 |
+| csv4-box | Bonus Round | display | 5 | 5 (avg 5.00) | 165 |
+| csv4-bundle | Bonus Round | bundle | 5 | 5 (avg 5.00) | 165 |
+| csv4-display | Bonus Round | display | 5 | 5 (avg 5.00) | 165 |
+| csv4-etb | Bonus Round | etb | 5 | 5 (avg 5.00) | 165 |
 | rsv10pt5-booster | White Flare | booster | 10 | 10 (avg 10.00) | 173 |
 | rsv10pt5-bundle | White Flare | bundle | 10 | 10 (avg 10.00) | 173 |
 | rsv10pt5-etb | White Flare | etb | 10 | 10 (avg 10.00) | 173 |
@@ -142,6 +187,16 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | sv10-single-blister | Destined Rivals | special | 10 | 10 (avg 10.00) | 244 |
 | sv10-triple-blister | Destined Rivals | special | 10 | 10 (avg 10.00) | 244 |
 | sv10-upc-moltres | Destined Rivals | special | 10 | 10 (avg 10.00) | 244 |
+| cbb2-booster | Gem Pack Vol. 2 | booster | 4 | 4 (avg 4.00) | 140 |
+| cbb2-box | Gem Pack Vol. 2 | display | 4 | 4 (avg 4.00) | 140 |
+| cbb2-bundle | Gem Pack Vol. 2 | bundle | 4 | 4 (avg 4.00) | 140 |
+| cbb2-display | Gem Pack Vol. 2 | display | 4 | 4 (avg 4.00) | 140 |
+| cbb2-etb | Gem Pack Vol. 2 | etb | 4 | 4 (avg 4.00) | 140 |
+| csv3-booster | Fearless Terastal | booster | 5 | 5 (avg 5.00) | 165 |
+| csv3-box | Fearless Terastal | display | 5 | 5 (avg 5.00) | 165 |
+| csv3-bundle | Fearless Terastal | bundle | 5 | 5 (avg 5.00) | 165 |
+| csv3-display | Fearless Terastal | display | 5 | 5 (avg 5.00) | 165 |
+| csv3-etb | Fearless Terastal | etb | 5 | 5 (avg 5.00) | 165 |
 | sv9-booster | Journey Together | booster | 10 | 10 (avg 10.00) | 190 |
 | sv9-build-battle | Journey Together | special | 10 | 10 (avg 10.00) | 190 |
 | sv9-bundle | Journey Together | bundle | 10 | 10 (avg 10.00) | 190 |
@@ -150,6 +205,26 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | sv9-etb | Journey Together | etb | 10 | 10 (avg 10.00) | 190 |
 | sv9-etb-pc | Journey Together | etb | 10 | 10 (avg 10.00) | 190 |
 | sv9-half-display | Journey Together | display | 10 | 10 (avg 10.00) | 190 |
+| csv2-booster | Miracle Journey | booster | 5 | 5 (avg 5.00) | 163 |
+| csv2-box | Miracle Journey | display | 5 | 5 (avg 5.00) | 163 |
+| csv2-bundle | Miracle Journey | bundle | 5 | 5 (avg 5.00) | 163 |
+| csv2-display | Miracle Journey | display | 5 | 5 (avg 5.00) | 163 |
+| csv2-etb | Miracle Journey | etb | 5 | 5 (avg 5.00) | 163 |
+| cbb1-booster | Gem Pack Vol. 1 | booster | 4 | 4 (avg 4.00) | 115 |
+| cbb1-box | Gem Pack Vol. 1 | display | 4 | 4 (avg 4.00) | 115 |
+| cbb1-bundle | Gem Pack Vol. 1 | bundle | 4 | 4 (avg 4.00) | 115 |
+| cbb1-display | Gem Pack Vol. 1 | display | 4 | 4 (avg 4.00) | 115 |
+| cbb1-etb | Gem Pack Vol. 1 | etb | 4 | 4 (avg 4.00) | 115 |
+| csv1-booster | Ancient Times, Future Progress | booster | 5 | 5 (avg 5.00) | 167 |
+| csv1-box | Ancient Times, Future Progress | display | 5 | 5 (avg 5.00) | 167 |
+| csv1-bundle | Ancient Times, Future Progress | bundle | 5 | 5 (avg 5.00) | 167 |
+| csv1-display | Ancient Times, Future Progress | display | 5 | 5 (avg 5.00) | 167 |
+| csv1-etb | Ancient Times, Future Progress | etb | 5 | 5 (avg 5.00) | 167 |
+| csv151c-booster | Collection 151 | pack | 5 | 5 (avg 5.00) | 192 |
+| csv151c-box | Collection 151 | display | 5 | 5 (avg 5.00) | 192 |
+| csv151c-bundle | Collection 151 | bundle | 5 | 5 (avg 5.00) | 192 |
+| csv151c-display | Collection 151 | display | 5 | 5 (avg 5.00) | 192 |
+| csv151c-etb | Collection 151 | etb | 5 | 5 (avg 5.00) | 192 |
 | sv8pt5-2pack-blister | Prismatic Evolutions | special | 10 | 10 (avg 10.00) | 180 |
 | sv8pt5-accessory-pouch | Prismatic Evolutions | special | 10 | 10 (avg 10.00) | 180 |
 | sv8pt5-binder-collection | Prismatic Evolutions | special | 10 | 10 (avg 10.00) | 180 |
@@ -164,6 +239,7 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | sv8pt5-tech-sticker-glaceon | Prismatic Evolutions | special | 10 | 10 (avg 10.00) | 180 |
 | sv8pt5-tech-sticker-leafeon | Prismatic Evolutions | special | 10 | 10 (avg 10.00) | 180 |
 | sv8pt5-tech-sticker-sylveon | Prismatic Evolutions | special | 10 | 10 (avg 10.00) | 180 |
+| cs6pt5-booster | Victory Lodestar | booster | 5 | 5 (avg 5.00) | 96 |
 | sv8-booster | Surging Sparks | booster | 10 | 10 (avg 10.00) | 252 |
 | sv8-build-battle | Surging Sparks | special | 10 | 10 (avg 10.00) | 252 |
 | sv8-bundle | Surging Sparks | bundle | 10 | 10 (avg 10.00) | 252 |
@@ -173,6 +249,8 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | sv8-half-display | Surging Sparks | display | 10 | 10 (avg 10.00) | 252 |
 | sv8-single-blister | Surging Sparks | special | 10 | 10 (avg 10.00) | 252 |
 | sv8-triple-blister | Surging Sparks | special | 10 | 10 (avg 10.00) | 252 |
+| cs6a-booster | Marine Shadow · Roar | booster | 5 | 5 (avg 5.00) | 169 |
+| cs6b-booster | Marine Shadow · Banish | booster | 5 | 5 (avg 5.00) | 172 |
 | sv7-booster | Stellar Crown | booster | 10 | 10 (avg 10.00) | 175 |
 | sv7-build-battle | Stellar Crown | special | 10 | 10 (avg 10.00) | 175 |
 | sv7-bundle | Stellar Crown | bundle | 10 | 10 (avg 10.00) | 175 |
@@ -183,6 +261,7 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | sv7-single-blister | Stellar Crown | special | 10 | 10 (avg 10.00) | 175 |
 | sv7-triple-blister | Stellar Crown | special | 10 | 10 (avg 10.00) | 175 |
 | sv7-upc-terapagos | Stellar Crown | special | 10 | 10 (avg 10.00) | 175 |
+| cs5pt5-booster | Overshadowed Radiance | booster | 5 | 5 (avg 5.00) | 89 |
 | sv6pt5-booster | Shrouded Fable | booster | 10 | 10 (avg 10.00) | 99 |
 | sv6pt5-bundle | Shrouded Fable | bundle | 10 | 10 (avg 10.00) | 99 |
 | sv6pt5-etb | Shrouded Fable | etb | 10 | 10 (avg 10.00) | 99 |
@@ -190,6 +269,8 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | sv6pt5-greninja-collection | Shrouded Fable | special | 10 | 10 (avg 10.00) | 99 |
 | sv6pt5-kingambit-collection | Shrouded Fable | special | 10 | 10 (avg 10.00) | 99 |
 | sv6pt5-kingdra-collection | Shrouded Fable | special | 10 | 10 (avg 10.00) | 99 |
+| cs5a-booster | Gallant Galaxy · Charm | booster | 5 | 5 (avg 5.00) | 176 |
+| cs5b-booster | Gallant Galaxy · Brave | booster | 5 | 5 (avg 5.00) | 178 |
 | sv6-booster | Twilight Masquerade | booster | 10 | 10 (avg 10.00) | 226 |
 | sv6-build-battle | Twilight Masquerade | special | 10 | 10 (avg 10.00) | 226 |
 | sv6-bundle | Twilight Masquerade | bundle | 10 | 10 (avg 10.00) | 226 |
@@ -241,6 +322,10 @@ Each set is dealt 40 packs through the same roller the shop uses; the blueprint 
 | sv3pt5-poster-collection | 151 | special | 10 | 10 (avg 10.00) | 207 |
 | sv3pt5-upc | 151 | special | 10 | 10 (avg 10.00) | 207 |
 | sv3pt5-zapdos-ex-collection | 151 | special | 10 | 10 (avg 10.00) | 207 |
+| cs2a-booster | Vivid Portrayals · Obsidian | booster | 5 | 5 (avg 5.00) | 143 |
+| cs2a-box | Vivid Portrayals · Obsidian | display | 5 | 5 (avg 5.00) | 143 |
+| cs2b-booster | Vivid Portrayals · Indigo | booster | 5 | 5 (avg 5.00) | 143 |
+| cs2b-box | Vivid Portrayals · Indigo | display | 5 | 5 (avg 5.00) | 143 |
 | sv3-booster | Obsidian Flames | booster | 10 | 10 (avg 10.00) | 230 |
 | sv3-build-battle | Obsidian Flames | special | 10 | 10 (avg 10.00) | 230 |
 | sv3-bundle | Obsidian Flames | bundle | 10 | 10 (avg 10.00) | 230 |

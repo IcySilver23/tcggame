@@ -18,9 +18,20 @@ CREATE TABLE IF NOT EXISTS sets (
   ptcgo_code TEXT,
   release_date TEXT,
   symbol_url TEXT,
-  logo_url TEXT
+  logo_url TEXT,
+  -- The printing this set is: 'en', 'zh-CN', 'ja', 'ko'. A language is a separate
+  -- axis from the series: the Gem Packs and the six redrawn Pokémon GO sets are
+  -- Sword & Shield expansions that were never printed in English, and before
+  -- this column the only way to say so was to spell it into the series name.
+  language TEXT NOT NULL DEFAULT 'en',
+  -- Where the product was sold: 'US', 'CN', 'JP'. Region is not language (a
+  -- Japanese card sold in Taiwan is neither), so the two are stored apart.
+  region TEXT NOT NULL DEFAULT 'US'
 );
 CREATE INDEX IF NOT EXISTS idx_sets_release ON sets (release_date DESC);
+-- The language index is created in lib/db.ts, after the migration that adds the
+-- column: this file runs first, and an index on a column an older save does not
+-- have yet would fail before the migration could add it.
 
 CREATE TABLE IF NOT EXISTS cards (
   id TEXT PRIMARY KEY,                -- API card id, e.g. 'sv3pt5-199'
@@ -43,6 +54,32 @@ CREATE TABLE IF NOT EXISTS cards (
 CREATE INDEX IF NOT EXISTS idx_cards_set ON cards (set_id);
 CREATE INDEX IF NOT EXISTS idx_cards_name ON cards (name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_cards_rarity ON cards (rarity);
+
+-- How a card actually reached a hand (roadmap 2.0, phase 0.4). One row per
+-- printing-and-route: 'ETB', 'movie pre-order', 'Play! Pokémon prize pack'. A row
+-- is a claim, so `source` is required and a card with no row simply has no
+-- recorded route rather than a guessed one.
+CREATE TABLE IF NOT EXISTS card_acquisition (
+  id INTEGER PRIMARY KEY,
+  card_id TEXT NOT NULL,
+  -- Which physical printing the route delivered: 'plain', 'stamped', 'sequin'.
+  printing TEXT NOT NULL DEFAULT 'plain',
+  -- How it reached a hand. See services/acquisitions.ts for the closed list.
+  route TEXT NOT NULL,
+  -- What you bought or attended, in the source's words.
+  place TEXT,
+  country TEXT,
+  -- The window it was obtainable in, as YYYY-MM-DD. Null means no source dates it.
+  window_start TEXT,
+  window_end TEXT,
+  condition TEXT,
+  -- Where the claim comes from. Never empty: an unsourced route is not a claim.
+  source TEXT NOT NULL,
+  FOREIGN KEY (card_id) REFERENCES cards(id)
+);
+CREATE INDEX IF NOT EXISTS idx_card_acquisition_card ON card_acquisition (card_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_card_acquisition_row
+  ON card_acquisition (card_id, printing, route, COALESCE(place, ''));
 
 -- Every synced price is stored with its source and retrieval time.
 CREATE TABLE IF NOT EXISTS price_records (

@@ -42,7 +42,7 @@ function poolsFor(setId: string) {
     hit: by('hit'),
     energy: by('energy'),
     subset: by('subset'),
-    hitChance: Math.min(0.85, weights('hit')),
+    hitChance: Math.min(1, weights('hit')),
   }
 }
 

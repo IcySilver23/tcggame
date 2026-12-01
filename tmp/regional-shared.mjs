@@ -89,7 +89,7 @@ export function anchorFor(db, { english, name, rarity }) {
  * fewer printings than the line has treatments, the extra rows share the last one;
  * where it has none, the card keeps no image and renders the placeholder.
  */
-export function assignArt(db, cards, { siblingSetId = null } = {}) {
+export function assignArt(db, cards, { siblingSetId = null, skipSet = null } = {}) {
   const q = db.prepare(`
     SELECT c.id, c.set_id, c.position, c.rarity, c.image_small, c.image_large,
            COALESCE(s.release_date, '') AS rel
@@ -102,7 +102,13 @@ export function assignArt(db, cards, { siblingSetId = null } = {}) {
   const used = new Set()
   const stats = { exact: 0, sibling: 0, other: 0, none: 0 }
   for (const card of cards) {
-    const list = q.all({ name: card.name, sibling: siblingSetId ?? '\u0000', pos: card.position, rarity: card.rarity })
+    // One line's rows must not wear one another's art. A save that has applied the
+    // Chinese sets already holds their borrowed scans, so without this a rebuilt
+    // card would find its own row — or a sibling's — and hand a Chinese printing
+    // another Chinese printing's illustrations.
+    const list = q
+      .all({ name: card.name, sibling: siblingSetId ?? '\u0000', pos: card.position, rarity: card.rarity })
+      .filter((c) => !skipSet || !skipSet.test(c.set_id))
     const hit = list.find((c) => !used.has(c.id)) ?? list[0] ?? null
     if (!hit) {
       card.image_small = null
@@ -196,6 +202,44 @@ export function applyGemArt(cards) {
   return real
 }
 
+/** Card id → shipped Simplified Chinese scan, for the sets named. */
+export function cnScanMap(setIds) {
+  const map = {}
+  for (const setId of setIds) {
+    let files = []
+    try {
+      files = readdirSync(`public/catalog-art/cs/${setId}`)
+    } catch {
+      continue
+    }
+    for (const file of files) if (file.endsWith('.webp')) map[file.slice(0, -5)] = `/catalog-art/cs/${setId}/${file}`
+  }
+  return map
+}
+
+/**
+ * Overwrite the borrowed art with the set's own scan wherever one is shipped.
+ *
+ * The Chinese line's rule is that a card shows its own print, not another
+ * language's illustration of the same Pokémon: every set carries one scan per card
+ * under `public/catalog-art/cs/<setId>/`, named by card id, and this is what makes
+ * the file point at them after `assignArt` has filled in the borrowed fallbacks.
+ * A card with no scan keeps the borrowed picture — a blank card would be worse than
+ * a disclosed twin — so the caller logs how many it could not fill.
+ */
+export function applyCnScans(cards, setIds) {
+  const art = cnScanMap(setIds)
+  let own = 0
+  for (const card of cards) {
+    const scan = art[card.id]
+    if (!scan) continue
+    card.image_small = scan
+    card.image_large = scan
+    own++
+  }
+  return own
+}
+
 /** A sibling English set's own logo and symbol, for the shelf to show. */
 export function setArt(db, setId) {
   const row = pick(db, `SELECT logo_url, symbol_url FROM sets WHERE id = ?`, setId)
@@ -207,7 +251,8 @@ export function setArt(db, setId) {
  * text changes, which is how a save that already took the catalogue picks up a
  * later pass over it (the upserts are idempotent).
  */
-export const RELEASE = 'Gem Pack Vol. 1-7, Black Bolt / White Flare and Collection 151 (Simplified Chinese) · art 5'
+export const RELEASE =
+  'Gem Pack Vol. 1-7, Black Bolt / White Flare, Collection 151, Vivid Portrayals, Ancient Times / Future Progress, Miracle Journey, Fearless Terastal, Bonus Round, Ardent Obsidian, Arcane Truth, Blade Awakening, Terastal Gathering, Together in Pursuit of Glory and the six Sword & Shield sets with the redrawn Pokémon GO cards (Simplified Chinese) · art 11 · r20'
 
 /**
  * Scale a set to the wrapper it ships in and write each card's price.

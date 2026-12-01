@@ -93,9 +93,33 @@ export const NO_BOOSTER_SETS = new Set([
   'mcd19',
 ])
 
+/**
+ * Sets catalogued here but held off the shelf because they carry nothing of
+ * their own: every card in them was printed in another language, and no
+ * illustration is China-only. The shop's rule for a regional set is that it has
+ * to earn its shelf with at least one card nobody else has.
+ *
+ * These are not subset-only sets and not phantom wrappers: their packs really
+ * shipped and were sold, so the rows stay — priced, scanned and auditable — and
+ * a save that already owns one can still rip it. Opening never consults this
+ * list (only buying and offering do), which is why nothing is stranded. The
+ * prune below must skip them for the same reason: `sellsProduct` is false for
+ * every row here, and deleting them would be the opposite of holding them back.
+ *
+ * The evidence for each absence is on the set's own page: Ancient Times, Future
+ * Progress and Miracle Journey have no Exclusive cards section, and Vivid
+ * Portrayals states that no card in it is a China-only drawing.
+ */
+export const NO_EXCLUSIVE_SETS: ReadonlySet<string> = new Set([
+  'csv1', // Ancient Times, Future Progress — 167 cards, all printed elsewhere
+  'csv2', // Miracle Journey — 163 cards, all printed elsewhere
+  'cs2a', // Vivid Portrayals · Obsidian — 143 cards, no China-only drawing
+  'cs2b', // Vivid Portrayals · Indigo — 143 cards, same
+])
+
 /** True when this set has sealed product of its own to sell. */
 export function sellsOwnPacks(setId: string): boolean {
-  return !SUBSET_ONLY_SETS.has(setId) && !NO_BOOSTER_SETS.has(setId)
+  return !NO_EXCLUSIVE_SETS.has(setId) && !SUBSET_ONLY_SETS.has(setId) && !NO_BOOSTER_SETS.has(setId)
 }
 
 /** True when this exact product is offered, not merely a product in a sellable set. */
@@ -133,7 +157,9 @@ export function pruneNeverShippedProducts(): number {
   const rows = db.prepare('SELECT id, set_id FROM pack_products').all() as { id: string; set_id: string }[]
   const held = db.prepare('SELECT 1 FROM sealed_inventory WHERE product_id = ? AND quantity > 0 LIMIT 1')
   const doomed = rows
-    .filter((r) => !sellsProduct(r.id, r.set_id) && !held.get(r.id) && !PULL_TABLE_HOSTS.has(r.id))
+    // A held-back set is unsold, not phantom: its wrappers shipped, so its rows
+    // stay even though the shelf does not offer them.
+    .filter((r) => !sellsProduct(r.id, r.set_id) && !NO_EXCLUSIVE_SETS.has(r.set_id) && !held.get(r.id) && !PULL_TABLE_HOSTS.has(r.id))
     .map((r) => r.id)
   if (doomed.length === 0) return 0
   const marks = doomed.map(() => '?').join(',')
@@ -523,12 +549,16 @@ function capDisplayPerPack(setId: string, packs: number | null, market: number):
  */
 function capByFullBox(setId: string, packs: number | null, market: number): number {
   const n = Math.max(1, Math.floor(packs ?? 1))
-  if (n >= 36 || !(market > 0)) return market
-  // The 36-pack row returns before this (n >= 36), so asking for it cannot recurse
-  // into itself; a set with no full display has no dominance to enforce.
-  const full = priceOf(`${setId}-display`).market
-  if (!(full > 0) || market <= full) return market
-  return round2(full)
+  if (!(market > 0)) return market
+  // The fullest box the set sells, by its own pack count rather than a 36-pack
+  // assumption: a thirty-pack box is the whole box on its line, and no half of it
+  // exists to be capped. That row returns before the price lookup, so this cannot
+  // recurse into itself; a set with no display has no dominance to enforce.
+  const full = displayProduct(setId)
+  if (!full || n >= packsIn(full)) return market
+  const whole = priceOf(full.id).market
+  if (!(whole > 0) || market <= whole) return market
+  return round2(whole)
 }
 
 /** A display is floored by its pack EV and capped by the wrappers it holds. */
@@ -554,22 +584,48 @@ function displayQuote(setId: string, packs: number | null, market: number): numb
  */
 export const WRAPPER_BOX_BAND = { min: 1 / 3, max: 3 } as const
 
+/**
+ * The box a set actually sells.
+ *
+ * Most sets name theirs `${setId}-display`, but a slim line names the row that
+ * carries its own pack count (`cs2a-box`, thirty packs; the Gem Pack boxes, fifteen
+ * and eighteen), so a lookup by id alone misses a box the shelf is priced against.
+ * When a set carries more than one display row the fullest one wins.
+ */
+function displayProduct(setId: string): { id: string; packs: number | null } | undefined {
+  return (
+    (db.prepare(`SELECT id, packs FROM pack_products WHERE id = ?`).get(`${setId}-display`) as
+      | { id: string; packs: number | null }
+      | undefined) ??
+    (db
+      .prepare(`SELECT id, packs FROM pack_products WHERE set_id = ? AND kind = 'display' ORDER BY packs DESC LIMIT 1`)
+      .get(setId) as { id: string; packs: number | null } | undefined)
+  )
+}
+
+/** The row's own pack count; only a row that does not say gets the display default. */
+function packsIn(product: { packs: number | null }): number {
+  return product.packs && product.packs > 0 ? Math.floor(product.packs) : DISPLAY_PACKS
+}
+
 export function wrapperQuoteAgreesWithBox(setId: string, quote: number): boolean {
   if (!(quote > 0)) return false
   // A set with no display has no box to disagree with, and an in-print wrapper is
   // retail-priced rather than resale-priced, so neither is screened: Ascended
   // Heroes' $9.28 wrapper is a sticker on a shelf this month, not a collector
   // quote that can be a box price in a pack row.
-  const hasDisplay = db.prepare(`SELECT 1 AS n FROM pack_products WHERE id = ?`).get(`${setId}-display`) !== undefined
-  if (!hasDisplay) return true
+  const display = displayProduct(setId)
+  if (!display) return true
   const rel = db.prepare(`SELECT release_date FROM sets WHERE id = ?`).get(setId) as { release_date: string } | undefined
   if (rel && monthsOutOfPrint(rel.release_date, 'display', setId) <= 0) return true
   // A box's own quote is preferred. A modelled box is only a plausibility screen
   // here, never a price: it is what tells us a quote is impossible, not what the
-  // wrapper sells for.
-  const quoted = shelfPriceFor(`${setId}-display`)
-  const box = quoted && quoted.market > 0 ? quoted.market : derivedPrice(setId, 'display')
-  const perPack = box / 36
+  // wrapper sells for. The comparison is per pack, and a pack is the box divided by
+  // the packs it actually holds — a thirty-pack box divided by thirty-six reads
+  // every wrapper on that line 17% cheap.
+  const quoted = shelfPriceFor(display.id)
+  const box = quoted && quoted.market > 0 ? quoted.market : derivedPrice(setId, 'display', display.id)
+  const perPack = box / packsIn(display)
   if (!(perPack > 0)) return true
   const r = perPack / quote
   return r >= WRAPPER_BOX_BAND.min && r <= WRAPPER_BOX_BAND.max
@@ -782,8 +838,12 @@ export function derivedPrice(setId: string, kind: string, productId?: string): n
     : modernSealed
       ? contents * SEALED_REALIZATION
       : Math.min(contents, cap * oop) * oop
-  const floor = SEALED_FLOOR[kind] ?? SEALED_FLOOR.display
-  const result = atLeastPackEv(setId, packs, round2(Math.max(floor, est)))
+  // The floor is a minimum for a MODELLED shelf, never a licence to charge above the
+  // product's own sticker. A ¥10 mainland wrapper is $1.41; flooring it at a US booster's
+  // $2.50 put six out-of-print Chinese packs 78% above the price they were sold at, so a
+  // rip read 61–72% of a shelf nobody ever paid. sealedFloorFor carries the rule (and the
+  // sealed audit reads the same helper, so the shelf and the audit cannot disagree).
+  const result = atLeastPackEv(setId, packs, round2(Math.max(sealedFloorFor(kind, productRow?.msrp), est)))
   derivedCache.set(cacheKey, result)
   return result
 }
@@ -801,8 +861,28 @@ export function invalidateDerivedPrices(setId: string) {
   for (const k of derivedCache.keys()) if (k.startsWith(setId + '|')) derivedCache.delete(k)
 }
 
-/** The least a kind of sealed product can be worth, whatever its contents say. */
+/**
+ * The least a kind of sealed product can be worth, whatever its contents say — a
+ * minimum for a MODELLED shelf, never a licence to charge above what the product is
+ * sold for. `derivedPrice` floors at the lesser of this figure and the row's own
+ * recorded MSRP, so a cheap wrapper is priced at its sticker: `booster` is a US pack's
+ * $2.50, and a ¥10 mainland pack is $1.41. Without the cap every out-of-print Chinese
+ * Sword & Shield pack sat 78% above its own sticker and a rip read 61–72% of it. A row
+ * with no recorded MSRP keeps the plain kind floor — the $4.49 fallback sticker is a
+ * guess, not evidence, and must not re-base a display.
+ */
 export const SEALED_FLOOR: Record<string, number> = { booster: 2.5, bundle: 18, etb: 32, display: 90 }
+
+/**
+ * The floor that actually applies to one product: the kind minimum, capped at the row's
+ * own recorded MSRP. A row with no MSRP keeps the plain kind floor, because the $4.49
+ * fallback is a guess and must not re-base a display. One helper for the shelf and for the
+ * sealed audit's stacked-price allowance — a ¥10 pack may sit at $1.41, never at $2.50.
+ */
+export function sealedFloorFor(kind: string, msrp?: number | null): number {
+  const kindFloor = SEALED_FLOOR[kind] ?? SEALED_FLOOR.display
+  return msrp && msrp > 0 ? Math.min(kindFloor, msrp) : kindFloor
+}
 
 /**
  * The promo sealed in a product, weighted by the chance it is the one in the

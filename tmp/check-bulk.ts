@@ -8,6 +8,7 @@
 // leaves the cards in the binder.
 import { buySealed, openSealedMany } from '../server/services/packs'
 import { priceOf as sealedPriceOf, sellsProduct } from '../server/services/sealed'
+import { dealForToday } from '../server/services/dailydeals'
 import { db } from '../server/lib/db'
 
 let fails = 0
@@ -22,8 +23,12 @@ const qtyOf = (id: string) =>
 // anything to do with the bulk path.
 const owned = new Set((db.prepare('SELECT DISTINCT product_id FROM sealed_inventory').all() as { product_id: string }[]).map((r) => r.product_id))
 const rows = db.prepare("SELECT id, set_id FROM pack_products WHERE kind = 'booster'").all() as { id: string; set_id: string }[]
+// Today's daily deal is refused for a multi-unit order (one discounted unit a
+// game day), and which product that is rotates with the clock — so this check
+// skips it rather than failing on the one day in seven it lands on the cheapest
+// booster. The bulk path is what is under test, not the deal limit.
 const sellable = rows
-  .filter((r) => sellsProduct(r.id, r.set_id))
+  .filter((r) => sellsProduct(r.id, r.set_id) && !dealForToday(r.id))
   .map((r) => ({ ...r, price: sealedPriceOf(r.id).market }))
   .sort((a, b) => a.price - b.price)
 const product = sellable.find((r) => !owned.has(r.id)) ?? sellable[0]

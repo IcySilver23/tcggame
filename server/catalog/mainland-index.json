@@ -1,0 +1,1219 @@
+{
+ "line": "zh-CN",
+ "label": "Simplified Chinese mainland line",
+ "region": "CN",
+ "asOf": "2026-11-29",
+ "note": "The mainland line measured against its own published index (roadmap 2.0, phase 1.1). There is no publisher list to crawl — the card query lives in the 宝可梦卡牌会员 WeChat mini-program — so this is Bulbapedia's 'Pokémon in mainland China' page: its six region-exclusive tables, plus the four sets the catalogue already holds that the tables predate or omit (Collection 151, Black Bolt, White Flare, Gem Pack Vol. 7). Each set's count is its own page's 'Cards in set' figure, read one page per set on 2026-11-29; where the infobox is blank the count is the page's two card lists (Marine Shadow), and where no figure is printed the row says so rather than guessing (the starter decks and the Happy Sets). Counts are as printed: a row whose catalogue is deliberately short says which card it drops (Black Bolt and White Flare), and a set that prints four decks under one numbering has no set size. Three statuses, not two: 24 rows are in the catalogue, 13 are refused because the product is not a set this catalogue can hold as one, and 13 are unbuilt — the list, rarities and count exist and nothing read here says the bar fails, so calling them refused would be the lie. Every row marked catalogued has rows in server/catalog/releases/zh-cn.json: Vivid Portrayals and the four Sword & Shield products beside it, the seven Gem Packs, Collection 151, Black Bolt and White Flare, and the nine Scarlet & Violet main expansions from Ancient Times, Future Progress (CSV1) to Stellar Crystal (CSV9) — because the publisher states both pack sizes and their foil counts and 52poke prints the prices, box counts and production-ratio tables, so their odds are the publisher's rather than a model. Promotional cards are measured here rather than seeded: `promos` holds the mainland line's two programmes — SV-P (495 cards) and S-P (220) — with how many distinct distributions their pages name, because phase 1.3 bars a promo without the distribution page and phase 3 owns acquisition, so no promo card has a catalogue row. The rest of the products outside these tables — deck-building sets, the 30th Celebration card sets, display gift boxes, Radiant Energy packs — are still out of this index.",
+ "sources": [
+  {
+   "id": "bulba-mainland-index",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9mon_in_mainland_China",
+   "fetched": "2026-11-29",
+   "proves": "Pokémon in mainland China on Bulbapedia: the six region-exclusive tables this index is built from — 18 main expansions with their printed marks, 9 booster decks, 5 starter decks, Gem Packs 1–6, 3 theme packs and 5 Happy Sets, each with its release date."
+  },
+  {
+   "id": "bulba-gem-7",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Gem_Pack_Vol._7_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Gem Pack Vol. 7 (ATCG) on Bulbapedia: the infobox card count of 196 and a release date of 2026-11-07, for the volume the mainland page tables stop short of."
+  },
+  {
+   "id": "card-binder-cn-sets",
+   "kind": "page",
+   "url": "https://card-binder.com/pages/pokemon-simplified-chinese-set-list-tcg-expansion-guide",
+   "fetched": "2026-11-29",
+   "proves": "Card-Binder's Simplified Chinese expansion list: Black Bolt (CSV10.5C) and White Flare (CSV10.6C) released 2026-11-06, the release chapter Bulbapedia's mainland tables do not yet carry, with their set codes."
+  },
+  {
+   "id": "bulba-csm1",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Storming_Emergence_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Storming Emergence (ATCG) on Bulbapedia: the infobox's card count of 627 across CSM1a / CSM1b / CSM1c, released 2022-10-28."
+  },
+  {
+   "id": "bulba-csm2",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Shining_Synergy_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Shining Synergy (ATCG) on Bulbapedia: the infobox's card count of 579 across CSM2a / CSM2b / CSM2c, released 2023-01-18."
+  },
+  {
+   "id": "bulba-cs1",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Dynamax_Clash_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Dynamax Clash (ATCG) on Bulbapedia: the infobox's card count of 416 across CS1a / CS1b, released 2023-05-19."
+  },
+  {
+   "id": "bulba-cs3",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Primordial_Arts_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Primordial Arts (ATCG) on Bulbapedia: the infobox's two subset counts, 184 (Overgrow) and 179 (Torrent) — 363 together — across CS3a / CS3b, released 2023-11-17."
+  },
+  {
+   "id": "bulba-cs4",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Polychromatic_Gathering_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Polychromatic Gathering (ATCG) on Bulbapedia: the infobox's card count of 361 across CS4a / CS4b, released 2024-03-01."
+  },
+  {
+   "id": "bulba-csm1pt5",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Battle_Elite_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Battle Elite (ATCG) on Bulbapedia: the infobox's card count of 88 for mark CSM1.5, released 2022-12-16."
+  },
+  {
+   "id": "bulba-csm2pt5",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Striking_Competition_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Striking Competition (ATCG) on Bulbapedia: the infobox's card count of 99 for mark CSM2.5, released 2023-03-17."
+  },
+  {
+   "id": "bulba-cs1pt5",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Dynamax_Tactics_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Dynamax Tactics (ATCG) on Bulbapedia: the infobox's card count of 96 for mark CS1.5, released 2023-06-28."
+  },
+  {
+   "id": "bulba-cs2pt5",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Brilliant_Counterattack_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Brilliant Counterattack (ATCG) on Bulbapedia: the infobox's card count of 79 for mark CS2.5, released 2023-09-29."
+  },
+  {
+   "id": "bulba-cs3pt5",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Scorching_Skies_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Scorching Skies (ATCG) on Bulbapedia: the infobox's card count of 90 for mark CS3.5, released 2024-01-05."
+  },
+  {
+   "id": "bulba-cs4pt5",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Flame_Dance_of_the_End_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Flame Dance of the End (ATCG) on Bulbapedia: the infobox's card count of 83 for mark CS4.5, released 2024-04-26."
+  },
+  {
+   "id": "bulba-csm1d",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Storming_Emergence_GX_Starter_Deck_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Storming Emergence GX Starter Deck (ATCG) on Bulbapedia: the product's own lists and its release date (2022-10-28); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-csm2d",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Shining_Synergy_GX_Starter_Deck_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Shining Synergy GX Starter Deck (ATCG) on Bulbapedia: the product's own lists and its release date (2023-01-18); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-cs1d",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Dynamax_Clash_V_Starter_Deck_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Dynamax Clash V Starter Deck (ATCG) on Bulbapedia: the product's own lists and its release date (2023-05-19); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-cs3d",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Primordial_Arts_V_Starter_Deck_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Primordial Arts V Starter Deck (ATCG) on Bulbapedia: the product's own lists and its release date (2023-11-17); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-cs5d",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Gallant_Galaxy_V_Starter_Deck_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Gallant Galaxy V Starter Deck (ATCG) on Bulbapedia: the product's own lists and its release date (2024-06-18); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-csvl1",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Journey_Theme_Pack_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Journey Theme Pack (ATCG) on Bulbapedia: the infobox's card count of 141 for mark CSVL1, released 2025-06-13."
+  },
+  {
+   "id": "bulba-csvl2",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Travel_Theme_Pack_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Travel Theme Pack (ATCG) on Bulbapedia: the infobox's card count of 147 for mark CSVL2, released 2025-11-17."
+  },
+  {
+   "id": "bulba-csvl3",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Kitakami_Theme_Pack_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Kitakami Theme Pack (ATCG) on Bulbapedia: the infobox's card count of 141 for mark CSVL3, released 2026-05-15."
+  },
+  {
+   "id": "bulba-csvh1",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Pikachu_%26_Clefairy_%26_Turtwig_%26_Gimmighoul_Happy_Set_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Pikachu & Clefairy & Turtwig & Gimmighoul Happy Set (ATCG) on Bulbapedia: the product's own lists and its release date (2025-01-17); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-csvh2",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Lucario_%26_Greninja_%26_Zamazenta_%26_Mabosstiff_Happy_Set_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Lucario & Greninja & Zamazenta & Mabosstiff Happy Set (ATCG) on Bulbapedia: the product's own lists and its release date (2025-05-16); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-csvh3",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Altaria_%26_Latios_%26_Infernape_%26_Maushold_Happy_Set_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Altaria & Latios & Infernape & Maushold Happy Set (ATCG) on Bulbapedia: the product's own lists and its release date (2025-09-12); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-csvh4",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Decidueye_%26_Melmetal_%26_Koraidon_%26_Miraidon_Happy_Set_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Decidueye & Melmetal & Koraidon & Miraidon Happy Set (ATCG) on Bulbapedia: the product's own lists and its release date (2026-04-10); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-csvh5",
+   "kind": "list",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/Dragonite_%26_Mewtwo_%26_Camerupt_%26_Sinistcha_Happy_Set_(ATCG)",
+   "fetched": "2026-11-29",
+   "proves": "Dragonite & Mewtwo & Camerupt & Sinistcha Happy Set (ATCG) on Bulbapedia: the product's own lists and its release date (2026-07-16); no set-size figure is printed."
+  },
+  {
+   "id": "bulba-svp-sctcg",
+   "kind": "page",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/SV-P_Promotional_cards_(SCTCG)",
+   "fetched": "2026-11-29",
+   "proves": "SV-P Promotional cards (SCTCG) on Bulbapedia: 495 cards numbered 001-496/SV-P, with 382 absent from the list; every row carries the promotion that handed it out — Event Special Pack and Mission Reward Pack parts, gym-opening events with their date windows, and the Masters — 85 named promotions and 10 rows naming none."
+  },
+  {
+   "id": "bulba-sp-sctcg",
+   "kind": "page",
+   "url": "https://bulbapedia.bulbagarden.net/wiki/S-P_Promotional_cards_(SCTCG)",
+   "fetched": "2026-11-29",
+   "proves": "S-P Promotional cards (SCTCG) on Bulbapedia: 220 cards numbered 001-220/S-P with no gap, every row carrying its promotion — Event Promo Pack and Gym Event Promo Pack volumes, manufacturer tie-ins such as Volkswagen ID., anniversary products and gym events — 45 named promotions and 33 rows naming none."
+  }
+ ],
+ "promos": [
+  {
+   "id": "svp-sctcg",
+   "name": "SV-P Promotional cards",
+   "mark": "SV-P",
+   "series": "Scarlet & Violet",
+   "product": "promo",
+   "cards": 495,
+   "first": "001/SV-P",
+   "last": "496/SV-P",
+   "missing": [
+    "382/SV-P"
+   ],
+   "programmes": 85,
+   "unstated": 10,
+   "sources": [
+    "bulba-svp-sctcg"
+   ]
+  },
+  {
+   "id": "sp-sctcg",
+   "name": "S-P Promotional cards",
+   "mark": "S-P",
+   "series": "Sword & Shield",
+   "product": "promo",
+   "cards": 220,
+   "first": "001/S-P",
+   "last": "220/S-P",
+   "missing": [],
+   "programmes": 45,
+   "unstated": 33,
+   "sources": [
+    "bulba-sp-sctcg"
+   ]
+  }
+ ],
+ "sets": [
+  {
+   "id": "csm1",
+   "marker": "CSM1",
+   "markers": [
+    "CSM1a",
+    "CSM1b",
+    "CSM1c"
+   ],
+   "name": "Storming Emergence",
+   "nameZh": "横空出世",
+   "series": "Sun & Moon",
+   "product": "main",
+   "released": "2022-10-28",
+   "cards": 627,
+   "status": "open",
+   "next": "Unbuilt, not refused: the printed list, rarities and count are published, but no rows, wrapper spec, odds decision or art decision exist for it yet — the import the six built sets had.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csm1"
+   ]
+  },
+  {
+   "id": "csm2",
+   "marker": "CSM2",
+   "markers": [
+    "CSM2a",
+    "CSM2b",
+    "CSM2c"
+   ],
+   "name": "Shining Synergy",
+   "nameZh": "交相辉映",
+   "series": "Sun & Moon",
+   "product": "main",
+   "released": "2023-01-18",
+   "cards": 579,
+   "status": "open",
+   "next": "Unbuilt, not refused: the printed list, rarities and count are published, but no rows, wrapper spec, odds decision or art decision exist for it yet — the import the six built sets had.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csm2"
+   ]
+  },
+  {
+   "id": "cs1",
+   "marker": "CS1",
+   "markers": [
+    "CS1a",
+    "CS1b"
+   ],
+   "name": "Dynamax Clash",
+   "nameZh": "极巨争锋",
+   "series": "Sword & Shield",
+   "product": "main",
+   "released": "2023-05-19",
+   "cards": 416,
+   "status": "open",
+   "next": "Unbuilt, not refused: the printed list, rarities and count are published, but no rows, wrapper spec, odds decision or art decision exist for it yet — the import the six built sets had.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs1"
+   ]
+  },
+  {
+   "id": "cs2",
+   "marker": "CS2",
+   "markers": [
+    "CS2a",
+    "CS2b"
+   ],
+   "name": "Vivid Portrayals",
+   "nameZh": "浓墨重彩",
+   "series": "Sword & Shield",
+   "product": "main",
+   "released": "2023-08-18",
+   "cards": 286,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cs2a",
+    "cs2b"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs2"
+   ]
+  },
+  {
+   "id": "cs3",
+   "marker": "CS3",
+   "markers": [
+    "CS3a",
+    "CS3b"
+   ],
+   "name": "Primordial Arts",
+   "nameZh": "洪荒演武",
+   "series": "Sword & Shield",
+   "product": "main",
+   "released": "2023-11-17",
+   "cards": 363,
+   "countNote": "The infobox prints 184 (Overgrow) and 179 (Torrent); 363 is the two lists together.",
+   "status": "open",
+   "next": "Unbuilt, not refused: the printed list, rarities and count are published, but no rows, wrapper spec, odds decision or art decision exist for it yet — the import the six built sets had.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs3"
+   ]
+  },
+  {
+   "id": "cs4",
+   "marker": "CS4",
+   "markers": [
+    "CS4a",
+    "CS4b"
+   ],
+   "name": "Polychromatic Gathering",
+   "nameZh": "九彩汇聚",
+   "series": "Sword & Shield",
+   "product": "main",
+   "released": "2024-03-01",
+   "cards": 361,
+   "status": "open",
+   "next": "Unbuilt, not refused: the printed list, rarities and count are published, but no rows, wrapper spec, odds decision or art decision exist for it yet — the import the six built sets had.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs4"
+   ]
+  },
+  {
+   "id": "cs5",
+   "marker": "CS5",
+   "markers": [
+    "CS5a",
+    "CS5b"
+   ],
+   "name": "Gallant Galaxy",
+   "nameZh": "勇魅群星",
+   "series": "Sword & Shield",
+   "product": "main",
+   "released": "2024-06-18",
+   "cards": 354,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cs5a",
+    "cs5b"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs5a",
+    "bulba-cs5b"
+   ]
+  },
+  {
+   "id": "cs6",
+   "marker": "CS6",
+   "markers": [
+    "CS6a",
+    "CS6b"
+   ],
+   "name": "Marine Shadow",
+   "nameZh": "碧海暗影",
+   "series": "Sword & Shield",
+   "product": "main",
+   "released": "2024-09-20",
+   "cards": 341,
+   "countNote": "The page's card-count field is blank; 341 is its two subset lists, which are what the catalogue holds (169 + 172).",
+   "status": "catalogued",
+   "catalogueSets": [
+    "cs6a",
+    "cs6b"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs6a",
+    "bulba-cs6b"
+   ]
+  },
+  {
+   "id": "csv1",
+   "marker": "CSV1",
+   "markers": [],
+   "name": "Ancient Times, Future Progress",
+   "nameZh": "亘古开来",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2025-01-17",
+   "cards": 167,
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv1"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv1"
+   ]
+  },
+  {
+   "id": "csv2",
+   "marker": "CSV2",
+   "markers": [],
+   "name": "Miracle Journey",
+   "nameZh": "奇迹启程",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2025-03-21",
+   "cards": 163,
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv2"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv2"
+   ]
+  },
+  {
+   "id": "csv3",
+   "marker": "CSV3",
+   "markers": [],
+   "name": "Fearless Terastal",
+   "nameZh": "无畏太晶",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2025-05-16",
+   "cards": 165,
+   "countNote": "The infobox counts 165 including 35 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv3"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv3"
+   ]
+  },
+  {
+   "id": "csv4",
+   "marker": "CSV4",
+   "markers": [],
+   "name": "Bonus Round",
+   "nameZh": "嘉奖回合",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2025-07-18",
+   "cards": 165,
+   "countNote": "The infobox counts 165 including 36 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv4"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv4"
+   ]
+  },
+  {
+   "id": "csv5",
+   "marker": "CSV5",
+   "markers": [],
+   "name": "Ardent Obsidian",
+   "nameZh": "黑晶炽诚",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2025-09-12",
+   "cards": 164,
+   "countNote": "The infobox counts 164 including 35 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv5"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv5"
+   ]
+  },
+  {
+   "id": "csv6",
+   "marker": "CSV6",
+   "markers": [],
+   "name": "Arcane Truth",
+   "nameZh": "真实玄虚",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2025-11-07",
+   "cards": 163,
+   "countNote": "The infobox counts 163 including 35 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv6"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv6"
+   ]
+  },
+  {
+   "id": "csv7",
+   "marker": "CSV7",
+   "markers": [],
+   "name": "Blade Awakening",
+   "nameZh": "利刃猛醒",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2026-01-16",
+   "cards": 259,
+   "countNote": "The infobox counts 259 including 55 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv7"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv7"
+   ]
+  },
+  {
+   "id": "csv8",
+   "marker": "CSV8",
+   "markers": [],
+   "name": "Sparkling Fable",
+   "nameZh": "璀璨诡幻",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2026-03-13",
+   "cards": 264,
+   "countNote": "The infobox counts 264 including 57 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv8"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv8",
+    "dataset-csv8"
+   ]
+  },
+  {
+   "id": "csv9",
+   "marker": "CSV9",
+   "markers": [],
+   "name": "Stellar Crystal",
+   "nameZh": "星彩晶璃",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2026-05-15",
+   "cards": 266,
+   "countNote": "The infobox counts 266 including 58 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv9"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv9",
+    "dataset-csv9"
+   ]
+  },
+  {
+   "id": "csv10",
+   "marker": "CSV10",
+   "markers": [],
+   "name": "Together in Pursuit of Glory",
+   "nameZh": "共逐荣光",
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2026-07-16",
+   "cards": 287,
+   "countNote": "The infobox counts 287 including 65 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv10"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv10",
+    "cn-official-csv10",
+    "poke52-csv10",
+    "dataset-csv10"
+   ]
+  },
+  {
+   "id": "csv10pt5",
+   "marker": "CSV10.5",
+   "markers": [],
+   "name": "Black Bolt",
+   "nameZh": null,
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2026-11-06",
+   "cards": 172,
+   "countNote": "Bulbapedia's combined list counts 172; the Chinese release prints 174, with Zekrom ex and Reshiram ex numbered 174/086.",
+   "countGap": "The catalogue holds 171: Victini's Black White Rare entry is dropped as unsupported, as the release note states.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv10pt5"
+   ],
+   "sources": [
+    "card-binder-cn-sets",
+    "bulba-bb"
+   ]
+  },
+  {
+   "id": "csv10pt6",
+   "marker": "CSV10.6",
+   "markers": [],
+   "name": "White Flare",
+   "nameZh": null,
+   "series": "Scarlet & Violet",
+   "product": "main",
+   "released": "2026-11-06",
+   "cards": 173,
+   "countNote": "Bulbapedia's combined list counts 173; the Chinese release prints 174.",
+   "countGap": "The catalogue holds 172, one card short for the same dropped Victini entry.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv10pt6"
+   ],
+   "sources": [
+    "card-binder-cn-sets",
+    "bulba-bb"
+   ]
+  },
+  {
+   "id": "csm1pt5",
+   "marker": "CSM1.5",
+   "markers": [],
+   "name": "Battle Elite",
+   "nameZh": "对战精英",
+   "series": "Sun & Moon",
+   "product": "booster-deck",
+   "released": "2022-12-16",
+   "cards": 88,
+   "status": "open",
+   "next": "Unbuilt, not refused: a supplementary set (强化包) with its own list and count, which needs the same import and its own wrapper spec before rows exist.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csm1pt5"
+   ]
+  },
+  {
+   "id": "csm2pt5",
+   "marker": "CSM2.5",
+   "markers": [],
+   "name": "Striking Competition",
+   "nameZh": "炫奇争胜",
+   "series": "Sun & Moon",
+   "product": "booster-deck",
+   "released": "2023-03-17",
+   "cards": 99,
+   "status": "open",
+   "next": "Unbuilt, not refused: a supplementary set (强化包) with its own list and count, which needs the same import and its own wrapper spec before rows exist.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csm2pt5"
+   ]
+  },
+  {
+   "id": "cs1pt5",
+   "marker": "CS1.5",
+   "markers": [],
+   "name": "Dynamax Tactics",
+   "nameZh": "极巨攻防",
+   "series": "Sword & Shield",
+   "product": "booster-deck",
+   "released": "2023-06-28",
+   "cards": 96,
+   "status": "open",
+   "next": "Unbuilt, not refused: a supplementary set (强化包) with its own list and count, which needs the same import and its own wrapper spec before rows exist.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs1pt5"
+   ]
+  },
+  {
+   "id": "cs2pt5",
+   "marker": "CS2.5",
+   "markers": [],
+   "name": "Brilliant Counterattack",
+   "nameZh": "璀璨反击",
+   "series": "Sword & Shield",
+   "product": "booster-deck",
+   "released": "2023-09-29",
+   "cards": 79,
+   "status": "open",
+   "next": "Unbuilt, not refused: a supplementary set (强化包) with its own list and count, which needs the same import and its own wrapper spec before rows exist.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs2pt5"
+   ]
+  },
+  {
+   "id": "cs3pt5",
+   "marker": "CS3.5",
+   "markers": [],
+   "name": "Scorching Skies",
+   "nameZh": "怒炎灼天",
+   "series": "Sword & Shield",
+   "product": "booster-deck",
+   "released": "2024-01-05",
+   "cards": 90,
+   "status": "open",
+   "next": "Unbuilt, not refused: a supplementary set (强化包) with its own list and count, which needs the same import and its own wrapper spec before rows exist.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs3pt5"
+   ]
+  },
+  {
+   "id": "cs4pt5",
+   "marker": "CS4.5",
+   "markers": [],
+   "name": "Flame Dance of the End",
+   "nameZh": "终末炎舞",
+   "series": "Sword & Shield",
+   "product": "booster-deck",
+   "released": "2024-04-26",
+   "cards": 83,
+   "status": "open",
+   "next": "Unbuilt, not refused: a supplementary set (强化包) with its own list and count, which needs the same import and its own wrapper spec before rows exist.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs4pt5"
+   ]
+  },
+  {
+   "id": "cs5pt5",
+   "marker": "CS5.5",
+   "markers": [],
+   "name": "Overshadowed Radiance",
+   "nameZh": "暗影夺辉",
+   "series": "Sword & Shield",
+   "product": "booster-deck",
+   "released": "2024-08-02",
+   "cards": 89,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cs5pt5"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs5pt5"
+   ]
+  },
+  {
+   "id": "cs6pt5",
+   "marker": "CS6.5",
+   "markers": [],
+   "name": "Victory Lodestar",
+   "nameZh": "胜象星引",
+   "series": "Sword & Shield",
+   "product": "booster-deck",
+   "released": "2024-11-15",
+   "cards": 96,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cs6pt5"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs6pt5"
+   ]
+  },
+  {
+   "id": "csv9pt5",
+   "marker": "CSV9.5",
+   "markers": [],
+   "name": "Terastal Gathering",
+   "nameZh": "太晶盛聚",
+   "series": "Scarlet & Violet",
+   "product": "booster-deck",
+   "released": "2026-06-12",
+   "cards": 259,
+   "countNote": "The infobox counts 259 including 51 secret cards.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv9pt5"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csv9pt5",
+    "cn-official-csv9pt5",
+    "poke52-csv9pt5",
+    "dataset-csv9pt5"
+   ]
+  },
+  {
+   "id": "csm1d",
+   "marker": "CSM1D",
+   "markers": [],
+   "name": "Storming Emergence GX Starter Deck",
+   "nameZh": "GX起始卡组 横空出世",
+   "series": "Sun & Moon",
+   "product": "starter-deck",
+   "released": "2022-10-28",
+   "cards": null,
+   "status": "refused",
+   "reason": "randomised-deck",
+   "why": "A starter deck is 60 cards drawn from two randomly paired 30-card groups and its list prints no rarity — a deck, not a set with a pull table, so the catalogue cannot hold it as one.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csm1d"
+   ]
+  },
+  {
+   "id": "csm2d",
+   "marker": "CSM2D",
+   "markers": [],
+   "name": "Shining Synergy GX Starter Deck",
+   "nameZh": "GX起始卡组 交相辉映",
+   "series": "Sun & Moon",
+   "product": "starter-deck",
+   "released": "2023-01-18",
+   "cards": null,
+   "status": "refused",
+   "reason": "randomised-deck",
+   "why": "Sixty cards from two 30-card groups with 20 possible varieties each, and no rarity printed — a randomised deck, not a set.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csm2d"
+   ]
+  },
+  {
+   "id": "cs1d",
+   "marker": "CS1D",
+   "markers": [],
+   "name": "Dynamax Clash V Starter Deck",
+   "nameZh": "V起始卡组 极巨争锋",
+   "series": "Sword & Shield",
+   "product": "starter-deck",
+   "released": "2023-05-19",
+   "cards": null,
+   "status": "refused",
+   "reason": "randomised-deck",
+   "why": "A randomised 60-card deck released beside the expansion; its cards are its own numbering and the page prints no set size or rarity to weight a pull table with.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs1d"
+   ]
+  },
+  {
+   "id": "cs3d",
+   "marker": "CS3D",
+   "markers": [],
+   "name": "Primordial Arts V Starter Deck",
+   "nameZh": "V起始卡组 洪荒演武",
+   "series": "Sword & Shield",
+   "product": "starter-deck",
+   "released": "2023-11-17",
+   "cards": null,
+   "status": "refused",
+   "reason": "randomised-deck",
+   "why": "Its own 170-numbered list with no rarity column: a deck product, so there is no pull table to price and no set to catalogue.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs3d"
+   ]
+  },
+  {
+   "id": "cs5d",
+   "marker": "CS5D",
+   "markers": [],
+   "name": "Gallant Galaxy V Starter Deck",
+   "nameZh": "V起始卡组 勇魅群星",
+   "series": "Sword & Shield",
+   "product": "starter-deck",
+   "released": "2024-06-18",
+   "cards": null,
+   "status": "refused",
+   "reason": "randomised-deck",
+   "why": "Two randomly paired 30-card groups to 60 cards, numbered to 153, with no rarity printed — a randomized deck rather than a set.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-cs5d"
+   ]
+  },
+  {
+   "id": "cbb1",
+   "marker": "CBB1",
+   "markers": [],
+   "name": "Gem Pack Vol. 1",
+   "nameZh": "宝石包 第一弹",
+   "series": "Scarlet & Violet",
+   "product": "gem-pack",
+   "released": "2025-01-17",
+   "cards": 115,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cbb1"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-gem-1"
+   ]
+  },
+  {
+   "id": "cbb2",
+   "marker": "CBB2",
+   "markers": [],
+   "name": "Gem Pack Vol. 2",
+   "nameZh": "宝石包 第二弹",
+   "series": "Scarlet & Violet",
+   "product": "gem-pack",
+   "released": "2025-05-16",
+   "cards": 140,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cbb2"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-gem-2"
+   ]
+  },
+  {
+   "id": "cbb3",
+   "marker": "CBB3",
+   "markers": [],
+   "name": "Gem Pack Vol. 3",
+   "nameZh": "宝石包 第三弹",
+   "series": "Scarlet & Violet",
+   "product": "gem-pack",
+   "released": "2025-09-26",
+   "cards": 136,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cbb3"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-gem-3"
+   ]
+  },
+  {
+   "id": "cbb4",
+   "marker": "CBB4",
+   "markers": [],
+   "name": "Gem Pack Vol. 4",
+   "nameZh": "宝石包 第四弹",
+   "series": "Scarlet & Violet",
+   "product": "gem-pack",
+   "released": "2026-02-06",
+   "cards": 196,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cbb4"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-gem-4"
+   ]
+  },
+  {
+   "id": "cbb5",
+   "marker": "CBB5",
+   "markers": [],
+   "name": "Gem Pack Vol. 5",
+   "nameZh": "宝石包 第五弹",
+   "series": "Scarlet & Violet",
+   "product": "gem-pack",
+   "released": "2026-04-24",
+   "cards": 196,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cbb5"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-gem-5"
+   ]
+  },
+  {
+   "id": "cbb6",
+   "marker": "CBB6",
+   "markers": [],
+   "name": "Gem Pack Vol. 6",
+   "nameZh": "宝石包 第六弹",
+   "series": "Scarlet & Violet",
+   "product": "gem-pack",
+   "released": "2026-08-07",
+   "cards": 196,
+   "status": "catalogued",
+   "catalogueSets": [
+    "cbb6"
+   ],
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-gem-6"
+   ]
+  },
+  {
+   "id": "cbb7",
+   "marker": null,
+   "markers": [],
+   "name": "Gem Pack Vol. 7",
+   "nameZh": "宝石包 第七弹",
+   "series": "Scarlet & Violet",
+   "product": "gem-pack",
+   "released": "2026-11-07",
+   "cards": 196,
+   "countNote": "The page dates Vol. 7 2026-11-07; the release file carries 2026-11-06 from Bill's Archive. No expansion mark is printed for the volume on the page.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "cbb7"
+   ],
+   "sources": [
+    "bulba-gem-7"
+   ]
+  },
+  {
+   "id": "csvl1",
+   "marker": "CSVL1",
+   "markers": [],
+   "name": "Journey Theme Pack",
+   "nameZh": "启程专题包",
+   "series": "Scarlet & Violet",
+   "product": "theme-pack",
+   "released": "2025-06-13",
+   "cards": 141,
+   "status": "refused",
+   "reason": "no-printed-rarity",
+   "why": "A special subset whose 141-card list prints No./Mark/Name/Type and no rarity column, and this index read no pack composition for it, so a pull table would have nothing to weight.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvl1"
+   ]
+  },
+  {
+   "id": "csvl2",
+   "marker": "CSVL2",
+   "markers": [],
+   "name": "Travel Theme Pack",
+   "nameZh": "游历专题包",
+   "series": "Scarlet & Violet",
+   "product": "theme-pack",
+   "released": "2025-11-17",
+   "cards": 147,
+   "status": "refused",
+   "reason": "no-printed-rarity",
+   "why": "A special subset of 147 cards; no rarity is printed on its list and its pack composition is not stated, so there is no pull table to hold.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvl2"
+   ]
+  },
+  {
+   "id": "csvl3",
+   "marker": "CSVL3",
+   "markers": [],
+   "name": "Kitakami Theme Pack",
+   "nameZh": "北上乡专题包",
+   "series": "Scarlet & Violet",
+   "product": "theme-pack",
+   "released": "2026-05-15",
+   "cards": 141,
+   "status": "refused",
+   "reason": "no-printed-rarity",
+   "why": "A special subset of 141 cards with no printed rarity and no stated pack composition — a list, but not a set the catalogue can price.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvl3"
+   ]
+  },
+  {
+   "id": "csvh1",
+   "marker": "CSVH1",
+   "markers": [],
+   "name": "Pikachu & Clefairy & Turtwig & Gimmighoul Happy Set",
+   "nameZh": "嗨皮组合 皮卡丘&皮皮&草苗龟&索财灵",
+   "series": "Scarlet & Violet",
+   "product": "happy-set",
+   "released": "2025-01-17",
+   "cards": null,
+   "status": "refused",
+   "reason": "deck-kit",
+   "why": "Four fixed 60-card decks sold as a kit, sharing one numbering; the deck lists print a quantity and no rarity, so there is nothing to weight a pull table with.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvh1"
+   ]
+  },
+  {
+   "id": "csvh2",
+   "marker": "CSVH2",
+   "markers": [],
+   "name": "Lucario & Greninja & Zamazenta & Mabosstiff Happy Set",
+   "nameZh": "嗨皮组合 路卡利欧&甲贺忍蛙&藏玛然特&獒教父",
+   "series": "Scarlet & Violet",
+   "product": "happy-set",
+   "released": "2025-05-16",
+   "cards": null,
+   "status": "refused",
+   "reason": "deck-kit",
+   "why": "A deck kit with a one-of-four deck variant on the same date; the lists give quantities and no rarity, and a deck kit is not a booster.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvh2"
+   ]
+  },
+  {
+   "id": "csvh3",
+   "marker": "CSVH3",
+   "markers": [],
+   "name": "Altaria & Latios & Infernape & Maushold Happy Set",
+   "nameZh": "嗨皮组合 七夕青鸟&拉帝欧斯&烈焰猴&一家鼠",
+   "series": "Scarlet & Violet",
+   "product": "happy-set",
+   "released": "2025-09-12",
+   "cards": null,
+   "status": "refused",
+   "reason": "deck-kit",
+   "why": "Four decks in one kit, numbered to 064, with no rarity column on the lists — a deck product, not a set with a pull table.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvh3"
+   ]
+  },
+  {
+   "id": "csvh4",
+   "marker": "CSVH4",
+   "markers": [],
+   "name": "Decidueye & Melmetal & Koraidon & Miraidon Happy Set",
+   "nameZh": "嗨皮组合 狙射树枭&美录梅塔&故勒顿&密勒顿",
+   "series": "Scarlet & Violet",
+   "product": "happy-set",
+   "released": "2026-04-10",
+   "cards": null,
+   "status": "refused",
+   "reason": "deck-kit",
+   "why": "All four decks share one set code and numbering, and the page prints no set size or rarity; the product is a deck kit.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvh4"
+   ]
+  },
+  {
+   "id": "csvh5",
+   "marker": "CSVH5",
+   "markers": [],
+   "name": "Dragonite & Mewtwo & Camerupt & Sinistcha Happy Set",
+   "nameZh": "嗨皮组合 快龙&超梦&喷火驼&来悲粗茶",
+   "series": "Scarlet & Violet",
+   "product": "happy-set",
+   "released": "2026-07-16",
+   "cards": null,
+   "status": "refused",
+   "reason": "deck-kit",
+   "why": "A four-deck kit with no printed rarity and no set size, so it cannot be a pull table or a priced set.",
+   "sources": [
+    "bulba-mainland-index",
+    "bulba-csvh5"
+   ]
+  },
+  {
+   "id": "csv151c",
+   "marker": null,
+   "markers": [],
+   "name": "Collection 151",
+   "nameZh": "收集啦151",
+   "series": "Scarlet & Violet",
+   "product": "sub-series",
+   "released": "2025-01-17",
+   "cards": 192,
+   "countNote": "Its page records 'Set number —': the sub-series prints no expansion mark in the mainland sequence.",
+   "status": "catalogued",
+   "catalogueSets": [
+    "csv151c"
+   ],
+   "sources": [
+    "bulba-151"
+   ]
+  }
+ ]
+}

@@ -1,13 +1,394 @@
 {
   "entries": [
     {
+      "version": "0.94.60",
+      "date": "2026-11-30",
+      "title": "Trainer’s Pokémon, and a Brock only China printed",
+      "highlights": [
+        "Together in Pursuit of Glory is stocked: 287 Simplified Chinese cards, the set that brings Trainer’s Pokémon — and Team Rocket — into the Chinese game.",
+        "Its Brock’s Scouting special illustration rare at 276/222 exists in no other language, and it is the set’s one China-only card.",
+        "Packs are the line’s five-card ¥10 wrapper on the set’s own printed row, and this set publishes a box count, so its box is on the shelf at fifteen packs."
+      ],
+      "features": [
+        "Together in Pursuit of Glory (共逐荣光, CSV10) is the tenth Scarlet & Violet expansion this catalogue counts on the mainland line — the series’ twelfth on its own page and the line’s nineteenth release — published 2026-07-16 with 287 cards over a printed /222: 222 cards and sixty-five secrets. It amalgamates the Japanese Battle Partners (94 cards), Hot Wind Arena (72) and Glory of the Rocket Gang (100), with eighteen more from the two ex Starter Sets and two from the SV-P promos, which is why it leans on Team Rocket and on Arven, Cynthia, Ethan, Hop, Iono, Lillie, Marnie, Misty, N and Steven Stone. Its scale is 98 common, 71 uncommon, 29 rare, 24 double rare, 6 illustration rare, 33 super rare, 18 special illustration rare and 8 hyper rare: no ACE SPEC band, the fewest illustration rares any set of the line prints and the most super rares.",
+        "One card is a Simplified Chinese exclusive rather than a translation: the Brock’s Scouting special illustration rare at 276/222, which the set’s page names as its one China-only card. Its uncommon (207/222) and super rare (255/222) prints exist in the English release, but no special illustration rare does, so the SAR is valued off that set’s full-art Ultra Rare print of the same card — the nearest collector-tier print there is — rather than off the same illustration or off the ordinary uncommon a plain name match would have reached.",
+        "The wrapper is the line’s, and this set publishes both sizes where Terastal Gathering published one: the publisher’s page prints 5张装：10元/包（包含1张闪卡） and 20张装：50元/包（包含6张闪卡）, and 52poke’s spec sheet adds fifteen five-card packs and six twenty-card packs to a box. The five-card pack is stocked at $1.41, its ¥10 sticker at the line’s dollar rate, and so is the box at $21.15 — the count is published, which is what Terastal Gathering’s page never states. The twenty-card table is recorded and not stocked, as on every set of the line: one pull ladder per set.",
+        "The odds are this set’s own printed row, 80.00% / 14.01% / 5.26% / 0.73% for the five-card pack, with 70.00 / 22.35 / 6.65 / 1.00 for the twenty-card one, read the way the table is laid out: 80.00% is the four plain cards, 14.01% is the Poké Ball pattern beside R, 5.26% is RR and AR with the Master Ball pattern, and 0.73% is SR, SAR and UR. The ball band and the Master Ball pattern inside it are documented and deliberately not dealt, because this build makes no Chinese reverse paper claim and will not name a foil it cannot identify — and the cost of that is stated: a premium foil comes up about 3.3 times as often as the print run.",
+        "One card carries no researched price. The English release this set is mostly built from, Destined Rivals, printed Team Rocket’s Chingling at 85/182 and never a Team Rocket’s Chimecho, and no other English card of that name exists in the catalogue, so 089/222 has nothing to anchor to and sits at the catalogue’s one-cent floor. It is a common, and the pack still reads 85% of its sticker with that card left at the floor.",
+        "Prices are the one modelled number, as on every Chinese set here: each card anchors to the same card’s English printing — the cheapest plain listing, an upper bound — the set is scaled to 85% of its ¥10 sticker, then solved once against the shop’s own rip estimate at the market weather it was priced in. The pack reads $1.20 against the $1.41 sticker, and no rip pays out more than it costs.",
+        "Every one of the 287 cards wears its own Simplified Chinese scan at 260px, taken from TCG Collector’s list for the set, where each picture’s title carries that card’s printed number.",
+        "Two things behind the set were wrong until this import proved them. The pack blueprint had no entry for this set, so packs were being planned in the ten-card era shape and dealt four cards instead of five; the set now states the line’s four-plain-and-one-foil shape, and the solved prices were re-run against it. And 89 of its foil cards were resolving through the English foil rules because the Simplified Chinese registry had not been told the set exists — every set now joins that registry in the same piece of work that imports it. The crawl also learned that this set’s energy cards print their grade as text rather than a badge, which is how 221/222, 222/222 and 287/222 were reading as having no rarity at all."
+      ]
+    },
+    {
+      "version": "0.94.59",
+      "date": "2026-11-30",
+      "title": "Ten cards for ¥30, and a Sylveon only China printed",
+      "highlights": [
+        "Terastal Gathering is stocked: 259 Simplified Chinese cards, and the first set of the mainland line to sell a ten-card pack — seven plain cards and three foil for ¥30."
+      ],
+      "features": [
+        "Terastal Gathering (太晶盛聚, CSV9.5) is the nineteenth release of the Simplified Chinese line and its second .5 subset: 259 cards over a printed /208 — 208 cards and fifty-one secrets. Its own page says 231 of those cards come from the Japanese Terastal Fest ex and 28 from the Generations Start Decks, so it keeps that theme, with Eevee and its Evolutions as Stellar Tera Pokémon ex. It prints no illustration-rare band at all, where every main expansion of the line prints one, and its eight ACE SPEC cards are reprints.",
+        "One card exists only in Chinese: the Sylveon ex special illustration rare at 234/208. No English printing of that art exists, so its price anchors to another printing of the same card instead of the same illustration — the way every other China-only card in this line is valued.",
+        "The wrapper is the set’s own, and it is not the line’s. The publisher’s product page prints 建议零售价 10张装：30元/包 — ¥30 a pack, ten cards, seven plain and three foil, or six and four — where the nine expansions before it are ¥10 for five cards with one foil. The shelf stocks the seven-and-three pack the page prints first, at $4.23 (¥30 at the line’s dollar rate); the six-and-four variant is recorded in the release note and not stocked, because a set carries one pull ladder. No box count is published for this set, so no box is stocked rather than borrowing the fifteen the other sets’ own spec sheet gives them.",
+        "Pack odds are the set’s printed row, 85.60% / 13.00% / 1.40%, dealt against the cards this catalogue actually holds. The 85.60% band is the set’s Poké Ball and Master Ball pattern prints, which 52poke’s footnote says are the C, U and R cards themselves — “内容相同，加工不同” — so those 171 rows sit in the body and in the foil slot, and a pack can hold a common as its foil. That is the one place this build cannot show what the wrapper prints: it names no Chinese reverse paper, so a ball-pattern pull is the card’s own row rather than a second finish of it.",
+        "Prices are the one modelled number. No Chinese copy of this set has a recorded sale, so each card anchors to the same card’s English printing — the cheapest plain listing, an upper bound — the set is scaled to 85% of its ¥30 sticker, then solved once against the shop’s own rip estimate at the market weather it was priced in. The pack reads $3.60 against the $4.23 sticker, and no rip pays out more than it costs.",
+        "Every one of the 259 cards wears its own Simplified Chinese scan at 260px, taken from TCG Collector’s list for the set, where each picture’s title carries that card’s printed number.",
+        "Two rarities are corrected rather than copied. Bulbapedia’s card list prints R for Espeon 067/208 and Umbreon 103/208; the PTCG-CHS-Datasets mirror of the official Chinese card database files both Uncommon, and 52poke’s own 61 C / 66 U / 44 R count row only adds up that way, so the list is corrected and the set’s note says so.",
+        "Behind the set, the import pipeline now carries a set’s wrapper as data — its card count, sticker, plain-and-foil split and box count — and a ladder band may reuse the body’s rows, so a wrapper whose foil slot is a second finish of its own commons can be dealt without inventing cards the catalogue does not hold. The per-set check reads that wrapper too: it proves ten cards, seven plain and three foil, and that a pack holds the 0.43 rare-or-better foils the printed row pays out."
+      ]
+    },
+    {
+      "version": "0.94.58",
+      "date": "2026-11-30",
+      "title": "The market went quiet, the packs followed",
+      "highlights": [
+        "The market's bull run ended and the Chinese line was solved again at the quieter weather — those packs had been reading about two-thirds of their ¥10 sticker."
+      ],
+      "features": [
+        "Sealed products are priced from their sticker, but the cards inside ride the market: a pack's rip value is the stored prices times the market weather, and the weather is a phase that rolls on its own clock — drift, a per-card wobble, the seasonal calendar and the set's own scene. Prices were solved while the phase was bull at roughly ×1.4. On 30 November it rolled to chop at ×1.03, and every Chinese pack in the game dropped with it: the nine Scarlet & Violet imports read $0.90 on a $1.41 sticker instead of the $1.20 they had been solved to.",
+        "All fifteen sets the shelf prices were solved again at today's weather — the nine Scarlet & Violet imports (Ancient Times, Future Progress through to the two most recent) and the six Sword & Shield sets carrying the redrawn Pokémon GO cards. Each set's stored prices were multiplied by the factor that puts its estimate back in band (×1.26 to ×1.36 depending on how far its own scene had drifted), written into the catalogue file and landed in the save, because a Chinese card's price has no external feed and the file is its only authority. Every one of them now reads between $1.19 and $1.23 on a $1.41 pack.",
+        "What did not change: the prices are still modelled — no Chinese copy has a recorded sale, so each card is anchored to the same card's English printing, the cheapest plain listing as an upper bound — and this moves those numbers with the market rather than re-researching them. Card lists, rarities, wrappers, pull tables and the shelf's ¥10 sticker are untouched.",
+        "One check changed with it. The per-set check used to assert two things about the market that were really about its phase: that every card in the set read above its stored price \"today (bull weather)\", and that the stored cards sat under 85% of the sticker \"because the weather lifts them\". Neither can hold once the phase turns — the first is a statement about the bull run, and the second fails for a set whose drawn cards carry sub-1 weather even when the solve is exactly right. It now prints the weather it measured and holds the three things that are actually true of a solved set: the pack's cards are worth less than the pack at the stored prices, the estimate is those prices times the weather, and it lands between 80% and 90% of the sticker at today's weather. A stale solve at yesterday's weather still fails, which is the failure worth catching."
+      ]
+    },
+    {
+      "version": "0.94.57",
+      "date": "2026-11-30",
+      "title": "Every Chinese card, printed in Chinese",
+      "highlights": [
+        "The five Simplified Chinese sets that still showed an English print's picture — both Vivid Portrayals halves, Black Bolt, White Flare and Collection 151 — now wear their own Chinese scans."
+      ],
+      "features": [
+        "Vivid Portrayals (Obsidian and Indigo, 143 cards each), Black Bolt (171), White Flare (172) and Collection 151 (192) were imported before this build had a source for Chinese card pictures, so every one of their cards wore an English printing of the same Pokémon — the wrong language on the card in the binder, and a different drawing wherever the art was unique. TCG Collector publishes a Simplified Chinese card list per set, and each grid picture carries its printed number in its title, so one page supplies the number-to-picture mapping itself; `tmp/cs-art-tcc.py` reads those pages and ships one scan per card at 260px WebP, the size and setting the Sword & Shield sets already use.",
+        "That changes what four China-only drawings look like. Black Bolt's and White Flare's special illustration rares at 173/086 (N's Plan and Hilda) had no English twin at all and showed nothing; Collection 151's four Pikachu art rares, all drawn by Oswaldo KATO, borrowed other Pikachu arts. They now show the cards that exist only in Chinese, and Vivid Portrayals' 286 Sword & Shield reprints show their Chinese wrapper's own printing rather than the English one at the same number.",
+        "Two counts stay honest rather than rounded. Black Bolt's page pictures three cards and White Flare's two that the catalogue deliberately does not hold — Bulbapedia leaves out Victini's unsupported Black White Rare and the numbering it never printed — so those are reported and not downloaded; a picture is never filed against a card the catalogue does not have. And a flat scan still is not a foil: these pictures show the printed card, not what its paper does under light, which stays the printing database's separate claim.",
+        "The set notes that said these cards borrowed, and the line note above the sets, now say what shipped. An existing save picks the new pictures up on its next boot, because the catalogue release marker moved with this change."
+      ]
+    },
+    {
+      "version": "0.94.56",
+      "date": "2026-11-29",
+      "title": "The prices the save forgot",
+      "highlights": [
+        "Most of the cards in the six Chinese Sword & Shield sets now carry the catalogue's prices instead of the numbers a first import wrote."
+      ],
+      "features": [
+        "Gallant Galaxy's Charm (176 cards) and Brave (178), Overshadowed Radiance (89), Marine Shadow's Roar (169) and Banish (172), and Victory Lodestar (96) are the six Sword & Shield sets that hold the redrawn Pokémon GO cards. Their cards were still valued at the numbers the first import wrote, because the price loader seeds a card's price once and never overwrites it — a later market sync has to be able to win. Re-running the emitter that owns those six reproduces the catalogue file card for card, all 880 rows, so the file was current and the save was the stale side. 794 of the 880 prices have been brought across.",
+        "What that changes on the shelf: a Charizard in Gallant Galaxy's Charm that the save had at 2 cents is $13.28, Marine Shadow's Banish lists its Giratina VSTAR secret at $67.93 instead of 30 cents, and Roar's Lugia VSTAR secret comes down from $101.79 to $3.68. Those values are solved against the shop's own estimate, so each of these packs reads 85% of its sticker — a rip never pays out more than the pack costs.",
+        "The packs themselves were on the wrong shelf, and that is the second half of this fix. A single wrapper is floored at the least a booster can be worth, $2.50 — a US price. A ¥10 mainland pack is $1.41, so the floor was charging 78% above the sticker and every one of these packs read 61–72% of a price nobody ever paid. A modelled shelf may no longer exceed the product's own recorded MSRP, and the Chinese Sword & Shield packs (CS2's two halves carry the same ¥10 wrapper) were solved against the shop's estimate so each reads 85% of $1.41, the same treatment the Scarlet & Violet imports got.",
+        "The release check's stored-price comparison no longer looks only at the set being checked: it reads the save once and compares it with every set the Chinese file prices, naming each one that drifts and the one-line command that repairs it. The nine Scarlet & Violet imports were already on the file's numbers and are unchanged by this.",
+        "The refresh tool's dry run used to count any priced card without a stored row as missing, which hid the difference between a row that will be added and a card the save does not hold. It now reports the rows it would insert, with the card and the value, and counts only a card the save lacks as missing. A real run inserts them — and that path had a latent bug worth naming: the insert left the row's retrieval timestamp empty in a column that does not allow it, so the first refresh that needed to add a row would have failed outright.",
+        "Nothing about the valuation itself changed. No Chinese copy of these cards has a recorded sale, so each is still priced from the same card's English printing, the cheapest plain listing used as an upper bound, and each set is still scaled to its ¥10 wrapper at the market weather it was solved in. What changed is that the save holds the number that model actually produced, and that a five-card ¥10 pack is priced at its own sticker rather than at a US booster's floor."
+      ]
+    },
+    {
+      "version": "0.94.55",
+      "date": "2026-11-29",
+      "title": "One card only China printed",
+      "highlights": [
+        "Stellar Crystal (星彩晶璃) is on the shelf: 266 Simplified Chinese cards over a printed /208, released 15 May 2026, every one with its own Chinese scan."
+      ],
+      "features": [
+        "Stellar Crystal (CSV9) is the ninth Scarlet & Violet expansion of the mainland line, released 2026-05-15: 266 cards over a printed /208 — 208 cards and fifty-eight secrets. Most of it comes from the Japanese Stellar Miracle and Super Electric Breaker sets, and it is the set that brings Stellar Tera Pokémon ex into the line, with Terapagos, Archaludon, and the trainers Briar, Lacey and Crispin. The shop stocks the five-card pack and its fifteen-pack box; the twenty-card pack and its 70.00 / 22.11 / 6.89 / 1.00 table are recorded in the set’s notes and not stocked, the same one-ladder rule as the rest of the line.",
+        "Its printed ratio row is Blade Awakening’s and Sparkling Fable’s rather than the first six sets’ 80.00 / 14.53 / 4.74 / 0.73: 80.00 / 13.82 / 5.45 / 0.73 for the five-card pack, so the foil slot deals 88.19% R-band against 11.81% premium. Nine of its 208 are ACE SPEC, the third set of the line to print the grade.",
+        "One card is a Simplified Chinese exclusive rather than a translation, and Bulbapedia names it: a special illustration rare print of Lisia’s Appeal at 257/208, drawn by En Morikura. The English set’s special illustration rare of the same card is by Nobusawa and Mochipuyo, so this is another artist’s picture of it — the card is priced against that other printing, because no English printing of this art exists.",
+        "Prices are the one modelled number, as everywhere on this line: no Chinese copy of these cards has a recorded sale, so each anchors to the same card’s English printing — the cheapest plain listing, an upper bound — and the set is scaled until the pack reads $1.20, 85% of its $1.41 sticker, then solved once against the shop’s own estimate at the market weather it shipped in. Each box follows its pack at fifteen times the sticker because no box sticker is published. The pack is not rip-positive.",
+        "All 266 cards wear their own Simplified Chinese scan — TCG Collector’s per-card picture for the printed number, shipped at 260px — so a Stellar Crystal card shows the Chinese print with its own number and set mark rather than another language’s illustration.",
+        "The set also joins the Chinese language list in the printing database, so its cards answer as Simplified Chinese printings instead of borrowing an English era paper. Its standard holo rares are foil with an unnamed Chinese paper and render plain foil, and the set makes no reverse-print claim.",
+        "The nine imported mainland sets now store the prices their release file solved, so each pack reads 85% of its sticker in the shop. The release loader seeds a price only once — a later market sync has to be able to win — so a save that booted a set while it was still being solved kept the earlier, higher tier, and Stellar Crystal’s pack read above its $1.41 sticker until the numbers were pulled in from the file. The import pipeline now lands its solve in the save, and the per-set gate check compares every stored row against the file, so a stale save fails loudly instead of quietly paying out."
+      ]
+    },
+    {
+      "version": "0.94.54",
+      "date": "2026-11-29",
+      "title": "The widest fable",
+      "highlights": [
+        "Sparkling Fable (璀璨诡幻) joins the shop: 264 Simplified Chinese cards for ¥10 a five-card pack, the widest set of the line."
+      ],
+      "features": [
+        "Sparkling Fable (CSV8) is the eighth Scarlet & Violet expansion of the mainland line, released 2026-03-13: 264 cards over a printed /207 — 207 cards and fifty-seven secrets, the widest set here. It is mostly the Japanese Transformation Mask and Night Wanderer sets with cards from Crimson Haze, Stellar Miracle, Paradise Dragona and Super Electric Breaker, and it is stocked as a five-card pack at its ¥10 sticker with a fifteen-pack box. The twenty-card pack and its 70.00 / 22.11 / 6.89 / 1.00 table are recorded and not stocked, the same one-ladder rule as the rest of the line.",
+        "Its odds are the row Blade Awakening introduced rather than the first six sets' 80.00 / 14.53 / 4.74 / 0.73: 52poke prints 80.00 / 13.82 / 5.45 / 0.73, so its foil slot deals 88.19% R-band against 11.81% premium. Nine of its 207 are ACE SPEC, the second set of the line to print the grade, and the set is built around Ogerpon's four masks, the Loyal Three and Pecharunt. It reads $1.20 — 85% of its $1.41 sticker — and stays rip-negative.",
+        "One card is a Simplified Chinese exclusive rather than a translation, and two sources name it: a special illustration rare print of Carmine at 255/207, drawn by OKACHEKE, priced against another printing of the same card because no English printing of that art exists.",
+        "One rarity is corrected rather than copied. Bulbapedia's list prints U for Caretaker 194/207 where 52poke's own table and its C93 / U61 count row print C, and the PTCG-CHS-Datasets mirror of the official Chinese card database agrees, so the import records the correction and the set's note says where it came from.",
+        "The foil axis caught a real gap while this set went in. The language list in the printing database named eighteen Chinese sets and none of the eight Scarlet & Violet expansions, so their cards — 4,386 rows now — could resolve through the English era rules and wear a paper their own printing does not have. All eight are on that list now, and every Chinese holo at a standard rarity makes an unresolved claim instead: it is foil, its paper is unnamed, and it renders plain foil rather than borrowing an English sheet.",
+        "The mainland index moves with it: 23 rows catalogued, 13 refused, 14 unbuilt, and the Scarlet & Violet line stands at 4,386 of its 8,510 published cards, 51.5%. TCG Collector files the set under the English name Brilliant Illusions, which is the name its 264 scans were fetched under."
+      ]
+    },
+    {
+      "version": "0.94.53",
+      "date": "2026-11-29",
+      "title": "Only what you can't get elsewhere",
+      "highlights": [
+        "Four sets leave the shelf: Ancient Times, Future Progress, Miracle Journey and both Vivid Portrayals halves have no card printed only in Simplified Chinese."
+      ],
+      "features": [
+        "The shop stocks a regional set for what it is: if every card in it was printed in another language, the pack is the same product you could buy in English, and it does not earn a shelf. Checked against each set's own page, four of the twenty-five Chinese sets have no card of their own — Ancient Times, Future Progress (167) and Miracle Journey (163) have no Exclusive cards section, and Vivid Portrayals' page states that no card in it is a China-only drawing (286 across its two halves). They are held back: 616 cards, re-priced and scanned like the rest, still in the catalogue and still openable.",
+        "The mechanic is one list, not a delete. `NO_EXCLUSIVE_SETS` in `server/services/sealed.ts` makes `sellsOwnPacks` answer no, which the shop listing, the daily board, live shows, pack battles and the buy route all already consult — so the four disappear from every one of them at once. Opening does not consult it: `buySealed` refuses a purchase, `openSealed` does not, so a save that already owns one of those wrappers can still rip it rather than being stranded with it. The never-shipped prune is told to skip them, because its rule is `sellsProduct` and that is now false for rows that really did ship.",
+        "The sealed audit checks the hold-back both ways and fails if either half breaks: every held-back set in the save must have zero offerable products, and must still have its product rows and its cards. Its report gained a section naming each one, and the Chinese release note gained a paragraph saying which four are catalogued and why they are not on the shelf.",
+        "Gem Pack Vol. 1–7 (1,175 cards) were the one open question and they pass on evidence: every volume's own page carries an Exclusive cards section — Vol 1's Sprigatito, Fuecoco and Quaxly full arts, Vol 2's four Eeveelutions, Vol 3's Meowth/Gengar/Cubone/Chandelure/Ceruledge, Vol 4's Ponyta illustration rare for the Year of the Fire Horse, Vol 5's Captain Pikachu and starter middle stages, Vol 6's Applin and Vol 7's Misty's Psyduck. They stay on the shelf because a card in each exists only in Simplified Chinese, which is exactly the rule.",
+        "No Japanese set is imported yet, and that is a different question from the Chinese line: a Japanese main expansion is normally the source of the English set, so the material that is Japanese-only is promos, decks and alternate arts rather than whole sets. That needs its own pipeline — promo distribution evidence per card — before anything is claimed."
+      ]
+    },
+    {
+      "version": "0.94.52",
+      "date": "2026-11-29",
+      "title": "A set of its own odds",
+      "highlights": [
+        "Blade Awakening (利刃猛醒) joins the shop: 259 Simplified Chinese cards in five-card packs at ¥10, on its own published 80.00 / 13.82 / 5.45 / 0.73 ratio row."
+      ],
+      "features": [
+        "Blade Awakening (CSV7) is the seventh Scarlet & Violet expansion of the mainland line, released 2026-01-16: 259 cards over a printed /204 — 204 cards and fifty-five secrets, the widest set of the line so far. The five-card pack is stocked at its ¥10 sticker (about $1.41) with the box at fifteen packs; the twenty-card pack, its six foils and its 70.00 / 22.11 / 6.89 / 1.00 table are recorded and not stocked, because a set carries one pull ladder in this release file.",
+        "Its odds are the publisher’s, and they are the first row of this line that is not 80.00 / 14.53 / 4.74 / 0.73: 52poke prints 80.00% plain, 13.82% Poké Ball pattern, 5.45% R-band holo and 0.73% premium, so the foil slot deals 88.19% R-band against 11.81% premium instead of 86.65 / 13.35. The import config now carries each set’s own row rather than one pair of constants, and the release note’s line-wide paragraph names both rows. The set reads 85% of its sticker and stays rip-negative.",
+        "It is also the first set here to print ACE SPEC cards: nine of them, at the grade the catalogue calls ACE SPEC Rare, dealt inside the R band beside Rare, Double Rare and Illustration Rare. Its rarities match 52poke’s count row — 90/63/20/22/6/9/26/14/9 — on the first pass.",
+        "One card is a Simplified Chinese exclusive rather than a translation: a special illustration rare print of Ciphermaniac’s Codebreaking at 245/204, which anchors to another printing of the same card because no English printing of that art exists. The nine ACE cards also had to teach the crawl their grade: its rarity allowlist knew C, U, R, RR, AR, SR, SAR and UR, so 176/204 Awakening Drum threw “no printed rarity” on a row whose own image alt says ACE. The list and 52poke’s count row agree on all nine, and the crawl reports the counts it read.",
+        "The smoke fixture (SEALED_AUDIT_USE_FIXTURE=1) is clean again, and the reasons it was not are both worth knowing. Its ten cards were priced at $5 each, which made a ten-card pack worth about $40 against boxes priced near real msrp — five rip-positive ETBs on a fixture that is supposed to be a miniature of a healthy shop; they are $1 now. And the subset audit asked eight real hosts (the Shiny Vaults and Trainer Galleries) for pools the ten-card fixture does not contain; a host that is not in the save is now reported as not measured rather than as a failure, and a host that is present still fails when its pool is missing.",
+        "The mainland index moves with it: 22 rows catalogued, 13 refused, 15 unbuilt, and the Scarlet & Violet line stands at 4,122 of its 8,510 published cards, 48.4%."
+      ]
+    },
+    {
+      "version": "0.94.51",
+      "date": "2026-11-29",
+      "title": "A sixth set, and the note says it once",
+      "highlights": [
+        "Arcane Truth (真实玄虚) joins the shop: 163 Simplified Chinese cards in five-card packs at ¥10, on the publisher’s own 80.00 / 14.53 / 4.74 / 0.73 odds."
+      ],
+      "features": [
+        "Arcane Truth (CSV6) is the sixth Scarlet & Violet expansion of the mainland line, released 2025-11-07: 163 cards over a printed /128 — 128 cards and thirty-five secrets, most of them drawn from the Japanese Ancient Roar and Future Flash sets, which is where the line’s Ancient and Future cards arrive. The five-card pack is stocked at its ¥10 sticker (about $1.41) with the box at fifteen packs; the twenty-card pack, its six foils and its 70.00 / 22.99 / 6.01 / 1.00 table are recorded in the release note and not stocked, because a set carries one pull ladder in this release file.",
+        "Its odds are the publisher’s: 52poke prints 80.00% plain, 14.53% Poké Ball pattern, 4.74% R-band holo and 0.73% premium for the five-card pack, with the two dealt bands normalised to a probability of 1 over the foil slot. The 14.53% Poké Ball band is documented and not dealt, so a premium foil comes up about 3.7 times as often as the print run. The set reads 85% of its sticker and stays rip-negative, like the five before it.",
+        "Its rarities match 52poke’s count row on the first pass — 61/41/13/13/8/15/8/4 — and its shape is the one place the line moves, with thirteen of each rare where the sets before it print fourteen of one. Two cards are Simplified Chinese exclusives and Bulbapedia names both: a special illustration rare print of Iron Hands ex at 152/128 and a hyper rare print of Pal Pad at 163/128, each anchored to another printing of the same card. TCG Collector files the set as “True Mystery” and the note cites that name beside Bulbapedia’s.",
+        "The zh-CN release note was five copies of the same three rules. Wrapper and odds, what is stocked and how the box is priced, and how the prices are anchored and solved are now one line-wide block that names each set’s page as its source, and every set keeps only what its own page says — its counts, its exclusives, its corrections. The note went from 35 paragraphs and 25,839 characters to 25 and 15,604, and the emitter inserts the shared block once, ahead of the first set’s paragraphs, so a seventh import cannot add a sixth copy.",
+        "Stripping the blocks also removed two paragraphs that had been duplicated outright: the scans paragraph of Fearless Terastal and of Bonus Round each appeared twice, left behind by a reword. The six sets’ own pages, counts, exclusives and corrections are unchanged, and the per-set check still proves every one of each set’s paragraphs appears exactly once.",
+        "The mainland index moves with it: 21 rows catalogued, 13 refused, 16 unbuilt, and the Scarlet & Violet line stands at 3,863 of its 8,510 published cards, 45.4%."
+      ]
+    },
+    {
+      "version": "0.94.50",
+      "date": "2026-11-29",
+      "title": "A fifth set from the mainland",
+      "highlights": [
+        "Ardent Obsidian (黑晶炽诚) joins the shop: 164 Simplified Chinese cards in five-card packs at ¥10, on the publisher’s own 80.00 / 14.53 / 4.74 / 0.73 ratio row."
+      ],
+      "features": [
+        "Ardent Obsidian (CSV5) is the fifth Scarlet & Violet expansion of the mainland line, released 2025-09-12: 164 cards over a printed /129 — 129 cards and thirty-five secrets. The five-card pack is stocked at its ¥10 sticker (about $1.41) with the box at fifteen packs; the twenty-card pack, its six foils and its 70.00 / 22.99 / 6.01 / 1.00 table are recorded in the release note and not stocked, because a set carries one pull ladder in this release file.",
+        "Its odds are the publisher’s: 52poke prints 80.00% plain, 14.53% Poké Ball pattern, 4.74% R-band holo and 0.73% premium for the five-card pack, with the two dealt bands normalised to a probability of 1 over the foil slot. The 14.53% Poké Ball band is documented and not dealt, so a premium foil comes up about 3.7 times as often as the print run. The set reads 85% of its sticker and stays rip-negative, like the four before it.",
+        "Its rarities match 52poke’s count row on the first pass — 61/41/13/14/8/15/8/4 — so unlike Bonus Round no correction was needed, and the crawl says so every time it runs. The two Simplified Chinese exclusives are Bulbapedia’s: a special illustration rare print of Larry at 157/129 and a hyper rare print of Defiance Band at 164/129, each anchored to another printing of the same card.",
+        "The set carries three published names — 黑晶炽诚 from the publisher and 52poke, Ardent Obsidian as Bulbapedia’s translation, Dark Crystal Blaze as TCG Collector’s — and all three are cited in the release note rather than one being silently chosen.",
+        "The import pipeline lost two duplicated fields on the review: the note block is identified by the set’s own name instead of a separate `opening` copy of it, and the sticker is read from the config instead of being typed into the check four times. The art fetch also stopped carrying its own table of TCG Collector ids and counts, reading them from the config that the crawl, emitter, repricer and check already share — four ids had been maintained twice.",
+        "The mainland index moves with it: 20 rows catalogued, 13 refused, 17 unbuilt, and the Scarlet & Violet line stands at 3,700 of its 8,510 published cards, 43.5%."
+      ]
+    },
+    {
+      "version": "0.94.49",
+      "date": "2026-11-29",
+      "title": "The gate opens every mainland set",
+      "highlights": [
+        "Bonus Round (嘉奖回合) joins the shop: 165 Simplified Chinese cards in five-card packs at ¥10, on the publisher’s own 80.00 / 14.53 / 4.74 / 0.73 odds."
+      ],
+      "features": [
+        "Bonus Round (CSV4) is the fourth Scarlet & Violet expansion of the mainland line, released 2025-07-18: 165 cards over a printed /129, 129 cards and thirty-six secrets. The five-card pack is stocked at its ¥10 sticker (about $1.41) with the box at fifteen packs; the twenty-card pack, its six foils and its 70.00 / 22.99 / 6.01 / 1.00 table are recorded in the release note and not stocked, because a set carries one pull ladder here.",
+        "Its odds are the publisher’s: 52poke’s spec sheet prints 80.00% plain, 14.53% Poké Ball pattern, 4.74% R-band holo and 0.73% premium for the five-card pack, with the two dealt bands normalised to a probability of 1 over the foil slot. The 14.53% Poké Ball band — the Chinese reverse paper — is documented and not dealt, so a premium foil comes up about 3.7 times as often as the print run. The set reads 85% of its sticker and stays rip-negative, like the three before it.",
+        "All 165 cards wear their own Simplified Chinese scan at 260px. Three are Simplified Chinese exclusives rather than translations — Gholdengo ex at 162/129 in hyper rare, and special illustration rare prints of Maushold ex at 158/129 and Rika at 159/129 — so each anchors its price to another printing of the same card, since no English printing of that art exists.",
+        "The release gate has a fourteenth step: it opens each imported Chinese set in turn — clear the set, apply the release line, then prove the printed counts, the scans, the wrapper the pull table deals and the shop’s own rip at 85% of the sticker. The sets come from the import config, so the next one joins the gate by being added there. This is the check that catches a release-file rebuild resetting solved prices to their researched scale: the pack then reads above its sticker and rip-positive, which is what shipped unnoticed before 0.94.47.",
+        "Two rarities are read past rather than copied: Bulbapedia’s card list prints U for Parasol Lady 124/129 and Boss’s Orders 125/129 where its own card pages, 52poke’s count row and TCG Collector all print Common and Rare. The corrections live in the set’s config with their evidence, the crawl reports them as it applies them, and the note names them.",
+        "The mainland index moves with it: 19 rows catalogued, 13 refused, 18 unbuilt, and the Scarlet & Violet line stands at 3,536 of its 8,510 published cards."
+      ]
+    },
+    {
+      "version": "0.94.48",
+      "date": "2026-11-29",
+      "title": "A third set from the mainland",
+      "highlights": [
+        "Fearless Terastal (无畏太晶) joins the shop: 165 Simplified Chinese cards in five-card packs at ¥10, dealing the publisher’s own 80.00 / 14.53 / 4.74 / 0.73 ratio row."
+      ],
+      "features": [
+        "Fearless Terastal (CSV3) is the third Scarlet & Violet expansion of the mainland line, released 2025-05-16: 165 cards over a printed /130, 130 cards and thirty-five secrets. The five-card pack is stocked at its ¥10 sticker (about $1.41) with the box at fifteen packs; the twenty-card pack, its six foils and its own 70.00 / 22.99 / 6.01 / 1.00 table are recorded in the release note and not stocked, because a set carries one pull ladder here.",
+        "Its odds are the publisher’s, not this build’s: 52poke’s spec sheet prints 80.00% plain, 14.53% Poké Ball pattern, 4.74% R-band holo and 0.73% premium for the five-card pack, and the two dealt bands are normalised to a probability of 1 over the foil slot. The 14.53% Poké Ball band — the Chinese reverse paper — is documented and not dealt, so a premium foil comes up about 3.7 times as often as the print run. The set reads 85% of its sticker and stays rip-negative, like the two before it.",
+        "Every one of the 165 cards wears its own Simplified Chinese scan at 260px, and each price anchors to the same card’s English printing, then solved once against the shop’s own rip estimate so the pack reads that share at the market weather it shipped in. One card is a China-only illustration, the Arcanine ex special illustration rare at 155/130, so its price anchors to another printing of the same card rather than the same art.",
+        "The shared Chinese release note had grown duplicate paragraphs as the older emitters were replaced: Vivid Portrayals’ story was written twice, and an older copy of two other paragraphs was left beside the newer one. Every set now replaces its own block, identified by its opening sentence, and the note is back to one paragraph per claim (22, from 29).",
+        "Three things the import reads past rather than copies: Bulbapedia’s card list prints U for Jumpluff 003/130 and Glimmora 079/130 where its own card pages name Rare (52poke’s count row and TCG Collector agree on R), and the list’s English spelling of Flaaffy, Houndour and Flamigo is one letter off. The corrections live in the set’s config, each with its evidence, and the release note names them."
+      ]
+    },
+    {
+      "version": "0.94.47",
+      "date": "2026-11-29",
+      "title": "The whole foil slot, counted",
+      "highlights": [
+        "The shop’s rip value for a five-card pack now counts its whole foil slot: those packs read about 15% low, with a slice of the foil priced as a plain rare the wrapper never prints."
+      ],
+      "features": [
+        "The shop’s rip estimate used to stop counting at 85% of a pack’s hit pool and price the remaining 15% as a plain rare. That is right for a ten-card pack, where the rare slot sometimes holds an ordinary rare — but a Chinese five-card pack always holds a foil of Rare or better, and prints no plain rare at all, so 15% of its value was priced at nothing and the pack read about 15% low. The cap is gone: a pool is now read as the probability it is, and anything above 1 can only be a ratio table, which the estimate treats as always drawing from the pool. The five gem-pack volumes and the eight Simplified Chinese sets that were affected now read their true value; nothing about what a pack deals changed.",
+        "The two imported Scarlet & Violet sets now carry their published ratios as probability tables too: the R band and the premium band normalise to 86.65 / 13.35 inside the foil slot, instead of leaving the printed 4.74 and 0.73 in the file where a reader would take them for per-pack odds. The wrapper is unchanged — four plain cards and one foil — and the check pins the pool at a sum of 1.",
+        "Both sets were re-solved against the shop’s own estimate after the fix, so Miracle Journey and Ancient Times, Future Progress still read 85% of their ¥10 sticker (about $1.20 on $1.41) and stay below it. Their stored card prices fell by roughly a fifth in the process, which is the same money: the weather each card is read through had been paying for the missing 15%.",
+        "One cost of refusing the Poké Ball reverse band is now written down instead of implied. Because only the R and premium bands are dealt, a foil draws premium about 3.7 times as often as the print run — 13.35% of foils against the printed 0.73% of cards. The alternative was inventing a Chinese reverse paper this build has no source for, and that is still refused."
+      ]
+    },
+    {
+      "version": "0.94.46",
+      "date": "2026-11-29",
+      "title": "A second journey begins",
+      "highlights": [
+        "Miracle Journey is in the shop: 163 Simplified Chinese cards from March 2025, the mainland line’s second Scarlet & Violet set, as ¥10 five-card packs and fifteen-pack boxes."
+      ],
+      "features": [
+        "Miracle Journey (奇迹启程, CSV2) released in mainland China on 21 March 2025: 163 cards over a printed 128 — 128 cards and thirty-five secrets — and the second Scarlet & Violet expansion of the line, after Ancient Times, Future Progress. It is the next unbuilt mainland set imported, picked for the same reason: its own specification is published rather than modelled, with the wrapper stated by the publisher and by Bulbapedia independently.",
+        "The wrapper is documented twice and the two agree. The publisher’s product page prints the shelf: five cards for ¥10 including one foil, twenty cards for ¥50 including six. 52poke adds fifteen five-card packs and six twenty-card packs to a box. Bulbapedia’s set page says the same in its own words — “one card is either Reverse Holofoil or have a rarity of R or higher” — and adds that all 115 common, uncommon and rare cards were printed with two reverse motifs, a Poké Ball pattern and a rarer Master Ball one. Only the five-card pack and its box are stocked: a set carries one pull ladder in this release file and the two sizes publish different tables (80/14.53/4.74/0.73 against 70/22.99/6.01/1.00), so stocking both would mean one of them dealing odds its own spec sheet contradicts. The twenty-card pack is recorded in the release note with its own numbers rather than averaged into a wrapper nobody printed.",
+        "Odds are the printed production ratios, not this build’s weights: 80.00% plain, 14.53% Poké Ball pattern, 4.74% R-band holo and 0.73% premium. Four plain cards are 80% of five and the foil is the other 20%, so the foil slot deals the printed 4.74 : 0.73 — Rare, Double Rare and Illustration Rare against Ultra Rare, Special Illustration Rare and Hyper Rare, each band divided across its rarities by card count. The 14.53% Poké Ball band and the Master Ball band inside it are documented and deliberately not dealt, because the Chinese line makes no reverse paper claim here: packs deal fewer foils than the real ones rather than a foil this build cannot name.",
+        "Every card wears its own Simplified Chinese scan — TCG Collector’s Miracle Journey list, one picture per printed number, 163 of them at 260px, 3.2 MB. Cards whose Chinese name drops the “ex” were matched to their English full name, so the ex cards are priced as ex cards.",
+        "Prices are the one modelled figure. No Chinese copy of this set has a recorded sale here, so each card anchors to its English printing (the cheapest plain listing, an upper bound) and the set is scaled to 85% of the ¥10 sticker, then solved once against the shop’s own rip estimate so the pack reads that share at the market weather it shipped in: every price in the game is read through that weather, while a sealed pack keeps its sticker, which is why a pack’s rip drifts with the market rather than with its own spec sheet. The box is the pack’s sticker × 15, the count the spec sheet prints. Nothing else in the shop changed."
+      ]
+    },
+    {
+      "version": "0.94.45",
+      "date": "2026-11-29",
+      "title": "China's first Scarlet & Violet set",
+      "highlights": [
+        "Ancient Times, Future Progress is in the shop: 167 Simplified Chinese cards, the mainland line's first Scarlet & Violet expansion, as ¥10 five-card packs and fifteen-pack boxes."
+      ],
+      "features": [
+        "Ancient Times, Future Progress (亘古开来, CSV1) released in mainland China on 17 January 2025: 167 cards over a printed 127 — 127 cards and forty secrets — and the first Scarlet & Violet expansion of the line. It is the first unbuilt mainland set this catalogue has imported since Vivid Portrayals, and the one picked for import because its whole specification is published rather than modelled.",
+        "The wrapper is the publisher's: two pack sizes, five cards with one foil at ¥10 and twenty cards with six foils at ¥50, fifteen and six to a box. Only the five-card pack and its box are stocked. The twenty-card pack is documented and not stocked, because a set carries one pull ladder in this release file and the two packs publish different odds (80/14.53/4.74/0.73 against 70/22.99/6.01/1.00) — stocking both would mean one of them dealing a table its own spec sheet contradicts. Averaging them would have invented a third wrapper.",
+        "Odds are the printed production ratios, not this build's weights: for a five-card pack the spec sheet gives 80.00% plain, 14.53% Poké Ball pattern, 4.74% R-band holo and 0.73% premium. Four plain cards are 80% of five and the foil is the other 20%, so the foil slot deals the printed 4.74 : 0.73 — Rare, Double Rare and Illustration Rare against Ultra Rare, Special Illustration Rare and Hyper Rare. The 14.53% Poké Ball pattern and the Master Ball pattern inside it are documented and not dealt, because the Chinese line makes no reverse paper claim here: packs deal fewer foils than the real ones rather than a foil this build cannot name.",
+        "Every card wears its own Simplified Chinese scan — TCG Collector's Eternal Birth list, one picture per printed number, 167 of them at 260px, 3.3 MB. The two Professor's Research prints carry their art's owner in the Chinese name and were matched to the English card, and the sixteen ex cards lost their suffix in the Chinese list, so they were matched as ex cards and priced as such.",
+        "Prices are the one modelled figure: no Chinese copy of this set has a recorded sale, so each card anchors to its English printing (the cheapest plain listing, an upper bound). Every price in this game is then read through the market weather — phase drift, a ±6% per-card wobble, the seasonal calendar and the set's scene — so on the day it shipped these cards read from 1.24 to 1.57 times their stored price while a sealed pack keeps its sticker, which is why a pack's rip can drift above its price. The cards are stored at the researched scale and then solved once against the shop's own estimate so the pack reads 85% of its ¥10 sticker at the weather it shipped in: stored 95 cents a pack's worth, rip $1.21, shelf $1.41. Expect that ratio to move with the market. (The estimate also prices 15% of the foil slot as a plain rare this wrapper never prints, so it under-reads a five-card pack; that is a display conservatism, not a payout one.) Nothing else in the shop changed."
+      ]
+    },
+    {
+      "version": "0.94.44",
+      "date": "2026-11-29",
+      "title": "The cards you were looking at",
+      "highlights": [
+        "All 880 cards in the six Simplified Chinese Sword & Shield sets now show their own Chinese scan instead of another printing's illustration."
+      ],
+      "features": [
+        "Gallant Galaxy's Charm and Brave halves, Overshadowed Radiance, Marine Shadow's Roar and Banish halves and Victory Lodestar used to show the same card's illustration from another language, because the services this build had read only carry English and Japanese printings. All 880 now wear a scan of the actual Chinese print, so a Gallant Galaxy Charmander shows the Chinese card — the printed number, the set mark, the Chinese text.",
+        "The source is TCG Collector, which publishes a Simplified Chinese card list per set. Its counts match this catalogue's exactly (176, 178, 89, 169, 172 and 96), and each picture is titled with the card's own printed number — \"Charmander (Brave Stars (Charm) 001/127)\" — so the page maps picture to card and nothing is matched by guesswork. They ship at 260px wide, the size the 21 China-only scans already used, and the whole set of scans is 18.5 MB.",
+        "The 21 redrawn illustrations keep their Bulbapedia files rather than the collector site's copy: a wiki file is the better citation for a drawing that exists in no other language, and those files were already the evidence in the catalogue's source registry. Ditto at Overshadowed Radiance 55 is the twenty-second folded card and keeps KIYOTAKA OSHIYAMA's credit, since its Chinese print reuses that Crown Zenith drawing.",
+        "Not yet done, and visible: Vivid Portrayals (286 cards) and Black Bolt, White Flare and Collection 151 (533 cards, apart from their 2 China-only Special Illustration Rares) still show another printing's art, because no source read here hosts those scans. Prices, odds and pull tables are unchanged."
+      ]
+    },
+    {
+      "version": "0.94.43",
+      "date": "2026-11-29",
+      "title": "The Chinese line prints its own foil",
+      "highlights": [
+        "Simplified Chinese cards stop wearing an English era’s foil: their holo rares render plain foil because no source names that paper."
+      ],
+      "features": [
+        "The printing database carries the language axis (roadmap 1.4): a card’s language comes from its set, so the 18 Simplified Chinese sets in the catalogue resolve as Chinese printings instead of falling through to the English era rule. That rule had been giving their holo rares Mirage — Scarlet & Violet’s paper — on cards printed during the Sword & Shield era.",
+        "The six Sword & Shield sets now claim the reverse print their own Bulbapedia pages describe: “this set also includes Reverse Type Holofoil prints of all Common, Uncommon and Rare cards, which are exclusive to Simplified Chinese sets”. That is 615 cards across Vivid Portrayals, Gallant Galaxy and Marine Shadow, drawn with the tile reverse paper that carries the card’s own type symbol. The pages name the finish and not a separate Chinese design, so the paper is marked inferred rather than verified, and the foil area is the modelled body mask. The two enhancement subsets — Overshadowed Radiance and Victory Lodestar — state no such print and make no reverse claim.",
+        "The rest of the line makes no paper claim at all, and that is a visible change: 1,279 Chinese cards at a standard holo rarity — rare holo, V, VSTAR, VMAX and double rare — used to borrow an English sheet and now render plain foil inside the illustration window. Their foil is not in doubt (Bulbapedia: cards “designated with the R symbol” are “always holofoil when pulled from a booster pack”); it is the paper that no source read here names, and the English Sword & Shield rule is a statement about English cards. An unresolved record is the honest drawing of that, rather than a guess dressed as Mirage.",
+        "Nothing about odds, prices or pull tables changed. The five-card wrapper’s promise of one reverse holo or a Rare-or-above card is still modelled from the tier weights rather than dealt as a reverse slot."
+      ]
+    },
+    {
+      "version": "0.94.42",
+      "date": "2026-11-29",
+      "title": "Mainland China, one set deeper",
+      "highlights": [
+        "Vivid Portrayals is in the catalogue as two sets — Obsidian and Indigo, 143 cards each — opened as ¥10 five-card packs where one card is a reverse holo or Rare or above."
+      ],
+      "features": [
+        "Vivid Portrayals is the 2023 Sword & Shield compilation released in mainland China on 18 August 2023, and it prints as two halves — Obsidian and Indigo, 143 cards each, being 115 numbered cards and 28 secrets numbered 116 to 143. Both halves are in the shop at ¥10 a pack ($1.41), five cards to a pack, each with its own pull table.",
+        "The wrapper is why this set went in first. Its own page says a five-card pack carries one card that is a reverse holo or has a rarity of Rare or above, and that a box holds thirty of them. The 25-card pack with one guaranteed Pokémon V, twenty-four to a box, is documented and not stocked: a legal plan for it needs a V-only slot whose other twenty-four cards this build has no weight for. The reverse-holo half of the guarantee is not modelled at all, because the Chinese line makes no reverse paper claim.",
+        "Odds are the part still modelled. The wrapper names a category, not a ratio table, and no source read here publishes this line's tier shares, so the foil card draws from the set's own ladder at the era-typical per-pack figures the game already uses, normalised onto that one card. This is also the first Chinese set to carry Amazing Rare and the shiny tiers, weighted from the same table.",
+        "Rarity is the printed scale — C, U, R, RR, RRR, A, S, SR, SSR, HR and UR — where A is Amazing Rare, S the shiny tier and SSR the shiny V/VMAX pair. Bulbapedia drops the grade from its names (\"Charizard\" covers both Charizard V and Charizard VMAX), so each card's grade is read from its own article title, and two misprints were corrected: Wash Water Energy is printed as 115/115 on an article that calls it Indigo 114, and \"Hero's Metal\" is the set's second Hero's Medal, the same item at the same rarity as its English print.",
+        "All 286 cards show another printing of the same card, because no image service hosts a Simplified Chinese set — this set has no China-only drawings to scan, unlike Gallant Galaxy's twenty-one. It ships no set symbol for the same reason the CS5 and CS6 marks needed the wiki's own files: the media host refuses this build, so the page shows the set's name rather than another set's crest.",
+        "Prices anchor to each card's English twin, the cheapest plain listing, an upper bound, and each half is scaled until a pack is worth 85% of its ¥10 sticker — ×0.108 for Obsidian, whose English value per pack is $11.14, and ×0.341 for Indigo at $3.51. Either pack costs $1.20 at that mark.",
+        "The pack is not the only thing on the shelf: this set's page gives its box as thirty five-card packs, and a display row here already carries its own pack count, so each half stocks a thirty-pack box at $42.30 — the pack's $1.41 sticker × 30, the same derivation the Gem Pack boxes use, because no Chinese box sticker is published. What stays refused is the shape a template would fill in its place: a 36-pack display this set never printed, plus the six-pack bundle and the Elite Trainer Box, which nothing read here names."
+      ]
+    },
+    {
+      "version": "0.94.41",
+      "date": "2026-11-27",
+      "title": "Every row says where it came from",
+      "highlights": [
+        "A release file now carries its own sources: for each claim its rows rest on, the page it was read from, the day it was read, and a sentence saying what that page proves."
+      ],
+      "features": [
+        "Each release file states its claims as data: sources is a list of { id, kind, url, fetched, proves }. Sets, cards and products cite those ids, and a card also inherits its set’s claims and the line-wide cardSources — which is how the price anchor and the art policy are stated once instead of on 2,590 rows.",
+        "A claim the build holds no link to says so. The Gem Pack ratio tables transcribed from the back of a box, the Black Bolt and White Flare spec sheet, the price anchor and the TCGplayer images matched for the MEP promos all carry url: null and name where the figure came from; the check fails a null on a page, a list, a scan or an image, which are things that are a url by nature.",
+        "Each of the 21 China-only drawings cites its own scan, and the check proves the pairing rather than the count: a scan source has to be cited by the one card whose id it names, so a scan cannot be renamed, borrowed or left on a set in general.",
+        "Every set that publishes a ladder cites the table it was priced from, which is what the phase asked for: the odds model is a claim with a source instead of a sentence in the note.",
+        "The check also reads the other way: a claim no row cites fails, so the registry cannot fill up with urls nothing rests on. It reads the JSON files only, which is why it is the cheapest gate step.",
+        "check:release now lands a third line this build does not ship. The probe registers a synthetic Japanese line — a set with its own language and region, two priced cards, a booster and a published ladder — for that run only, and asserts it rebuilds its own pack table while the English and Chinese lines rebuild nothing and keep their markers. That is the proof the Chinese line’s independence was standing in for, and the registry refuses a duplicate line id, so a fixture can never shadow a real line.",
+        "What is not proved: there is still no Japanese file, and the registry covers the rows a release file seeds — the 23,231 cards the upstream sync writes carry their own provenance in the sync’s retrieved_at, not in this table."
+      ]
+    },
+    {
+      "version": "0.94.40",
+      "date": "2026-11-27",
+      "title": "One pipeline, many lines",
+      "highlights": [
+        "Release files are a directory of lines now, each with its own revision and its own applied marker, so a new language line lands without touching the code that loads the others."
+      ],
+      "features": [
+        "The two hand-wired release files became a directory: server/catalog/releases/en.json (what upstream has not published yet) and zh-cn.json (the Simplified Chinese line). Each file states its own line, its name, its revision and the marker a save records it under, so adding a line is one file plus one registry row — no new loader, no new marker constant, no new boot call.",
+        "One code path applies them all. The loader walks the registry, so the English line and the Chinese line are the same code with different data, which is also why a third line cannot quietly behave differently from the two that exist.",
+        "Pack odds read the published ladders through the registry instead of importing the Chinese file by name. A ladder declared by any line is now priced by the same maths, so the Japanese line will not need its own odds service.",
+        "Old markers are migrated, not re-applied: a save carrying catalog:localReleases or catalog:regionalReleases finds its revision copied to the new per-line key and does no work. Nothing is re-imported and no pack table is rebuilt.",
+        "check:release is a new audit of every file in the directory — unique line ids and markers, a stated revision and source note, card and product ids unique and inside their own sets, ladders naming sets the file actually carries — and it also clears one line's marker on a copy of the save to prove the other line does not rebuild. It runs as the release gate's tenth step.",
+        "The generators write to the new paths and stamp line and label themselves, so re-running any of them cannot drop a line back to being hand-wired.",
+        "What is not proved: there is no Japanese file yet, so the claim is that the pipeline takes one, not that it has. The evidence is the marker test — clearing the Chinese line's marker rebuilds its 16 packs while the English line rebuilds nothing, and the reverse."
+      ]
+    },
+    {
+      "version": "0.94.39",
+      "date": "2026-11-27",
+      "title": "Every card can say where it came from",
+      "highlights": [
+        "The catalogue has a place to record how a card reached a hand — an Elite Trainer Box, a cereal box, a prerelease kit — and the card sheet shows it."
+      ],
+      "features": [
+        "A new card_acquisition table, one row per printing and route: the card's origin, the product it came in, the country, the dates it was obtainable, the condition and a required source. Existing saves gain it on the next boot; nothing else in the catalogue was touched.",
+        "Routes are a closed list of 14 — booster, ETB, bundle, display, blister, prerelease, league, tournament, store-stamp, movie, magazine, gift-with-purchase, redemption-code, mail-in — so a typo is refused instead of inventing a fifteenth route no query knows about. A row with no source is refused too: an unsourced origin is a rumour, not a record.",
+        "Every Elite Trainer Box promo the sealed evidence already names now has a row — 19 promos across 16 boxes, from Scarlet & Violet's SVP 014 to White Flare's Tornadus, each naming the box it came sealed inside. Thundurus (SVP 209) and Tornadus (SVP 210) are therefore described by rows rather than the comment in promo-cards.ts. The Pokémon Center stamped copies are a different printing and price, so they are not claimed by those rows.",
+        "The 19 General Mills Sequin Holofoil prints record the route that explains them: gift with purchase, cereal box. That is the only way those printings exist, and printing-db already carried the product name and Bulbapedia table per card, so the rows reuse them instead of restating them.",
+        "The card sheet reads the route server-side and shows it under the art, with a line saying recorded routes only. 38 of the catalogue's 23,491 cards have one; the rest show nothing, which is the truthful state of the record.",
+        "The reader is a plain indexed lookup, so the next phase can ask the same question at scale: event promos need to know which routes can hand a card over, and acquisition costs need a route to price."
+      ]
+    },
+    {
+      "version": "0.94.38",
+      "date": "2026-11-26",
+      "title": "Every set says which language it is",
+      "highlights": [
+        "A set now carries its own printing language and region instead of spelling it into its series name, and the sets gallery filters on both."
+      ],
+      "features": [
+        "Sets have two new fields: language and region. Language is the printing ('en', 'zh-CN', 'ja', 'ko'); region is where the product was sold ('US', 'CN', 'JP'). They are separate on purpose — a Japanese card sold in Taiwan is neither Japanese-region nor English — and a set page shows the language, never the region, as a badge.",
+        "Everything English in the catalogue stays exactly as it was: 178 sets default to English and show no badge at all, because a badge on every row is noise. The exception is what the badge is for.",
+        "The Simplified Chinese line reads as a line now. Sixteen sets — Gem Pack Vols. 1–7, Black Bolt and White Flare, Collection 151, the six Sword & Shield sets with the redrawn Pokémon GO cards — can be filtered out of the 194 in the gallery, and the counter beside the chips says how many sets English never printed.",
+        "The answer is backfilled from what the rows already said: a save whose sets carry '(Simplified Chinese)' in their series gets the column filled in on the next boot, once, idempotently. A release file that states a language outranks it.",
+        "The filter is built from the data, not a hardcoded list, so the day a Japanese line lands it appears in the same chip row rather than waiting for a screen to be rewritten."
+      ]
+    },
+    {
+      "version": "0.94.37",
+      "date": "2026-11-26",
+      "title": "China's redrawn Pokémon",
+      "highlights": [
+        "Six Simplified Chinese sets carrying the 21 redrawn Pokémon GO cards are on the shelf: five cards a pack, one of them foil."
+      ],
+      "features": [
+        "Six new packs, all Simplified Chinese prints that English never received: Gallant Galaxy · Charm (176 cards) and · Brave (178) from 18 June 2024, Overshadowed Radiance (89) from 2 August 2024, Marine Shadow · Roar (169) and · Banish (172) from 20 September 2024, and Victory Lodestar (96) from 15 November 2024 — 880 cards in all. Each half of a split set is its own pack, because the retailer sells the halves separately.",
+        "They exist here for one reason. Japan's Pokémon GO set could not be printed in mainland China as it stood — its cards carry the mobile game's logo and a Niantic copyright, and the game is blocked there — so 22 of its cards were folded into these sets and 21 of them were redrawn by someone other than the original illustrator. Those 21 drawings exist in no other language. The 22nd, Ditto, kept an existing Crown Zenith drawing, so it is not one of them.",
+        "The 21: Charmander, Charmeleon, Charizard, Alolan Rattata, Alolan Raticate, Radiant Eevee and Snorlax in Gallant Galaxy · Charm; Bulbasaur, Ivysaur, Venusaur, Radiant Venusaur, Slowpoke, Slowbro and Bibarel in · Brave; Moltres, Squirtle, Wartortle, Blastoise and Radiant Blastoise in Overshadowed Radiance; Zapdos in Marine Shadow · Roar; Articuno in Victory Lodestar. On Charm the Charizard is LINNE's rather than N-DESIGN Inc.'s, and the Radiant Eevee is Sanosuke Sakuma's rather than Souichirou Gunjima's.",
+        "Every one of the 21 shows its own Chinese card, taken from its Bulbapedia card page through the Wayback Machine and shipped at 260px wide. The two the wiki never captured — Bulbasaur and Radiant Blastoise — came from KrystalKollektz's Simplified Chinese card lists instead.",
+        "The other 859 cards show the same illustration from another printing of the same card. That is a simplification and it is the only honest one available: no image service hosts a Simplified Chinese set, and Bulbapedia's galleries carry the Japanese printing for most of these cards.",
+        "Rarity is the printed scale — C, U, R, RR, RRR, K, AR, SR, SAR, HR and UR. C, U, R and K were read off the cards themselves; the rest map to the Sword & Shield names the same card carries in English, where RR is the V-grade card and RRR the VSTAR or VMAX. Bulbapedia prints 13 of these cards without that suffix and misspells one (\"Poryon\" for Porygon), so the missing grade is recovered from the card's rarity and the name matched to the catalogue.",
+        "A wrapper is five cards with one foil, as the publisher states: four body cards from the commons and uncommons together, and one foil from the plain rare and every tier above it. That shape is documented. The foil slot's tier ratios are not — no source read here publishes this line's table — so they are the era-typical per-pack figures the game already uses for English sets, normalised onto that one card.",
+        "Prices are anchored to the same card's English printing, the cheapest plain listing, and each set is then scaled until a pack is worth 85% of its ¥10 sticker: at English values these wrappers would hold several times what they cost. No Chinese copy of these sets has a recorded sale, so the English figure is an upper bound on what the Chinese card trades at.",
+        "The wrapper is the only product these sets sell. No source read here states this line's box count or names a Booster Bundle or an Elite Trainer Box for it, so the bundle, the box and the 36-pack display that every other Sword & Shield set gets are refused in the product registry rather than generated: the shop lists one product per pack, and a save that already grew the other three has those rows deleted. The 21 China-only illustrations carry no illustrator credit rather than the Japanese card's.",
+        "Each set now shows its printed expansion mark. The six marks are Bulbagarden Archives' own files for these expansions (SetSymbolCS5a, CS5b, CS55, CS6a, CS6b and CS65), shipped at 200px, so a set page and a set list have something to draw instead of a blank. The wrapper pictures could not be fetched: Bulbapedia hosts the six pack PNGs, but its media host refuses this build, the 340px renditions it exposes were never archived, and the Wayback Machine holds no copy of the originals, so a shop tile names the pack without wrapper art. The two .5 sets do have wide logos on the wiki (CS55_logo and CS65_logo) and those were unreachable the same way; the split sets have no logo at all, and Bulbapedia's own Gallant Galaxy page still asks for one to be uploaded."
+      ]
+    },
+    {
       "version": "0.94.36",
       "date": "2026-11-26",
       "title": "Gem Packs, dealt as printed",
       "highlights": [
-        "Gem Packs now deal the wrapper Pokémon China prints — two ●, one ◆ and a hit — instead of four weighted draws from one pool.",
-        "Each volume uses its own printed ratio table, so a Vol. 7 pack is 69.6% ★, 23.2% ★★ and 7.24% ★★★.",
-        "The cards are the Chinese cards: every one of the 1,175 Gem Pack rows now carries its own Simplified Chinese scan."
+        "Gem Packs now deal the wrapper Pokémon China prints — two ●, one ◆ and a hit — instead of four weighted draws from one pool."
       ],
       "features": [
         "A Gem Pack used to be four cards drawn from the whole set with tier weights, which no wrapper is shaped like: a pack could hold three commons or two art rares. It is now collated as printed — two ●, one ◆ and one hit from ★, ★★ or ★★★ — so the pack always holds exactly what the box describes.",

@@ -180,7 +180,7 @@ function ok(cond: boolean, label: string, detail?: string) {
 
   const jp = printingFor({ cardId: 'base4-4', rarity: 'Rare Holo', language: 'ja' })
   ok(jp === null, 'a Japanese printing makes no claim from the English catalogue')
-  ok(CATALOGUED_LANGUAGES.length === 1 && CATALOGUED_LANGUAGES[0] === 'en', 'only English is catalogued')
+  ok(CATALOGUED_LANGUAGES.join(',') === 'en,zh', 'English and the Simplified Chinese line are catalogued')
 
   ok(!isUnresolvedCandidate('base4', 'Common'), 'a non-foil common is not an unresolved Cosmos row')
   ok(DELTA_SPECIES_EXCEPTION.includes('Delta'), 'the undetectable δ exception is published, not hidden')

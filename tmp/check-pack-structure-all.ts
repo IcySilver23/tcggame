@@ -97,7 +97,7 @@ for (const set of sets) {
     phantom: list.phantom.length,
   }
   const reversePoolSize = pools.common + pools.uncommon + (special ? pools.holo : 0)
-  const hitChance = Math.min(0.85, list.hit.reduce((a, r) => a + Math.max(0, r.weight), 0))
+  const hitChance = Math.min(1, list.hit.reduce((a, r) => a + Math.max(0, r.weight), 0))
 
   // Mirror rollPack's slot filtering: a slot with no pool drops out.
   const slots = planFor(setId, 10).filter((s) => {

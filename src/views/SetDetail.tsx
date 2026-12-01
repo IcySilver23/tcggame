@@ -5,6 +5,20 @@ import { byNum, byStr, CardImg, Chip, DensityToggle, EmptyState, fmtUsd, LoadFai
 import type { SetDetailResponse, SetRow } from '../types'
 
 /**
+ * A set's printing language, as a reader says it. Sets are English unless the
+ * catalogue says otherwise, so `en` never shows a badge — the badge marks the
+ * exceptions, which are the lines English never printed (roadmap 2.0, phase 0.1).
+ */
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: 'English',
+  'zh-CN': 'Simplified Chinese',
+  'zh-TW': 'Traditional Chinese',
+  ja: 'Japanese',
+  ko: 'Korean',
+}
+const languageLabel = (code?: string | null) => LANGUAGE_LABELS[code ?? 'en'] ?? code ?? 'English'
+
+/**
  * Set art for the gallery: the real expansion logo, with the tiny set symbol as
  * a fallback and a card glyph after that. The gallery used to show only the
  * 72px symbol floating in a dark box, which read as missing art.
@@ -33,6 +47,7 @@ export function SetsGalleryView() {
   const [sets, setSets] = useState<SetRow[]>([])
   const [q, setQ] = useState('')
   const [series, setSeries] = useState('all')
+  const [lang, setLang] = useState('all')
   const [sort, setSort] = useState('release_desc')
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
@@ -45,10 +60,13 @@ export function SetsGalleryView() {
   useEffect(() => { load() }, [])
 
   const seriesList = useMemo(() => [...new Set(sets.map((s) => s.series))], [sets])
+  // Built from the data, so a Japanese line appears here the day it lands.
+  const langList = useMemo(() => [...new Set(sets.map((s) => s.language ?? 'en'))].sort(), [sets])
   const shown = useMemo(() => {
     const out = sets.filter((s) => {
       if (!matchesQuery(s, q, (r) => [r.name, r.series, r.ptcgo_code])) return false
       if (series !== 'all' && s.series !== series) return false
+      if (lang !== 'all' && (s.language ?? 'en') !== lang) return false
       return true
     })
     const syncPct = (s: SetRow) => (s.total > 0 ? (s.cards_synced ?? 0) / s.total : 0)
@@ -69,7 +87,7 @@ export function SetsGalleryView() {
       },
     }
     return [...out].sort(sorters[sort] ?? sorters.release_desc)
-  }, [sets, q, series, sort])
+  }, [sets, q, series, lang, sort])
 
   if (status === 'error') return <LoadFailure what="the set gallery" onRetry={load} />
   if (status === 'loading' && sets.length === 0) return <EmptyState icon="🎴" text="Loading the sets…" sub="Opening the expansion index." />
@@ -108,6 +126,19 @@ export function SetsGalleryView() {
           ))}
         </div>
       </div>
+      {langList.length > 1 && (
+        <div className="filter-row">
+          <div className="chip-row">
+            <Chip on={lang === 'all'} onClick={() => setLang('all')}>All languages</Chip>
+            {langList.map((l) => (
+              <Chip key={l} on={lang === l} onClick={() => setLang(lang === l ? 'all' : l)}>{languageLabel(l)}</Chip>
+            ))}
+          </div>
+          <span className="result-count faint small">
+            {sets.filter((s) => (s.language ?? 'en') !== 'en').length} sets English never printed
+          </span>
+        </div>
+      )}
       {shown.length === 0 ? (
         <EmptyState
           icon="🎴"
@@ -129,7 +160,10 @@ export function SetsGalleryView() {
             <SetArt set={s} />
             <div className="card-meta">
               <div className="nm">{s.name}</div>
-              <div className="st">{s.series} · {s.release_date}</div>
+              <div className="st">
+                {(s.language ?? 'en') !== 'en' && <span className="badge">{languageLabel(s.language)}</span>}
+                {s.series} · {s.release_date}
+              </div>
               <div className={`set-progress ${done ? 'done' : ''}`}>
                 <div
                   className="set-progress-bar"
@@ -210,7 +244,12 @@ export function SetDetailView({ setId }: { setId: string }) {
         <div>
           <button className="ghost small" onClick={() => { window.location.hash = '#/collection/sets' }}>← All sets</button>
           <h1 style={{ marginTop: 8 }}>{data.set.name}</h1>
-          <div className="sub">{data.set.series} · Released {data.set.release_date} · {data.set.total} cards</div>
+          <div className="sub">
+            {(data.set.language ?? 'en') !== 'en' && (
+              <span className="badge" style={{ marginRight: 8 }}>{languageLabel(data.set.language)}</span>
+            )}
+            {data.set.series} · Released {data.set.release_date} · {data.set.total} cards
+          </div>
         </div>
       </div>
 

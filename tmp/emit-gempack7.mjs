@@ -1,4 +1,4 @@
-// Generate catalog/regional-releases.json for Gem Pack Vol. 7 (CBB7C).
+// Generate catalog/releases/zh-cn.json for Gem Pack Vol. 7 (CBB7C).
 //
 //   node tmp/emit-gempack7.mjs
 //
@@ -18,6 +18,9 @@
 import fs from 'node:fs'
 import Database from 'better-sqlite3'
 import { applyGemArt, assignArt } from './regional-shared.mjs'
+import { readRelease, writeRelease } from './release-file.mjs'
+
+const FILE = 'server/catalog/releases/zh-cn.json'
 
 const db = new Database('data/tcglife.db', { readonly: true })
 
@@ -161,6 +164,8 @@ const products = [
 ]
 
 const out = {
+  line: 'zh-CN',
+  label: 'Simplified Chinese line',
   release: 'Gem Pack Vol. 7 (Simplified Chinese)',
   note:
     'Products the English catalogue cannot carry: a booster line sold only in mainland China. ' +
@@ -202,7 +207,15 @@ const art = assignArt(db, cards)
 console.log(`art: ${art.exact} same print · ${art.other} English printing of the name · ${art.none} without`)
 console.log(`art: ${applyGemArt(cards)} rows carry the Simplified Chinese scan`)
 
-fs.writeFileSync('server/catalog/regional-releases.json', JSON.stringify(out, null, 1) + '\n')
+// This pass owns Vol. 7's rows and nothing else. A rebuild keeps the other
+// volumes, the other sets and every citation the file already carries.
+const mine = new Set(out.sets.map((s) => s.id))
+const base = readRelease(FILE)
+out.sets = [...base.sets.filter((s) => !mine.has(s.id)), ...out.sets]
+out.cards = [...base.cards.filter((c) => !mine.has(c.set_id)), ...out.cards]
+out.products = [...base.products.filter((p) => !mine.has(p.set_id)), ...out.products]
+out.ladderPacks = { ...base.ladderPacks, ...out.ladderPacks }
+writeRelease(FILE, out)
 console.log(`cards ${cards.length} · sets ${out.sets.length} · products ${products.length}`)
 console.log('priced:', cards.filter((c) => c.price).length, 'unpriced:', cards.filter((c) => !c.price).length)
 console.log('no price for:', missing.join(', ') || 'none')

@@ -90,7 +90,7 @@ def image(url, probe):
     return get(f"https://images.weserv.nl/?url={bare}&w=260&h=364&fit=inside&output=webp&q=78", attempts=3)
 
 
-cards = json.load(open("server/catalog/regional-releases.json", encoding="utf-8"))["cards"]
+cards = json.load(open("server/catalog/releases/zh-cn.json", encoding="utf-8"))["cards"]
 by_number = {}
 by_name = {}
 for c in cards:

@@ -4,7 +4,7 @@
 // photograph of nearly every one of those promos, so the catalogue takes its
 // art from there.
 //
-//   node tmp/fill-mep-art.mjs            # rewrite server/catalog/local-releases.json
+//   node tmp/fill-mep-art.mjs            # rewrite server/catalog/releases/en.json
 //   node tmp/fill-mep-art.mjs --dry-run  # report only, no write
 //
 // Only a card whose image IS the placeholder (or has none at all) is touched,
@@ -14,7 +14,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 
 const DRY = process.argv.includes('--dry-run')
-const FILE = 'server/catalog/local-releases.json'
+const FILE = 'server/catalog/releases/en.json'
 const GROUP = 24451 // TCGplayer: ME: Mega Evolution Promo (MEP)
 // sha1[:12] of the 45551-byte card back the catalogue's image service returns
 // for a promo it has no photograph of. Read from the live service, not guessed:

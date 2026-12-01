@@ -41,8 +41,8 @@ const slots = odds.packSlots('me55', 6)
 check('the slot label totals six cards', slots.reduce((a, s) => a + s.count, 0) === 6, slots.map((s) => `${s.count}×${s.label}`).join(', '))
 
 console.log('\n3. every 30th product advertises six cards per pack')
-// The boot order: local releases (the Wave 4 specials) then the generic line.
-localcatalog.applyLocalReleases()
+// The boot order: the release lines (the Wave 4 specials) then the generic line.
+localcatalog.applyReleaseLines()
 sealed.ensureFullCatalog()
 const rows = db.prepare("SELECT id, cards_per_pack FROM pack_products WHERE set_id = 'me55' ORDER BY id").all() as { id: string; cards_per_pack: number }[]
 check('the 17-row line is seeded', rows.length >= 16, `${rows.length} rows`)

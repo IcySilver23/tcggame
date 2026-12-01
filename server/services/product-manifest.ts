@@ -152,7 +152,7 @@ const S = {
     url: null,
   },
   localRelease: {
-    label: 'server/catalog/local-releases.json — published product copy',
+    label: 'server/catalog/releases/en.json — published product copy',
     url: null,
   },
   miniSunMoon: {

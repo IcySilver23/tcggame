@@ -6,7 +6,7 @@ import { mixedPackSpec, sealedEvidenceFor } from '../catalog/sealed-evidence'
 import * as dailydeals from './dailydeals'
 import * as vault from './vault'
 import { rollMiniPack } from './gmpacks'
-import { planFor, profileFor, eraOf, SET_UPGRADE_OVERRIDE, SET_SIR_OVERRIDE, invalidatePackOdds, isAllSubset, weightedAvg, rareSlotValue, secondSlotOdds, secondSlotUpgradeOdds, isSecondSlotRarity, subsetChanceFor, subsetMiss, SUBSET_TIER_ODDS, HOST_SUBSETS, tierKey, type SecondSlotOutcome } from './packodds'
+import { planFor, profileFor, eraOf, ladderTierShares, SET_UPGRADE_OVERRIDE, SET_SIR_OVERRIDE, invalidatePackOdds, isAllSubset, weightedAvg, rareSlotValue, secondSlotOdds, secondSlotUpgradeOdds, isSecondSlotRarity, subsetChanceFor, subsetMiss, SUBSET_TIER_ODDS, HOST_SUBSETS, tierKey, type SecondSlotOutcome } from './packodds'
 import { isFoilRare, rareVariantFor } from './finish-odds'
 import { ascendedVariantFor } from '../../src/foil/ball-stamps'
 import {
@@ -233,7 +233,9 @@ export function tierOddsSource(setId: string, rarity: string): { odds: number; k
   // AND its name in the same step, so the figure cannot be resolved from one
   // table and attributed to another.
   const sources: [TierOddsKind, Record<string, number>][] = [
-    ['set', SET_UPGRADE_OVERRIDE[setId] ?? {}],
+    // A published ladder outranks a handwritten row: `ladderPacks` is what built
+    // the pull table, so asking it here is reading the shipped figure once.
+    ['set', ladderTierShares(setId) ?? SET_UPGRADE_OVERRIDE[setId] ?? {}],
     ['era', profileFor(setId).upgrade],
     ['table', TIER_ODDS],
   ]
@@ -525,7 +527,12 @@ export function estimatePackValue(setId: string): PackEstimate {
   // What a missed subset card is replaced by, priced by the same rule the
   // roller deals.
   const subsetMissValue = subsetMiss(reverse.length > 0, { reverse: reverseValue, holo: weightedAvg(loadPool('holo')) }).pick
-  const chance = Math.min(0.85, hitPool.reduce((a, r) => a + Math.max(0, r.weight), 0))
+  // The pool's weights ARE the per-pack chance its rare slot upgrades, so the only cap
+  // that means anything is 1: a summed pool above 1 is a ratio table, and clamping it
+  // to 0.85 paid a plain rare for the difference — a card a five-card wrapper never
+  // prints, so those packs read 15% low. A ten-card set whose pool sums to 0.2 is
+  // unaffected: the base rare still takes the rest.
+  const chance = Math.min(1, hitPool.reduce((a, r) => a + Math.max(0, r.weight), 0))
   const draw = (rows: { weight: number; v: number }[]) => {
     let total = 0
     for (const r of rows) if (r.weight > 0) total += r.weight

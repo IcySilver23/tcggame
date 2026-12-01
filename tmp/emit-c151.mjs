@@ -1,5 +1,5 @@
 // Generate Simplified Chinese Collection 151 (151C) in
-// server/catalog/regional-releases.json.
+// server/catalog/releases/zh-cn.json.
 //
 //   node tmp/emit-c151.mjs
 //
@@ -19,7 +19,8 @@
 // whole set scaled so a five-card pack is worth 85% of its ¥10 sticker.
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { anchorFor, marketOf, openCatalog, pick, scaleToWrapper, tidy } from './regional-shared.mjs'
+import { RELEASE, anchorFor, applyCnScans, assignArt, marketOf, openCatalog, pick, scaleToWrapper, setArt, tidy } from './regional-shared.mjs'
+import { writeRelease } from './release-file.mjs'
 
 const PAGE = 'tmp/c151.html'
 if (!fs.existsSync(PAGE) || fs.statSync(PAGE).size < 200000) {
@@ -31,7 +32,7 @@ if (!fs.existsSync(PAGE) || fs.statSync(PAGE).size < 200000) {
 }
 
 const db = openCatalog()
-const file = 'server/catalog/regional-releases.json'
+const file = 'server/catalog/releases/zh-cn.json'
 const out = JSON.parse(fs.readFileSync(file, 'utf8'))
 
 const SET_ID = 'csv151c'
@@ -133,6 +134,17 @@ for (const r of rows) {
   })
 }
 
+// Art: no Simplified Chinese set is in the catalogue's image service, so every
+// card wears an English print's picture — the same printing where the number
+// matches, then the same card renumbered, then the same name at the same rarity
+// (which is what gives the China-only Shiny Rares their shiny art rather than the
+// plain one). The four Pikachu art rares are China-only illustrations, so three of
+// them borrow other Pikachu arts.
+const art = assignArt(db, cards, { siblingSetId: ENGLISH })
+const own = applyCnScans(cards, [SET_ID])
+const brand = setArt(db, ENGLISH)
+console.log(`art: ${own} own scan · ${cards.length - own} borrowed · ${art.none} without`)
+
 // The pull ladder. Bulbapedia's own wording is structural — "one card will either
 // be Reverse Holofoil or have a rarity of Rare or higher" — but it prints no rates,
 // and no spec sheet for this line has been published. The only numbers are a
@@ -165,8 +177,8 @@ const set = {
   total: cards.length,
   ptcgo_code: '151C',
   release_date: '2025/01/17',
-  symbol_url: null,
-  logo_url: null,
+  symbol_url: brand.symbol_url,
+  logo_url: brand.logo_url,
 }
 const products = [
   {
@@ -196,14 +208,14 @@ const products = [
 out.sets = [...out.sets.filter((s) => s.id !== SET_ID), set]
 out.cards = [...out.cards.filter((c) => c.set_id !== SET_ID), ...cards]
 out.products = [...out.products.filter((p) => p.set_id !== SET_ID), ...products]
-out.release = 'Gem Pack Vol. 1-7, Black Bolt / White Flare and Collection 151 (Simplified Chinese)'
+out.release = RELEASE
 out.ladderPacks = { ...(out.ladderPacks ?? {}), [SET_ID]: LADDER }
 out.note =
   "Four things are modelled rather than measured. The Gem Pack ladder uses the publisher's ratio table (★ 17.39%, ★★ 5.80%, ★★★ 1.81%; ● and ◆ take the remainder), printed for Vols. 6 and 7 and applied to 1-5 as the line's figure. Black Bolt and White Flare use their own spec sheet (13.23%, 6.04%, 0.73% of cards dealt); Collection 151 publishes no spec sheet, so its ladder (90% commons and uncommons, 8% Rares and Double Rares, 1.5% higher) is a third-party count and is labelled one. No Chinese card in any of these lines has a recorded sale, so every value is anchored to the same card's English printing — the cheapest plain listing, which is an upper bound on what the Chinese copy trades at — and each line is scaled down where those values would put a five-card pack above 85% of its ¥10 sticker: Black Bolt ×0.226, White Flare ×0.272 and Collection 151 ×" +
     k.toFixed(3) +
-    ". Black Bolt and White Flare carry the card lists Bulbapedia publishes (171 and 172 cards after Victini's unsupported Black White Rare entry is dropped, against the Chinese release's 174), with the tail numbered as the cards print: both China-only Special Illustration Rares at 173/086 and Zekrom ex and Reshiram ex at 174/086. Collection 151 uses the full 192-card list through the fourth booster, Gather; the April 2025 list of 186 is that set before Scare and Gather added three Pikachu art rares and three SARs, and Pokecottage's 465 counts reverse and Poké Ball/Master Ball variants of the same cards."
+    ". Black Bolt and White Flare carry the card lists Bulbapedia publishes (171 and 172 cards after Victini's unsupported Black White Rare entry is dropped, against the Chinese release's 174), with the tail numbered as the cards print: both China-only Special Illustration Rares at 173/086 and Zekrom ex and Reshiram ex at 174/086. Collection 151 uses the full 192-card list through the fourth booster, Gather; the April 2025 list of 186 is that set before Scare and Gather added three Pikachu art rares and three SARs, and Pokecottage's 465 counts reverse and Poké Ball/Master Ball variants of the same cards. Every card wears its own Simplified Chinese scan: TCG Collector's Collect 151 page pictures each printed number, so even the four China-only Pikachu art rares show the drawing that exists only in Chinese. The set logo and symbol are the English 151's."
 
-fs.writeFileSync(file, JSON.stringify(out, null, 2) + '\n')
+writeRelease(file, out)
 console.log(`set ${set.id}: ${cards.length} cards · ${cards.filter((c) => c.price).length} priced · floor $${floor}`)
 if (noMeta.length) console.log('no English row:', noMeta.length, noMeta.slice(0, 6))
 if (unpriced.length) console.log('unpriced:', unpriced.length, unpriced.slice(0, 8))

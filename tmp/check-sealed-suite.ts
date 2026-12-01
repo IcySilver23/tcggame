@@ -5,7 +5,7 @@
 //
 //   npm run check:sealed
 //
-// The save is, in order:
+// The save is brought to boot state first (tmp/prepare-audit-home.ts), then taken from, in order:
 //   1. SEALED_AUDIT_HOME, if set (must contain data/tcglife.db);
 //   2. a fresh tmp/sealed-audit-home copied from data/tcglife.db;
 //   3. tmp/audit-home, the fallback audit snapshot when there is no dev save;
@@ -18,6 +18,7 @@
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { copySave } from './save-copy.mjs'
 
 const root = process.cwd()
 const tsx = join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs')
@@ -27,6 +28,7 @@ const hitOdds = join(root, 'tmp', 'check-hit-odds.ts')
 const dailyDeals = join(root, 'tmp', 'check-daily-deals-history.ts')
 const seed = join(root, 'tmp', 'fixtures', 'seed-sealed-fixture.ts')
 const fullSeed = join(root, 'tmp', 'fixtures', 'seed-full-catalog.ts')
+const prepare = join(root, 'tmp', 'prepare-audit-home.ts')
 const fixtureHome = join(root, 'tmp', 'sealed-audit-home')
 
 type Home = { path: string; fixture: boolean; full?: boolean }
@@ -85,14 +87,13 @@ function findHome(): Home {
   const source = join(root, 'data', 'tcglife.db')
   if (existsSync(source)) {
     // A copy, never the real save: the audit seeds pack products and exercises
-    // pull tables, and the fixture rewrites scratch reports.
+    // pull tables, and the fixture rewrites scratch reports. SQLite takes the copy
+    // (one consistent snapshot with the WAL folded in), so a dev server writing
+    // while the gate runs cannot hand the audit a torn state.
     const home = join(root, 'tmp', 'sealed-audit-home')
     rmSync(home, { recursive: true, force: true })
     mkdirSync(join(home, 'data'), { recursive: true })
-    for (const suffix of ['', '-wal', '-shm']) {
-      const file = join(root, 'data', `tcglife.db${suffix}`)
-      if (existsSync(file)) copyFileSync(file, join(home, 'data', `tcglife.db${suffix}`))
-    }
+    copySave(source, dbAt(home))
     copyFileSync(join(root, 'server', 'schema.sql'), join(home, 'schema.sql'))
     console.log(`sealed check: copied data/tcglife.db to ${home}`)
     return { path: home, fixture: false }
@@ -121,6 +122,25 @@ try {
 } catch (error) {
   console.error(`sealed check: ${error instanceof Error ? error.message : error}`)
   process.exit(1)
+}
+
+// A copy of a save is not what a shop serves: the app applies stale release lines and
+// builds missing pull tables at boot. Do that on the copy before measuring it, or the
+// audit fails a save the player would never see and the gate depends on someone having
+// booted data/tcglife.db.
+// Only a copy of a real save is prepared. The smoke fixture and the full-catalog seed
+// are built deliberately small or complete, and applying the shipped release lines to
+// them would pull a real line into a synthetic catalogue.
+if (!home.fixture && !home.full) {
+  const prepared = spawnSync(process.execPath, [tsx, prepare], {
+    cwd: root,
+    env: { ...process.env, TCGLIFE_HOME: home.path },
+    stdio: 'inherit',
+  })
+  if (prepared.status !== 0) {
+    console.error('sealed check: the audit home could not be brought to boot state')
+    process.exit(1)
+  }
 }
 
 const reportDir =

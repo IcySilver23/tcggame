@@ -1,5 +1,4 @@
-import localReleases from '../catalog/local-releases.json'
-import regionalReleases from '../catalog/regional-releases.json'
+import { RELEASE_LINES, releaseLine, type LocalReleases, type ReleaseLine } from '../catalog/releases'
 import { db, getMeta, setMeta, nowIso, logActivity } from '../lib/db'
 import { markCatalogChanged } from '../lib/derived-cache'
 import * as packs from './packs'
@@ -12,7 +11,7 @@ import * as sealed from './sealed'
 // Celebration Wave 4 products and Delta Reign (ME6) went on sale on 2026-11-06
 // while the API's newest set was still me55 from September. Waiting for the API
 // would mean a game where a released set cannot be opened, bought or priced, so
-// the release ships beside the code in catalog/local-releases.json and this
+// the release ships beside the code in catalog/releases/en.json and this
 // loader upserts it through the same tables the API sync writes: sets, cards,
 // prices, sealed products, then the set's pull table.
 //
@@ -22,93 +21,6 @@ import * as sealed from './sealed'
 // sync's retrieved_at is later and its card fields overwrite these.
 // ---------------------------------------------------------------------------
 
-// Bundled into the server on purpose: the packaged build is CJS inside a Node
-// single executable, where import.meta.url does not exist. A runtime path here
-// crashed the exe before the API could boot.
-const APPLIED_META = 'catalog:localReleases'
-
-// A separate marker, because the two files are applied independently: a save can
-// hold the Delta Reign wave without the Chinese Gem Pack, or the other way round.
-const REGIONAL_APPLIED_META = 'catalog:regionalReleases'
-
-type LocalSet = {
-  id: string
-  name: string
-  series: string
-  printed_total: number
-  total: number
-  ptcgo_code: string | null
-  release_date: string
-  symbol_url: string | null
-  logo_url: string | null
-}
-
-type LocalCard = {
-  id: string
-  /** Printed tier (Gem C/U/R/RR/RRR), used only to weight the pull table. */
-  tier?: string
-  set_id: string
-  name: string
-  supertype: string
-  subtypes: string[] | null
-  number: string
-  position: number
-  rarity: string | null
-  types: string[] | null
-  hp: number | null
-  artist: string | null
-  dex_numbers: number[] | null
-  image_small: string | null
-  image_large: string | null
-  regulation_mark: string | null
-  price: { market: number; variant: string } | null
-}
-
-type LocalProduct = {
-  id: string
-  set_id: string
-  name: string
-  kind: string
-  msrp: number
-  packs: number
-  cards_per_pack: number
-  release_date: string
-  description: string | null
-  /** A published picture of the product itself, when one exists (Gem Pack wrappers). */
-  image_url?: string | null
-}
-
-type LocalReleases = {
-  release: string
-  note?: string
-  sets: LocalSet[]
-  cards: LocalCard[]
-  products: LocalProduct[]
-  /**
-   * Sets whose whole population is one foil pool, so the pack deals from all of
-   * it: Gem Pack prints no commons and no reverse holos, and the era table's
-   * common/uncommon/reverse slots have nothing to fill. Flattening the table is
-   * described where the set's plan is declared (packodds BLUEPRINTS).
-   */
-  uniformPoolSets?: string[]
-  /**
-   * Each printed tier's share of the whole print run, which is the form the Gem
-   * Pack line publishes it in: ★ 17.39%, ★★ 5.80%, ★★★ 1.81%, with ● and ◆ taking
-   * the remainder. Carried as shares of cards rather than weights, because a
-   * weight is not a number anyone can check against a source; the loader turns
-   * each share into a per-card weight over the cards that print at that tier.
-   */
-  tierShares?: Record<string, number>
-  /**
-   * A pack whose slots are filled from rarity groups at published rates, rather
-   * than one pool or an era template. Black Bolt and White Flare's spec sheet
-   * prints each group's share of all cards dealt — 13.23% Poké Ball holos and
-   * Rares, 6.04% RR/AR/Master Ball, 0.73% SR/SAR/BWR, with C and U making up the
-   * other 80% — so the group shares ARE the weights once each is divided by the
-   * cards it holds. Keyed by set id, in the order the slots are filled.
-   */
-  ladderPacks?: Record<string, { slot: string; share: number; rarities?: string[]; tiers?: string[] }[]>
-}
 
 /**
  * Rewrite a set's booster table from the tiers the wrapper is printed with.
@@ -133,7 +45,7 @@ type LocalReleases = {
  */
 function flattenLadder(
   setId: string,
-  groups: { slot: string; share: number; rarities?: string[]; tiers?: string[] }[],
+  groups: { slot: string; share: number; rarities?: string[]; tiers?: string[]; reuse?: boolean }[],
   tiers?: Map<string, string>,
 ) {
   const pid = `${setId}-booster`
@@ -144,8 +56,13 @@ function flattenLadder(
   for (const g of groups) {
     const inGroup = (c: { id: string; rarity: string | null }) =>
       g.tiers && tiers ? g.tiers.includes(tiers.get(c.id) ?? '') : (g.rarities ?? []).includes(c.rarity ?? '')
-    const ids = cards.filter((c) => !taken.has(c.id) && inGroup(c))
-    for (const c of ids) taken.add(c.id)
+    // A `reuse` group may hold cards an earlier slot already lists. That is the one case
+    // where the same printed number is dealt in two places: the card's ball-pattern
+    // printing is a different finish, not a different row, so a pack can draw it in the
+    // body and again as its foil. Every other group claims its cards so no card is dealt
+    // in two slots of a ladder that partitions the set.
+    const ids = cards.filter((c) => (g.reuse || !taken.has(c.id)) && inGroup(c))
+    if (!g.reuse) for (const c of ids) taken.add(c.id)
     const weight = Math.round((g.share / Math.max(1, ids.length)) * 1e6) / 1e6
     for (const c of ids) rows.push({ id: c.id, slot: g.slot, weight: Math.max(0.000001, weight) })
   }
@@ -165,41 +82,37 @@ function flattenLadder(
   })()
 }
 
-function flattenPullTable(setId: string, tierShares?: Record<string, number>, tiers?: Map<string, string>) {
-  const pid = `${setId}-booster`
-  const cards = db.prepare('SELECT id, rarity FROM cards WHERE set_id = ?').all(setId) as { id: string; rarity: string | null }[]
-  if (cards.length === 0) return
-  const byTier = new Map<string, string[]>()
-  for (const c of cards) {
-    const tier = tiers?.get(c.id) ?? (/Illustration Rare|Art Rare/i.test(c.rarity ?? '') ? 'Gem RRR' : 'Gem C')
-    if (!byTier.has(tier)) byTier.set(tier, [])
-    byTier.get(tier)!.push(c.id)
-  }
-  const shares = new Map<string, number>()
-  if (tierShares) {
-    let named = 0
-    for (const [tier, share] of Object.entries(tierShares)) {
-      if (byTier.has(tier) && share > 0) {
-        shares.set(tier, share)
-        named += share
-      }
-    }
-    // ● and ◆ are printed as a remainder, not a rate: split what is left between
-    // the tiers the table does not name, by the cards each actually has.
-    const rest = byTier.size - shares.size
-    const left = Math.max(0, 1 - named)
-    const unnamed = [...byTier.keys()].filter((t) => !shares.has(t))
-    if (rest > 0) for (const t of unnamed) shares.set(t, left / rest)
-  }
-  const clear = db.prepare('DELETE FROM pack_product_cards WHERE pack_product_id = ?')
-  const insert = db.prepare('INSERT OR IGNORE INTO pack_product_cards (pack_product_id, card_id, slot, weight) VALUES (?, ?, ?, ?)')
-  db.transaction(() => {
-    clear.run(pid)
-    for (const [tier, ids] of byTier) {
-      const weight = shares.has(tier) ? Math.round((shares.get(tier)! / ids.length) * 1e6) / 1e6 : 1
-      for (const id of ids) insert.run(pid, id, 'holo', Math.max(0.000001, weight))
-    }
-  })()
+/** The printed tier each of a set's cards is distributed as, for a ladder that names tiers. */
+function tiersFor(data: LocalReleases, setId: string): Map<string, string> {
+  return new Map(data.cards.filter((c) => c.set_id === setId && c.tier).map((c) => [c.id, c.tier as string] as const))
+}
+
+/** Whether a set has the wrapper its pull table hangs off. */
+function hasBooster(setId: string): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM pack_products WHERE id = ?').get(`${setId}-booster`))
+}
+
+/**
+ * Build one set's pull table, with its published ladder on top when it has one.
+ *
+ * `buildPullTable` regroups the set by rarity, which is the right shape for the
+ * ten-card English wrapper and the wrong one for a Chinese wrapper whose table is
+ * printed: the ladder is what the shop deals, so a table built without it is not
+ * this set's table.
+ */
+function buildSetTable(data: LocalReleases, setId: string): void {
+  packs.buildPullTable(setId)
+  const ladder = data.ladderPacks?.[setId]
+  if (ladder) flattenLadder(setId, ladder, tiersFor(data, setId))
+}
+
+/** A set with its wrapper on the shelf but no pull table behind it — a save that needs healing. */
+function tableMissing(setId: string): boolean {
+  if (!hasBooster(setId)) return false
+  const rows = db.prepare('SELECT COUNT(*) AS n FROM pack_product_cards WHERE pack_product_id = ?').get(
+    `${setId}-booster`,
+  ) as { n: number }
+  return rows.n === 0
 }
 
 export type LocalReleaseResult = {
@@ -227,8 +140,9 @@ const cardUpsert = db.prepare(`
 `)
 
 const setUpsert = db.prepare(`
-  INSERT INTO sets (id, name, series, printed_total, total, ptcgo_code, release_date, symbol_url, logo_url)
-  VALUES (@id, @name, @series, @printed_total, @total, @ptcgo_code, @release_date, @symbol_url, @logo_url)
+  INSERT INTO sets (id, name, series, printed_total, total, ptcgo_code, release_date, symbol_url, logo_url, language, region)
+  VALUES (@id, @name, @series, @printed_total, @total, @ptcgo_code, @release_date, @symbol_url, @logo_url,
+          COALESCE(@language, 'en'), COALESCE(@region, 'US'))
   ON CONFLICT(id) DO UPDATE SET
     name=excluded.name, series=excluded.series, printed_total=excluded.printed_total,
     total=excluded.total, ptcgo_code=excluded.ptcgo_code, release_date=excluded.release_date,
@@ -237,7 +151,11 @@ const setUpsert = db.prepare(`
     -- must be able to replace an earlier placeholder rather than only fill a gap.
     -- A null in the file still leaves whatever is there alone.
     symbol_url=COALESCE(excluded.symbol_url, sets.symbol_url),
-    logo_url=COALESCE(excluded.logo_url, sets.logo_url)
+    logo_url=COALESCE(excluded.logo_url, sets.logo_url),
+    -- A file that does not state a language leaves the row's own answer alone:
+    -- the sync's 178 English sets all read 'en' and must stay that way.
+    language=COALESCE(@language, sets.language),
+    region=COALESCE(@region, sets.region)
 `)
 
 // A price is only ever seeded where none exists: a later sync (or the daily
@@ -268,27 +186,36 @@ const productArt = db.prepare(
   "UPDATE pack_products SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = '')",
 )
 
-function load(): LocalReleases {
-  return localReleases as LocalReleases
+/**
+ * Apply every release line. Each has its own file, its own revision and its own
+ * marker, so a save can hold the English line without the Chinese one, and a line
+ * that lands later costs only its own rows.
+ */
+export function applyReleaseLines(): { line: string; result: LocalReleaseResult }[] {
+  return RELEASE_LINES.map((line) => {
+    migrateLineMarker(line)
+    return { line: line.id, result: applyRelease(line) }
+  })
+}
+
+/** Apply one line by id — for probes and tools that only care about one file. */
+export function applyReleaseLine(id: string): LocalReleaseResult | null {
+  const line = releaseLine(id)
+  if (!line) return null
+  migrateLineMarker(line)
+  return applyRelease(line)
 }
 
 /**
- * Products the English catalogue has no row for at all — not a release it has not
- * reached yet, but a line it will never carry: a booster sold only in mainland
- * China, printed in Simplified Chinese. They go through the same tables and the
- * same upserts as the release above, under their own applied marker, so loading
- * one can never claim the other has been loaded.
+ * A save from before the registry marked its lines `catalog:localReleases` and
+ * `catalog:regionalReleases`. When that key already holds this file's revision the
+ * rows are in the save, so the marker is copied across: without this every old
+ * save would re-walk 2,590 Chinese rows on the next boot to reach the state it is
+ * already in.
  */
-function loadRegional(): LocalReleases {
-  return regionalReleases as LocalReleases
-}
-
-/**
- * Upsert the releases newer than the upstream catalog. Safe to call on every
- * boot: it inserts once, then only refreshes fields and prices that are absent.
- */
-export function applyLocalReleases(): LocalReleaseResult {
-  return applyRelease(load(), APPLIED_META)
+function migrateLineMarker(line: ReleaseLine): void {
+  if (getMeta(line.marker) !== null || !line.legacyMarker) return
+  if (getMeta(line.legacyMarker) === line.data.release) setMeta(line.marker, line.data.release)
 }
 
 /**
@@ -303,14 +230,11 @@ export function applyLocalReleases(): LocalReleaseResult {
  */
 export function reapplyLadderTables(setIds?: string[]): number {
   let rebuilt = 0
-  for (const data of [load(), loadRegional()]) {
+  for (const { data } of RELEASE_LINES) {
     for (const [setId, ladder] of Object.entries(data.ladderPacks ?? {})) {
       if (setIds && !setIds.includes(setId)) continue
-      if (!db.prepare('SELECT 1 FROM pack_products WHERE id = ?').get(`${setId}-booster`)) continue
-      const tiers = new Map(
-        data.cards.filter((c) => c.set_id === setId && c.tier).map((c) => [c.id, c.tier as string] as const),
-      )
-      flattenLadder(setId, ladder, tiers)
+      if (!hasBooster(setId)) continue
+      flattenLadder(setId, ladder, tiersFor(data, setId))
       rebuilt++
     }
   }
@@ -318,15 +242,52 @@ export function reapplyLadderTables(setIds?: string[]): number {
 }
 
 /**
- * Upsert the regional catalogue. Identical work to a local release — the file
- * carries the same shape — with its own marker, so a save that already took the
- * Gem Pack still applies the next Delta Reign wave and the other way round.
+ * Read a set's language back out of its series name and write it to its own
+ * column (roadmap 2.0, phase 0.1).
+ *
+ * Before the columns existed, "was this printed in English?" could only be
+ * answered by matching `(Simplified Chinese)` inside `series`, which is a label,
+ * not a fact. This is a one-way backfill for saves that already hold those rows,
+ * and it is idempotent: a set whose language is already stated is never touched,
+ * so a later release file with an explicit `language` wins.
  */
-export function applyRegionalReleases(): LocalReleaseResult {
-  return applyRelease(loadRegional(), REGIONAL_APPLIED_META)
+export function backfillSetRegions(): number {
+  const LANGS: [RegExp, string, string][] = [
+    [/\(Simplified Chinese\)|\(Chinese\)/i, 'zh-CN', 'CN'],
+    [/\(Traditional Chinese\)/i, 'zh-TW', 'TW'],
+    [/\(Japanese\)/i, 'ja', 'JP'],
+    [/\(Korean\)/i, 'ko', 'KR'],
+  ]
+  const rows = db.prepare(`SELECT id, series, language, region FROM sets`).all() as {
+    id: string
+    series: string
+    language: string
+    region: string
+  }[]
+  const update = db.prepare('UPDATE sets SET language = ?, region = ? WHERE id = ?')
+  let changed = 0
+  for (const row of rows) {
+    // Only fill in the default. A row that already says something else was set
+    // deliberately — by a release file, or by an earlier run — and a label in
+    // `series` does not outrank a stated fact.
+    if (row.language !== 'en' || row.region !== 'US') continue
+    for (const [pattern, language, region] of LANGS) {
+      if (!pattern.test(row.series)) continue
+      update.run(language, region, row.id)
+      changed++
+      break
+    }
+  }
+  if (changed > 0) {
+    markCatalogChanged()
+    logActivity('release', `${changed} set(s) now carry their own language and region instead of spelling it into the series name`)
+  }
+  return changed
 }
 
-function applyRelease(data: LocalReleases, metaKey: string): LocalReleaseResult {
+function applyRelease(line: ReleaseLine): LocalReleaseResult {
+  const data = line.data
+  const metaKey = line.marker
   if (!data) return { applied: false, release: null, sets: 0, cards: 0, prices: 0, products: 0, rebuilt: [], reason: 'no release file' }
 
   const now = nowIso()
@@ -348,7 +309,7 @@ function applyRelease(data: LocalReleases, metaKey: string): LocalReleaseResult 
   let skippedProducts = 0
 
   const tx = db.transaction(() => {
-    for (const s of data.sets) setUpsert.run(s)
+    for (const s of data.sets) setUpsert.run({ ...s, language: s.language ?? null, region: s.region ?? null })
     for (const c of data.cards) {
       cardUpsert.run({
         ...c,
@@ -412,15 +373,8 @@ function applyRelease(data: LocalReleases, metaKey: string): LocalReleaseResult 
   const rebuilt: string[] = []
   if (firstTime) {
     for (const s of data.sets) {
-      const hasBooster = db.prepare('SELECT 1 FROM pack_products WHERE id = ?').get(`${s.id}-booster`)
-      if (!hasBooster) continue
-      packs.buildPullTable(s.id)
-      const ladder = data.ladderPacks?.[s.id]
-      const tiers = new Map(
-        data.cards.filter((c) => c.set_id === s.id && c.tier).map((c) => [c.id, c.tier as string] as const),
-      )
-      if (ladder) flattenLadder(s.id, ladder, tiers)
-      else if ((data.uniformPoolSets ?? []).includes(s.id)) flattenPullTable(s.id, data.tierShares, tiers)
+      if (!hasBooster(s.id)) continue
+      buildSetTable(data, s.id)
       rebuilt.push(s.id)
     }
     // The subset wrapper a box holds (the 30th UPC's Classic Collection pack)
@@ -432,20 +386,36 @@ function applyRelease(data: LocalReleases, metaKey: string): LocalReleaseResult 
     if (wave.length > 0) {
       logActivity('release', `New on the shelves: ${wave.map((p) => p.name).join(', ')}`)
     }
-    console.log(`[catalog] local release applied — ${data.sets.length} set(s), ${data.cards.length} card(s), ${prices} price(s), ${products} product(s), rebuilt ${rebuilt.join(', ') || 'nothing'}${skippedProducts > 0 ? ` (${skippedProducts} product(s) waiting on a set the save does not have yet)` : ''}`)
+    console.log(`[catalog] release line ${line.id} applied — ${data.sets.length} set(s), ${data.cards.length} card(s), ${prices} price(s), ${products} product(s), rebuilt ${rebuilt.join(', ') || 'nothing'}${skippedProducts > 0 ? ` (${skippedProducts} product(s) waiting on a set the save does not have yet)` : ''}`)
+  } else {
+    // The marker says this line is already in the save, but a set can still be
+    // missing its pull table: a run that applied the line while the set's
+    // products were being written, or a table cleared afterwards. The table is
+    // built from the file — with the published ladder, which is the part a
+    // generic rebuild cannot reproduce — so the save heals instead of dealing
+    // an English template over a Chinese wrapper.
+    for (const s of data.sets) {
+      if (!tableMissing(s.id)) continue
+      buildSetTable(data, s.id)
+      // A set with no cards has nothing to rebuild; only count a table that came
+      // back, so every boot does not claim a repair it did not make.
+      if (!tableMissing(s.id)) rebuilt.push(s.id)
+    }
+    if (rebuilt.length > 0) {
+      markCatalogChanged()
+      console.log(`[catalog] release line ${line.id} healed — rebuilt ${rebuilt.join(', ')}`)
+    }
   }
 
   return { applied: true, release: data.release, sets: data.sets.length, cards: data.cards.length, prices, products, rebuilt }
 }
 
-/** What the running save knows about, for the settings/status screens. */
-export function localReleaseStatus(): { release: string | null; applied: boolean } {
-  const data = load()
-  return { release: data?.release ?? null, applied: data != null && getMeta(APPLIED_META) === data.release }
-}
-
-/** What the running save knows about the regional catalogue. */
-export function regionalReleaseStatus(): { release: string | null; applied: boolean } {
-  const data = loadRegional()
-  return { release: data?.release ?? null, applied: data != null && getMeta(REGIONAL_APPLIED_META) === data.release }
+/** What the running save knows about each line, for the settings/status screens. */
+export function releaseStatuses(): { line: string; label: string; release: string; applied: boolean }[] {
+  return RELEASE_LINES.map((line) => ({
+    line: line.id,
+    label: line.label,
+    release: line.data.release,
+    applied: getMeta(line.marker) === line.data.release,
+  }))
 }
