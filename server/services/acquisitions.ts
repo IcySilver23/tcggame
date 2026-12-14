@@ -13,6 +13,10 @@
 import { db } from '../lib/db'
 import { SEQUIN_PRINTINGS } from '../../src/foil/printing-db'
 import { ETB_PROMO_IDS } from '../catalog/sealed-evidence'
+import { SP_DISTRIBUTIONS, SP_DISTRIBUTION_SOURCE } from '../catalog/sp-distributions'
+import { MCD_DISTRIBUTIONS } from '../catalog/mcd-distributions'
+import { BWP_DISTRIBUTIONS, BWP_DISTRIBUTION_SOURCE } from '../catalog/bwp-distributions'
+import { SWSHP_DISTRIBUTIONS, SWSHP_DISTRIBUTION_SOURCE } from '../catalog/swshp-distributions'
 
 /**
  * The closed list of ways a card reaches a hand. Kept closed on purpose: a typo
@@ -37,6 +41,9 @@ export const ACQUISITION_ROUTES = [
   'gift-with-purchase', // free with a purchase, e.g. a cereal box
   'redemption-code', // Pokémon TCG Live / online code card
   'mail-in', // mailed away for, or posted in
+  'gift-box', // inside a boxed product the line sells (a 礼盒 / gift box)
+  'store-event', // handed over at a brand's store or test-drive event
+  'boxed-set', // inside a tin, a box or a collection sold with the promo in it
 ] as const
 
 export type AcquisitionRoute = (typeof ACQUISITION_ROUTES)[number]
@@ -56,6 +63,9 @@ const ROUTE_LABELS: Record<AcquisitionRoute, string> = {
   'gift-with-purchase': 'Gift with purchase',
   'redemption-code': 'Redemption code',
   'mail-in': 'Mail-in offer',
+  'gift-box': 'Gift box',
+  'store-event': 'Store event',
+  'boxed-set': 'Boxed set',
 }
 
 export function routeLabel(route: string): string {
@@ -177,6 +187,82 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
       place: s.product,
       country: 'US',
       source: s.source,
+    })
+  }
+
+  // The S-P programme: Bulbapedia's list names the promotion behind every card, so the
+  // route is the list's own statement rather than a reconstruction. The route word is a
+  // classification of that promotion (organised-play pack, placement prize, a box that
+  // carried it) and `place` keeps Bulbapedia's sentence, which is what the card sheet
+  // shows. A promotion the list never dates keeps null rather than a guessed window.
+  // The S-P table is this seeder's own statement about its own cards, so it replaces what
+  // an earlier build wrote rather than adding to it: a route that is re-classified (a gift
+  // box that is a box, not a purchase) must not leave the old row behind, and the unique
+  // index would keep both because the route is part of the key. Only rows citing this
+  // programme's page are touched.
+  db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(SP_DISTRIBUTION_SOURCE, 'spcn-%')
+  for (const d of SP_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      country: 'CN',
+      windowStart: d.windowStart,
+      windowEnd: d.windowEnd,
+      source: SP_DISTRIBUTION_SOURCE,
+    })
+  }
+
+  // The McDonald's Collections: each collection's own page says the cards went out in a
+  // Happy Meal, so the route is a gift with purchase and the window is the one the page
+  // prints. Like the S-P table this replaces what an earlier build wrote for these rows —
+  // only rows naming a McDonald's card on that route are touched — because a re-dated
+  // promotion must not leave the old window behind beside the new one.
+  db.prepare("DELETE FROM card_acquisition WHERE route = 'gift-with-purchase' AND card_id LIKE 'mcd%'").run()
+  for (const d of MCD_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      country: d.country,
+      windowStart: d.windowStart,
+      windowEnd: d.windowEnd,
+      source: d.source,
+    })
+  }
+
+  // The BW Black Star Promos: the first English programme whose own list prints a
+  // promotion behind every card, so the route is the page's statement and not a
+  // reconstruction. Replaced rather than added to, for the same reason as the S-P
+  // table: a re-classified promotion must not leave its old row behind.
+  db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(BWP_DISTRIBUTION_SOURCE, 'bwp-%')
+  for (const d of BWP_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      condition: d.condition,
+      source: BWP_DISTRIBUTION_SOURCE,
+    })
+  }
+
+  // The Sword & Shield Black Star Promos: the same kind of page as the BW list, with a
+  // Promotion column behind every card, so this is the page's statement too — and the
+  // richer one, reaching past shop products into store campaigns, League play and the
+  // World Championships. Replaced rather than added to, for the same reason as the BW
+  // table: only rows citing this programme's page are touched.
+  db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(SWSHP_DISTRIBUTION_SOURCE, 'swshp-%')
+  for (const d of SWSHP_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      condition: d.condition,
+      source: SWSHP_DISTRIBUTION_SOURCE,
     })
   }
 
