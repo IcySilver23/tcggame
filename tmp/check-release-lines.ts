@@ -130,6 +130,9 @@ async function main() {
   const { db, getMeta, setMeta } = await import('../server/lib/db')
   const localcatalog = await import('../server/services/localcatalog')
   const { RELEASE_LINES, registerReleaseLineForAudit } = await import('../server/catalog/releases')
+  // Bring the copied save to boot state first, so the perimeter pin below measures
+  // a line re-applying on a save that already holds its rows.
+  localcatalog.applyReleaseLines()
 
   const count = (sql: string, ...args: unknown[]) => (db.prepare(sql).get(...args) as { n: number }).n
 
@@ -143,7 +146,11 @@ async function main() {
     const d = line.data
     const setIds = new Set(d.sets.map((s) => s.id))
     const cardIds = new Set(d.cards.map((c) => c.id))
-    const outsideCards = d.cards.filter((c) => !setIds.has(c.set_id))
+    // Gap cards can fill an upstream set the line does not carry (swshp, svp);
+    // the rule is the same as for products: in this file, or already in the save.
+    const outsideCards = d.cards.filter(
+      (c) => !setIds.has(c.set_id) && !db.prepare('SELECT 1 FROM sets WHERE id = ?').get(c.set_id),
+    )
     // A product may ride on a host set the line does not carry (the 30th
     // Celebration wave sits on me55, which arrives from the seed or the API), so
     // the rule is: in this file, or already in the save. Nothing else.
@@ -172,8 +179,8 @@ async function main() {
   console.log('\n2. each line applies under its own marker')
   const before = { sets: count('SELECT COUNT(*) n FROM sets'), cards: count('SELECT COUNT(*) n FROM cards') }
   // Perimeter pin: bump it with every import, so a line cannot add or drop rows
-  // without the gate saying so. 194 until Vivid Portrayals added its two halves.
-  check(before.sets === 178, `${before.sets} sets before any line is cleared`)
+  // without the gate saying so. 181 after Ancient Mew and the 2023/2024 McDonald's sets.
+  check(before.sets === 181, `${before.sets} sets before any line is cleared`)
   // Force a real apply: both the line's marker and the pre-registry key it
   // migrates from, otherwise the migration would put the marker back and the
   // line would (correctly) skip.
@@ -188,7 +195,7 @@ async function main() {
   }
   check(results.length === RELEASE_LINES.length, 'every line ran once')
   const setsAfter = count('SELECT COUNT(*) n FROM sets')
-  check(setsAfter === 178, `no sets added or dropped (expected 178, got ${setsAfter})`)
+  check(setsAfter === 181, `no sets added or dropped (expected 181, got ${setsAfter})`)
   check(count('SELECT COUNT(*) n FROM cards') === before.cards, `${count('SELECT COUNT(*) n FROM cards')} cards, unchanged`)
   for (const line of RELEASE_LINES) check(getMeta(line.marker) === line.data.release, `[${line.id}] marker written`)
 

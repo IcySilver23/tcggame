@@ -24,13 +24,11 @@
 //   magazine           a magazine or book insert, e.g. Nintendo Power or a player's guide
 //   store-event        a store's own promotion, a store opening or a tour event
 //
-// 154 rows over 116 cards: boxed-set 70 · prerelease 44 · etb 18 · blister 14 · league 4 · tournament 2 · store-event 2.
+// 157 rows over 119 cards: boxed-set 70 · prerelease 44 · etb 18 · blister 16 · league 3 · tournament 3 · store-event 2 · gift-with-purchase 1.
 // One card can carry more than one, and does: MEP 001 came from a Build & Battle Box and a prerelease staff promo.
 //
 // 0 row(s) over 0 card(s) carry no route.
-// The page also lists 15 number(s) this catalogue does not hold (115, 116, 118, 119, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131); they are skipped.
-// 1 catalogued card(s) are not on this page and make no claim: Museum.
-//
+// The page also lists 13 number(s) this catalogue does not hold (118, 119, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131); they are skipped.
 //
 // Source: https://bulbapedia.bulbagarden.net/wiki/MEP_Black_Star_Promos_(TCG)
 
@@ -43,9 +41,11 @@ export type MepPromoDistribution = {
   /** The promotion in Bulbapedia's own words. */
   promotion: string
   /** What a player did to get it, from the closed list in services/acquisitions.ts. */
-  route: 'blister' | 'boxed-set' | 'etb' | 'league' | 'prerelease' | 'store-event' | 'tournament'
+  route: 'blister' | 'boxed-set' | 'etb' | 'gift-with-purchase' | 'league' | 'prerelease' | 'store-event' | 'tournament'
   /** A different physical copy of the same route, e.g. the prerelease staff print. */
   condition: string | null
+  /** The physical printing, where the page names a finish, else 'plain'. */
+  printing?: string
 }
 
 export const MEP_DISTRIBUTIONS: readonly MepPromoDistribution[] = [
@@ -173,7 +173,7 @@ export const MEP_DISTRIBUTIONS: readonly MepPromoDistribution[] = [
   { cardId: 'mep-091', promotion: 'Mega Forces Tins', route: 'boxed-set', condition: null },
   { cardId: 'mep-092', promotion: '2026 Pokémon World Championships', route: 'tournament', condition: null },
   { cardId: 'mep-093', promotion: 'Play! Pokémon 2026 Worlds Celebration events attendance reward', route: 'league', condition: null },
-  { cardId: 'mep-093', promotion: 'Play! Pokémon 2026 Worlds Celebration events winner reward', route: 'league', condition: null },
+  { cardId: 'mep-093', promotion: 'Play! Pokémon 2026 Worlds Celebration events winner reward', route: 'tournament', condition: null },
   { cardId: 'mep-093', promotion: 'Pokémon Game On! events participation reward (Malaysia, the Philippines, Singapore)', route: 'store-event', condition: null },
   { cardId: 'mep-094', promotion: '30th Celebration Tech Sticker Collection', route: 'boxed-set', condition: null },
   { cardId: 'mep-095', promotion: '30th Celebration Tech Sticker Collection', route: 'boxed-set', condition: null },
@@ -199,8 +199,11 @@ export const MEP_DISTRIBUTIONS: readonly MepPromoDistribution[] = [
   { cardId: 'mep-112', promotion: 'Delta Reign Build & Battle Box', route: 'prerelease', condition: null },
   { cardId: 'mep-113', promotion: 'Delta Reign Build & Battle Box', route: 'prerelease', condition: null },
   { cardId: 'mep-114', promotion: 'Delta Reign Build & Battle Box', route: 'prerelease', condition: null },
+  { cardId: 'mep-115', promotion: 'Delta Reign Single Pack Blister exclusive', route: 'blister', condition: null, printing: 'Pixel Cosmos Holo' },
+  { cardId: 'mep-116', promotion: 'Delta Reign Three Pack Blister exclusive', route: 'blister', condition: null, printing: 'Pixel Cosmos Holo' },
   { cardId: 'mep-117', promotion: 'Delta Reign Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'mep-117', promotion: 'Delta Reign Pokémon Center Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'mep-120', promotion: 'Ace Trainer Stamped 2026 Championship Reward Scheme Promo', route: 'league', condition: null },
   { cardId: 'mep-120', promotion: 'Pokémon Game On! Stamped 2025-2026 Asia exclusive', route: 'store-event', condition: null },
+  { cardId: 'mep-Museum', promotion: 'Pokémon x Natural History Museum promo card gift with merchandise purchase', route: 'gift-with-purchase', condition: null },
 ]

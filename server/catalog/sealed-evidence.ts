@@ -2952,6 +2952,12 @@ export const UNSELLABLE_PRODUCTS: Readonly<Record<string, string>> = {
 
   'mcd22-display': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped a 36-pack display.',
   'mcd22-etb': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped an Elite Trainer Box.',
+  'mcd23-bundle': 'McDonald’s Collection 2023 was four-card Happy Meal packs; the promotion never shipped a Booster Bundle.',
+  'mcd23-display': 'McDonald’s Collection 2023 was four-card Happy Meal packs; the promotion never shipped a 36-pack display.',
+  'mcd23-etb': 'McDonald’s Collection 2023 was four-card Happy Meal packs; the promotion never shipped an Elite Trainer Box.',
+  'mcd24-bundle': 'McDonald’s Collection 2024 was four-card Happy Meal packs; the promotion never shipped a Booster Bundle.',
+  'mcd24-display': 'McDonald’s Collection 2024 was four-card Happy Meal packs; the promotion never shipped a 36-pack display.',
+  'mcd24-etb': 'McDonald’s Collection 2024 was four-card Happy Meal packs; the promotion never shipped an Elite Trainer Box.',
 }
 
 export function unsellableReason(productId: string): string | null {

@@ -87,7 +87,7 @@ export const PROGRAMS = [
   {
     setId: 'mep',
     saved: 'tmp/mep.html',
-    number: /^\d{3}$/,
+    number: /^(\d{3}|Museum)$/,
     norm: (s) => s,
     page: 'https://bulbapedia.bulbagarden.net/wiki/MEP_Black_Star_Promos_(TCG)',
     out: 'server/catalog/mep-distributions.ts',
@@ -97,7 +97,7 @@ export const PROGRAMS = [
     sourceName: 'MEP_DISTRIBUTION_SOURCE',
     typeName: 'MepPromoDistribution',
     example: 'MEP 001 came from a Build & Battle Box and a prerelease staff promo',
-    allowMissing: ['Museum'],
+    allowMissing: [],
   },
 ]
 
@@ -126,12 +126,14 @@ const UNLISTED = ['Museum']
  */
 export function routeFor(promotion) {
   if (/Prerelease staff promo/.test(promotion)) return { route: 'prerelease', condition: 'staff print' }
+  if (/attendance reward/.test(promotion)) return { route: 'league', condition: null }
+  if (/winner reward/.test(promotion)) return { route: 'tournament', condition: null }
   if (/Prerelease participation promo/.test(promotion)) return { route: 'prerelease', condition: 'participation print' }
   if (/Build & Battle Box/.test(promotion)) return { route: 'prerelease', condition: null }
   if (/World Championships|POP Tournaments|Ruby & Sapphire Challenge|Stadium Challenge|Regional Championships/.test(promotion))
     return { route: 'tournament', condition: null }
   if (/Asia Championship/.test(promotion)) return { route: 'tournament', condition: null }
-  if (/[Gg]ift with purchase|purchase campaign|Mini Packs/.test(promotion))
+  if (/[Gg]ift with purchase|gift with merchandise purchase|purchase campaign|Mini Packs/.test(promotion))
     return { route: 'gift-with-purchase', condition: null }
   if (/Pokémon League|e-League|attendance reward|Play! Pokémon|Championship Reward Scheme/.test(promotion))
     return { route: 'league', condition: null }
@@ -185,7 +187,9 @@ for (const p of PROGRAMS) {
   for (const rowHtml of [...table.matchAll(/<tr[\s\S]*?<\/tr>/g)].map((m) => m[0])) {
     const cells = [...rowHtml.matchAll(/<td[\s\S]*?<\/td>/g)].map((m) => m[0])
     if (cells.length < 3) continue
-    const raw = strip(cells[0])
+    let raw = strip(cells[0])
+    // The Museum card's number cell prints a dash; its row names it instead.
+    if (p.setId === 'mep' && /Pikachu_at_the_Museum/.test(rowHtml)) raw = 'Museum'
     if (!raw || !p.number.test(raw)) continue
     const number = p.norm(raw)
     if (seen.has(number)) continue
@@ -206,8 +210,10 @@ for (const p of PROGRAMS) {
         continue
       }
       try {
-        const { route, condition } = routeFor(promotion)
-        rows.push({ number, promotion, route, condition })
+        const finish = promotion.match(/^Pixel Cosmos Holo\s+(.*)$/)
+        const promoText = finish ? finish[1] : promotion
+        const { route, condition } = routeFor(promoText)
+        rows.push({ number, promotion: promoText, route, condition, printing: finish ? 'Pixel Cosmos Holo' : 'plain' })
       } catch {
         unclassified.push(`${number} ${promotion}`)
       }
@@ -223,6 +229,9 @@ for (const p of PROGRAMS) {
   const byNumber = new Map(
     db.prepare('SELECT id, number FROM cards WHERE set_id = ?').all(p.setId).map((r) => [r.number, r.id]),
   )
+  // Cards the release line adds before boot (missing numbered promos) also resolve.
+  const release = JSON.parse(fs.readFileSync('server/catalog/releases/en.json', 'utf8'))
+  for (const c of release.cards) if (c.set_id === p.setId && !byNumber.has(c.number)) byNumber.set(c.number, c.id)
   const idFor = (number) => byNumber.get(number)
   const onPage = new Set([...rows.map((r) => r.number), ...refused.map((r) => r.number), ...seen])
   const allowMissing = p.allowMissing ?? UNLISTED
@@ -239,7 +248,7 @@ for (const p of PROGRAMS) {
   for (const r of rows) {
     const cardId = idFor(r.number)
     if (!cardId) continue
-    out.push({ cardId, promotion: r.promotion, route: r.route, condition: r.condition })
+    out.push({ cardId, promotion: r.promotion, route: r.route, condition: r.condition, printing: r.printing })
   }
   const refusedRows = refused.filter((r) => idFor(r.number))
   const byRoute = out.reduce((m, r) => m.set(r.route, (m.get(r.route) ?? 0) + 1), new Map())
@@ -296,13 +305,15 @@ export type ${p.typeName} = {
   route: ${routes.map((r) => `'${r}'`).join(' | ')}
   /** A different physical copy of the same route, e.g. the prerelease staff print. */
   condition: string | null
+  /** The physical printing, where the page names a finish, else 'plain'. */
+  printing?: string
 }
 
 export const ${p.constName}: readonly ${p.typeName}[] = [
 ${out
   .map(
     (r) =>
-      `  { cardId: ${q(r.cardId)}, promotion: ${q(r.promotion)}, route: '${r.route}', condition: ${q(r.condition)} },`,
+      `  { cardId: ${q(r.cardId)}, promotion: ${q(r.promotion)}, route: '${r.route}', condition: ${q(r.condition)}${r.printing && r.printing !== 'plain' ? `, printing: ${q(r.printing)}` : ''} },`,
   )
   .join('\n')}
 ]

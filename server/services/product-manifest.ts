@@ -213,7 +213,7 @@ const LOCAL_RELEASE_PRODUCTS = new Set([
 function physicalCardsFor(setId: string): { count: number | null; source: SourceRef } {
   if (setId === 'me55') return { count: 6, source: S.packStructure }
   if (setId === 'cel25') return { count: 4, source: S.booster }
-  if (setId === 'mcd21' || setId === 'mcd22' || setId === 'det1') return { count: 4, source: S.booster }
+  if (setId === 'mcd21' || setId === 'mcd22' || setId === 'mcd23' || setId === 'mcd24' || setId === 'det1') return { count: 4, source: S.booster }
   if (setId === 'dv1') return { count: 5, source: S.booster }
   if (setId === 'base6' || setId.startsWith('ecard') || setId.startsWith('ex')) {
     return { count: 9, source: S.booster }
@@ -639,12 +639,14 @@ function buildManifest(row: ProductRow): ProductManifest {
     if (/estimate/i.test(profile.source)) foilStatus = 'modelled'
   }
 
-  if (row.set_id === 'mcd21' || row.set_id === 'mcd22') {
+  if (row.set_id === 'mcd21' || row.set_id === 'mcd22' || row.set_id === 'mcd23' || row.set_id === 'mcd24') {
     foil.push({
       label: 'Confetti Holofoil',
       guarantee: 'chance',
       odds: null,
-      note: 'The real four-card Happy Meal pack guarantees one Confetti holo; this build’s four-card roll does not, so no guarantee is claimed.',
+      note: row.set_id === 'mcd24'
+        ? 'Bulbapedia says the 2024 four-card Happy Meal pack mixes non-holo Sword & Shield cards with confetti holofoil Scarlet & Violet cards; this build does not model that split, so no guarantee is claimed.'
+        : 'The real four-card Happy Meal pack guarantees one Confetti holo; this build’s four-card roll does not, so no guarantee is claimed.',
     })
     foilStatus = 'modelled'
   }

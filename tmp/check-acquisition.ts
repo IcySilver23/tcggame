@@ -37,6 +37,9 @@ async function main() {
   const { MEP_DISTRIBUTIONS } = await import('../server/catalog/mep-distributions')
   const { POP_DISTRIBUTIONS } = await import('../server/catalog/pop-distributions')
   const { DV1_DISTRIBUTIONS } = await import('../server/catalog/dv1-distributions')
+  const { BUCKET_DISTRIBUTIONS } = await import('../server/catalog/bucket-distributions')
+  const localcatalog = await import('../server/services/localcatalog')
+  localcatalog.applyReleaseLines()
 
   // What the seeds should produce, derived from the sources rather than restated:
   // every ETB promo sealed-evidence names whose card this catalogue holds, plus
@@ -89,9 +92,11 @@ async function main() {
   const oldProgrammes = [MCD_DISTRIBUTIONS, BWP_DISTRIBUTIONS, SWSHP_DISTRIBUTIONS, XYP_DISTRIBUTIONS, SMP_DISTRIBUTIONS, SVP_DISTRIBUTIONS, BASEP_DISTRIBUTIONS, NP_DISTRIBUTIONS, DPP_DISTRIBUTIONS, HSP_DISTRIBUTIONS, MEP_DISTRIBUTIONS]
   for (const rows of oldProgrammes) {
     for (const d of rows) {
-      if (cardExists(d.cardId)) expectedKeys.add(`${d.cardId}|plain|${d.route}|${d.promotion}`)
+      if (cardExists(d.cardId)) expectedKeys.add(`${d.cardId}|${(d as { printing?: string }).printing ?? 'plain'}|${d.route}|${d.promotion}`)
     }
   }
+  const bucketExpected = BUCKET_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  for (const d of bucketExpected) expectedKeys.add(`${d.cardId}|${d.printing}|${d.route}|${d.promotion}`)
   // POP and Dragon Vault keep the printing in the key: a holo version is a separate row.
   for (const d of [...POP_DISTRIBUTIONS, ...DV1_DISTRIBUTIONS]) {
     if (cardExists(d.cardId)) expectedKeys.add(`${d.cardId}|${d.printing}|${d.route}|${d.promotion}`)
@@ -171,8 +176,9 @@ async function main() {
   check(mcd11.length === 1 && mcd11[0].windowStart === '2011-06-17' && mcd11[0].windowEnd === '2011-07-07', '2011: the whole window the page prints')
   check(/Happy Meal/.test(mcd11[0]?.place ?? ''), `the place says what the handout was: ${mcd11[0]?.place}`)
   check(/bulbapedia/.test(mcd11[0]?.source ?? ''), 'the source is the collection’s own page')
-  check(mcdExpected.length === 136, `${mcdExpected.length} McDonald's cards carry a route`)
-  check(new Set(mcdExpected.map((d) => d.cardId.split('-')[0])).size === 10, 'all ten English collections are covered')
+  check(mcdExpected.length === 166, `${mcdExpected.length} McDonald's cards carry a route`)
+  check(new Set(mcdExpected.map((d) => d.cardId.split('-')[0])).size === 12, 'all twelve English collections are covered')
+  check(acq.acquisitionsFor('mcd23-1')[0]?.route === 'gift-with-purchase' && acq.acquisitionsFor('mcd24-15')[0]?.route === 'gift-with-purchase', 'the 2023 and 2024 collections are Happy Meal gifts with purchase')
   check(
     (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE route = 'gift-with-purchase' AND card_id LIKE 'mcd%' AND source NOT LIKE '%bulbapedia%'`).get() as { n: number }).n === 0,
     "every McDonald's row cites a page",
@@ -220,8 +226,9 @@ async function main() {
   check(acq.acquisitionsFor('swshp-SWSH296')[0]?.route === 'tournament', 'a World Championships promo is a tournament card')
   check(acq.acquisitionsFor('swshp-SWSH088').length === 0, 'a staff print the page marks Unreleased makes no claim')
   check(acq.acquisitionsFor('swshp-SWSH303').length === 0, 'an Illustration Contest card makes no claim either: the page names a contest, not a hand-out')
-  check(swshExpected.length === 386, `${swshExpected.length} Sword & Shield promotion rows`)
-  check(new Set(swshExpected.map((d) => d.cardId)).size === 289, '289 of the 304 Sword & Shield cards carry one')
+  check(swshExpected.length === 389, `${swshExpected.length} Sword & Shield promotion rows`)
+  check(new Set(swshExpected.map((d) => d.cardId)).size === 292, '292 of the 307 Sword & Shield cards carry one')
+  check(acq.acquisitionsFor('swshp-SWSH299')[0]?.route === 'boxed-set' && acq.acquisitionsFor('swshp-SWSH300')[0]?.route === 'boxed-set', 'the Jirachi V Box and Crown Zenith collection promos are boxed sets')
   check(
     (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE card_id LIKE 'swshp-%' AND source NOT LIKE '%bulbapedia%'`).get() as { n: number }).n === 0,
     'every Sword & Shield row cites the programme page',
@@ -274,9 +281,11 @@ async function main() {
     'a Paradox Rift marketing kit names a kit sent to shops, so no route is claimed',
   )
   check(
-    svpExpected.length === 269 && new Set(svpExpected.map((d) => d.cardId)).size === 201,
-    '269 Scarlet & Violet rows over 201 of the 202 cards',
+    svpExpected.length === 293 && new Set(svpExpected.map((d) => d.cardId)).size === 221,
+    '293 Scarlet & Violet rows over 221 of the 225 cards',
   )
+  check(acq.acquisitionsFor('svp-175')[0]?.route === 'boxed-set' && acq.acquisitionsFor('svp-205')[0]?.route === 'boxed-set', 'the 2024-2025 SVP collection promos are boxed sets')
+  check(acq.acquisitionsFor('svp-224')[0]?.route === 'tournament' && acq.acquisitionsFor('svp-225').some((a) => a.route === 'tournament') && acq.acquisitionsFor('svp-225').some((a) => a.route === 'league'), 'the 2025 Worlds promos carry their tournament and League routes')
   check(
     acq.acquisitionsFor('basep-2')[0]?.route === 'movie' && /Mewtwo Strikes Back/.test(acq.acquisitionsFor('basep-2')[0].place),
     'a theatrical release is a movie card',
@@ -382,9 +391,13 @@ async function main() {
       acq.acquisitionsFor('mep-120').some((a) => a.route === 'store-event'),
     'MEP 120 carries the Championship Reward Scheme route and the Game On! event route',
   )
-  check(acq.acquisitionsFor('mep-Museum').length === 0, 'the Museum card is not on the MEP promo page, so it makes no claim')
-  check(mepExpected.length === 154, `${mepExpected.length} MEP rows over 116 cards`)
-  check(new Set(mepExpected.map((d) => d.cardId)).size === 116, '116 of the 117 MEP cards carry a route')
+  const museum = acq.acquisitionsFor('mep-Museum')
+  check(museum.length === 1 && museum[0].route === 'gift-with-purchase', 'Pikachu at the Museum is a gift with merchandise purchase')
+  const mep115 = acq.acquisitionsFor('mep-115')
+  check(mep115.length === 1 && mep115[0].route === 'blister' && mep115[0].printing === 'Pixel Cosmos Holo', 'MEP 115 Spritzee is the Pixel Cosmos Holo Delta Reign Single Pack Blister exclusive')
+  check(acq.acquisitionsFor('mep-116')[0]?.printing === 'Pixel Cosmos Holo' && acq.acquisitionsFor('mep-116')[0]?.route === 'blister', 'MEP 116 Seel is the Pixel Cosmos Holo Three Pack Blister exclusive')
+  check(mepExpected.length === 157, `${mepExpected.length} MEP rows over 119 cards`)
+  check(new Set(mepExpected.map((d) => d.cardId)).size === 119, 'all 119 MEP cards carry a route')
 
   console.log('\n4i. the promo-event filter shows only hand-outs, not cards sold in a product')
   // Expected from the source rows, not from the table: a card with at least
@@ -422,14 +435,15 @@ async function main() {
   check(
     promoEventIds.length === expectedPromoEvents.size &&
       promoEventIds.every((id) => expectedPromoEvents.has(id)) &&
-      expectedPromoEvents.size === 350,
+      expectedPromoEvents.size === 394,
     `the filter finds the ${expectedPromoEvents.size} promo-event cards counted from the sources`,
   )
   check(promoEventSet.has('basep-1') && promoEventSet.has('basep-3') && promoEventSet.has('np-1'), 'a league card, a movie card and a tournament/magazine card are included')
   check(promoEventSet.has('mep-092') && promoEventSet.has('mep-120'), 'the World Championships promo and the MEP Game On! promos are included')
   check(!promoEventSet.has('mep-001') && !promoEventSet.has('svp-209'), 'a Build & Battle Box card and an ETB card are not promo events')
   check(!promoEventSet.has('dv1-6') && !promoEventSet.has('pop1-1') && !promoEventSet.has('pop6-9'), 'a card with a tournament, League or store stamp that was also sold in a blister or box is excluded')
-  check(!promoEventSet.has('mep-Museum') && !promoEventSet.has('svp-102'), 'a card with no recorded route makes no claim and is excluded')
+  check(promoEventSet.has('mep-Museum') && promoEventSet.has('bp-1') && promoEventSet.has('miscp-001'), 'the Museum gift, Best of Game tournament cards and Ancient Mew pass the promo-event filter')
+  check(!promoEventSet.has('svp-102') && !promoEventSet.has('svp-213'), 'a card with no recorded route makes no claim and is excluded')
   check(
     (db.prepare(`SELECT COUNT(DISTINCT c.id) n FROM cards c WHERE ${acq.promoEventCardSql('c.id')} AND EXISTS (SELECT 1 FROM card_acquisition s WHERE s.card_id = c.id AND s.route IN (${acq.SOLD_PRODUCT_ROUTES.map((r) => `'${r}'`).join(',')}))`).get() as { n: number }).n === 0,
     'no card with a sold-product route passes the filter',
@@ -494,6 +508,7 @@ async function main() {
     ...mepExpected.map((d) => d.cardId),
     ...popExpected.map((d) => d.cardId),
     ...dvExpected.map((d) => d.cardId),
+    ...bucketExpected.map((d) => d.cardId),
   ]).size
   check(n('SELECT COUNT(*) n FROM card_acquisition') === total + 1, `${total + 1} row(s) after the later-phase route`)
   check(n('SELECT COUNT(DISTINCT card_id) n FROM card_acquisition') === distinctCards, `${distinctCards} distinct card(s), as counted from the sources`)

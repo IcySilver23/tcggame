@@ -44,6 +44,8 @@ export type BasepPromoDistribution = {
   route: 'boxed-set' | 'league' | 'magazine' | 'movie' | 'store-event'
   /** A different physical copy of the same route, e.g. the prerelease staff print. */
   condition: string | null
+  /** The physical printing, where the page names a finish, else 'plain'. */
+  printing?: string
 }
 
 export const BASEP_DISTRIBUTIONS: readonly BasepPromoDistribution[] = [

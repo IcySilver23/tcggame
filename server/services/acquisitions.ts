@@ -26,6 +26,7 @@ import { HSP_DISTRIBUTIONS, HSP_DISTRIBUTION_SOURCE } from '../catalog/hsp-distr
 import { MEP_DISTRIBUTIONS, MEP_DISTRIBUTION_SOURCE } from '../catalog/mep-distributions'
 import { POP_DISTRIBUTIONS, POP_DISTRIBUTION_SOURCES } from '../catalog/pop-distributions'
 import { DV1_DISTRIBUTIONS, DV1_DISTRIBUTION_SOURCE } from '../catalog/dv1-distributions'
+import { BUCKET_DISTRIBUTIONS } from '../catalog/bucket-distributions'
 
 /**
  * The closed list of ways a card reaches a hand. Kept closed on purpose: a typo
@@ -334,6 +335,7 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
     for (const d of programme.rows) {
       attempt({
         ...plain,
+        printing: (d as { printing?: string }).printing ?? 'plain',
         cardId: d.cardId,
         route: d.route,
         place: d.promotion,
@@ -372,6 +374,20 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
       place: d.promotion,
       condition: d.condition,
       source: DV1_DISTRIBUTION_SOURCE,
+    })
+  }
+
+  // Southern Islands, Pokémon Rumble, Best of Game and Ancient Mew: the four early
+  // buckets whose pages name the product or event without a Promotion column.
+  for (const d of BUCKET_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      printing: d.printing,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      condition: d.condition,
+      source: d.source,
     })
   }
 

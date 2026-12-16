@@ -24,13 +24,13 @@
 //   magazine           a magazine or book insert, e.g. Nintendo Power or a player's guide
 //   store-event        a store's own promotion, a store opening or a tour event
 //
-// 269 rows over 201 cards: boxed-set 106 · prerelease 73 · blister 47 · etb 38 · tournament 3 · store-event 1 · league 1.
+// 293 rows over 221 cards: boxed-set 123 · prerelease 73 · blister 47 · etb 38 · tournament 5 · league 4 · gift-with-purchase 2 · store-event 1.
 // One card can carry more than one, and does: 151 cards came from a poster collection, a blister, an ETB and an ultra-premium collection.
 //
-// 1 row(s) over 1 card(s) carry no route: "Paradox Rift marketing kit".
+// 7 row(s) over 7 card(s) carry no route: "Paradox Rift marketing kit", "Pokémon Trading Card Game Illustration Contest 2024", ""Professor Program" Stamped Professor Program Promos 2026".
 // 17 line(s) name another language's printing and are left out, because this catalogue holds the English cards.
 //
-// The page also lists 23 number(s) this catalogue does not hold (175, 176, 190, 191, 192, 204, 205, 208, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225); they are skipped.
+// The page also lists 0 number(s) this catalogue does not hold (); they are skipped.
 //
 // Source: https://bulbapedia.bulbagarden.net/wiki/SVP_Black_Star_Promos_(TCG)
 
@@ -43,9 +43,11 @@ export type SvpPromoDistribution = {
   /** The promotion in Bulbapedia's own words. */
   promotion: string
   /** What a player did to get it, from the closed list in services/acquisitions.ts. */
-  route: 'blister' | 'boxed-set' | 'etb' | 'league' | 'prerelease' | 'store-event' | 'tournament'
+  route: 'blister' | 'boxed-set' | 'etb' | 'gift-with-purchase' | 'league' | 'prerelease' | 'store-event' | 'tournament'
   /** A different physical copy of the same route, e.g. the prerelease staff print. */
   condition: string | null
+  /** The physical printing, where the page names a finish, else 'plain'. */
+  printing?: string
 }
 
 export const SVP_DISTRIBUTIONS: readonly SvpPromoDistribution[] = [
@@ -282,6 +284,8 @@ export const SVP_DISTRIBUTIONS: readonly SvpPromoDistribution[] = [
   { cardId: 'svp-173', promotion: 'Prismatic Evolutions Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'svp-173', promotion: 'Prismatic Evolutions Pokémon Center Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'svp-174', promotion: 'Prismatic Evolutions Super-Premium Collection', route: 'boxed-set', condition: null },
+  { cardId: 'svp-175', promotion: 'Prismatic Evolutions Premium Figure Collection', route: 'boxed-set', condition: null },
+  { cardId: 'svp-176', promotion: 'Prismatic Evolutions Premium Figure Collection', route: 'boxed-set', condition: null },
   { cardId: 'svp-177', promotion: 'Bloodmoon Ursaluna ex Box', route: 'boxed-set', condition: null },
   { cardId: 'svp-178', promotion: 'Azure Legends Tins', route: 'boxed-set', condition: null },
   { cardId: 'svp-179', promotion: 'Azure Legends Tins', route: 'boxed-set', condition: null },
@@ -300,6 +304,12 @@ export const SVP_DISTRIBUTIONS: readonly SvpPromoDistribution[] = [
   { cardId: 'svp-188', promotion: 'Journey Together Three Pack Blister', route: 'blister', condition: null },
   { cardId: 'svp-189', promotion: 'Journey Together Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'svp-189', promotion: 'Journey Together Pokémon Center Elite Trainer Box', route: 'etb', condition: null },
+  { cardId: 'svp-190', promotion: 'Pokémon Gym September 2024 events attendance reward (Singapore, Malaysia, Philippines)', route: 'league', condition: null },
+  { cardId: 'svp-190', promotion: 'Play! Pokémon 2024 Worlds Celebration events attendance reward / Pokémon Center purchase campaign', route: 'league', condition: null },
+  { cardId: 'svp-191', promotion: 'Grand Adventure Collection', route: 'boxed-set', condition: null },
+  { cardId: 'svp-191', promotion: 'Gift with purchase (Europe)', route: 'gift-with-purchase', condition: null },
+  { cardId: 'svp-192', promotion: 'Grand Adventure Collection', route: 'boxed-set', condition: null },
+  { cardId: 'svp-192', promotion: 'Gift with purchase (Europe)', route: 'gift-with-purchase', condition: null },
   { cardId: 'svp-193', promotion: 'Hop\'s Zacian ex Box', route: 'boxed-set', condition: null },
   { cardId: 'svp-194', promotion: 'Iono\'s Bellibolt ex Premium Collection', route: 'boxed-set', condition: null },
   { cardId: 'svp-195', promotion: 'Lillie Premium Tournament Collection', route: 'boxed-set', condition: null },
@@ -312,10 +322,26 @@ export const SVP_DISTRIBUTIONS: readonly SvpPromoDistribution[] = [
   { cardId: 'svp-202', promotion: 'Destined Rivals Three Pack Blister', route: 'blister', condition: null },
   { cardId: 'svp-203', promotion: 'Destined Rivals Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'svp-203', promotion: 'Destined Rivals Pokémon Center Elite Trainer Box', route: 'etb', condition: null },
+  { cardId: 'svp-204', promotion: 'Cynthia\'s Garchomp ex Premium Collection', route: 'boxed-set', condition: null },
+  { cardId: 'svp-205', promotion: 'Team Rocket\'s Mewtwo ex Box', route: 'boxed-set', condition: null },
   { cardId: 'svp-206', promotion: 'Marnie Rival Battle Deck', route: 'boxed-set', condition: null },
   { cardId: 'svp-207', promotion: 'Steven Rival Battle Deck', route: 'boxed-set', condition: null },
+  { cardId: 'svp-208', promotion: 'Unova Victini Illustration Collection', route: 'boxed-set', condition: null },
   { cardId: 'svp-209', promotion: 'Black Bolt Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'svp-209', promotion: 'Black Bolt Pokémon Center Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'svp-210', promotion: 'White Flare Elite Trainer Box', route: 'etb', condition: null },
   { cardId: 'svp-210', promotion: 'White Flare Pokémon Center Elite Trainer Box', route: 'etb', condition: null },
+  { cardId: 'svp-211', promotion: 'White Flare Tech Sticker Collection', route: 'boxed-set', condition: null },
+  { cardId: 'svp-212', promotion: 'Black Bolt Tech Sticker Collection', route: 'boxed-set', condition: null },
+  { cardId: 'svp-216', promotion: 'Team Rocket Fall 2025 Tins', route: 'boxed-set', condition: null },
+  { cardId: 'svp-217', promotion: 'Team Rocket Fall 2025 Tins', route: 'boxed-set', condition: null },
+  { cardId: 'svp-218', promotion: 'Team Rocket Fall 2025 Tins', route: 'boxed-set', condition: null },
+  { cardId: 'svp-219', promotion: 'Trainer\'s Toolkit 2025', route: 'boxed-set', condition: null },
+  { cardId: 'svp-220', promotion: 'Trainer\'s Toolkit 2025', route: 'boxed-set', condition: null },
+  { cardId: 'svp-221', promotion: 'Trainer\'s Toolkit 2025', route: 'boxed-set', condition: null },
+  { cardId: 'svp-222', promotion: 'Trainer\'s Toolkit 2025', route: 'boxed-set', condition: null },
+  { cardId: 'svp-223', promotion: 'Trainer\'s Toolkit 2025', route: 'boxed-set', condition: null },
+  { cardId: 'svp-224', promotion: '2025 Pokémon World Championships', route: 'tournament', condition: null },
+  { cardId: 'svp-225', promotion: 'Play! Pokémon 2025 Worlds Celebration events attendance reward', route: 'league', condition: null },
+  { cardId: 'svp-225', promotion: 'Play! Pokémon 2025 Worlds Celebration events winner reward', route: 'tournament', condition: null },
 ]

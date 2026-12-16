@@ -109,14 +109,36 @@ const PROMOTIONS = [
     windowEnd: null,
     note: 'The United States start, August 16, 2022; the UK started August 3 and Germany August 18, and the page states no end.',
   },
+  {
+    setId: 'mcd23',
+    page: `${BB}McDonald%27s_Collection_2023_(TCG)`,
+    promotion: "McDonald's Happy Meal, a four-card pack with one Confetti Holofoil card and a toy",
+    country: null,
+    windowStart: '2023-07-27',
+    windowEnd: null,
+    note: 'Germany and Austria started July 27, 2023, the UK August 23, the United States September 12 and Poland October 7; the page states no end. Each pack held four cards: one Confetti Holofoil and three Non Holofoil.',
+  },
+  {
+    setId: 'mcd24',
+    page: `${BB}McDonald%27s_Collection_2024_(TCG)`,
+    promotion: "McDonald's Happy Meal, a four-card pack with a sticker activity sheet",
+    country: null,
+    windowStart: '2024-12-04',
+    windowEnd: null,
+    note: 'France started December 4, 2024, the United States January 21, 2025, Australia January 23, Poland April 23 and the UK May 14 to June 17; the page states no end for the others.',
+  },
 ]
 
 const db = new Database('data/tcglife.db', { readonly: true })
+const release = JSON.parse(fs.readFileSync('server/catalog/releases/en.json', 'utf8'))
 const bySet = new Map()
 for (const p of PROMOTIONS) {
   const rows = db.prepare('SELECT id FROM cards WHERE set_id = ? ORDER BY CAST(number AS INTEGER), number').all(p.setId)
-  bySet.set(p.setId, rows.map((r) => r.id))
-  if (rows.length === 0) throw new Error(`${p.setId}: no cards in the save`)
+  const ids = rows.map((r) => r.id)
+  for (const c of release.cards) if (c.set_id === p.setId && !ids.includes(c.id)) ids.push(c.id)
+  ids.sort((a, b) => Number(a.split('-').pop()) - Number(b.split('-').pop()))
+  bySet.set(p.setId, ids)
+  if (ids.length === 0) throw new Error(`${p.setId}: no cards in the save`)
 }
 db.close()
 

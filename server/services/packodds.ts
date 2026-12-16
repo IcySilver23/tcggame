@@ -463,12 +463,14 @@ export const BLUEPRINTS: Record<string, SlotPlan[]> = {
     { slot: 'subset', count: 1 },
     { slot: 'hit', count: 1 },
   ],
-  // McDonald's 2021 and 2022 are the two Happy Meal promotions that shipped a
-  // real four-card pack: one Confetti holo and three non-holo. The catalogue
-  // holds one row per card with no rarity split, so all four draw from the
-  // same pool; the guaranteed foil is not modelled here.
+  // McDonald's 2021 to 2024 shipped a real four-card Happy Meal pack (2011–2019
+  // cards came one per toy). The catalogue holds one row per card with no
+  // rarity split, so all four draw from the same pool; the guaranteed foil is
+  // not modelled here.
   mcd21: [{ slot: 'common', count: 4 }],
   mcd22: [{ slot: 'common', count: 4 }],
+  mcd23: [{ slot: 'common', count: 4 }],
+  mcd24: [{ slot: 'common', count: 4 }],
   // Detective Pikachu's wrapper is four cards: three commons and one rare.
   det1: [
     { slot: 'common', count: 3 },

@@ -19,7 +19,7 @@
 //   tournament         a World Championships promo
 //   store-event        a Tutorial Deck given "at stores & events"
 //
-// 386 rows over 289 cards: boxed-set 244 · prerelease 56 · blister 49 · league 16 · gift-with-purchase 12 · etb 7 · store-event 1 · tournament 1.
+// 389 rows over 292 cards: boxed-set 247 · prerelease 56 · blister 49 · league 16 · gift-with-purchase 12 · etb 7 · store-event 1 · tournament 1.
 // One card can carry more than one, and does: SWSH011 came from a blister and a cereal
 // mini pack, and the Build & Battle boxes handed cards on at League for a while.
 //
@@ -33,8 +33,8 @@
 // Build & Battle Box beside it never handed that copy over.
 //
 // The page's Portuguese-only printings are left out: this catalogue holds the English
-// cards. It also lists 3 number(s) this catalogue does not hold
-// (SWSH299, SWSH300, SWSH301), which are skipped for the same reason.
+// cards. It also lists 0 number(s) this catalogue does not hold
+// (), which are skipped for the same reason.
 //
 // Source: https://bulbapedia.bulbagarden.net/wiki/SWSH_Black_Star_Promos_(TCG)
 
@@ -436,6 +436,9 @@ export const SWSHP_DISTRIBUTIONS: readonly SwshpPromoDistribution[] = [
   { cardId: 'swshp-SWSH296', promotion: '2022 World Championships', route: 'tournament', condition: null },
   { cardId: 'swshp-SWSH297', promotion: 'Hisuian Zoroark VSTAR Premium Collection', route: 'boxed-set', condition: null },
   { cardId: 'swshp-SWSH298', promotion: 'Hisuian Zoroark VSTAR Premium Collection', route: 'boxed-set', condition: null },
+  { cardId: 'swshp-SWSH299', promotion: 'Jirachi V Box', route: 'boxed-set', condition: null },
+  { cardId: 'swshp-SWSH300', promotion: 'Crown Zenith Special Collection—Unown V & Lugia V', route: 'boxed-set', condition: null },
+  { cardId: 'swshp-SWSH301', promotion: 'Crown Zenith Special Collection—Unown V & Lugia V', route: 'boxed-set', condition: null },
   { cardId: 'swshp-SWSH302', promotion: 'Klara Premium Tournament Collection', route: 'boxed-set', condition: null },
   { cardId: 'swshp-SWSH306', promotion: 'Trainer\'s Toolkit 2023', route: 'boxed-set', condition: null },
   { cardId: 'swshp-SWSH307', promotion: 'Trainer\'s Toolkit 2023', route: 'boxed-set', condition: null },

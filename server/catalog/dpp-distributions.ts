@@ -46,6 +46,8 @@ export type DppPromoDistribution = {
   route: 'blister' | 'boxed-set' | 'magazine' | 'movie' | 'tournament'
   /** A different physical copy of the same route, e.g. the prerelease staff print. */
   condition: string | null
+  /** The physical printing, where the page names a finish, else 'plain'. */
+  printing?: string
 }
 
 export const DPP_DISTRIBUTIONS: readonly DppPromoDistribution[] = [

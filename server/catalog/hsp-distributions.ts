@@ -44,6 +44,8 @@ export type HspPromoDistribution = {
   route: 'blister' | 'boxed-set' | 'tournament'
   /** A different physical copy of the same route, e.g. the prerelease staff print. */
   condition: string | null
+  /** The physical printing, where the page names a finish, else 'plain'. */
+  printing?: string
 }
 
 export const HSP_DISTRIBUTIONS: readonly HspPromoDistribution[] = [

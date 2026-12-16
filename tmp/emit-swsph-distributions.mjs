@@ -104,6 +104,8 @@ for (const rowHtml of [...table.matchAll(/<tr[\s\S]*?<\/tr>/g)].map((m) => m[0])
 
 const db = new Database('data/tcglife.db', { readonly: true })
 const byNumber = new Map(db.prepare("SELECT id, number FROM cards WHERE set_id = 'swshp'").all().map((r) => [r.number, r.id]))
+const release = JSON.parse(fs.readFileSync('server/catalog/releases/en.json', 'utf8'))
+for (const c of release.cards) if (c.set_id === 'swshp' && !byNumber.has(c.number)) byNumber.set(c.number, c.id)
 const idFor = (number) => byNumber.get(number)
 const catalogue = [...byNumber.keys()]
 db.close()

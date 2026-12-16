@@ -1,0 +1,1348 @@
+{
+ "fetched": "2026-12-16",
+ "sets": [
+  {
+   "id": "miscp",
+   "name": "Miscellaneous Promos",
+   "series": "Other",
+   "printed_total": 1,
+   "total": 1,
+   "ptcgo_code": null,
+   "release_date": "2000/07/21",
+   "symbol_url": null,
+   "logo_url": null
+  },
+  {
+   "id": "mcd23",
+   "name": "McDonald's Collection 2023",
+   "series": "Other",
+   "printed_total": 15,
+   "total": 15,
+   "ptcgo_code": null,
+   "release_date": "2023/07/27",
+   "symbol_url": null,
+   "logo_url": null
+  },
+  {
+   "id": "mcd24",
+   "name": "McDonald's Collection 2024",
+   "series": "Other",
+   "printed_total": 15,
+   "total": 15,
+   "ptcgo_code": null,
+   "release_date": "2024/12/04",
+   "symbol_url": null,
+   "logo_url": null
+  }
+ ],
+ "cards": [
+  {
+   "id": "swshp-SWSH299",
+   "set_id": "swshp",
+   "name": "Jirachi V",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "SWSH299",
+   "position": 9999,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 180,
+   "artist": "N-DESIGN Inc.",
+   "dex_numbers": [
+    385
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/swshp-SWSH299/small",
+   "image_large": "https://images.scrydex.com/pokemon/swshp-SWSH299/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 6.39,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "swshp-SWSH300",
+   "set_id": "swshp",
+   "name": "Unown V",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "SWSH300",
+   "position": 9999,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 180,
+   "artist": "PLANETA Mochizuki",
+   "dex_numbers": [
+    201
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/swshp-SWSH300/small",
+   "image_large": "https://images.scrydex.com/pokemon/swshp-SWSH300/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 1.36,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "swshp-SWSH301",
+   "set_id": "swshp",
+   "name": "Lugia V",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "SWSH301",
+   "position": 9999,
+   "rarity": "Promo",
+   "types": [
+    "Colorless"
+   ],
+   "hp": 220,
+   "artist": "PLANETA Mochizuki",
+   "dex_numbers": [
+    249
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/swshp-SWSH301/small",
+   "image_large": "https://images.scrydex.com/pokemon/swshp-SWSH301/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 41.31,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-175",
+   "set_id": "svp",
+   "name": "Espeon ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "175",
+   "position": 175,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 270,
+   "artist": "5ban Graphics",
+   "dex_numbers": [
+    196
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-175/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-175/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 16.92,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-176",
+   "set_id": "svp",
+   "name": "Umbreon ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "176",
+   "position": 176,
+   "rarity": "Promo",
+   "types": [
+    "Darkness"
+   ],
+   "hp": 280,
+   "artist": "5ban Graphics",
+   "dex_numbers": [
+    197
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-176/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-176/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 24.51,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-190",
+   "set_id": "svp",
+   "name": "Pikachu",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "190",
+   "position": 190,
+   "rarity": "Promo",
+   "types": [
+    "Lightning"
+   ],
+   "hp": 50,
+   "artist": "Atsushi Furusawa",
+   "dex_numbers": [
+    25
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-190/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-190/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 8.29,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-191",
+   "set_id": "svp",
+   "name": "Sprigatito",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "191",
+   "position": 191,
+   "rarity": "Promo",
+   "types": [
+    "Grass"
+   ],
+   "hp": 70,
+   "artist": "Yamazaki Rei",
+   "dex_numbers": [
+    906
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-191/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-191/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 3.41,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-192",
+   "set_id": "svp",
+   "name": "Fuecoco",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "192",
+   "position": 192,
+   "rarity": "Promo",
+   "types": [
+    "Fire"
+   ],
+   "hp": 80,
+   "artist": "Ito Kyoko",
+   "dex_numbers": [
+    909
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-192/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-192/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 1.39,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-204",
+   "set_id": "svp",
+   "name": "Cynthia's Garchomp ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "204",
+   "position": 204,
+   "rarity": "Promo",
+   "types": [
+    "Fighting"
+   ],
+   "hp": 330,
+   "artist": "PLANETA Igarashi",
+   "dex_numbers": [
+    445
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-204/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-204/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 1.91,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-205",
+   "set_id": "svp",
+   "name": "Team Rocket's Mewtwo ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "205",
+   "position": 205,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 280,
+   "artist": "aky CG Works",
+   "dex_numbers": [
+    150
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-205/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-205/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 2.03,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-208",
+   "set_id": "svp",
+   "name": "Victini",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "208",
+   "position": 208,
+   "rarity": "Promo",
+   "types": [
+    "Fire"
+   ],
+   "hp": 80,
+   "artist": "Amelicart",
+   "dex_numbers": [
+    494
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-208/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-208/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 8.26,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-211",
+   "set_id": "svp",
+   "name": "Gothitelle",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "211",
+   "position": 211,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 150,
+   "artist": "IKEDA Saki",
+   "dex_numbers": [
+    576
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-211/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-211/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 1.91,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-212",
+   "set_id": "svp",
+   "name": "Reuniclus",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "212",
+   "position": 212,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 140,
+   "artist": "satoma",
+   "dex_numbers": [
+    579
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-212/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-212/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 2.09,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-213",
+   "set_id": "svp",
+   "name": "Feraligatr",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "213",
+   "position": 213,
+   "rarity": "Promo",
+   "types": [
+    "Water"
+   ],
+   "hp": 180,
+   "artist": "Acorviart",
+   "dex_numbers": [
+    160
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-213/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-213/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 2.96,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-214",
+   "set_id": "svp",
+   "name": "Pikachu",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "214",
+   "position": 214,
+   "rarity": "Promo",
+   "types": [
+    "Lightning"
+   ],
+   "hp": 60,
+   "artist": "Kazuki Minami",
+   "dex_numbers": [
+    25
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-214/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-214/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 10.54,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-215",
+   "set_id": "svp",
+   "name": "Toxtricity ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "215",
+   "position": 215,
+   "rarity": "Promo",
+   "types": [
+    "Lightning"
+   ],
+   "hp": 260,
+   "artist": "Anderson",
+   "dex_numbers": [
+    849
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-215/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-215/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 0.97,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-216",
+   "set_id": "svp",
+   "name": "Team Rocket's Mewtwo ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "216",
+   "position": 216,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 280,
+   "artist": "aky CG Works",
+   "dex_numbers": [
+    150
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-216/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-216/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 2.47,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-217",
+   "set_id": "svp",
+   "name": "Team Rocket's Nidoking ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "217",
+   "position": 217,
+   "rarity": "Promo",
+   "types": [
+    "Darkness"
+   ],
+   "hp": 330,
+   "artist": "5ban Graphics",
+   "dex_numbers": [
+    34
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-217/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-217/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 1.02,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-218",
+   "set_id": "svp",
+   "name": "Team Rocket's Persian ex",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "218",
+   "position": 218,
+   "rarity": "Promo",
+   "types": [
+    "Colorless"
+   ],
+   "hp": 260,
+   "artist": "5ban Graphics",
+   "dex_numbers": [
+    53
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-218/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-218/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 0.91,
+    "variant": "holofoil"
+   }
+  },
+  {
+   "id": "svp-219",
+   "set_id": "svp",
+   "name": "Black Belt's Training",
+   "supertype": "Trainer",
+   "subtypes": null,
+   "number": "219",
+   "position": 219,
+   "rarity": "Promo",
+   "types": null,
+   "hp": null,
+   "artist": "GOSSAN",
+   "dex_numbers": null,
+   "image_small": "https://images.scrydex.com/pokemon/svp-219/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-219/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 0.24,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-220",
+   "set_id": "svp",
+   "name": "Black Belt's Training",
+   "supertype": "Trainer",
+   "subtypes": null,
+   "number": "220",
+   "position": 220,
+   "rarity": "Promo",
+   "types": null,
+   "hp": null,
+   "artist": "GOSSAN",
+   "dex_numbers": null,
+   "image_small": "https://images.scrydex.com/pokemon/svp-220/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-220/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 0.28,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-221",
+   "set_id": "svp",
+   "name": "Professor's Research",
+   "supertype": "Trainer",
+   "subtypes": null,
+   "number": "221",
+   "position": 221,
+   "rarity": "Promo",
+   "types": null,
+   "hp": null,
+   "artist": "Hideki Ishikawa",
+   "dex_numbers": null,
+   "image_small": "https://images.scrydex.com/pokemon/svp-221/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-221/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 0.25,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-222",
+   "set_id": "svp",
+   "name": "Professor's Research",
+   "supertype": "Trainer",
+   "subtypes": null,
+   "number": "222",
+   "position": 222,
+   "rarity": "Promo",
+   "types": null,
+   "hp": null,
+   "artist": "Hideki Ishikawa",
+   "dex_numbers": null,
+   "image_small": "https://images.scrydex.com/pokemon/svp-222/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-222/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 0.25,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-223",
+   "set_id": "svp",
+   "name": "Professor's Research",
+   "supertype": "Trainer",
+   "subtypes": null,
+   "number": "223",
+   "position": 223,
+   "rarity": "Promo",
+   "types": null,
+   "hp": null,
+   "artist": "Taira Akitsu",
+   "dex_numbers": null,
+   "image_small": "https://images.scrydex.com/pokemon/svp-223/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-223/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 0.27,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-224",
+   "set_id": "svp",
+   "name": "Paradise Resort",
+   "supertype": "Trainer",
+   "subtypes": null,
+   "number": "224",
+   "position": 224,
+   "rarity": "Promo",
+   "types": null,
+   "hp": null,
+   "artist": "Naoki Saito",
+   "dex_numbers": null,
+   "image_small": "https://images.scrydex.com/pokemon/svp-224/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-224/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 440.48,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "svp-225",
+   "set_id": "svp",
+   "name": "Pikachu",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "225",
+   "position": 225,
+   "rarity": "Promo",
+   "types": [
+    "Lightning"
+   ],
+   "hp": 70,
+   "artist": "DOM",
+   "dex_numbers": [
+    25
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/svp-225/small",
+   "image_large": "https://images.scrydex.com/pokemon/svp-225/large",
+   "regulation_mark": null,
+   "price": {
+    "market": 122.8,
+    "variant": "normal"
+   }
+  },
+  {
+   "id": "miscp-001",
+   "set_id": "miscp",
+   "name": "Ancient Mew",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "001",
+   "position": 1,
+   "rarity": "Promo",
+   "types": [
+    "Psychic"
+   ],
+   "hp": 30,
+   "artist": null,
+   "dex_numbers": [
+    151
+   ],
+   "image_small": null,
+   "image_large": null,
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-1",
+   "set_id": "mcd23",
+   "name": "Sprigatito",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "1",
+   "position": 1,
+   "rarity": null,
+   "types": [
+    "Grass"
+   ],
+   "hp": 70,
+   "artist": "Saya Tsuruta",
+   "dex_numbers": [
+    906
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-1/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-1/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-2",
+   "set_id": "mcd23",
+   "name": "Fuecoco",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "2",
+   "position": 2,
+   "rarity": null,
+   "types": [
+    "Fire"
+   ],
+   "hp": 80,
+   "artist": "Akira Komayama",
+   "dex_numbers": [
+    909
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-2/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-2/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-3",
+   "set_id": "mcd23",
+   "name": "Quaxly",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "3",
+   "position": 3,
+   "rarity": null,
+   "types": [
+    "Water"
+   ],
+   "hp": 70,
+   "artist": "Mizue",
+   "dex_numbers": [
+    912
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-3/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-3/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-4",
+   "set_id": "mcd23",
+   "name": "Cetoddle",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "4",
+   "position": 4,
+   "rarity": null,
+   "types": [
+    "Water"
+   ],
+   "hp": 100,
+   "artist": "Kouki Saitou",
+   "dex_numbers": [
+    974
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-4/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-4/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-5",
+   "set_id": "mcd23",
+   "name": "Cetitan",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "5",
+   "position": 5,
+   "rarity": null,
+   "types": [
+    "Water"
+   ],
+   "hp": 180,
+   "artist": "Anesaki Dynamic",
+   "dex_numbers": [
+    975
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-5/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-5/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-6",
+   "set_id": "mcd23",
+   "name": "Pikachu",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "6",
+   "position": 6,
+   "rarity": null,
+   "types": [
+    "Lightning"
+   ],
+   "hp": 70,
+   "artist": "OKACHEKE",
+   "dex_numbers": [
+    25
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-6/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-6/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-7",
+   "set_id": "mcd23",
+   "name": "Pawmi",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "7",
+   "position": 7,
+   "rarity": null,
+   "types": [
+    "Lightning"
+   ],
+   "hp": 60,
+   "artist": "kantaro",
+   "dex_numbers": [
+    921
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-7/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-7/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-8",
+   "set_id": "mcd23",
+   "name": "Kilowattrel",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "8",
+   "position": 8,
+   "rarity": null,
+   "types": [
+    "Lightning"
+   ],
+   "hp": 120,
+   "artist": "Kouki Saitou",
+   "dex_numbers": [
+    941
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-8/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-8/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-9",
+   "set_id": "mcd23",
+   "name": "Flittle",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "9",
+   "position": 9,
+   "rarity": null,
+   "types": [
+    "Psychic"
+   ],
+   "hp": 30,
+   "artist": "Hitoshi Ariga",
+   "dex_numbers": [
+    955
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-9/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-9/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-10",
+   "set_id": "mcd23",
+   "name": "Sandaconda",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "10",
+   "position": 10,
+   "rarity": null,
+   "types": [
+    "Fighting"
+   ],
+   "hp": 140,
+   "artist": "Yuya Oka",
+   "dex_numbers": [
+    844
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-10/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-10/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-11",
+   "set_id": "mcd23",
+   "name": "Klawf",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "11",
+   "position": 11,
+   "rarity": null,
+   "types": [
+    "Fighting"
+   ],
+   "hp": 130,
+   "artist": "nagimiso",
+   "dex_numbers": [
+    950
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-11/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-11/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-12",
+   "set_id": "mcd23",
+   "name": "Blissey",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "12",
+   "position": 12,
+   "rarity": null,
+   "types": [
+    "Colorless"
+   ],
+   "hp": 150,
+   "artist": "chibi",
+   "dex_numbers": [
+    242
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-12/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-12/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-13",
+   "set_id": "mcd23",
+   "name": "Tandemaus",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "13",
+   "position": 13,
+   "rarity": null,
+   "types": [
+    "Colorless"
+   ],
+   "hp": 40,
+   "artist": "yuu",
+   "dex_numbers": [
+    924
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-13/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-13/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-14",
+   "set_id": "mcd23",
+   "name": "Cyclizar",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "14",
+   "position": 14,
+   "rarity": null,
+   "types": [
+    "Colorless"
+   ],
+   "hp": 110,
+   "artist": "Ryota Murayama",
+   "dex_numbers": [
+    967
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-14/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-14/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd23-15",
+   "set_id": "mcd23",
+   "name": "Kirlia",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "15",
+   "position": 15,
+   "rarity": null,
+   "types": [
+    "Psychic"
+   ],
+   "hp": 80,
+   "artist": "kawayoo",
+   "dex_numbers": [
+    281
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd23-15/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd23-15/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-1",
+   "set_id": "mcd24",
+   "name": "Charizard",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "1",
+   "position": 1,
+   "rarity": null,
+   "types": [
+    "Fire"
+   ],
+   "hp": 170,
+   "artist": "Ryuta Fuse",
+   "dex_numbers": [
+    6
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-1/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-1/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-2",
+   "set_id": "mcd24",
+   "name": "Pikachu",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "2",
+   "position": 2,
+   "rarity": null,
+   "types": [
+    "Lightning"
+   ],
+   "hp": 60,
+   "artist": "Naoyo Kimura",
+   "dex_numbers": [
+    25
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-2/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-2/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-3",
+   "set_id": "mcd24",
+   "name": "Miraidon",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "3",
+   "position": 3,
+   "rarity": null,
+   "types": [
+    "Lightning"
+   ],
+   "hp": 120,
+   "artist": "Kouki Saitou",
+   "dex_numbers": [
+    1008
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-3/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-3/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-4",
+   "set_id": "mcd24",
+   "name": "Jigglypuff",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "4",
+   "position": 4,
+   "rarity": null,
+   "types": [
+    "Psychic"
+   ],
+   "hp": 60,
+   "artist": "Saya Tsuruta",
+   "dex_numbers": [
+    39
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-4/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-4/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-5",
+   "set_id": "mcd24",
+   "name": "Hatenna",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "5",
+   "position": 5,
+   "rarity": null,
+   "types": [
+    "Psychic"
+   ],
+   "hp": 60,
+   "artist": "Akira Komayama",
+   "dex_numbers": [
+    856
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-5/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-5/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-6",
+   "set_id": "mcd24",
+   "name": "Dragapult",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "6",
+   "position": 6,
+   "rarity": null,
+   "types": [
+    "Psychic"
+   ],
+   "hp": 150,
+   "artist": "Teeziro",
+   "dex_numbers": [
+    887
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-6/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-6/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-7",
+   "set_id": "mcd24",
+   "name": "Quagsire",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "7",
+   "position": 7,
+   "rarity": null,
+   "types": [
+    "Fighting"
+   ],
+   "hp": 120,
+   "artist": "otumami",
+   "dex_numbers": [
+    195
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-7/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-7/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-8",
+   "set_id": "mcd24",
+   "name": "Koraidon",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "8",
+   "position": 8,
+   "rarity": null,
+   "types": [
+    "Fighting"
+   ],
+   "hp": 130,
+   "artist": "Kouki Saitou",
+   "dex_numbers": [
+    1007
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-8/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-8/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-9",
+   "set_id": "mcd24",
+   "name": "Umbreon",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "9",
+   "position": 9,
+   "rarity": null,
+   "types": [
+    "Darkness"
+   ],
+   "hp": 110,
+   "artist": "Souichirou Gunjima",
+   "dex_numbers": [
+    197
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-9/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-9/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-10",
+   "set_id": "mcd24",
+   "name": "Hydreigon",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "10",
+   "position": 10,
+   "rarity": null,
+   "types": [
+    "Darkness"
+   ],
+   "hp": 180,
+   "artist": "Teeziro",
+   "dex_numbers": [
+    635
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-10/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-10/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-11",
+   "set_id": "mcd24",
+   "name": "Roaring Moon",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "11",
+   "position": 11,
+   "rarity": null,
+   "types": [
+    "Darkness"
+   ],
+   "hp": 140,
+   "artist": "hncl",
+   "dex_numbers": [
+    1005
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-11/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-11/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-12",
+   "set_id": "mcd24",
+   "name": "Dragonite",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "12",
+   "position": 12,
+   "rarity": null,
+   "types": [
+    "Dragon"
+   ],
+   "hp": 160,
+   "artist": "Sanosuke Sakuma",
+   "dex_numbers": [
+    149
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-12/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-12/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-13",
+   "set_id": "mcd24",
+   "name": "Eevee",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "13",
+   "position": 13,
+   "rarity": null,
+   "types": [
+    "Colorless"
+   ],
+   "hp": 60,
+   "artist": "0313",
+   "dex_numbers": [
+    133
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-13/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-13/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-14",
+   "set_id": "mcd24",
+   "name": "Rayquaza",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "14",
+   "position": 14,
+   "rarity": null,
+   "types": [
+    "Colorless"
+   ],
+   "hp": 130,
+   "artist": "so-taro",
+   "dex_numbers": [
+    384
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-14/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-14/large",
+   "regulation_mark": null,
+   "price": null
+  },
+  {
+   "id": "mcd24-15",
+   "set_id": "mcd24",
+   "name": "Drampa",
+   "supertype": "Pokémon",
+   "subtypes": null,
+   "number": "15",
+   "position": 15,
+   "rarity": null,
+   "types": [
+    "Colorless"
+   ],
+   "hp": 120,
+   "artist": "Toshinao Aoki",
+   "dex_numbers": [
+    780
+   ],
+   "image_small": "https://images.scrydex.com/pokemon/mcd24-15/small",
+   "image_large": "https://images.scrydex.com/pokemon/mcd24-15/large",
+   "regulation_mark": null,
+   "price": null
+  }
+ ]
+}
