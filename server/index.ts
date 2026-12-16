@@ -9,6 +9,8 @@ import { gameDayMs, gameDayStart, gameDayEnd, gameDayNumber, gameDayHours, reset
 import { clockOffsetMs, installClock } from './lib/clock'
 import * as sync from './services/sync'
 import * as acquisitions from './services/acquisitions'
+import * as promoevents from './services/promoevents'
+import * as promoproducts from './services/promoproducts'
 import * as market from './services/market'
 import * as daypass from './services/daypass'
 import * as deliveries from './services/deliveries'
@@ -2481,7 +2483,7 @@ app.get('/api/calendar', (c) => {
   // The month grid pages either side of today, so the window is a query param
   // (clamped — these expand weekly slots, they aren't stored rows).
   const weeks = Math.min(Math.max(Number(c.req.query('weeks') ?? 3) || 3, 1), 16)
-  const events = schedule.upcoming(weeks)
+  const events = schedule.upcoming(weeks).map((e) => promoevents.enrich(e))
   return c.json({
     events,
     live: events.find((e) => e.now) ?? null,
@@ -2489,6 +2491,18 @@ app.get('/api/calendar', (c) => {
     serverNow: new Date(schedule.nowMs()).toISOString(),
     clockShifted: schedule.clockOffset() !== 0,
   })
+})
+
+// League and store event promo hand-outs (roadmap 2.0, phase 3.5).
+app.get('/api/promoevents', (c) => c.json({ events: promoevents.listPromoEvents(2), attended: promoevents.attendedPromos() }))
+app.post('/api/promoevents/attend', async (c) => {
+  const body = await c.req.json<{ eventId?: string }>()
+  try {
+    const card = promoevents.attendPromoEvent(String(body.eventId ?? ''))
+    return c.json({ ok: true, card })
+  } catch (e) {
+    return c.json({ ok: false, error: e instanceof Error ? e.message : 'Could not attend that event' }, 400)
+  }
 })
 
 // Dev: shift the world to a calendar instant for verification.
@@ -3149,6 +3163,9 @@ backfillSetRegions()
 // How a card got into a binder, recorded instead of described in a comment
 // (roadmap 2.0, phase 0.4). Seeds only rows a source states; idempotent.
 acquisitions.seedAcquisitions()
+// Put every recorded product-route promo into its product, adding a promo
+// product for a named product the shop does not carry yet.
+promoproducts.syncPromoProducts()
 migratePullTableRarities()
 backfillAcquiredRefs()
 backfillNetWorthHistory()

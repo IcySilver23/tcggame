@@ -10,7 +10,7 @@ import * as shows from './shows'
 // spawners with scheduled windows so the world has a pulse you can plan around.
 // ---------------------------------------------------------------------------
 
-export type EventKind = 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping'
+export type EventKind = 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event'
 
 export type CalendarEvent = {
   id: string
@@ -48,6 +48,8 @@ export const WEEKLY_SLOTS: WeeklySlot[] = [
   { id: 'host_show', kind: 'hosted-show', day: 5, hour: 16, durationHours: 3, title: 'Your Card Show', blurb: "Your hall, your rules — gate, tables, and your name on the door. Book it from the Card Shows page." },
   { id: 'live_fri', kind: 'live-shopping', day: 5, hour: 18, durationHours: 3, title: 'Friday Night Live Rips', blurb: "The scene's sellers go live — flash drops, rolling hammers, mystery boxes. Camp it from the Live Shopping page." },
   { id: 'live_sun', kind: 'live-shopping', day: 0, hour: 13, durationHours: 3, title: 'Sunday Matinee Streams', blurb: 'Weekend rip streams and grail auctions while the driveways are still open.' },
+  { id: 'league_night', kind: 'league', day: 2, hour: 18, durationHours: 4, title: 'Weekly League Night', blurb: 'Play at the local League — everyone who comes in takes home one recorded League promo card.' },
+  { id: 'store_day', kind: 'store-event', day: 4, hour: 16, durationHours: 4, title: 'Local Store Promo Day', blurb: 'The local card shop hands one recorded store-event promo card to everyone who visits during the window.' },
 ]
 
 const SLOT_MS = (h: number) => h * 3600_000

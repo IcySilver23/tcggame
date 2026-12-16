@@ -1,15 +1,35 @@
 {
  "entries": [
   {
+   "version": "0.96.0",
+   "date": "2026-12-16",
+   "title": "Promos you can earn and promos in their boxes",
+   "highlights": [
+    "The calendar now has a weekly League Night and a Local Store Promo Day. Attend while the event is live and one recorded promo card goes into your binder.",
+    "Every promo a source places inside a product now belongs to that product in the shop, and opening the product hands it over.",
+    "A named product the shop did not carry is added as a promo product, priced at the market value of the promo cards it hands over.",
+    "No pack count, release date, price or card is invented: every hand-out quotes its recorded route and source."
+   ],
+   "features": [
+    "League Night runs every Tuesday evening (UTC) and Local Store Promo Day every Thursday afternoon. Both appear on the Calendar with the card they hand over, its route, its place and its source. The Attend button shows while the event is live and turns into an already collected note after one attend.",
+    "The card an event hands over comes from the promo-event list: it has a recorded league or store-event route, is the plain card with no condition, has a source, and has no recorded sold-product route. Staff copies, named holo printings and cards that also came inside a product are never handed out at events.",
+    "Each occurrence hands over the same card every time, chosen from its recorded candidates, and can be attended once. The copy lands in the binder as a plain collected card marked with the event, and the attendance row keeps the card, route, place and source.",
+    "Promos from products are now in their specific products. Every recorded product-route promo (boxed set, tin, blister, Elite Trainer Box, prerelease box) is linked to the product its source names: an existing shop product takes the card, and a source-named product the shop did not carry is added as a promo product.",
+    "A promo product carries the source’s own name. It has no invented pack count, release date or MSRP: it holds no packs and hands over one recorded promo card when opened. Its shelf price is the average TCGplayer market value of the cards recorded in it, disclosed as an estimated price. Buying and opening it works through the same sealed flow as any other product.",
+    "Only plain copies are placed in products. Named holographic variants and staff copies stay out of shop contents because the shop hands over the plain card. Staff and participation hand-out lines are not products, so they are not added to the shop.",
+    "Promo products do not leak into the promo-event filter: a card linked to a sold product has a recorded sold-product route, so it is never shown as a promo-event card."
+   ]
+  },
+  {
    "version": "0.95.3",
    "date": "2026-12-16",
    "title": "A filter for promo events",
    "highlights": [
-    "A new Promo events chip in the Collection shows only promos you could not buy inside a product, such as league, tournament and store-event cards.",
-    "Cards that came in a tin, box, blister, Elite Trainer Box or prerelease kit are left out, even when an event also handed one over.",
-    "Cards with no recorded route stay out, so the filter never guesses."
+    "A new Promo events chip in the Collection shows only promos you could not buy inside a product, such as league, tournament and store-event cards."
    ],
    "features": [
+    "Cards that came in a tin, box, blister, Elite Trainer Box or prerelease kit are left out, even when an event also handed one over.",
+    "Cards with no recorded route stay out, so the filter never guesses.",
     "The Collection view has a Promo events chip beside Owned only. It asks /api/cards/search for promoEvent=1 and works with the other filters and with paging.",
     "Nine routes count as hand-outs: league, tournament, store-event, movie, magazine, gift-with-purchase, redemption-code, mail-in and store-stamp. Eight routes put a copy inside a sold product: booster, etb, bundle, display, blister, prerelease, gift-box and boxed-set.",
     "A card passes the filter only when it has at least one recorded route and no recorded sold-product route. A Dragon Vault Bagon (blister and Regional Championships) or a POP card (League pack and blister) is excluded, because a copy was for sale inside a product. A 2026 World Championships promo or a movie promo passes.",

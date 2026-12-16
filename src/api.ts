@@ -312,6 +312,10 @@ export const api = {
   // page either side of the current month.
   calendar: (weeks?: number) =>
     req<CalendarResponse>(weeks ? `/api/calendar?weeks=${weeks}` : '/api/calendar'),
+  promoEvents: () =>
+    req<{ events: CalendarPromoEvent[]; attended: (PromoEventHandout & { eventId: string; attendedAt: string })[] }>('/api/promoevents'),
+  attendPromoEvent: (eventId: string) =>
+    post<{ ok: boolean; card?: PromoEventHandout & { eventId: string; attendedAt: string }; error?: string }>('/api/promoevents/attend', { eventId }),
   netWorthHistory: () => req<NetWorthHistory>('/api/networth/history'),
   portfolio: () => req<Portfolio>('/api/portfolio'),
   collectorStats: () => req<CollectorStats>('/api/collector/stats'),
@@ -1524,14 +1528,36 @@ export type TradeHistoryRow = {
 
 // ------------------------------------------------------------- event calendar
 
+export type PromoEventHandout = {
+  cardId: string
+  name: string
+  image: string | null
+  route: string
+  routeLabel: string
+  place: string | null
+  source: string
+}
+
+export type CalendarPromoEvent = {
+  eventId: string
+  kind: 'league' | 'store-event'
+  start: string
+  end: string | null
+  live: boolean
+  handout: PromoEventHandout | null
+  attended: boolean
+}
+
 export type CalendarEvent = {
   id: string
-  kind: 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping'
+  kind: 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event'
   title: string
   blurb: string
   start: string
   end: string | null
   now: boolean
+  /** Present on League and store-event occurrences: the promo card it hands over. */
+  promo?: CalendarPromoEvent
 }
 
 export type CalendarResponse = {

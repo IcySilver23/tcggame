@@ -32,6 +32,8 @@ const KIND_META: Record<
   sponsor: { icon: '📩', color: 'var(--green)', go: '#/stream', goLabel: 'Check offers →', label: 'Sponsor drops' },
   'hosted-show': { icon: '🏟', color: 'var(--green, var(--green))', go: '#/events/shows', goLabel: 'Run your show →', label: 'Your shows' },
   'live-shopping': { icon: '📺', color: 'var(--red, #e0644d)', go: '#/live', goLabel: 'Camp the stream →', label: 'Live rips' },
+  league: { icon: '🎴', color: 'var(--blue, #3b82f6)', go: '#/calendar', goLabel: 'Attend →', label: 'League nights' },
+  'store-event': { icon: '🏪', color: 'var(--green, #22c55e)', go: '#/calendar', goLabel: 'Attend →', label: 'Store promo days' },
 }
 
 const KINDS = Object.keys(KIND_META) as CalendarEvent['kind'][]
@@ -113,6 +115,8 @@ export function CalendarView() {
   const [viewMonth, setViewMonth] = useState<Date | null>(null)
   const [selectedKey, setSelectedKey] = useState<number | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [attendBusy, setAttendBusy] = useState<string | null>(null)
+  const [attendMsg, setAttendMsg] = useState<string | null>(null)
 
   const load = (initial = false) => {
     if (initial) setStatus('loading')
@@ -330,6 +334,43 @@ export function CalendarView() {
                   </span>
                 </div>
                 <div className="cal-item-blurb">{ev.blurb}</div>
+                {ev.promo && (
+                  <div className="faint small" style={{ marginTop: 6 }}>
+                    {ev.promo.handout ? (
+                      <>
+                        Promo hand-out: <strong>{ev.promo.handout.name}</strong> · {ev.promo.handout.routeLabel}
+                        {ev.promo.attended && ' · already collected'}
+                        <div style={{ marginTop: 2 }}>{ev.promo.handout.place}</div>
+                        <div style={{ marginTop: 2, opacity: 0.8 }}>Source: {ev.promo.handout.source}</div>
+                      </>
+                    ) : (
+                      'No sourced promo card is recorded for this event.'
+                    )}
+                  </div>
+                )}
+                {ev.promo && ev.now && ev.promo.handout && !ev.promo.attended && (
+                  <div className="row mt8">
+                    <button
+                      className="primary small"
+                      disabled={attendBusy === ev.id}
+                      onClick={() => {
+                        setAttendBusy(ev.id)
+                        setAttendMsg(null)
+                        api.attendPromoEvent(ev.id)
+                          .then((r) => {
+                            if (!r.ok) setAttendMsg(r.error || 'Could not attend that event')
+                            else setAttendMsg(`${r.card?.name} is now in your binder.`)
+                            load()
+                          })
+                          .catch((e) => setAttendMsg(e instanceof Error ? e.message : 'Could not attend that event'))
+                          .finally(() => setAttendBusy(null))
+                      }}
+                    >
+                      {attendBusy === ev.id ? 'Attending…' : 'Attend and take the promo'}
+                    </button>
+                    {attendMsg && <span className="faint small">{attendMsg}</span>}
+                  </div>
+                )}
                 <div className="cal-item-foot">
                   <span className={`cal-item-when${ev.now ? ' live' : ''}`}>{whenLabel(ev, serverNowMs)}</span>
                   <button

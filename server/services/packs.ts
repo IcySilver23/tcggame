@@ -5,6 +5,7 @@ import * as sealed from './sealed'
 import { mixedPackSpec, sealedEvidenceFor } from '../catalog/sealed-evidence'
 import * as dailydeals from './dailydeals'
 import * as vault from './vault'
+import * as promoproducts from './promoproducts'
 import { rollMiniPack } from './gmpacks'
 import { planFor, profileFor, eraOf, ladderTierShares, SET_UPGRADE_OVERRIDE, SET_SIR_OVERRIDE, invalidatePackOdds, isAllSubset, weightedAvg, rareSlotValue, secondSlotOdds, secondSlotUpgradeOdds, isSecondSlotRarity, subsetChanceFor, subsetMiss, SUBSET_TIER_ODDS, HOST_SUBSETS, tierKey, type SecondSlotOutcome } from './packodds'
 import { isFoilRare, rareVariantFor } from './finish-odds'
@@ -1234,6 +1235,29 @@ export function openSealed(productId: string) {
   const product = db.prepare('SELECT * FROM pack_products WHERE id = ?').get(row.product_id) as { id: string; set_id: string; cards_per_pack: number; name: string; kind: string; packs: number | null; release_date: string | null } | undefined
   if (!product) throw new Error('Product missing')
 
+  // A promo product holds no packs: opening it banks one recorded promo card
+  // and nothing else. The card is granted before the stock is consumed, so a
+  // product with no priced card left errors without losing the purchase.
+  if (product.kind === 'promo') {
+    const promos = grantPromo(product)
+    if (promos.length === 0) throw new Error('No promo card is recorded for this product')
+    if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
+    else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
+    const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    return {
+      sessionId,
+      sessionIds: [sessionId],
+      cards: [],
+      totalValue: round2(promos.reduce((a, p) => a + p.value, 0)),
+      spent: row.cost,
+      packsInBox: 0,
+      packsOpened: 0,
+      perPack: [],
+      promo: promos[0] ?? null,
+      promos,
+    }
+  }
+
   // A bundle/ETB/display is a BOX of packs — ripping it opens every pack
   // inside (each with its own session id, so the pack-total record stays a
   // per-pack number). Boosters (and anything unlabeled) are one pack.
@@ -1492,6 +1516,18 @@ function promoForProduct(product: { id: string; set_id: string; kind: string; re
   // special product's promo list is sourced product by product, so it gets no
   // era-synthetic fallback: a named promo the catalogue does not hold grants
   // nothing rather than an unrelated card.
+  if (product.kind === 'promo') {
+    type Cand = { id: string; name: string; image_small: string | null }
+    const candidates: BoxPromo[] = []
+    for (const id of promoproducts.promoProductCardIds(product.id)) {
+      const hit = db.prepare('SELECT id, name, image_small FROM cards WHERE id = ?').get(id) as Cand | undefined
+      if (!hit) continue
+      const value = round2(Number(valueOf(hit.id)) || 0)
+      if (value > 0) candidates.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
+    }
+    if (candidates.length === 0) return null
+    return [candidates[hashStr(product.id) % candidates.length]]
+  }
   if (product.kind !== 'etb' && product.kind !== 'special') return null
   const named = namedPromoFor(product.id)
   if (named !== undefined) return named
@@ -1554,6 +1590,19 @@ function namedPromoFor(productId: string): BoxPromo[] | null | undefined {
   if (candidates.length === 0) return null
   // A box documented to hold every named promo hands over all of them; the
   // ordinary case is one of them, picked deterministically per product.
+  // Cards a recorded product route adds to a product the shop already carries
+  // (for example an extra promo a source places in an existing ETB).
+  const have = new Set(candidates.map((c) => c.cardId))
+  for (const id of promoproducts.promoProductCardIds(productId)) {
+    if (have.has(id)) continue
+    const hit = db.prepare('SELECT id, name, image_small FROM cards WHERE id = ?').get(id) as Cand | undefined
+    if (!hit) continue
+    const value = round2(Number(valueOf(hit.id)) || 0)
+    if (value > 0) {
+      candidates.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
+      have.add(id)
+    }
+  }
   if (evidence.promoPolicy === 'all') return candidates
   return [candidates[hashStr(productId) % candidates.length]]
 }

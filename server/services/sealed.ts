@@ -4,6 +4,7 @@ import { round2, valueOf } from './market'
 import { fetchPriceCharting, pcAuthFailed, markPcAuthFailure } from './pricesources'
 import { sealedFactor } from './demographics'
 import { expectedPackValue, planFor } from './packodds'
+import * as promoproducts from './promoproducts'
 import { miniPackFor } from '../catalog/general-mills'
 import { ART_EXACT, ART_LESS_PRODUCTS, ETB_SHELF, LOCAL_PRODUCT_IMAGES, PC_ETB_SHELF, PRODUCT_IMAGE_PRODUCT_IDS, productImageFor, sealedEvidenceFor, shelfPriceFor, NO_DISPLAY_SETS, PC_ETB_SETS, SPECIAL_BUNDLE_SETS, SPECIAL_PRODUCTS, unsellableReason } from '../catalog/sealed-evidence'
 
@@ -100,7 +101,7 @@ export function sellsOwnPacks(setId: string): boolean {
 
 /** True when this exact product is offered, not merely a product in a sellable set. */
 export function sellsProduct(productId: string, setId: string): boolean {
-  return sellsOwnPacks(setId) && unsellableReason(productId) === null
+  return (sellsOwnPacks(setId) || promoproducts.isPromoProduct(productId)) && unsellableReason(productId) === null
 }
 
 /**
@@ -631,6 +632,15 @@ export function priceDetail(productId: string): {
     .prepare(`SELECT set_id, kind, msrp, packs FROM pack_products WHERE id = ?`)
     .get(productId) as { set_id: string; kind: string; msrp: number; packs: number | null } | undefined
   if (!row) return { market: 0, source: 'estimated', oopMonths: 0, oop: false, multiplier: 1, status: 'in print' }
+  // A promo product hands over one of its recorded cards and holds no packs.
+  // Its shelf price is the average TCGplayer market value of those cards: the
+  // promo values come from the price table, not from a made-up product quote.
+  if (row.kind === 'promo') {
+    const ids = promoproducts.promoProductCardIds(productId)
+    const vals = ids.map((id) => Math.max(0, Number(valueOf(id) || 0)))
+    const market = vals.length ? round2(vals.reduce((a, b) => a + b, 0) / vals.length) : 0
+    return { market, source: 'estimated', oopMonths: 0, oop: false, multiplier: 1, status: 'in print' }
+  }
   // A General Mills mini pack holds three cards, not ten: the per-pack EV model
   // below is a booster's shape and would price it like a display. It sits at its
   // own shelf price, and a PriceCharting lookup is never run for it (that would

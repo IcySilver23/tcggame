@@ -17,6 +17,7 @@ import * as dailydeals from './dailydeals'
 import * as gmpacks from './gmpacks'
 import * as packs from './packs'
 import * as sealed from './sealed'
+import * as promoproducts from './promoproducts'
 
 export type ShopProductRow = Record<string, unknown>
 
@@ -53,6 +54,10 @@ export function listProducts(): ShopProductRow[] {
       const deal = daily.get(id)
       const evidence = SEALED_EVIDENCE[id]
       const facts = sealed.shelfFacts(id)
+      // A promo product has no sealed evidence row: its recorded cards are the
+      // ones the acquisition sources place in that product.
+      const promoRows = String(r.kind) === 'promo' ? promoproducts.promoProductRows(id) : null
+      const promoList = promoRows ? promoRows.map((x) => x.name) : evidence?.promos.length ? evidence.promos : undefined
       return {
         ...r,
         // Price and EV arrive from productDetail(); the list only carries the
@@ -66,18 +71,20 @@ export function listProducts(): ShopProductRow[] {
         oop: facts.oop,
         oop_months: facts.oopMonths,
         oop_status: facts.status,
-        promos: evidence?.promos.length ? evidence.promos : undefined,
-        promoPolicy: evidence?.promos.length ? (evidence.promoPolicy ?? 'one-of') : undefined,
+        promos: promoList,
+        promoPolicy: promoRows ? 'one-of' : evidence?.promos.length ? (evidence.promoPolicy ?? 'one-of') : undefined,
         // The same promos with their catalogue ids, so the till can show the
         // cards themselves. A product whose promos are named by set rather than
         // id (no promoIds) keeps the name and carries no art.
-        promoCards: evidence?.promos.length
-          ? evidence.promos.map((name, i) => {
-              const cardId = evidence.promoIds?.[i] ?? null
-              const hit = cardId ? (cardRow.get(cardId) as { image_small: string | null } | undefined) : undefined
-              return { cardId, name, image: hit?.image_small ?? null }
-            })
-          : undefined,
+        promoCards: promoRows
+          ? promoRows.map((x) => ({ cardId: x.cardId, name: x.name, image: x.image ?? null }))
+          : evidence?.promos.length
+            ? evidence.promos.map((name, i) => {
+                const cardId = evidence.promoIds?.[i] ?? null
+                const hit = cardId ? (cardRow.get(cardId) as { image_small: string | null } | undefined) : undefined
+                return { cardId, name, image: hit?.image_small ?? null }
+              })
+            : undefined,
       }
     })
 }
