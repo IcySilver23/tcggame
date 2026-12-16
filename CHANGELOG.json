@@ -1,15 +1,32 @@
 {
  "entries": [
   {
+   "version": "0.97.0",
+   "date": "2026-12-16",
+   "title": "Promo products sell only at a real TCGplayer quote",
+   "highlights": [
+    "Promo products with no TCGplayer listing for the product itself are no longer sold. They are hidden from the shop, not priced from the value of their promo cards.",
+    "A promo product is sold only at a real TCGplayer quote for that product, matched by name to the tcgcsv.com mirror of the TCGplayer catalog.",
+    "A product already owned that has no quote is kept but unpriced, and cannot be sold for $0."
+   ],
+   "features": [
+    "Removed the card-average fallback for promo products. The average market value of the promo cards inside a product was not the price of the product, so it is no longer shown as an estimated price.",
+    "A promo product without a matched TCGplayer quote stays as a hidden catalogue row so its recorded promo card links are kept. It is not shown on the shop shelf and cannot be bought.",
+    "Dragon Vault Blisters is one such product: TCGplayer has no listing for it, so it is hidden and unpriced instead of being sold at its cards’ average value.",
+    "Selling sealed stock whose product has no market price is refused with a clear error instead of paying $0.",
+    "The check now covers that every unquoted promo product is hidden, absent from the shelf, unpriced and refused at purchase, and that a quoted promo product (151 Collection—Alakazam ex) can still be bought at its quote and opened for its recorded card."
+   ]
+  },
+  {
    "version": "0.96.1",
    "date": "2026-12-16",
    "title": "Every product hands over its own promos, at a real price",
    "highlights": [
-    "Every shop product now lists and hands over all the promo cards recorded for it, whatever its kind — tins, blisters, boxes and special collections included, not only Elite Trainer Boxes.",
-    "Promo products now carry real TCGplayer market prices where the product is listed, instead of only the value of their cards.",
-    "When a source names a product line with several variants, the price is the average of those TCGplayer listings; a product with no listing keeps the recorded cards’ value as a disclosed estimate."
+    "Every shop product now lists and hands over all the promo cards recorded for it, whatever its kind — tins, blisters, boxes and special collections included, not only Elite Trainer Boxes."
    ],
    "features": [
+    "Promo products now carry real TCGplayer market prices where the product is listed, instead of only the value of their cards.",
+    "When a source names a product line with several variants, the price is the average of those TCGplayer listings; a product with no listing keeps the recorded cards’ value as a disclosed estimate.",
     "Opening any product now uses every promo card a source records for it. Before, only Elite Trainer Boxes and special collections consulted the recorded cards, and a product whose published evidence named no promo skipped them entirely.",
     "The shop shelf now shows the full merged promo list for every product: the published product copy plus every recorded card, with duplicates removed. A Build & Battle Box gets its extra recorded card, and a collection with no published promo copy shows the cards its source records.",
     "Promo product prices come from the tcgcsv.com mirror of TCGplayer’s catalog, read on 16 December 2026. A source product is matched to the TCGplayer sealed listing(s) for that product: exact name, grouped product-line variants, or a set-prefixed name.",

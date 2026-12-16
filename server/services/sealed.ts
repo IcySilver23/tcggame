@@ -102,7 +102,15 @@ export function sellsOwnPacks(setId: string): boolean {
 
 /** True when this exact product is offered, not merely a product in a sellable set. */
 export function sellsProduct(productId: string, setId: string): boolean {
-  return (sellsOwnPacks(setId) || promoproducts.isPromoProduct(productId)) && unsellableReason(productId) === null
+  if (unsellableReason(productId) !== null) return false
+  if (promoproducts.isPromoProduct(productId)) return promoProductPriced(productId)
+  return sellsOwnPacks(setId)
+}
+
+/** A promo product is offered only when TCGplayer has a quote for the product itself. */
+export function promoProductPriced(productId: string): boolean {
+  const row = db.prepare('SELECT name FROM pack_products WHERE id = ?').get(productId) as { name: string } | undefined
+  return Boolean(row && promoProductQuote(row.name))
 }
 
 /**
@@ -143,6 +151,9 @@ export function pruneNeverShippedProducts(): number {
     // catalogue.
     .filter((r) => {
       if (held.get(r.id) || PULL_TABLE_HOSTS.has(r.id)) return false
+      // A promo product without a real quote stays as a hidden row: deleting it
+      // would drop the recorded card links and the promoted product identity.
+      if (promoproducts.isPromoProduct(r.id)) return false
       return !sellsProduct(r.id, r.set_id)
     })
     .map((r) => r.id)
@@ -634,16 +645,13 @@ export function priceDetail(productId: string): {
     .get(productId) as { set_id: string; kind: string; msrp: number; packs: number | null; name: string } | undefined
   if (!row) return { market: 0, source: 'estimated', oopMonths: 0, oop: false, multiplier: 1, status: 'in print' }
   // A promo product hands over one of its recorded cards and holds no packs.
-  // A real TCGplayer quote for the product itself is used where the catalog
-  // has one; otherwise the shelf price is the average TCGplayer market value
-  // of the recorded cards inside it, disclosed as an estimate.
+  // It is sold only at a real TCGplayer quote for the product itself. Without
+  // one it has no shelf price: the card values inside are not the product's
+  // price, so the row stays hidden and unpriced.
   if (row.kind === 'promo') {
     const quote = promoProductQuote(row.name)
     if (quote) return { market: quote.market, source: 'tcgplayer', oopMonths: 0, oop: false, multiplier: 1, status: 'in print' }
-    const ids = promoproducts.promoProductCardIds(productId)
-    const vals = ids.map((id) => Math.max(0, Number(valueOf(id) || 0)))
-    const market = vals.length ? round2(vals.reduce((a, b) => a + b, 0) / vals.length) : 0
-    return { market, source: 'estimated', oopMonths: 0, oop: false, multiplier: 1, status: 'in print' }
+    return { market: 0, source: 'estimated', oopMonths: 0, oop: false, multiplier: 1, status: 'in print' }
   }
   // A General Mills mini pack holds three cards, not ten: the per-pack EV model
   // below is a booster's shape and would price it like a display. It sits at its
@@ -1070,6 +1078,7 @@ export function sellSealed(productId: string, qty: number): { ok: true; units: n
   if (units === 0) return { ok: false, error: 'No sealed stock of that product' }
 
   const unitPrice = priceOf(productId).market
+  if (!(unitPrice > 0)) return { ok: false, error: 'No market quote for that product' }
   const gross = round2(unitPrice * units)
   const fee = round2(gross * 0.1)
   const proceeds = round2(gross - fee)

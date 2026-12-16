@@ -119,6 +119,17 @@ async function main() {
     return price.market !== quote.market || price.source !== 'tcgplayer'
   })
   check(pricedBad.length === 0, 'every quoted promo product charges its TCGplayer quote, not a card-value guess')
+  const unquoted = promoRowsForPrice.filter((p) => !promoProductQuote(p.name))
+  const unquotedBad = unquoted.filter((p) => {
+    const row = db.prepare('SELECT set_id FROM pack_products WHERE id = ?').get(p.id) as { set_id: string }
+    const price = sealed.priceOf(p.id)
+    return sealed.sellsProduct(p.id, row.set_id) || price.market !== 0
+  })
+  check(unquoted.length > 0, `${unquoted.length} promo products have no TCGplayer quote for the product itself`)
+  check(unquotedBad.length === 0, 'every unquoted promo product is hidden from sale and carries no price, never its cards’ average')
+  const shelfIds = new Set(listProducts().map((r) => String(r.id)))
+  const unquotedOnShelf = unquoted.filter((p) => shelfIds.has(p.id))
+  check(unquotedOnShelf.length === 0, 'unquoted promo products do not appear on the shop shelf')
   const alakazam = promoRowsForPrice.find((p) => p.name === '151 Collection—Alakazam ex')
   if (alakazam) {
     const price = sealed.priceOf(alakazam.id)
@@ -128,26 +139,39 @@ async function main() {
     check(false, 'the 151 Collection—Alakazam ex promo product exists')
   }
 
-  console.log('\n5. a promo product can be bought and opened, and hands over its recorded card')
+  console.log('\n5. a quoted promo product can be bought and opened, and hands over its recorded card; an unquoted one cannot be bought')
   const dv = db.prepare("SELECT id, set_id, name FROM pack_products WHERE name LIKE 'Dragon Vault Blisters%' AND kind = 'promo' ORDER BY id LIMIT 1").get() as { id: string; set_id: string; name: string } | undefined
-  check(Boolean(dv), 'Dragon Vault Blisters is a shop product')
+  check(Boolean(dv), 'Dragon Vault Blisters is a promo product row')
   if (dv) {
     const ids = pp.promoProductCardIds(dv.id)
     check(ids.length === 21, `Dragon Vault Blisters lists its 21 base cards (${ids.length})`)
-    check(sealed.sellsProduct(dv.id, dv.set_id), 'the shop offers it for sale')
+    check(!sealed.sellsProduct(dv.id, dv.set_id), 'the shop hides it because TCGplayer has no listing for it')
     const price = sealed.priceOf(dv.id)
-    check(price.market > 0 && price.source === 'estimated', `its price is the recorded cards' market average ($${price.market.toFixed(2)})`)
+    check(price.market === 0, 'it has no price: the cards inside are not the product’s price')
+    let refused = false
+    try {
+      packs.buySealed(dv.id, 1)
+    } catch {
+      refused = true
+    }
+    check(refused, 'buying an unquoted promo product is refused')
+  }
+  if (alakazam) {
+    const ids = pp.promoProductCardIds(alakazam.id)
+    check(ids.length > 0, `151 Collection—Alakazam ex carries its recorded cards (${ids.length})`)
+    check(sealed.sellsProduct(alakazam.id, (db.prepare('SELECT set_id FROM pack_products WHERE id = ?').get(alakazam.id) as { set_id: string }).set_id), 'the shop offers it for sale at its quote')
+    const price = sealed.priceOf(alakazam.id)
     db.prepare('UPDATE game_state SET cash = 50000 WHERE id = 1').run()
-    const bought = packs.buySealed(dv.id, 1)
-    check(bought.cost === price.market, 'buying charges the shelf price')
+    const bought = packs.buySealed(alakazam.id, 1)
+    check(bought.cost === price.market, 'buying charges the quoted shelf price')
     const ownedBefore = (db.prepare("SELECT COALESCE(SUM(quantity), 0) AS n FROM inventory WHERE acquired_via = 'promo'").get() as { n: number }).n
-    const opened = packs.openSealed(dv.id)
+    const opened = packs.openSealed(alakazam.id)
     check(opened.promos.length === 1 && ids.includes(opened.promos[0].cardId), `opening hands over one recorded card (${opened.promos[0]?.cardId})`)
     const ownedAfter = (db.prepare("SELECT COALESCE(SUM(quantity), 0) AS n FROM inventory WHERE acquired_via = 'promo'").get() as { n: number }).n
     check(ownedAfter === ownedBefore + 1, 'the card lands in the binder')
     let empty = false
     try {
-      packs.openSealed(dv.id)
+      packs.openSealed(alakazam.id)
     } catch {
       empty = true
     }
