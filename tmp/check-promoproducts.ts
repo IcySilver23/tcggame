@@ -111,7 +111,7 @@ async function main() {
     return !db.prepare("SELECT 1 FROM pack_products WHERE kind = 'promo' AND name = ?").get(x.name)
   })
   check(quoteBad.length === 0, 'every quote averages its real listings and names a promo product')
-  const promoRowsForPrice = db.prepare("SELECT id, name FROM pack_products WHERE kind = 'promo'").all() as { id: string; name: string }[]
+  const promoRowsForPrice = db.prepare("SELECT id, name, image_url FROM pack_products WHERE kind = 'promo'").all() as { id: string; name: string; image_url: string | null }[]
   const pricedBad = promoRowsForPrice.filter((p) => {
     const quote = promoProductQuote(p.name)
     if (!quote) return false
@@ -119,6 +119,12 @@ async function main() {
     return price.market !== quote.market || price.source !== 'tcgplayer'
   })
   check(pricedBad.length === 0, 'every quoted promo product charges its TCGplayer quote, not a card-value guess')
+  const artBad = promoRowsForPrice.filter((p) => {
+    const quote = promoProductQuote(p.name)
+    if (!quote) return false
+    return p.image_url !== `https://tcgplayer-cdn.tcgplayer.com/product/${quote.listings[0].productId}_in_400x400.jpg`
+  })
+  check(artBad.length === 0, 'every quoted promo product wears its own TCGplayer listing photo')
   const unquoted = promoRowsForPrice.filter((p) => !promoProductQuote(p.name))
   const unquotedBad = unquoted.filter((p) => {
     const row = db.prepare('SELECT set_id FROM pack_products WHERE id = ?').get(p.id) as { set_id: string }

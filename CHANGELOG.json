@@ -1,13 +1,28 @@
 {
  "entries": [
   {
+   "version": "0.98.2",
+   "date": "2026-12-16",
+   "title": "New shop products wear their art",
+   "highlights": [
+    "Every product on the shop shelf now shows its own sealed-wrapper photo: the two new McDonald's packs and all 270 quoted promo products.",
+    "Promo products take the photo of the TCGplayer listing their quote came from; the McDonald's 2023 and 2024 packs use their listing photos.",
+    "The 318 unquoted promo products stay hidden, so no new shelf item borrows a set logo because its own photo is missing."
+   ],
+   "features": [
+    "The McDonald's Collection 2023 Booster Pack and McDonald's Collection 2024 Booster Pack now show the TCGplayer photos for the McDonald's 2023 Match & Battle Pack (product 516527) and McDonald's 2024 Match & Battle Pack (product 615609). Both image URLs returned HTTP 200 when checked.",
+    "Every promo product sold at a TCGplayer quote now carries the photo of the first listing in that quote (for example, 151 Collection—Alakazam ex uses product 502006). All 270 quoted image URLs returned HTTP 200 when checked.",
+    "Promo products that have no TCGplayer quote are still hidden from the shelf and carry no image. Existing product photos are never overwritten by a later sync.",
+    "The promo-products check now asserts that every quoted promo product has its TCGplayer listing photo, and the sealed-evidence check pins both McDonald's wrapper photos.",
+    "Eighteen older shelf rows with no published photo are unchanged: two half displays whose TCGplayer photos return 403, thirteen Build & Battle Boxes and three General Mills mini packs. They still use their set logo or symbol."
+   ]
+  },
+  {
    "version": "0.98.1",
    "date": "2026-12-16",
    "title": "Award-winning promos, routed",
    "highlights": [
-    "The Illustration Contest promos now show where copies came from: SWSH303–305 and SVP 213–215.",
-    "SWSH303–305 record the Pokémon Center registration-code purchase; SVP 213–215 also add the 2025 retailer, Pokémon Center and Pokémon Day League routes.",
-    "Each route keeps its source page, dates and regions; jumbo cards are left out."
+    "The Illustration Contest promos now show where copies came from: SWSH303–305 and SVP 213–215, with dates, regions and source pages."
    ],
    "features": [
     "The cards screen now has recorded routes for all six English Illustration Contest promos: SWSH303 Bulbasaur, SWSH304 Arcanine and SWSH305 Greninja (2022), plus SVP 213 Feraligatr, SVP 214 Pikachu and SVP 215 Toxtricity ex (2024).",

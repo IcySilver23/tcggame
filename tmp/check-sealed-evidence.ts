@@ -4,6 +4,7 @@
 //   TCGLIFE_HOME=$PWD/tmp/audit-home node ./node_modules/tsx/dist/cli.mjs tmp/check-sealed-evidence.ts
 
 import { db } from '../server/lib/db'
+import { applyReleaseLines } from '../server/services/localcatalog'
 import { ensureFullCatalog, priceDetail, sellsProduct, PULL_TABLE_HOSTS } from '../server/services/sealed'
 import { openSealed } from '../server/services/packs'
 import { packsInBox } from '../server/services/packbattles'
@@ -17,6 +18,7 @@ function check(ok: boolean, message: string): void {
   if (!ok) throw new Error(message)
 }
 
+applyReleaseLines()
 ensureFullCatalog()
 const manifests = new Map(allProductManifests().map((m) => [m.productId, m]))
 
@@ -935,5 +937,16 @@ for (const id of ['dv1-display', 'dv1-etb']) {
 // empty profile.
 const smSets = db.prepare("SELECT id FROM sets WHERE id LIKE 'sm%' AND id NOT LIKE '%p' AND id NOT IN ('sma')").all() as { id: string }[]
 for (const s of smSets) check(expectedPackValue(s.id) > 0, `${s.id}: no pack odds/pull table`)
+
+// The 2023 and 2024 McDonald's Happy Meal packs are shop products added with the
+// promo-card update; each carries its own sealed-wrapper photo.
+for (const [id, imageId] of [['mcd23-booster', 516527], ['mcd24-booster', 615609]] as const) {
+  const art = db.prepare('SELECT image_url FROM pack_products WHERE id = ?').get(id) as { image_url: string | null } | undefined
+  check(sellsProduct(id, id.split('-')[0]), `${id}: the new Happy Meal pack is not sold`)
+  check(
+    art?.image_url === `https://tcgplayer-cdn.tcgplayer.com/product/${imageId}_in_400x400.jpg`,
+    `${id}: wrapper art is ${art?.image_url ?? 'missing'}`,
+  )
+}
 
 console.log(`sealed evidence: ${checks} checks passed`)

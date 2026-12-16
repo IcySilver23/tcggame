@@ -2791,8 +2791,11 @@ export const PRODUCT_IMAGE_PRODUCT_IDS: Readonly<Record<string, number>> = {
   'dc1-blister': 97764,
   'dv1-blister': 98947,
   // The 2022 McDonald's pack is listed as the "Match & Battle Pack"; its CDN
-  // photo is the sealed wrapper, not a card.
+  // photo is the sealed wrapper, not a card. The 2023 and 2024 listings use the
+  // same name and their photos are the sealed mini booster wrappers too.
   'mcd22-booster': 282530,
+  'mcd23-booster': 516527,
+  'mcd24-booster': 615609,
 }
 
 /**

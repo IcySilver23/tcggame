@@ -17,6 +17,7 @@
 // Hand-out phrases ("... Prerelease staff promo") are not products and are
 // skipped. Nothing is guessed: every row keeps its route, place and source.
 import { db } from '../lib/db'
+import { promoProductQuote } from '../catalog/promo-product-prices'
 import { SOLD_PRODUCT_ROUTES } from './acquisitions'
 
 const PRODUCT_PLACE = /\b(box|boxed|tin|tins|blister|blisters|collection|deck|pack|packs|bundle|display|elite trainer|build & battle|premium|poster|set|kit|case|chest|album|upc)\b/i
@@ -115,10 +116,14 @@ export function syncPromoProducts(): { products: number; cards: number; linked: 
 
   const byName = db.prepare('SELECT id FROM pack_products WHERE lower(name) = lower(?) ORDER BY id LIMIT 1')
   const cardSet = db.prepare('SELECT set_id FROM cards WHERE id = ?')
+  // A quoted promo product wears one of the real TCGplayer listing photos that
+  // its quote was matched from. Unquoted rows are hidden from the shelf and
+  // keep no photo; an existing photo is never overwritten by a later pass.
   const insertProduct = db.prepare(
-    `INSERT INTO pack_products (id, set_id, name, kind, msrp, market_price, packs, cards_per_pack, release_date, description)
-     VALUES (?, ?, ?, 'promo', NULL, NULL, 0, 0, NULL, ?)
-     ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description`,
+    `INSERT INTO pack_products (id, set_id, name, kind, msrp, market_price, packs, cards_per_pack, release_date, description, image_url)
+     VALUES (?, ?, ?, 'promo', NULL, NULL, 0, 0, NULL, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+       image_url = COALESCE(NULLIF(pack_products.image_url, ''), excluded.image_url)`,
   )
 
   // Group by place so one promo product is made per source product name.
@@ -157,11 +162,13 @@ export function syncPromoProducts(): { products: number; cards: number; linked: 
         const firstCard = [...g.rows].sort((a, b) => a.cardId.localeCompare(b.cardId))[0]
         const set = (cardSet.get(firstCard.cardId) as { set_id: string } | undefined)?.set_id
         if (!set) continue
+        const listingId = promoProductQuote(place)?.listings[0]?.productId
         insertProduct.run(
           id,
           set,
           place,
           `Promo product recorded from a source (${g.route}). It hands over one of the listed promo cards; no pack count or date is invented.`,
+          listingId ? `https://tcgplayer-cdn.tcgplayer.com/product/${listingId}_in_400x400.jpg` : null,
         )
         products++
       }
