@@ -34,6 +34,9 @@ async function main() {
   const { NP_DISTRIBUTIONS } = await import('../server/catalog/np-distributions')
   const { DPP_DISTRIBUTIONS } = await import('../server/catalog/dpp-distributions')
   const { HSP_DISTRIBUTIONS } = await import('../server/catalog/hsp-distributions')
+  const { MEP_DISTRIBUTIONS } = await import('../server/catalog/mep-distributions')
+  const { POP_DISTRIBUTIONS } = await import('../server/catalog/pop-distributions')
+  const { DV1_DISTRIBUTIONS } = await import('../server/catalog/dv1-distributions')
 
   // What the seeds should produce, derived from the sources rather than restated:
   // every ETB promo sealed-evidence names whose card this catalogue holds, plus
@@ -68,6 +71,9 @@ async function main() {
   const npExpected = NP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   const dppExpected = DPP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   const hspExpected = HSP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const mepExpected = MEP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const popExpected = POP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const dvExpected = DV1_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   // The table's unique key is card, printing, route and place. One programme's page
   // and the ETB seed can name the same row (the SVP page lists the retail box the ETB
   // seed already claimed), so the expectation is a set of keys, not a sum of lists.
@@ -80,11 +86,15 @@ async function main() {
   for (const p of SEQUIN_PRINTINGS) {
     if (cardExists(p.cardId)) expectedKeys.add(`${p.cardId}|sequin|gift-with-purchase|${p.product}`)
   }
-  const oldProgrammes = [MCD_DISTRIBUTIONS, BWP_DISTRIBUTIONS, SWSHP_DISTRIBUTIONS, XYP_DISTRIBUTIONS, SMP_DISTRIBUTIONS, SVP_DISTRIBUTIONS, BASEP_DISTRIBUTIONS, NP_DISTRIBUTIONS, DPP_DISTRIBUTIONS, HSP_DISTRIBUTIONS]
+  const oldProgrammes = [MCD_DISTRIBUTIONS, BWP_DISTRIBUTIONS, SWSHP_DISTRIBUTIONS, XYP_DISTRIBUTIONS, SMP_DISTRIBUTIONS, SVP_DISTRIBUTIONS, BASEP_DISTRIBUTIONS, NP_DISTRIBUTIONS, DPP_DISTRIBUTIONS, HSP_DISTRIBUTIONS, MEP_DISTRIBUTIONS]
   for (const rows of oldProgrammes) {
     for (const d of rows) {
       if (cardExists(d.cardId)) expectedKeys.add(`${d.cardId}|plain|${d.route}|${d.promotion}`)
     }
+  }
+  // POP and Dragon Vault keep the printing in the key: a holo version is a separate row.
+  for (const d of [...POP_DISTRIBUTIONS, ...DV1_DISTRIBUTIONS]) {
+    if (cardExists(d.cardId)) expectedKeys.add(`${d.cardId}|${d.printing}|${d.route}|${d.promotion}`)
   }
   const expectedRows = expectedKeys.size
 
@@ -105,7 +115,7 @@ async function main() {
   console.log(`     written=${first.written} alreadyThere=${first.alreadyThere}`)
   check(
     total === expectedRows,
-    `${total} row(s) from ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW + ${swshRows} Sword & Shield + ${xypRows} XY + ${smpRows} Sun & Moon + ${svpRows} Scarlet & Violet + ${basepExpected.length} Wizards + ${npExpected.length} Nintendo + ${dppExpected.length} DP + ${hspExpected.length} HGSS promotion rows, minus rows two sources share`,
+    `${total} row(s) from ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW + ${swshRows} Sword & Shield + ${xypRows} XY + ${smpRows} Sun & Moon + ${svpRows} Scarlet & Violet + ${basepExpected.length} Wizards + ${npExpected.length} Nintendo + ${dppExpected.length} DP + ${hspExpected.length} HGSS + ${mepExpected.length} MEP + ${popExpected.length} POP + ${dvExpected.length} Dragon Vault promotion rows, minus rows two sources share`,
   )
   check(
     (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE source IS NULL OR TRIM(source) = ''`).get() as { n: number }).n === 0,
@@ -298,6 +308,84 @@ async function main() {
     'every Scarlet & Violet row cites the programme page',
   )
 
+  console.log('\n4h. POP Series, Dragon Vault and MEP say what handed each card over')
+  const pop1Base = acq.acquisitionsFor('pop1-1')
+  check(
+    pop1Base.filter((a) => a.printing === 'plain').length === 1 &&
+      pop1Base.some(
+        (a) =>
+          a.route === 'league' &&
+          a.place === 'Pokémon Organized Play events or affiliated products' &&
+          a.printing === 'plain',
+      ),
+    'a POP base card is the pack card, league play',
+  )
+  check(
+    pop1Base.some(
+      (a) =>
+        a.printing === 'Cosmos Holo' && a.route === 'blister' && a.place === 'EX Legend Maker Blisters (March 2006)',
+    ),
+    'the Cosmos Holo copy is its own printing, in a blister',
+  )
+  check(
+    acq.acquisitionsFor('pop1-16').some(
+      (a) => a.printing === 'Cosmos Holo' && a.route === 'boxed-set' && /2007 Spring Collector/.test(a.place ?? ''),
+    ),
+    'POP 16 has its named Cosmos Holo version in the Collector Tins',
+  )
+  check(
+    acq.acquisitionsFor('pop2-5').some((a) => a.printing === 'Cosmos Holo' && a.route === 'boxed-set') &&
+      acq.acquisitionsFor('pop2-5').some((a) => a.printing === 'Cosmos Holo' && a.route === 'blister'),
+    'POP 5 splits a two-product line into a blister row and a value-pack row',
+  )
+  check(
+    acq.acquisitionsFor('pop8-7').some((a) => a.printing === 'Cracked Ice Reverse Holo' && a.route === 'boxed-set'),
+    'POP 8 Cracked Ice Reverse Holo copy keeps its finish',
+  )
+  check(
+    acq.acquisitionsFor('pop9-5').some((a) => a.printing === 'Cracked Ice Holo' && a.route === 'blister'),
+    'POP 9 Rotom Cracked Ice Holo came from Rising Rivals Blisters',
+  )
+  check(
+    acq.acquisitionsFor('pop6-9').some((a) => a.printing === 'Stamped' && a.route === 'store-event'),
+    'the Pokemon Day stamp promo is a store-event stamp',
+  )
+  check(popExpected.length === 234, `${popExpected.length} POP rows over 153 cards`)
+  check(new Set(popExpected.map((d) => d.cardId)).size === 153, 'every POP Series card carries a base route')
+  check(
+    (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE card_id LIKE 'pop%' AND source NOT LIKE '%POP_Series_%'`).get() as { n: number }).n === 0,
+    'every POP row cites its own set page',
+  )
+  check(
+    acq.acquisitionsFor('dv1-1').length === 1 &&
+      acq.acquisitionsFor('dv1-1')[0].route === 'blister' &&
+      acq.acquisitionsFor('dv1-1')[0].place === 'Dragon Vault Blisters',
+    'a Dragon Vault base card came from the Dragon Vault Blisters',
+  )
+  const dv6 = acq.acquisitionsFor('dv1-6')
+  check(
+    dv6.some((a) => a.printing === 'Crosshatch Holo' && a.route === 'tournament' && a.condition === null) &&
+      dv6.some((a) => a.printing === 'Staff Crosshatch Holo' && a.condition === 'staff print'),
+    'Dragon Vault Bagon has the Crosshatch Regional Championship card and its Staff copy',
+  )
+  check(
+    acq.acquisitionsFor('dv1-9').some((a) => a.printing === "'Dragon Vault' stamped Mirror Holo" && a.route === 'blister'),
+    'the Dragon Vault stamped Mirror Holo copy keeps its printing',
+  )
+  check(dvExpected.length === 34, `${dvExpected.length} Dragon Vault rows over 21 cards`)
+  const mep1 = acq.acquisitionsFor('mep-001')
+  check(mep1.length === 2 && mep1.every((a) => a.route === 'prerelease'), `MEP 001: ${mep1.map((a) => a.condition ?? 'kit').join(' + ')}`)
+  check(acq.acquisitionsFor('mep-092')[0]?.route === 'tournament', 'the 2026 World Championships promo is a tournament card')
+  check(acq.acquisitionsFor('mep-031')[0]?.route === 'etb', 'an Ascended Heroes ETB promo is an ETB card')
+  check(
+    acq.acquisitionsFor('mep-120').some((a) => a.route === 'league') &&
+      acq.acquisitionsFor('mep-120').some((a) => a.route === 'store-event'),
+    'MEP 120 carries the Championship Reward Scheme route and the Game On! event route',
+  )
+  check(acq.acquisitionsFor('mep-Museum').length === 0, 'the Museum card is not on the MEP promo page, so it makes no claim')
+  check(mepExpected.length === 154, `${mepExpected.length} MEP rows over 116 cards`)
+  check(new Set(mepExpected.map((d) => d.cardId)).size === 116, '116 of the 117 MEP cards carry a route')
+
   console.log('\n5. running it again does no work')
   // The seed is memoised per process, so the second call answers without looking:
   // what matters is that it adds nothing.
@@ -350,6 +438,9 @@ async function main() {
     ...npExpected.map((d) => d.cardId),
     ...dppExpected.map((d) => d.cardId),
     ...hspExpected.map((d) => d.cardId),
+    ...mepExpected.map((d) => d.cardId),
+    ...popExpected.map((d) => d.cardId),
+    ...dvExpected.map((d) => d.cardId),
   ]).size
   check(n('SELECT COUNT(*) n FROM card_acquisition') === total + 1, `${total + 1} row(s) after the later-phase route`)
   check(n('SELECT COUNT(DISTINCT card_id) n FROM card_acquisition') === distinctCards, `${distinctCards} distinct card(s), as counted from the sources`)

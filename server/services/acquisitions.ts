@@ -23,6 +23,9 @@ import { BASEP_DISTRIBUTIONS, BASEP_DISTRIBUTION_SOURCE } from '../catalog/basep
 import { NP_DISTRIBUTIONS, NP_DISTRIBUTION_SOURCE } from '../catalog/np-distributions'
 import { DPP_DISTRIBUTIONS, DPP_DISTRIBUTION_SOURCE } from '../catalog/dpp-distributions'
 import { HSP_DISTRIBUTIONS, HSP_DISTRIBUTION_SOURCE } from '../catalog/hsp-distributions'
+import { MEP_DISTRIBUTIONS, MEP_DISTRIBUTION_SOURCE } from '../catalog/mep-distributions'
+import { POP_DISTRIBUTIONS, POP_DISTRIBUTION_SOURCES } from '../catalog/pop-distributions'
+import { DV1_DISTRIBUTIONS, DV1_DISTRIBUTION_SOURCE } from '../catalog/dv1-distributions'
 
 /**
  * The closed list of ways a card reaches a hand. Kept closed on purpose: a typo
@@ -286,6 +289,7 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
     { source: NP_DISTRIBUTION_SOURCE, prefix: 'np-%', rows: NP_DISTRIBUTIONS },
     { source: DPP_DISTRIBUTION_SOURCE, prefix: 'dpp-%', rows: DPP_DISTRIBUTIONS },
     { source: HSP_DISTRIBUTION_SOURCE, prefix: 'hsp-%', rows: HSP_DISTRIBUTIONS },
+    { source: MEP_DISTRIBUTION_SOURCE, prefix: 'mep-%', rows: MEP_DISTRIBUTIONS },
   ]
   for (const programme of programmes) {
     db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(programme.source, programme.prefix)
@@ -299,6 +303,38 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
         source: programme.source,
       })
     }
+  }
+
+  // POP Series and Dragon Vault: the base card and its named holographic versions are
+  // different printings, so each row carries the printing beside the route. The POP
+  // base rows quote each set's own release sentence and the Pokemon Day stamp keeps
+  // its whole line; Dragon Vault's base rows are its blisters. Replaced per source
+  // page, for the same reason as the Black Star tables.
+  for (const source of POP_DISTRIBUTION_SOURCES) {
+    db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(source, 'pop%')
+  }
+  for (const d of POP_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      printing: d.printing,
+      route: d.route,
+      place: d.promotion,
+      condition: d.condition,
+      source: d.source,
+    })
+  }
+  db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(DV1_DISTRIBUTION_SOURCE, 'dv1-%')
+  for (const d of DV1_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      printing: d.printing,
+      route: d.route,
+      place: d.promotion,
+      condition: d.condition,
+      source: DV1_DISTRIBUTION_SOURCE,
+    })
   }
 
   if (counts.written > 0) {

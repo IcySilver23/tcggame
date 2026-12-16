@@ -84,6 +84,21 @@ export const PROGRAMS = [
     typeName: 'HspPromoDistribution',
     example: 'HGSS01 came from a poster pack and a knock out collection',
   },
+  {
+    setId: 'mep',
+    saved: 'tmp/mep.html',
+    number: /^\d{3}$/,
+    norm: (s) => s,
+    page: 'https://bulbapedia.bulbagarden.net/wiki/MEP_Black_Star_Promos_(TCG)',
+    out: 'server/catalog/mep-distributions.ts',
+    script: 'tmp/emit-old-promos-distributions.mjs',
+    label: 'MEP Black Star Promos',
+    constName: 'MEP_DISTRIBUTIONS',
+    sourceName: 'MEP_DISTRIBUTION_SOURCE',
+    typeName: 'MepPromoDistribution',
+    example: 'MEP 001 came from a Build & Battle Box and a prerelease staff promo',
+    allowMissing: ['Museum'],
+  },
 ]
 
 /**
@@ -99,6 +114,7 @@ const NO_ROUTE = [
 
 /** A printing the catalogue does not hold: these pages list it beside the English card. */
 const OTHER_LANGUAGE = /\(Portuguese only\)|Portuguese-exclusive|Latin American Spanish only|French only/
+const UNLISTED = ['Museum']
 
 /**
  * What a player did to get the card, from the closed list. Order matters: a
@@ -112,22 +128,22 @@ export function routeFor(promotion) {
   if (/Prerelease staff promo/.test(promotion)) return { route: 'prerelease', condition: 'staff print' }
   if (/Prerelease participation promo/.test(promotion)) return { route: 'prerelease', condition: 'participation print' }
   if (/Build & Battle Box/.test(promotion)) return { route: 'prerelease', condition: null }
-  if (/World Championships|POP Tournaments|Ruby & Sapphire Challenge|Stadium Challenge/.test(promotion))
+  if (/World Championships|POP Tournaments|Ruby & Sapphire Challenge|Stadium Challenge|Regional Championships/.test(promotion))
     return { route: 'tournament', condition: null }
-  if (/Asia Championship Series/.test(promotion)) return { route: 'tournament', condition: null }
+  if (/Asia Championship/.test(promotion)) return { route: 'tournament', condition: null }
   if (/[Gg]ift with purchase|purchase campaign|Mini Packs/.test(promotion))
     return { route: 'gift-with-purchase', condition: null }
-  if (/Pokémon League|e-League|attendance reward|Play! Pokémon/.test(promotion))
+  if (/Pokémon League|e-League|attendance reward|Play! Pokémon|Championship Reward Scheme/.test(promotion))
     return { route: 'league', condition: null }
   if (/theatrical release|Home video release|DVD release|DVD Exclusive|DVD insert/.test(promotion))
     return { route: 'movie', condition: null }
   if (/Nintendo Power|Magazine|Player's Guide/.test(promotion)) return { route: 'magazine', condition: null }
-  if (/Pokémon Center New York|Journey Across America|Target snack bar|Van Gogh|Launch Event|midnight launch|In-store/i.test(promotion))
+  if (/Pokémon Center New York|Journey Across America|Target snack bar|Van Gogh|Launch Event|midnight launch|In-store|Game On!|Pokémon RUN|Pokemon Day/i.test(promotion))
     return { route: 'store-event', condition: null }
   if (/Blisters?\b/.test(promotion)) return { route: 'blister', condition: null }
   if (/Elite Trainer Box/.test(promotion)) return { route: 'etb', condition: null }
   if (
-    /Tins?\b|Box|Collection|Collector Chest|Adventure Chest|Case File|Launch Kit|Launch Display|Deck|Trainer Kit|Toolkit|Battle Academy|First Partner Pack|Poster Pack|Value Pack|Value Box|Gift Set|Trainer's Challenge Set|Nintendo 64 Bundle|\(Game Boy\)|Soundtrack/i.test(
+    /Tins?\b|Box|Collection|Collector Chest|Adventure Chest|Case File|Launch Kit|Launch Display|Deck|Trainer Kit|Toolkit|Battle Academy|First Partner Pack|Poster Pack|Value Pack|Value Box|Gift Set|Trainer's Challenge Set|Power Pack|Gift Pack|\bSet\b|Nintendo 64 Bundle|\(Game Boy\)|Soundtrack/i.test(
       promotion,
     )
   )
@@ -209,7 +225,9 @@ for (const p of PROGRAMS) {
   )
   const idFor = (number) => byNumber.get(number)
   const onPage = new Set([...rows.map((r) => r.number), ...refused.map((r) => r.number), ...seen])
-  const missing = [...byNumber.keys()].filter((n) => !onPage.has(n))
+  const allowMissing = p.allowMissing ?? UNLISTED
+  const missing = [...byNumber.keys()].filter((n) => !onPage.has(n) && !allowMissing.includes(n))
+  const unlisted = [...byNumber.keys()].filter((n) => !onPage.has(n) && allowMissing.includes(n))
   const offCatalogue = [...seen].filter((n) => !idFor(n))
   if (missing.length) {
     console.error(`${p.setId}: cards in the catalogue with no row on the page: ${missing.join(', ')}`)
@@ -262,7 +280,7 @@ for (const p of PROGRAMS) {
 //
 // ${refusedRows.length} row(s) over ${refusedCards} card(s) carry no route${refusedByLine.length ? `: ${refusedByLine.map((x) => `"${x}"`).join(', ')}` : ''}.
 ${otherLanguage.length ? `// ${otherLanguage.length} line(s) name another language's printing and are left out, because this catalogue holds the English cards.\n//\n` : ''}// The page also lists ${offCatalogue.length} number(s) this catalogue does not hold (${offCatalogue.join(', ')}); they are skipped.
-//
+${unlisted.length ? `// ${unlisted.length} catalogued card(s) are not on this page and make no claim: ${unlisted.join(', ')}.\n//\n` : ''}//
 // Source: ${p.page}
 `
 
