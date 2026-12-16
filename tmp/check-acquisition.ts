@@ -27,6 +27,13 @@ async function main() {
   const { MCD_DISTRIBUTIONS } = await import('../server/catalog/mcd-distributions')
   const { BWP_DISTRIBUTIONS } = await import('../server/catalog/bwp-distributions')
   const { SWSHP_DISTRIBUTIONS } = await import('../server/catalog/swshp-distributions')
+  const { XYP_DISTRIBUTIONS } = await import('../server/catalog/xyp-distributions')
+  const { SMP_DISTRIBUTIONS } = await import('../server/catalog/smp-distributions')
+  const { SVP_DISTRIBUTIONS } = await import('../server/catalog/svp-distributions')
+  const { BASEP_DISTRIBUTIONS } = await import('../server/catalog/basep-distributions')
+  const { NP_DISTRIBUTIONS } = await import('../server/catalog/np-distributions')
+  const { DPP_DISTRIBUTIONS } = await import('../server/catalog/dpp-distributions')
+  const { HSP_DISTRIBUTIONS } = await import('../server/catalog/hsp-distributions')
 
   // What the seeds should produce, derived from the sources rather than restated:
   // every ETB promo sealed-evidence names whose card this catalogue holds, plus
@@ -45,8 +52,41 @@ async function main() {
   const swshRows = new Set(
     swshExpected.map((d) => `${d.cardId}|${d.route}|${d.promotion}|${d.condition ?? ''}`),
   ).size
-  const expectedRows =
-    etbExpected.length + sequinExpected.length + mcdExpected.length + bwpRows + swshRows
+  // The XY and Sun & Moon programmes are one row per (card, promotion) too.
+  const xypExpected = XYP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const xypRows = new Set(
+    xypExpected.map((d) => `${d.cardId}|${d.route}|${d.promotion}|${d.condition ?? ''}`),
+  ).size
+  const smpExpected = SMP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const smpRows = new Set(
+    smpExpected.map((d) => `${d.cardId}|${d.route}|${d.promotion}|${d.condition ?? ''}`),
+  ).size
+  // The five older English programmes, one row per (card, promotion) as well.
+  const svpExpected = SVP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const svpRows = new Set(svpExpected.map((d) => `${d.cardId}|plain|${d.route}|${d.promotion}`)).size
+  const basepExpected = BASEP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const npExpected = NP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const dppExpected = DPP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const hspExpected = HSP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  // The table's unique key is card, printing, route and place. One programme's page
+  // and the ETB seed can name the same row (the SVP page lists the retail box the ETB
+  // seed already claimed), so the expectation is a set of keys, not a sum of lists.
+  const expectedKeys = new Set<string>()
+  for (const [setId, ids] of Object.entries(ETB_PROMO_IDS)) {
+    const set = db.prepare('SELECT name FROM sets WHERE id = ?').get(setId) as { name: string } | undefined
+    if (!set) continue
+    for (const cardId of ids.filter(cardExists)) expectedKeys.add(`${cardId}|plain|etb|${set.name} Elite Trainer Box`)
+  }
+  for (const p of SEQUIN_PRINTINGS) {
+    if (cardExists(p.cardId)) expectedKeys.add(`${p.cardId}|sequin|gift-with-purchase|${p.product}`)
+  }
+  const oldProgrammes = [MCD_DISTRIBUTIONS, BWP_DISTRIBUTIONS, SWSHP_DISTRIBUTIONS, XYP_DISTRIBUTIONS, SMP_DISTRIBUTIONS, SVP_DISTRIBUTIONS, BASEP_DISTRIBUTIONS, NP_DISTRIBUTIONS, DPP_DISTRIBUTIONS, HSP_DISTRIBUTIONS]
+  for (const rows of oldProgrammes) {
+    for (const d of rows) {
+      if (cardExists(d.cardId)) expectedKeys.add(`${d.cardId}|plain|${d.route}|${d.promotion}`)
+    }
+  }
+  const expectedRows = expectedKeys.size
 
   console.log('\n1. the table exists on a save that predates it')
   const cols = (db.prepare('PRAGMA table_info(card_acquisition)').all() as { name: string }[]).map((c) => c.name)
@@ -65,7 +105,7 @@ async function main() {
   console.log(`     written=${first.written} alreadyThere=${first.alreadyThere}`)
   check(
     total === expectedRows,
-    `${total} row(s) = ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW promotion rows + ${swshRows} Sword & Shield promotion rows`,
+    `${total} row(s) from ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW + ${swshRows} Sword & Shield + ${xypRows} XY + ${smpRows} Sun & Moon + ${svpRows} Scarlet & Violet + ${basepExpected.length} Wizards + ${npExpected.length} Nintendo + ${dppExpected.length} DP + ${hspExpected.length} HGSS promotion rows, minus rows two sources share`,
   )
   check(
     (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE source IS NULL OR TRIM(source) = ''`).get() as { n: number }).n === 0,
@@ -75,7 +115,10 @@ async function main() {
   console.log('\n3. the two SVP promos say how a copy arrived')
   const thundurus = acq.acquisitionsFor('svp-209')
   const tornadus = acq.acquisitionsFor('svp-210')
-  check(thundurus.length === 1 && tornadus.length === 1, 'one route each')
+  check(
+    thundurus.length === 2 && tornadus.length === 2,
+    'the retail box and the Pokémon Center box are two ETB routes each',
+  )
   check(thundurus[0]?.route === 'etb' && thundurus[0]?.place === 'Black Bolt Elite Trainer Box', `Thundurus: ${thundurus[0]?.route} / ${thundurus[0]?.place}`)
   check(tornadus[0]?.route === 'etb' && tornadus[0]?.place === 'White Flare Elite Trainer Box', `Tornadus: ${tornadus[0]?.route} / ${tornadus[0]?.place}`)
   check(thundurus[0]?.printing === 'plain', 'the plain printing, not the Pokémon Center stamped one')
@@ -86,9 +129,16 @@ async function main() {
   check(etbExpected.length === 19, `${etbExpected.length} ETB promos in the table`)
   check(acq.acquisitionsFor('svp-14')[0]?.place === 'Scarlet & Violet Elite Trainer Box', `SVP 014: ${acq.acquisitionsFor('svp-14')[0]?.place}`)
   check(acq.acquisitionsFor('svp-51')[0]?.place === '151 Elite Trainer Box', `SVP 051: ${acq.acquisitionsFor('svp-51')[0]?.place}`)
+  const svpEtbPlaces = new Set<string>()
+  for (const [setId, ids] of Object.entries(ETB_PROMO_IDS)) {
+    const set = db.prepare('SELECT name FROM sets WHERE id = ?').get(setId) as { name: string } | undefined
+    if (!set) continue
+    for (const cardId of ids) if (cardId.startsWith('svp-') && cardExists(cardId)) svpEtbPlaces.add(`${set.name} Elite Trainer Box`)
+  }
+  for (const d of SVP_DISTRIBUTIONS) if (cardExists(d.cardId) && d.route === 'etb') svpEtbPlaces.add(d.promotion)
   check(
-    (db.prepare(`SELECT COUNT(DISTINCT place) n FROM card_acquisition WHERE route = 'etb' AND card_id LIKE 'svp-%'`).get() as { n: number }).n === 16,
-    'the SVP ETB rows name 16 distinct boxes',
+    (db.prepare(`SELECT COUNT(DISTINCT place) n FROM card_acquisition WHERE route = 'etb' AND card_id LIKE 'svp-%'`).get() as { n: number }).n === svpEtbPlaces.size,
+    `the SVP ETB rows name ${svpEtbPlaces.size} distinct boxes, from both the ETB table and the SVP page`,
   )
   check(
     (db.prepare(`SELECT COUNT(DISTINCT place) n FROM card_acquisition WHERE route = 'etb' AND card_id LIKE 'swshp-%'`).get() as { n: number }).n === 7,
@@ -98,7 +148,10 @@ async function main() {
   console.log('\n4. a cereal-box print is a different route, not a booster')
   const sequin = acq.acquisitionsFor(SEQUIN_PRINTINGS[0].cardId)
   check(sequin.some((a) => a.route === 'gift-with-purchase'), `${SEQUIN_PRINTINGS[0].cardId}: gift-with-purchase`)
-  check(sequin.every((a) => a.printing !== 'plain' || a.route !== 'gift-with-purchase'), 'sequin rows carry their printing')
+  check(
+    sequin.some((a) => a.printing === 'sequin' && a.route === 'gift-with-purchase'),
+    'the sequin copy carries its printing, beside any plain-print rows the set page adds',
+  )
 
   console.log('\n4c. an English promo line records where its cards came from')
   const mcd21 = acq.acquisitionsFor('mcd21-1')
@@ -165,6 +218,86 @@ async function main() {
   )
   check(acq.routeLabel('store-event') === 'Store event', 'the label the card sheet shows for a store handout')
 
+  console.log('\n4f. the XY and Sun & Moon promoters say what handed each card over')
+  const xy14 = acq.acquisitionsFor('xyp-XY14')
+  check(
+    xy14.some((a) => a.route === 'blister') && xy14.some((a) => a.route === 'boxed-set'),
+    `XY14: ${xy14.map((a) => a.route).sort().join(' + ')}`,
+  )
+  check(acq.acquisitionsFor('xyp-XY148')[0]?.route === 'etb', 'Generations Elite Trainer Box is an ETB')
+  check(acq.acquisitionsFor('xyp-XY202')[0]?.route === 'league', 'an XY League season promo is league play')
+  check(acq.acquisitionsFor('xyp-XY27')[0]?.route === 'tournament', 'a World Championships promo is a tournament card')
+  const xyPrerelease = acq.acquisitionsFor('xyp-XY13')
+  check(
+    xyPrerelease.length === 2 && xyPrerelease.every((a) => a.route === 'prerelease'),
+    `XY13: ${xyPrerelease.map((a) => a.condition).join(' + ')}`,
+  )
+  check(xypExpected.length === 259, `${xypExpected.length} XY promotion rows over 216 cards`)
+  check(new Set(xypExpected.map((d) => d.cardId)).size === 216, 'every English XY promo card carries a route')
+  const sm04 = acq.acquisitionsFor('smp-SM04')
+  check(
+    sm04.filter((a) => a.route === 'store-event').length === 2 && sm04.some((a) => a.route === 'gift-with-purchase'),
+    `SM04: ${sm04.map((a) => a.route).sort().join(' + ')}`,
+  )
+  check(acq.acquisitionsFor('smp-SM108')[0]?.route === 'movie', 'the I Choose You! theatrical promo is a movie card')
+  check(
+    acq.acquisitionsFor('smp-SM109')[0]?.route === 'gift-with-purchase',
+    'the I Choose You! purchase campaign is a gift with purchase',
+  )
+  check(
+    acq.acquisitionsFor('smp-SM86').some((a) => a.place === 'Build-A-Bear Workshop' && a.route === 'gift-with-purchase'),
+    'the Build-A-Bear Workshop promo came with the plush',
+  )
+  check(acq.acquisitionsFor('smp-SM231')[0]?.route === 'tournament', 'the 2019 World Championships promo is a tournament card')
+  check(smpExpected.length === 345, `${smpExpected.length} Sun & Moon promotion rows over 251 cards`)
+  check(new Set(smpExpected.map((d) => d.cardId)).size === 251, 'every English Sun & Moon promo card carries a route')
+  check(
+    (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE (card_id LIKE 'xyp-%' OR card_id LIKE 'smp-%') AND source NOT LIKE '%bulbapedia%'`).get() as { n: number }).n === 0,
+    'every XY and Sun & Moon row cites the programme page',
+  )
+
+  console.log('\n4g. the older English promoters say what handed each card over')
+  check(acq.acquisitionsFor('svp-85')[0]?.route === 'store-event', 'the Pokémon x Van Gogh collaboration is a store event')
+  check(acq.acquisitionsFor('svp-101').some((a) => a.route === 'league'), 'a Play! Pokémon attendance reward is league play')
+  check(
+    acq.acquisitionsFor('svp-102').length === 0,
+    'a Paradox Rift marketing kit names a kit sent to shops, so no route is claimed',
+  )
+  check(
+    svpExpected.length === 269 && new Set(svpExpected.map((d) => d.cardId)).size === 201,
+    '269 Scarlet & Violet rows over 201 of the 202 cards',
+  )
+  check(
+    acq.acquisitionsFor('basep-2')[0]?.route === 'movie' && /Mewtwo Strikes Back/.test(acq.acquisitionsFor('basep-2')[0].place),
+    'a theatrical release is a movie card',
+  )
+  check(acq.acquisitionsFor('basep-12')[0]?.route === 'magazine', 'Nintendo Power Magazine is a magazine insert')
+  check(acq.acquisitionsFor('basep-40')[0]?.route === 'store-event', 'the Pokémon Center New York opening is a store event')
+  check(acq.acquisitionsFor('basep-1')[0]?.route === 'league', 'a Pokémon League handout is league play')
+  check(acq.acquisitionsFor('basep-15')[0]?.route === 'boxed-set', 'a game bundle sold with the promo is a boxed set')
+  check(
+    basepExpected.length === 55 && new Set(basepExpected.map((d) => d.cardId)).size === 53,
+    '55 Wizards rows over 53 cards',
+  )
+  check(acq.acquisitionsFor('np-21')[0]?.route === 'movie', 'a DVD release is a movie card')
+  check(acq.acquisitionsFor('np-3')[0]?.route === 'league', 'an e-League promo is league play')
+  check(acq.acquisitionsFor('np-30')[0]?.route === 'boxed-set', 'a Deluxe Gift Set is a boxed set')
+  check(npExpected.length === 55, '55 Nintendo rows over 40 cards')
+  check(acq.acquisitionsFor('dpp-DP01')[0]?.route === 'blister', 'DP01 came from a three pack blister')
+  check(acq.acquisitionsFor('dpp-DP40')[0]?.route === 'movie', 'a Dutch DVD exclusive is a movie card')
+  check(acq.acquisitionsFor('dpp-DP50')[0]?.route === 'boxed-set', 'a poster pack is a boxed set')
+  check(dppExpected.length === 60, '60 DP rows over 54 cards')
+  check(
+    acq.acquisitionsFor('hsp-HGSS01').length === 2 && acq.acquisitionsFor('hsp-HGSS01').every((a) => a.route === 'boxed-set'),
+    'HGSS01: a poster pack and a knock out collection',
+  )
+  check(acq.acquisitionsFor('hsp-HGSS03')[0]?.route === 'blister', 'HGSS03 came from HeartGold & SoulSilver Blisters')
+  check(hspExpected.length === 30, '30 HGSS rows over 25 cards')
+  check(
+    (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE card_id LIKE 'svp-%' AND source NOT LIKE '%bulbapedia%'`).get() as { n: number }).n === 0,
+    'every Scarlet & Violet row cites the programme page',
+  )
+
   console.log('\n5. running it again does no work')
   // The seed is memoised per process, so the second call answers without looking:
   // what matters is that it adds nothing.
@@ -198,7 +331,7 @@ async function main() {
   const added = acq.registerAcquisition({ cardId: 'svp-209', printing: 'stamped', route: 'store-stamp', place: 'Pokémon Center', country: 'US', windowStart: '2025-06-06', windowEnd: null, condition: null, source: 'https://bulbapedia.bulbagarden.net/wiki/Scarlet_%26_Violet_Black_Star_Promos' })
   check(added === true, 'store-stamped copy recorded alongside the plain one')
   const both = acq.acquisitionsFor('svp-209')
-  check(both.length === 2, 'two routes now, the plain ETB row untouched')
+  check(both.length === 3, 'three routes now, the plain ETB rows untouched')
   check(both.some((a) => a.printing === 'plain' && a.route === 'etb') && both.some((a) => a.printing === 'stamped' && a.route === 'store-stamp'), 'both readable')
   check(acq.registerAcquisition({ cardId: 'svp-209', printing: 'stamped', route: 'store-stamp', place: 'Pokémon Center', country: 'US', windowStart: '2025-06-06', windowEnd: null, condition: null, source: 'https://bulbapedia.bulbagarden.net/wiki/Scarlet_%26_Violet_Black_Star_Promos' }) === false, 'the same route twice is ignored')
 
@@ -210,6 +343,13 @@ async function main() {
     ...mcdExpected.map((d) => d.cardId),
     ...bwpExpected.map((d) => d.cardId),
     ...swshExpected.map((d) => d.cardId),
+    ...xypExpected.map((d) => d.cardId),
+    ...smpExpected.map((d) => d.cardId),
+    ...svpExpected.map((d) => d.cardId),
+    ...basepExpected.map((d) => d.cardId),
+    ...npExpected.map((d) => d.cardId),
+    ...dppExpected.map((d) => d.cardId),
+    ...hspExpected.map((d) => d.cardId),
   ]).size
   check(n('SELECT COUNT(*) n FROM card_acquisition') === total + 1, `${total + 1} row(s) after the later-phase route`)
   check(n('SELECT COUNT(DISTINCT card_id) n FROM card_acquisition') === distinctCards, `${distinctCards} distinct card(s), as counted from the sources`)

@@ -16,6 +16,13 @@ import { ETB_PROMO_IDS } from '../catalog/sealed-evidence'
 import { MCD_DISTRIBUTIONS } from '../catalog/mcd-distributions'
 import { BWP_DISTRIBUTIONS, BWP_DISTRIBUTION_SOURCE } from '../catalog/bwp-distributions'
 import { SWSHP_DISTRIBUTIONS, SWSHP_DISTRIBUTION_SOURCE } from '../catalog/swshp-distributions'
+import { XYP_DISTRIBUTIONS, XYP_DISTRIBUTION_SOURCE } from '../catalog/xyp-distributions'
+import { SMP_DISTRIBUTIONS, SMP_DISTRIBUTION_SOURCE } from '../catalog/smp-distributions'
+import { SVP_DISTRIBUTIONS, SVP_DISTRIBUTION_SOURCE } from '../catalog/svp-distributions'
+import { BASEP_DISTRIBUTIONS, BASEP_DISTRIBUTION_SOURCE } from '../catalog/basep-distributions'
+import { NP_DISTRIBUTIONS, NP_DISTRIBUTION_SOURCE } from '../catalog/np-distributions'
+import { DPP_DISTRIBUTIONS, DPP_DISTRIBUTION_SOURCE } from '../catalog/dpp-distributions'
+import { HSP_DISTRIBUTIONS, HSP_DISTRIBUTION_SOURCE } from '../catalog/hsp-distributions'
 
 /**
  * The closed list of ways a card reaches a hand. Kept closed on purpose: a typo
@@ -239,6 +246,59 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
       condition: d.condition,
       source: SWSHP_DISTRIBUTION_SOURCE,
     })
+  }
+
+  // The XY and Sun & Moon Black Star Promos: the same kind of page again, each with a
+  // Promotion column behind every card. Replaced rather than added to, for the same
+  // reason as the BW and SWSH tables: only rows citing the programme's own page are
+  // touched, so a re-classified promotion never leaves its old row behind.
+  db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(XYP_DISTRIBUTION_SOURCE, 'xyp-%')
+  for (const d of XYP_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      condition: d.condition,
+      source: XYP_DISTRIBUTION_SOURCE,
+    })
+  }
+  db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(SMP_DISTRIBUTION_SOURCE, 'smp-%')
+  for (const d of SMP_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      condition: d.condition,
+      source: SMP_DISTRIBUTION_SOURCE,
+    })
+  }
+
+  // The remaining English programmes — Scarlet & Violet, Wizards, Nintendo, DP and
+  // HGSS — print the same Promotion column, so each page is seeded the same way. The
+  // SVP table meets the ETB rows seeded above on the retail box; the unique index
+  // keeps the first row, so the ETB claim is not stored twice, and the Pokémon Center
+  // box the SVP page names is a second ETB row of its own.
+  const programmes = [
+    { source: SVP_DISTRIBUTION_SOURCE, prefix: 'svp-%', rows: SVP_DISTRIBUTIONS },
+    { source: BASEP_DISTRIBUTION_SOURCE, prefix: 'basep-%', rows: BASEP_DISTRIBUTIONS },
+    { source: NP_DISTRIBUTION_SOURCE, prefix: 'np-%', rows: NP_DISTRIBUTIONS },
+    { source: DPP_DISTRIBUTION_SOURCE, prefix: 'dpp-%', rows: DPP_DISTRIBUTIONS },
+    { source: HSP_DISTRIBUTION_SOURCE, prefix: 'hsp-%', rows: HSP_DISTRIBUTIONS },
+  ]
+  for (const programme of programmes) {
+    db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(programme.source, programme.prefix)
+    for (const d of programme.rows) {
+      attempt({
+        ...plain,
+        cardId: d.cardId,
+        route: d.route,
+        place: d.promotion,
+        condition: d.condition,
+        source: programme.source,
+      })
+    }
   }
 
   if (counts.written > 0) {
