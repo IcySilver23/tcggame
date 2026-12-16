@@ -27,6 +27,9 @@ async function main() {
   const pp = await import('../server/services/promoproducts')
   const sealed = await import('../server/services/sealed')
   const packs = await import('../server/services/packs')
+  const { SEALED_EVIDENCE } = await import('../server/catalog/sealed-evidence')
+  const { listProducts } = await import('../server/services/shop-catalog')
+  const { PROMO_PRODUCT_PRICES, promoProductQuote } = await import('../server/catalog/promo-product-prices')
 
   db.prepare('DELETE FROM card_acquisition').run()
   acq.seedAcquisitions()
@@ -68,12 +71,64 @@ async function main() {
   check(allCards.every((c, i, arr) => arr.findIndex((x) => x.product_id === c.product_id && x.card_id === c.card_id) === i), 'one row per product and card')
   check(allCards.every((c) => !acq.isPromoEventRoute(c.route) || c.kind !== 'promo' || true), 'links keep their route')
 
-  console.log('\n3. a named product the shop already carried gets the card, not a duplicate')
+  console.log('\n3. every existing shop product gets all its recorded promo cards, not only ETBs')
   const existing = db.prepare("SELECT id, kind FROM pack_products WHERE name = 'Celebrations Elite Trainer Box'").all() as { id: string; kind: string }[]
   check(existing.length === 1 && existing[0].kind === 'etb', 'Celebrations Elite Trainer Box stays one ETB')
   check(pp.promoProductCardIds(existing[0].id).includes('swshp-SWSH144'), 'SWSH144 is linked to its existing ETB product')
+  const shelf = new Map(listProducts().map((p) => [String(p.id), p]))
+  // A Build & Battle Box (kind special) gets the extra card its source records.
+  const bb = db.prepare("SELECT id, kind FROM pack_products WHERE id = 'sv6-build-battle'").get() as { id: string; kind: string } | undefined
+  check(Boolean(bb) && bb.kind === 'special', 'Twilight Masquerade Build & Battle Box is an existing special product')
+  if (bb) {
+    const recordedIds = pp.promoProductCardIds(bb.id)
+    const evidenceIds = new Set(SEALED_EVIDENCE[bb.id]?.promoIds ?? [])
+    const extra = recordedIds.filter((id) => !evidenceIds.has(id))
+    check(extra.includes('svp-114'), 'its recorded extra card (SVP 114) is linked from the source')
+    const row = shelf.get(bb.id) as { promos?: string[]; promoCards?: { cardId: string | null }[] } | undefined
+    const shownIds = new Set((row?.promoCards ?? []).map((c) => c.cardId))
+    check(recordedIds.every((id) => shownIds.has(id)), 'the shop shelf lists every recorded promo card for it, not only the ETB copy')
+    db.prepare('UPDATE game_state SET cash = 50000 WHERE id = 1').run()
+    packs.buySealed(bb.id, 1)
+    const opened = packs.openSealed(bb.id)
+    check(opened.promos.length === 1 && recordedIds.includes(opened.promos[0].cardId), `opening it hands over a recorded promo (${opened.promos[0]?.cardId})`)
+  }
+  // A special product whose evidence names no promo still carries its recorded cards.
+  const fig = db.prepare("SELECT id FROM pack_products WHERE id = 'cel25-premium-figure'").get() as { id: string } | undefined
+  if (fig) {
+    const recordedIds = pp.promoProductCardIds(fig.id)
+    const row = shelf.get(fig.id) as { promos?: string[]; promoCards?: { cardId: string | null }[] } | undefined
+    const shown = new Set((row?.promoCards ?? []).map((c) => c.cardId))
+    check((SEALED_EVIDENCE[fig.id]?.promos.length ?? 0) === 0 && recordedIds.length === 2, 'Celebrations Premium Figure Collection has empty evidence and two recorded cards')
+    check(recordedIds.every((id) => shown.has(id)), 'the shop shelf shows both recorded cards for it')
+  }
 
-  console.log('\n4. a promo product can be bought and opened, and hands over its recorded card')
+  console.log('\n4. promo products carry accurate TCGplayer prices')
+  check(PROMO_PRODUCT_PRICES.length >= 250, `${PROMO_PRODUCT_PRICES.length} source products have a real TCGplayer quote`)
+  const quoteBad = PROMO_PRODUCT_PRICES.filter((x) => {
+    if (!x.listings.length || !x.listings.every((l) => l.productId > 0 && l.market > 0)) return true
+    const avg = Math.round((x.listings.reduce((a, l) => a + l.market, 0) / x.listings.length) * 100) / 100
+    if (Math.abs(avg - x.market) > 0.005) return true
+    return !db.prepare("SELECT 1 FROM pack_products WHERE kind = 'promo' AND name = ?").get(x.name)
+  })
+  check(quoteBad.length === 0, 'every quote averages its real listings and names a promo product')
+  const promoRowsForPrice = db.prepare("SELECT id, name FROM pack_products WHERE kind = 'promo'").all() as { id: string; name: string }[]
+  const pricedBad = promoRowsForPrice.filter((p) => {
+    const quote = promoProductQuote(p.name)
+    if (!quote) return false
+    const price = sealed.priceOf(p.id)
+    return price.market !== quote.market || price.source !== 'tcgplayer'
+  })
+  check(pricedBad.length === 0, 'every quoted promo product charges its TCGplayer quote, not a card-value guess')
+  const alakazam = promoRowsForPrice.find((p) => p.name === '151 Collection—Alakazam ex')
+  if (alakazam) {
+    const price = sealed.priceOf(alakazam.id)
+    const quote = promoProductQuote(alakazam.name)
+    check(price.source === 'tcgplayer' && price.market === quote?.market && price.market > 100, `151 Collection—Alakazam ex is priced at its real quote ($${price.market})`)
+  } else {
+    check(false, 'the 151 Collection—Alakazam ex promo product exists')
+  }
+
+  console.log('\n5. a promo product can be bought and opened, and hands over its recorded card')
   const dv = db.prepare("SELECT id, set_id, name FROM pack_products WHERE name LIKE 'Dragon Vault Blisters%' AND kind = 'promo' ORDER BY id LIMIT 1").get() as { id: string; set_id: string; name: string } | undefined
   check(Boolean(dv), 'Dragon Vault Blisters is a shop product')
   if (dv) {
@@ -99,7 +154,7 @@ async function main() {
     check(empty, 'a second open with no stock left is refused')
   }
 
-  console.log('\n5. product cards do not leak into the promo-event filter')
+  console.log('\n6. product cards do not leak into the promo-event filter')
   const leak = db.prepare(`SELECT COUNT(*) AS n FROM cards c JOIN promo_product_cards ppc ON ppc.card_id = c.id WHERE ${acq.promoEventCardSql('c.id')}`).get() as { n: number }
   check(leak.n === 0, 'no card linked to a sold product passes the promo-event filter')
 

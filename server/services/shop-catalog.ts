@@ -54,10 +54,24 @@ export function listProducts(): ShopProductRow[] {
       const deal = daily.get(id)
       const evidence = SEALED_EVIDENCE[id]
       const facts = sealed.shelfFacts(id)
-      // A promo product has no sealed evidence row: its recorded cards are the
-      // ones the acquisition sources place in that product.
-      const promoRows = String(r.kind) === 'promo' ? promoproducts.promoProductRows(id) : null
-      const promoList = promoRows ? promoRows.map((x) => x.name) : evidence?.promos.length ? evidence.promos : undefined
+      // Every product shows the promos recorded for it by acquisition sources,
+      // whatever its kind, merged with the published product copy (if any).
+      const recorded = promoproducts.promoProductRows(id)
+      const promoEntries: { cardId: string | null; name: string; image: string | null }[] = []
+      if (evidence?.promos.length) {
+        for (let i = 0; i < evidence.promos.length; i++) {
+          const cardId = evidence.promoIds?.[i] ?? null
+          const hit = cardId ? (cardRow.get(cardId) as { image_small: string | null } | undefined) : undefined
+          promoEntries.push({ cardId, name: evidence.promos[i], image: hit?.image_small ?? null })
+        }
+      }
+      const haveCards = new Set(promoEntries.map((p) => p.cardId).filter(Boolean) as string[])
+      for (const x of recorded) {
+        if (haveCards.has(x.cardId)) continue
+        promoEntries.push({ cardId: x.cardId, name: x.name, image: x.image ?? null })
+        haveCards.add(x.cardId)
+      }
+      const promoList = promoEntries.length ? promoEntries.map((p) => p.name) : undefined
       return {
         ...r,
         // Price and EV arrive from productDetail(); the list only carries the
@@ -72,19 +86,11 @@ export function listProducts(): ShopProductRow[] {
         oop_months: facts.oopMonths,
         oop_status: facts.status,
         promos: promoList,
-        promoPolicy: promoRows ? 'one-of' : evidence?.promos.length ? (evidence.promoPolicy ?? 'one-of') : undefined,
+        promoPolicy: promoEntries.length ? (evidence?.promos.length && evidence.promoPolicy ? evidence.promoPolicy : 'one-of') : undefined,
         // The same promos with their catalogue ids, so the till can show the
         // cards themselves. A product whose promos are named by set rather than
         // id (no promoIds) keeps the name and carries no art.
-        promoCards: promoRows
-          ? promoRows.map((x) => ({ cardId: x.cardId, name: x.name, image: x.image ?? null }))
-          : evidence?.promos.length
-            ? evidence.promos.map((name, i) => {
-                const cardId = evidence.promoIds?.[i] ?? null
-                const hit = cardId ? (cardRow.get(cardId) as { image_small: string | null } | undefined) : undefined
-                return { cardId, name, image: hit?.image_small ?? null }
-              })
-            : undefined,
+        promoCards: promoEntries.length ? promoEntries : undefined,
       }
     })
 }

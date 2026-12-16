@@ -1512,26 +1512,19 @@ function promoSetForYear(year: number): string | null {
  * $0 phantom.
  */
 function promoForProduct(product: { id: string; set_id: string; kind: string; release_date: string | null }): BoxPromo[] | null {
-  // ETBs and the special collections both seal a promo beside the packs. A
-  // special product's promo list is sourced product by product, so it gets no
-  // era-synthetic fallback: a named promo the catalogue does not hold grants
-  // nothing rather than an unrelated card.
+  // A promo product hands over one of its recorded cards, and nothing else.
   if (product.kind === 'promo') {
-    type Cand = { id: string; name: string; image_small: string | null }
-    const candidates: BoxPromo[] = []
-    for (const id of promoproducts.promoProductCardIds(product.id)) {
-      const hit = db.prepare('SELECT id, name, image_small FROM cards WHERE id = ?').get(id) as Cand | undefined
-      if (!hit) continue
-      const value = round2(Number(valueOf(hit.id)) || 0)
-      if (value > 0) candidates.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
-    }
+    const candidates = recordedPromoCandidates(product.id)
     if (candidates.length === 0) return null
     return [candidates[hashStr(product.id) % candidates.length]]
   }
-  if (product.kind !== 'etb' && product.kind !== 'special') return null
+  // Every kind of product gets the promo cards recorded for it first: a
+  // boxed set, blister, collection or tin that the shop already carries must
+  // hand over its recorded promos just like an ETB does. Only when no promo
+  // row is recorded does an ETB fall back to the era's promo pool.
   const named = namedPromoFor(product.id)
   if (named !== undefined) return named
-  if (product.kind === 'special') return null
+  if (product.kind !== 'etb') return null
   type Cand = { id: string; name: string; image_small: string | null }
   let pool = db
     .prepare("SELECT id, name, image_small FROM cards WHERE set_id = ? AND rarity LIKE '%romo%'")
@@ -1562,13 +1555,31 @@ function promoForProduct(product: { id: string; set_id: string; kind: string; re
  * catalogue does not hold returns null rather than falling back to an unrelated
  * card from the era's promo set: a wrong promo is worse than no promo.
  */
+/** The cards recorded for a product by acquisition sources, priced and sorted. */
+function recordedPromoCandidates(productId: string): BoxPromo[] {
+  type Cand = { id: string; name: string; image_small: string | null }
+  const out: BoxPromo[] = []
+  const have = new Set<string>()
+  for (const id of promoproducts.promoProductCardIds(productId)) {
+    if (have.has(id)) continue
+    const hit = db.prepare('SELECT id, name, image_small FROM cards WHERE id = ?').get(id) as Cand | undefined
+    if (!hit) continue
+    const value = round2(Number(valueOf(hit.id)) || 0)
+    if (value > 0) {
+      out.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
+      have.add(id)
+    }
+  }
+  return out
+}
+
 function namedPromoFor(productId: string): BoxPromo[] | null | undefined {
   const evidence = sealedEvidenceFor(productId)
-  if (!evidence) return undefined
-  if (evidence.promos.length === 0) return null
+  const recorded = recordedPromoCandidates(productId)
+  if (!evidence && recorded.length === 0) return undefined
   type Cand = { id: string; name: string; image_small: string | null }
   const candidates: BoxPromo[] = []
-  if (evidence.promoIds?.length) {
+  if (evidence?.promoIds?.length) {
     for (const id of evidence.promoIds) {
       const hit = db
         .prepare('SELECT id, name, image_small FROM cards WHERE id = ?')
@@ -1577,7 +1588,7 @@ function namedPromoFor(productId: string): BoxPromo[] | null | undefined {
       const value = round2(Number(valueOf(hit.id)) || 0)
       if (value > 0) candidates.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
     }
-  } else if (evidence.promoSet) {
+  } else if (evidence?.promoSet) {
     for (const name of evidence.promos) {
       const hit = db
         .prepare('SELECT id, name, image_small FROM cards WHERE set_id = ? AND name = ? ORDER BY id LIMIT 1')
@@ -1587,23 +1598,18 @@ function namedPromoFor(productId: string): BoxPromo[] | null | undefined {
       if (value > 0) candidates.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
     }
   }
+  // Every card a source records for this product joins the pool, whatever kind
+  // of product it is and whether or not evidence already names a promo.
+  const have = new Set(candidates.map((c) => c.cardId))
+  for (const c of recorded) {
+    if (have.has(c.cardId)) continue
+    candidates.push(c)
+    have.add(c.cardId)
+  }
   if (candidates.length === 0) return null
   // A box documented to hold every named promo hands over all of them; the
   // ordinary case is one of them, picked deterministically per product.
-  // Cards a recorded product route adds to a product the shop already carries
-  // (for example an extra promo a source places in an existing ETB).
-  const have = new Set(candidates.map((c) => c.cardId))
-  for (const id of promoproducts.promoProductCardIds(productId)) {
-    if (have.has(id)) continue
-    const hit = db.prepare('SELECT id, name, image_small FROM cards WHERE id = ?').get(id) as Cand | undefined
-    if (!hit) continue
-    const value = round2(Number(valueOf(hit.id)) || 0)
-    if (value > 0) {
-      candidates.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
-      have.add(id)
-    }
-  }
-  if (evidence.promoPolicy === 'all') return candidates
+  if (evidence?.promoPolicy === 'all') return candidates
   return [candidates[hashStr(productId) % candidates.length]]
 }
 
