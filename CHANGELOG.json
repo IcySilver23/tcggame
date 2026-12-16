@@ -1,15 +1,32 @@
 {
  "entries": [
   {
+   "version": "0.95.3",
+   "date": "2026-12-16",
+   "title": "A filter for promo events",
+   "highlights": [
+    "A new Promo events chip in the Collection shows only promos you could not buy inside a product, such as league, tournament and store-event cards.",
+    "Cards that came in a tin, box, blister, Elite Trainer Box or prerelease kit are left out, even when an event also handed one over.",
+    "Cards with no recorded route stay out, so the filter never guesses."
+   ],
+   "features": [
+    "The Collection view has a Promo events chip beside Owned only. It asks /api/cards/search for promoEvent=1 and works with the other filters and with paging.",
+    "Nine routes count as hand-outs: league, tournament, store-event, movie, magazine, gift-with-purchase, redemption-code, mail-in and store-stamp. Eight routes put a copy inside a sold product: booster, etb, bundle, display, blister, prerelease, gift-box and boxed-set.",
+    "A card passes the filter only when it has at least one recorded route and no recorded sold-product route. A Dragon Vault Bagon (blister and Regional Championships) or a POP card (League pack and blister) is excluded, because a copy was for sale inside a product. A 2026 World Championships promo or a movie promo passes.",
+    "With the current seeds 350 of the 1,659 cards that carry a route pass the filter. The list is counted, not fixed: it changes as more routes are recorded.",
+    "The check file tmp/check-acquisition.ts builds the expected set from the source tables and compares it with the SQL the server uses, and checks named cards on both sides."
+   ]
+  },
+  {
    "version": "0.95.2",
    "date": "2026-12-16",
    "title": "What handed the last English promos over",
    "highlights": [
-    "Every POP Series, Dragon Vault and MEP Black Star promo now records what handed it over, and keeps each holo version apart from its base card.",
-    "A POP card names its league pack or the holo product; a Dragon Vault card names its blister, tin or Regional Championships.",
-    "The MEP page covers its own list, and the Museum card is not on it, so that card claims no route."
+    "Every POP Series, Dragon Vault and MEP Black Star promo now records what handed it over, and keeps each holo version apart from its base card."
    ],
    "features": [
+    "A POP card names its league pack or the holo product; a Dragon Vault card names its blister, tin or Regional Championships.",
+    "The MEP page covers its own list, and the Museum card is not on it, so that card claims no route.",
     "POP Series: all 153 cards across pop1–pop9 carry their base route. Each page says the set \"was released through Pokémon Organized Play events or affiliated products\", and the 2-card POP booster pack is the non-holo base card, so the route is league play and the page’s own sentence is kept as the place.",
     "POP holographic versions keep the finish apart from the route. 81 named printings come from the \"Additional cards\" table on each set page and are filed with the page’s own finish words — Cosmos Holo, Cracked Ice Holo, Cracked Ice Reverse Holo, Mirror Holo, or Stamped for a Pokemon Day promo — while the route comes from the product that sold it (a blister, a tin, a box, a value pack or a poster box).",
     "A POP line that names two products with \" / \" becomes one row per product, so POP 5’s EX Crystal Guardians Blisters / Tauros Value Pack is a blister row and a boxed-set row, not one guessed route. A Pokemon Day stamped promo keeps its whole line and is a store-event stamp.",

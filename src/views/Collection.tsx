@@ -19,6 +19,7 @@ export function CollectionView() {
   const [type, setType] = useState('')
   const [sort, setSort] = useState('price_desc')
   const [ownedOnly, setOwnedOnly] = useState(true)
+  const [promoEventOnly, setPromoEventOnly] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [facets, setFacets] = useState<{ rarities: { rarity: string; n: number }[]; types: string[] }>({ rarities: [], types: [] })
   const [loading, setLoading] = useState(false)
@@ -41,13 +42,13 @@ export function CollectionView() {
     // 'owned' is filtered server-side so owned cards surface regardless of price rank
     const t = setTimeout(() => {
       api
-        .cardsSearch({ q, setId, rarity, type, sort, limit: PAGE, offset: 0, owned: ownedOnly ? 1 : undefined })
+        .cardsSearch({ q, setId, rarity, type, sort, limit: PAGE, offset: 0, owned: ownedOnly ? 1 : undefined, promoEvent: promoEventOnly ? 1 : undefined })
         .then((r) => { if (!cancelled) { setCards(r.cards); setTotal(r.total) } })
         .catch(() => { if (!cancelled) setFailed(true) })
         .finally(() => { if (!cancelled) setLoading(false) })
     }, 220)
     return () => { cancelled = true; clearTimeout(t) }
-  }, [q, setId, rarity, type, sort, ownedOnly, reloadKey])
+  }, [q, setId, rarity, type, sort, ownedOnly, promoEventOnly, reloadKey])
 
   // Next page — requested by the sentinel at the bottom of the grid, so the
   // collection fills itself the way Inventory does instead of making the
@@ -56,7 +57,7 @@ export function CollectionView() {
     if (loading || loadingMore) return
     setLoadingMore(true)
     api
-      .cardsSearch({ q, setId, rarity, type, sort, limit: PAGE, offset: cards.length, owned: ownedOnly ? 1 : undefined })
+      .cardsSearch({ q, setId, rarity, type, sort, limit: PAGE, offset: cards.length, owned: ownedOnly ? 1 : undefined, promoEvent: promoEventOnly ? 1 : undefined })
       .then((r) => {
         setTotal(r.total)
         // Append only if the list is still the one we read `offset` from — a
@@ -65,7 +66,7 @@ export function CollectionView() {
       })
       .catch(() => {})
       .finally(() => setLoadingMore(false))
-  }, [q, setId, rarity, type, sort, ownedOnly, loading, loadingMore, cards.length])
+  }, [q, setId, rarity, type, sort, ownedOnly, promoEventOnly, loading, loadingMore, cards.length])
 
   const sentinel = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -135,6 +136,13 @@ export function CollectionView() {
         </select>
         <div className="chip-row">
           <span className={`chip ${ownedOnly ? 'on' : ''}`} onClick={() => setOwnedOnly(!ownedOnly)}>Owned only</span>
+          <span
+            className={`chip ${promoEventOnly ? 'on' : ''}`}
+            onClick={() => setPromoEventOnly(!promoEventOnly)}
+            title="Only promos you could not buy inside a product: league and tournament rewards, store events, movies, magazines and gifts with purchase"
+          >
+            Promo events
+          </span>
         </div>
         <div style={{ marginLeft: 'auto' }} className="row">
           <BrowseToggle />

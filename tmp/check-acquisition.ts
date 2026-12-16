@@ -386,6 +386,59 @@ async function main() {
   check(mepExpected.length === 154, `${mepExpected.length} MEP rows over 116 cards`)
   check(new Set(mepExpected.map((d) => d.cardId)).size === 116, '116 of the 117 MEP cards carry a route')
 
+  console.log('\n4i. the promo-event filter shows only hand-outs, not cards sold in a product')
+  // Expected from the source rows, not from the table: a card with at least
+  // one expected route and no expected sold-product route.
+  const expectedPromoEvents = new Set<string>()
+  {
+    const routesByCard = new Map<string, Set<string>>()
+    for (const key of expectedKeys) {
+      const [cardId, , route] = key.split('|')
+      const set = routesByCard.get(cardId) ?? new Set<string>()
+      set.add(route)
+      routesByCard.set(cardId, set)
+    }
+    for (const [cardId, routes] of routesByCard) {
+      if ([...routes].every((route) => acq.isPromoEventRoute(route))) expectedPromoEvents.add(cardId)
+    }
+  }
+  check(
+    acq.PROMO_EVENT_ROUTES.length === 9 &&
+      acq.PROMO_EVENT_ROUTES.includes('league') &&
+      acq.PROMO_EVENT_ROUTES.includes('tournament') &&
+      acq.PROMO_EVENT_ROUTES.includes('store-event') &&
+      acq.PROMO_EVENT_ROUTES.includes('movie') &&
+      acq.PROMO_EVENT_ROUTES.includes('magazine') &&
+      !acq.PROMO_EVENT_ROUTES.includes('boxed-set') &&
+      !acq.PROMO_EVENT_ROUTES.includes('blister') &&
+      !acq.PROMO_EVENT_ROUTES.includes('etb') &&
+      !acq.PROMO_EVENT_ROUTES.includes('prerelease'),
+    'the nine hand-out routes are events; boxes, blisters, ETBs and prerelease kits are sold products',
+  )
+  const promoEventIds = (
+    db.prepare(`SELECT c.id FROM cards c WHERE ${acq.promoEventCardSql('c.id')}`).all() as { id: string }[]
+  ).map((r) => r.id)
+  const promoEventSet = new Set(promoEventIds)
+  check(
+    promoEventIds.length === expectedPromoEvents.size &&
+      promoEventIds.every((id) => expectedPromoEvents.has(id)) &&
+      expectedPromoEvents.size === 350,
+    `the filter finds the ${expectedPromoEvents.size} promo-event cards counted from the sources`,
+  )
+  check(promoEventSet.has('basep-1') && promoEventSet.has('basep-3') && promoEventSet.has('np-1'), 'a league card, a movie card and a tournament/magazine card are included')
+  check(promoEventSet.has('mep-092') && promoEventSet.has('mep-120'), 'the World Championships promo and the MEP Game On! promos are included')
+  check(!promoEventSet.has('mep-001') && !promoEventSet.has('svp-209'), 'a Build & Battle Box card and an ETB card are not promo events')
+  check(!promoEventSet.has('dv1-6') && !promoEventSet.has('pop1-1') && !promoEventSet.has('pop6-9'), 'a card with a tournament, League or store stamp that was also sold in a blister or box is excluded')
+  check(!promoEventSet.has('mep-Museum') && !promoEventSet.has('svp-102'), 'a card with no recorded route makes no claim and is excluded')
+  check(
+    (db.prepare(`SELECT COUNT(DISTINCT c.id) n FROM cards c WHERE ${acq.promoEventCardSql('c.id')} AND EXISTS (SELECT 1 FROM card_acquisition s WHERE s.card_id = c.id AND s.route IN (${acq.SOLD_PRODUCT_ROUTES.map((r) => `'${r}'`).join(',')}))`).get() as { n: number }).n === 0,
+    'no card with a sold-product route passes the filter',
+  )
+  check(
+    (db.prepare(`SELECT COUNT(DISTINCT card_id) n FROM card_acquisition WHERE route IN (${acq.SOLD_PRODUCT_ROUTES.map((r) => `'${r}'`).join(',')})`).get() as { n: number }).n >= expectedPromoEvents.size,
+    'sold-product cards are recorded too, so the filter is a choice and not the whole table',
+  )
+
   console.log('\n5. running it again does no work')
   // The seed is memoised per process, so the second call answers without looking:
   // what matters is that it adds nothing.

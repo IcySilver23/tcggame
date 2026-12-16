@@ -745,6 +745,7 @@ app.get('/api/cards/search', (c) => {
   const rarity = c.req.query('rarity')
   const type = c.req.query('type')
   const ownedOnly = c.req.query('owned') === '1'
+  const promoEventOnly = c.req.query('promoEvent') === '1'
   const sort = c.req.query('sort') || 'price_desc'
   const limit = Math.min(Number(c.req.query('limit') || 60), 250)
   const offset = Number(c.req.query('offset') || 0)
@@ -756,6 +757,7 @@ app.get('/api/cards/search', (c) => {
   if (rarity) { where.push('c.rarity = ?'); params.push(rarity) }
   if (type) { where.push(`c.types LIKE ?`); params.push(`%"${type}"%`) }
   if (ownedOnly) { where.push(`EXISTS (SELECT 1 FROM inventory i WHERE i.card_id = c.id AND i.status IN ('collection','grading'))`) }
+  if (promoEventOnly) { where.push(acquisitions.promoEventCardSql('c.id')) }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
 
   const orderSql: Record<string, string> = {

@@ -81,6 +81,44 @@ export function routeLabel(route: string): string {
   return ROUTE_LABELS[route as AcquisitionRoute] ?? route
 }
 
+/**
+ * Routes that put a copy inside something the shop sells: a pack, a box, a tin,
+ * a blister or a prerelease kit. The other routes are hand-outs — league and
+ * tournament rewards, store events, cinema promotions, magazine inserts, gifts
+ * with purchase, store stamps, mail-ins and redemption codes — so those cards
+ * were not available inside a sold product.
+ */
+export const SOLD_PRODUCT_ROUTES = [
+  'booster',
+  'etb',
+  'bundle',
+  'display',
+  'blister',
+  'prerelease',
+  'gift-box',
+  'boxed-set',
+] as const satisfies readonly AcquisitionRoute[]
+
+/** The closed-list routes that are not sold inside a product. */
+export const PROMO_EVENT_ROUTES: readonly AcquisitionRoute[] = ACQUISITION_ROUTES.filter(
+  (route) => !(SOLD_PRODUCT_ROUTES as readonly string[]).includes(route),
+)
+
+/**
+ * A promo-event card has at least one recorded route, and no recorded route puts
+ * it inside a sold product. A card that came in a tin or a blister as well as at
+ * an event is excluded: it was available inside a sold product.
+ */
+export function isPromoEventRoute(route: string): boolean {
+  return isRoute(route) && !(SOLD_PRODUCT_ROUTES as readonly string[]).includes(route)
+}
+
+/** SQL condition for the promo-event filter; pass the id column of the outer query. */
+export function promoEventCardSql(idColumn = 'cards.id'): string {
+  const sold = SOLD_PRODUCT_ROUTES.map((route) => `'${route}'`).join(', ')
+  return `(EXISTS (SELECT 1 FROM card_acquisition pe WHERE pe.card_id = ${idColumn}) AND NOT EXISTS (SELECT 1 FROM card_acquisition pp WHERE pp.card_id = ${idColumn} AND pp.route IN (${sold})))`
+}
+
 export type Acquisition = {
   cardId: string
   printing: string
