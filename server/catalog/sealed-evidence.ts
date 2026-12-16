@@ -355,13 +355,12 @@ const SECONDARY_ETB_SHELF: Readonly<Record<string, { market: number; label: stri
   },
 }
 
-// Every XY booster pack and the displays whose TCGplayer listing publishes a
-// market price. The pack quotes were read through tcgcsv on 8 November 2026;
-// the displays are listed again in BUNDLE_DISPLAY_SHELF with the 13 November
-// reading. Displays that return a null market deliberately stay on the model
-// rather than borrowing a price: XY base, Flashfire, Phantom Forces and
-// BREAKpoint. A pack's quote is the collector market for one wrapper, not a
-// retail sticker.
+// Every XY booster pack whose TCGplayer listing publishes a market price, read
+// through tcgcsv on 8 November 2026. The displays are NOT here: each box has one
+// quote, in BUNDLE_DISPLAY_SHELF, on the 13 November reading. Displays that return
+// a null market deliberately stay on the model rather than borrowing a price: XY
+// base, Flashfire, Phantom Forces and BREAKpoint. A pack's quote is the collector
+// market for one wrapper, not a retail sticker.
 // Black & White booster packs with a published TCGplayer market, read through
 // tcgcsv on 8 November 2026. Their displays all return a null market, so the
 // 36-pack boxes stay modelled rather than borrowing a pack-derived price.
@@ -391,14 +390,10 @@ export const XY_BOOSTER_SHELF: Readonly<Record<string, { market: number; product
   'xy10-booster': { market: 45.8, productId: 168114, product: 'XY Fates Collide Booster Pack' },
   'xy11-booster': { market: 33.65, productId: 130013, product: 'Steam Siege Booster Pack' },
   'xy12-booster': { market: 71.48, productId: 129907, product: 'Evolutions Booster Pack' },
-  // Displays with a published market; the five without one are not listed here.
-  'xy3-display': { market: 4717.5, productId: 92168, product: 'Furious Fists Booster Box' },
-  'xy6-display': { market: 4768.42, productId: 98026, product: 'XY Roaring Skies Booster Box' },
-  'xy7-display': { market: 9807.99, productId: 100489, product: 'XY Ancient Origins Booster Box' },
-  'xy8-display': { market: 3265.81, productId: 107101, product: 'XY BREAKthrough Booster Box' },
-  'xy10-display': { market: 2754.99, productId: 117478, product: 'XY Fates Collide Booster Box' },
-  'xy11-display': { market: 1436.99, productId: 120076, product: 'Steam Siege Booster Box' },
-  'xy12-display': { market: 2707.61, productId: 123446, product: 'XY Evolutions Booster Box' },
+  // No displays: every XY box is quoted once, in BUNDLE_DISPLAY_SHELF, on the 13
+  // November reading. Keeping a second copy here meant two rows for one box that only
+  // agreed by hand — and they stopped agreeing (Evolutions read $2707.61 here and
+  // $2747.49 there), so the price depended on which table was merged last.
 }
 
 // What a LOOSE wrapper of an out-of-print set actually costs. This is the
@@ -2955,50 +2950,8 @@ export const UNSELLABLE_PRODUCTS: Readonly<Record<string, string>> = {
   'mcd21-etb': 'McDonald’s Collection 2021 was four-card Happy Meal packs; the promotion never shipped an Elite Trainer Box.',
   'mcd22-bundle': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped a Booster Bundle.',
 
-  // Gem Pack is a mainland-China line with no English or Japanese equivalent: a
-  // four-card foil pack at ¥10 and a fifteen-pack box, and nothing else. The era
-  // template still sees a 2026 set and offers it a bundle, an ETB and a 36-pack
-  // display; China prints none of those (see catalog/releases/zh-cn.json).
-  'cbb7-bundle': 'Gem Pack Vol. 7 shipped a four-card pack and a fifteen-pack box; the line has never had a Booster Bundle.',
-  'cbb7-etb': 'Gem Pack Vol. 7 never shipped an Elite Trainer Box; the line is packs and a fifteen-pack box.',
-  'cbb7-display': 'Gem Pack Vol. 7 never shipped a 36-pack display; its box holds fifteen four-card packs.',
   'mcd22-display': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped a 36-pack display.',
   'mcd22-etb': 'McDonald’s Collection 2022 was four-card Happy Meal packs; the promotion never shipped an Elite Trainer Box.',
-
-  // Vivid Portrayals (CS2) is the first mainland set whose own page states its box,
-  // and the box is the one this build cannot generate: the shape template fills a
-  // display at thirty-six packs, the page says thirty. The set's box is in the
-  // release file at its own count (`cs2a-box`, thirty packs), so the template's
-  // thirty-six must stay refused — otherwise the shelf offers a 36-pack display
-  // this set never printed, at 36 × a pack price. The bundle and the Elite
-  // Trainer Box were never shipped either.
-  'cs2a-bundle': 'Vivid Portrayals · Obsidian was sold as ¥10 five-card packs; no source read here names a Booster Bundle for the line.',
-  'cs2a-etb': 'Vivid Portrayals · Obsidian never shipped an Elite Trainer Box; the mainland line is the ¥10 wrapper and its box.',
-  'cs2a-display': 'Vivid Portrayals · Obsidian shipped a thirty-pack box of five-card packs, stocked as its own product; the 36-pack display this template fills was never printed.',
-  'cs2b-bundle': 'Vivid Portrayals · Indigo was sold as ¥10 five-card packs; no source read here names a Booster Bundle for the line.',
-  'cs2b-etb': 'Vivid Portrayals · Indigo never shipped an Elite Trainer Box; the mainland line is the ¥10 wrapper and its box.',
-  'cs2b-display': 'Vivid Portrayals · Indigo shipped a thirty-pack box of five-card packs, stocked as its own product; the 36-pack display this template fills was never printed.',
-
-  // The six Sword & Shield sets that carry the redrawn Pokémon GO cards were
-  // sold in mainland China as one thing: a ¥10 wrapper of five cards, one of
-  // them foil (catalog/releases/zh-cn.json). No product page read here names
-  // a six-pack bundle, an Elite Trainer Box or a 36-pack display for any of
-  // them, and the line's own box count is unpublished — so the era template's
-  // three extra shapes are refused rather than generated and explained away.
-  ...Object.fromEntries(
-    [
-      ['cs5a', 'Gallant Galaxy · Charm'],
-      ['cs5b', 'Gallant Galaxy · Brave'],
-      ['cs5pt5', 'Overshadowed Radiance', true],
-      ['cs6a', 'Marine Shadow · Roar'],
-      ['cs6b', 'Marine Shadow · Banish'],
-      ['cs6pt5', 'Victory Lodestar', true],
-    ].flatMap(([setId, name, half]) => [
-      [`${setId}-bundle`, `${name} was sold as ¥10 five-card packs; no source read here names a Booster Bundle for the line.`],
-      [`${setId}-etb`, `${name} never shipped an Elite Trainer Box; the mainland line is the ¥10 wrapper${half ? '' : ' and the retailer’s separate half-packs'}.`],
-      [`${setId}-display`, `${name} has no published box count, so a 36-pack Booster Display is not claimed; the line sells the ¥10 five-card wrapper.`],
-    ]),
-  ),
 }
 
 export function unsellableReason(productId: string): string | null {

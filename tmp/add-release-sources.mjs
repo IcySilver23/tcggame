@@ -539,6 +539,13 @@ const ZH_SOURCES = {
     fetched: '2026-11-30',
     proves: 'The PTCG-CHS-Datasets mirror of the official Simplified Chinese card database for CSV10C: 287 numbered cards and 683 print-and-rarity variants, its per-card rows giving number, Chinese name, HP, rarity and the ball- and Master-Ball pattern variants of each C, U and R row.',
   },
+  'bulba-csv10-art': {
+    kind: 'image',
+    url: 'https://archives.bulbagarden.net/wiki/File:CSV10_Booster_5_Pack.png',
+    fetched: '2026-12-02',
+    proves:
+      'The five-card 共逐荣光 wrapper as it is sold — the CSV10C packet with 随机封入5张卡牌 printed on it, five cards including one foil — together with the set’s wide logo (CSV10_Logo_SC.png) and its crest (SetSymbolCSV10.png) on the same wiki, re-encoded for the shop. No picture of the fifteen-pack box is published in these files, which is why none is claimed.',
+  },
   'csv1-ratios': {
     kind: 'spec-sheet',
     url: null,
@@ -654,7 +661,7 @@ const ZH_SETS = {
   csv8: ['bulba-csv8', 'cn-official-csv8', 'poke52-csv8', 'csv8-ratios', 'tcc-csv8', 'dataset-csv8'],
   csv9: ['bulba-csv9', 'cn-official-csv9', 'poke52-csv9', 'csv9-ratios', 'tcc-csv9', 'dataset-csv9'],
   csv9pt5: ['bulba-csv9pt5', 'cn-official-csv9pt5', 'poke52-csv9pt5', 'csv9pt5-ratios', 'tcc-csv9pt5', 'dataset-csv9pt5'],
-  csv10: ['bulba-csv10', 'cn-official-csv10', 'poke52-csv10', 'csv10-ratios', 'tcc-csv10', 'dataset-csv10'],
+  csv10: ['bulba-csv10', 'cn-official-csv10', 'poke52-csv10', 'csv10-ratios', 'tcc-csv10', 'dataset-csv10', 'bulba-csv10-art'],
   cs5a: ['bulba-cs5a', 'cs-ratios', 'zh-wrapper', 'folio-census', 'tcc-cs5a'],
   cs5b: ['bulba-cs5b', 'cs-ratios', 'zh-wrapper', 'folio-census', 'tcc-cs5b'],
   cs5pt5: ['bulba-cs5pt5', 'cs-ratios', 'zh-wrapper', 'folio-census', 'tcc-cs5pt5'],

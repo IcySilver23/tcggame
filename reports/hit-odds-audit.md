@@ -1,12 +1,12 @@
 # Hit-odds audit
 
-139 sets carry a hit pool; 553 rarity rows sit in a hit slot. Every one is classified by where its odds come from: **set** (a measured row for that set), **era** (the era profile) or **table** (the legacy fallback table, which is real but not this set's own figure).
+118 sets carry a hit pool; 433 rarity rows sit in a hit slot. Every one is classified by where its odds come from: **set** (a measured row for that set), **era** (the era profile) or **table** (the legacy fallback table, which is real but not this set's own figure).
 
 **No rarity falls through to the generic 1-in-50 weight**, which is the defect this check exists to catch: the Mega Hyper Rare tier had no row anywhere, so six sets dealt their gold cards at a flat 1 in 50 — 11x too often at Ascended Heroes, about 20-25x at the one-in-a-thousand sets, and 36x at Perfect Order.
 
 **No hit tier rests on the legacy table either**: every rarity is dealt at a figure counted for its set or named for its era, so no set is running on a value someone picked for a different era.
 
-- Sets with a measured per-set row: 52
+- Sets with a measured per-set row: 31
 - Sets relying on a fallback table row: 0
 - Stored weights that disagree with the current code: 0
 
@@ -343,24 +343,6 @@ The last sweep of every set pinned the tiers that were resting on the legacy tab
 | Obsidian Flames (sv3) | 2023/08/11 | hit | Hyper Rare | 3 | 0.011 | 0.011 | era |
 | Obsidian Flames (sv3) | 2023/08/11 | reverse2hit | Illustration Rare | 12 | 0.09 | 0.09 | set |
 | Obsidian Flames (sv3) | 2023/08/11 | reverse2hit | Special Illustration Rare | 6 | 0.028 | 0.028 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Rare Holo | 14 | 0.4705 | 0.4705 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Rare Holo V | 9 | 0.2407 | 0.2407 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Rare Shiny | 5 | 0.0602 | 0.0602 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Amazing Rare | 3 | 0.0602 | 0.0602 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Rare Ultra | 12 | 0.0602 | 0.0602 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Rare Holo VMAX | 5 | 0.0361 | 0.0361 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Rare Secret | 2 | 0.0241 | 0.0241 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Shiny Ultra Rare | 2 | 0.0241 | 0.0241 | set |
-| Vivid Portrayals · Obsidian (cs2a) | 2023/08/18 | hit | Rare Rainbow | 7 | 0.0241 | 0.0241 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Rare Holo | 13 | 0.4705 | 0.4705 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Rare Holo V | 9 | 0.2407 | 0.2407 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Rare Ultra | 11 | 0.0602 | 0.0602 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Amazing Rare | 3 | 0.0602 | 0.0602 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Rare Shiny | 6 | 0.0602 | 0.0602 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Rare Holo VMAX | 5 | 0.0361 | 0.0361 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Rare Secret | 2 | 0.0241 | 0.0241 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Shiny Ultra Rare | 2 | 0.0241 | 0.0241 | set |
-| Vivid Portrayals · Indigo (cs2b) | 2023/08/18 | hit | Rare Rainbow | 7 | 0.0241 | 0.0241 | set |
 | 151 (sv3pt5) | 2023/09/22 | hit | Double Rare | 12 | 0.2 | 0.2 | era |
 | 151 (sv3pt5) | 2023/09/22 | hit | Ultra Rare | 16 | 0.11 | 0.11 | era |
 | 151 (sv3pt5) | 2023/09/22 | hit | Hyper Rare | 3 | 0.011 | 0.011 | era |
@@ -390,32 +372,6 @@ The last sweep of every set pinned the tiers that were resting on the legacy tab
 | Twilight Masquerade (sv6) | 2024/05/24 | hit | Hyper Rare | 6 | 0.011 | 0.011 | era |
 | Twilight Masquerade (sv6) | 2024/05/24 | reverse2hit | Illustration Rare | 21 | 0.09 | 0.09 | set |
 | Twilight Masquerade (sv6) | 2024/05/24 | reverse2hit | Special Illustration Rare | 11 | 0.028 | 0.028 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Rare Holo | 14 | 0.391 | 0.391 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Rare Holo V | 15 | 0.2 | 0.2 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Illustration Rare | 3 | 0.19 | 0.19 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Rare Ultra | 21 | 0.05 | 0.05 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Radiant Rare | 4 | 0.05 | 0.05 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Special Illustration Rare | 6 | 0.049 | 0.049 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Rare Holo VSTAR | 9 | 0.03 | 0.03 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Rare Rainbow | 12 | 0.02 | 0.02 | set |
-| Gallant Galaxy · Charm (cs5a) | 2024/06/18 | hit | Rare Secret | 7 | 0.02 | 0.02 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Rare Holo | 16 | 0.391 | 0.391 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Rare Holo V | 15 | 0.2 | 0.2 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Illustration Rare | 4 | 0.19 | 0.19 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Rare Ultra | 23 | 0.05 | 0.05 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Radiant Rare | 3 | 0.05 | 0.05 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Special Illustration Rare | 3 | 0.049 | 0.049 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Rare Holo VSTAR | 8 | 0.03 | 0.03 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Rare Secret | 7 | 0.02 | 0.02 | set |
-| Gallant Galaxy · Brave (cs5b) | 2024/06/18 | hit | Rare Rainbow | 13 | 0.02 | 0.02 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Rare Holo | 11 | 0.4827 | 0.4827 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Rare Holo V | 7 | 0.2469 | 0.2469 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Rare Ultra | 10 | 0.0617 | 0.0617 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Radiant Rare | 2 | 0.0617 | 0.0617 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Special Illustration Rare | 4 | 0.0605 | 0.0605 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Rare Holo VSTAR | 3 | 0.037 | 0.037 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Rare Rainbow | 6 | 0.0247 | 0.0247 | set |
-| Overshadowed Radiance (cs5pt5) | 2024/08/02 | hit | Rare Secret | 3 | 0.0247 | 0.0247 | set |
 | Shrouded Fable (sv6pt5) | 2024/08/02 | hit | Double Rare | 6 | 0.2 | 0.2 | era |
 | Shrouded Fable (sv6pt5) | 2024/08/02 | hit | Ultra Rare | 10 | 0.11 | 0.11 | era |
 | Shrouded Fable (sv6pt5) | 2024/08/02 | hit | ACE SPEC Rare | 3 | 0.05 | 0.05 | era |
@@ -428,81 +384,27 @@ The last sweep of every set pinned the tiers that were resting on the legacy tab
 | Stellar Crown (sv7) | 2024/09/13 | hit | Hyper Rare | 3 | 0.011 | 0.011 | era |
 | Stellar Crown (sv7) | 2024/09/13 | reverse2hit | Illustration Rare | 13 | 0.09 | 0.09 | set |
 | Stellar Crown (sv7) | 2024/09/13 | reverse2hit | Special Illustration Rare | 6 | 0.028 | 0.028 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Rare Holo | 13 | 0.391 | 0.391 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Rare Holo V | 14 | 0.2 | 0.2 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Illustration Rare | 3 | 0.19 | 0.19 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Rare Ultra | 19 | 0.05 | 0.05 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Radiant Rare | 2 | 0.05 | 0.05 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Special Illustration Rare | 4 | 0.049 | 0.049 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Rare Holo VSTAR | 7 | 0.03 | 0.03 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Rare Secret | 3 | 0.02 | 0.02 | set |
-| Marine Shadow · Roar (cs6a) | 2024/09/20 | hit | Rare Rainbow | 9 | 0.02 | 0.02 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Rare Holo | 16 | 0.391 | 0.391 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Rare Holo V | 12 | 0.2 | 0.2 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Illustration Rare | 5 | 0.19 | 0.19 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Rare Ultra | 19 | 0.05 | 0.05 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Radiant Rare | 2 | 0.05 | 0.05 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Special Illustration Rare | 3 | 0.049 | 0.049 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Rare Holo VSTAR | 7 | 0.03 | 0.03 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Rare Rainbow | 10 | 0.02 | 0.02 | set |
-| Marine Shadow · Banish (cs6b) | 2024/09/20 | hit | Rare Secret | 4 | 0.02 | 0.02 | set |
 | Surging Sparks (sv8) | 2024/11/08 | hit | Double Rare | 18 | 0.2 | 0.2 | era |
 | Surging Sparks (sv8) | 2024/11/08 | hit | Ultra Rare | 21 | 0.11 | 0.11 | era |
 | Surging Sparks (sv8) | 2024/11/08 | hit | ACE SPEC Rare | 8 | 0.05 | 0.05 | era |
 | Surging Sparks (sv8) | 2024/11/08 | hit | Hyper Rare | 6 | 0.011 | 0.011 | era |
 | Surging Sparks (sv8) | 2024/11/08 | reverse2hit | Illustration Rare | 23 | 0.09 | 0.09 | set |
 | Surging Sparks (sv8) | 2024/11/08 | reverse2hit | Special Illustration Rare | 11 | 0.0118 | 0.0118 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Rare Holo | 11 | 0.4827 | 0.4827 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Rare Holo V | 8 | 0.2469 | 0.2469 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Rare Ultra | 12 | 0.0617 | 0.0617 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Radiant Rare | 2 | 0.0617 | 0.0617 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Special Illustration Rare | 4 | 0.0605 | 0.0605 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Rare Holo VSTAR | 5 | 0.037 | 0.037 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Rare Rainbow | 5 | 0.0247 | 0.0247 | set |
-| Victory Lodestar (cs6pt5) | 2024/11/15 | hit | Rare Secret | 3 | 0.0247 | 0.0247 | set |
-| Gem Pack Vol. 1 (cbb1) | 2025/01/17 | hit | Rare Holo | 42 | 0.9132 | 0.9132 | set |
-| Gem Pack Vol. 1 (cbb1) | 2025/01/17 | hit | Illustration Rare | 18 | 0.0868 | 0.0868 | set |
-| Ancient Times, Future Progress (csv1) | 2025/01/17 | hit | Rare | 15 | 0.3513 | 0.3513 | set |
-| Ancient Times, Future Progress (csv1) | 2025/01/17 | hit | Double Rare | 14 | 0.3279 | 0.3279 | set |
-| Ancient Times, Future Progress (csv1) | 2025/01/17 | hit | Illustration Rare | 8 | 0.1874 | 0.1874 | set |
-| Ancient Times, Future Progress (csv1) | 2025/01/17 | hit | Ultra Rare | 17 | 0.0709 | 0.0709 | set |
-| Ancient Times, Future Progress (csv1) | 2025/01/17 | hit | Special Illustration Rare | 11 | 0.0459 | 0.0459 | set |
-| Ancient Times, Future Progress (csv1) | 2025/01/17 | hit | Hyper Rare | 4 | 0.0167 | 0.0167 | set |
 | Prismatic Evolutions (sv8pt5) | 2025/01/17 | hit | Double Rare | 25 | 0.1651 | 0.1651 | set |
 | Prismatic Evolutions (sv8pt5) | 2025/01/17 | hit | Ultra Rare | 12 | 0.0746 | 0.0746 | set |
 | Prismatic Evolutions (sv8pt5) | 2025/01/17 | hit | ACE SPEC Rare | 6 | 0.0468 | 0.0468 | set |
 | Prismatic Evolutions (sv8pt5) | 2025/01/17 | hit | Hyper Rare | 5 | 0.0056 | 0.0056 | set |
 | Prismatic Evolutions (sv8pt5) | 2025/01/17 | reverse2hit | Special Illustration Rare | 32 | 0.0222 | 0.0222 | set |
-| Miracle Journey (csv2) | 2025/03/21 | hit | Double Rare | 13 | 0.352 | 0.352 | set |
-| Miracle Journey (csv2) | 2025/03/21 | hit | Rare | 11 | 0.2979 | 0.2979 | set |
-| Miracle Journey (csv2) | 2025/03/21 | hit | Illustration Rare | 8 | 0.2166 | 0.2166 | set |
-| Miracle Journey (csv2) | 2025/03/21 | hit | Ultra Rare | 15 | 0.0741 | 0.0741 | set |
-| Miracle Journey (csv2) | 2025/03/21 | hit | Special Illustration Rare | 8 | 0.0395 | 0.0395 | set |
-| Miracle Journey (csv2) | 2025/03/21 | hit | Hyper Rare | 4 | 0.0198 | 0.0198 | set |
 | Journey Together (sv9) | 2025/03/28 | hit | Double Rare | 16 | 0.2 | 0.2 | era |
 | Journey Together (sv9) | 2025/03/28 | hit | Ultra Rare | 11 | 0.11 | 0.11 | era |
 | Journey Together (sv9) | 2025/03/28 | hit | Hyper Rare | 3 | 0.011 | 0.011 | era |
 | Journey Together (sv9) | 2025/03/28 | reverse2hit | Illustration Rare | 11 | 0.09 | 0.09 | set |
 | Journey Together (sv9) | 2025/03/28 | reverse2hit | Special Illustration Rare | 6 | 0.028 | 0.028 | set |
-| Gem Pack Vol. 2 (cbb2) | 2025/05/16 | hit | Rare Holo | 48 | 0.9132 | 0.9132 | set |
-| Gem Pack Vol. 2 (cbb2) | 2025/05/16 | hit | Illustration Rare | 20 | 0.0868 | 0.0868 | set |
-| Fearless Terastal (csv3) | 2025/05/16 | hit | Double Rare | 14 | 0.3466 | 0.3466 | set |
-| Fearless Terastal (csv3) | 2025/05/16 | hit | Rare | 13 | 0.3219 | 0.3219 | set |
-| Fearless Terastal (csv3) | 2025/05/16 | hit | Illustration Rare | 8 | 0.1981 | 0.1981 | set |
-| Fearless Terastal (csv3) | 2025/05/16 | hit | Ultra Rare | 15 | 0.0741 | 0.0741 | set |
-| Fearless Terastal (csv3) | 2025/05/16 | hit | Special Illustration Rare | 8 | 0.0395 | 0.0395 | set |
-| Fearless Terastal (csv3) | 2025/05/16 | hit | Hyper Rare | 4 | 0.0198 | 0.0198 | set |
 | Destined Rivals (sv10) | 2025/05/30 | hit | Double Rare | 17 | 0.2 | 0.2 | era |
 | Destined Rivals (sv10) | 2025/05/30 | hit | Ultra Rare | 22 | 0.11 | 0.11 | era |
 | Destined Rivals (sv10) | 2025/05/30 | hit | Hyper Rare | 6 | 0.011 | 0.011 | era |
 | Destined Rivals (sv10) | 2025/05/30 | reverse2hit | Illustration Rare | 23 | 0.09 | 0.09 | set |
 | Destined Rivals (sv10) | 2025/05/30 | reverse2hit | Special Illustration Rare | 11 | 0.028 | 0.028 | set |
-| Bonus Round (csv4) | 2025/07/18 | hit | Double Rare | 14 | 0.337 | 0.337 | set |
-| Bonus Round (csv4) | 2025/07/18 | hit | Rare | 14 | 0.337 | 0.337 | set |
-| Bonus Round (csv4) | 2025/07/18 | hit | Illustration Rare | 8 | 0.1926 | 0.1926 | set |
-| Bonus Round (csv4) | 2025/07/18 | hit | Ultra Rare | 15 | 0.0715 | 0.0715 | set |
-| Bonus Round (csv4) | 2025/07/18 | hit | Special Illustration Rare | 9 | 0.0429 | 0.0429 | set |
-| Bonus Round (csv4) | 2025/07/18 | hit | Hyper Rare | 4 | 0.0191 | 0.0191 | set |
 | White Flare (rsv10pt5) | 2025/07/18 | hit | Double Rare | 6 | 0.2111 | 0.2111 | set |
 | White Flare (rsv10pt5) | 2025/07/18 | hit | Ultra Rare | 8 | 0.0583 | 0.0583 | set |
 | White Flare (rsv10pt5) | 2025/07/18 | hit | Black White Rare | 2 | 0.002 | 0.002 | set |
@@ -513,25 +415,11 @@ The last sweep of every set pinned the tiers that were resting on the legacy tab
 | Black Bolt (zsv10pt5) | 2025/07/18 | hit | Black White Rare | 2 | 0.002 | 0.002 | set |
 | Black Bolt (zsv10pt5) | 2025/07/18 | reverse2hit | Illustration Rare | 69 | 0.1639 | 0.1639 | set |
 | Black Bolt (zsv10pt5) | 2025/07/18 | reverse2hit | Special Illustration Rare | 7 | 0.0125 | 0.0125 | set |
-| Ardent Obsidian (csv5) | 2025/09/12 | hit | Double Rare | 14 | 0.3466 | 0.3466 | set |
-| Ardent Obsidian (csv5) | 2025/09/12 | hit | Rare | 13 | 0.3219 | 0.3219 | set |
-| Ardent Obsidian (csv5) | 2025/09/12 | hit | Illustration Rare | 8 | 0.1981 | 0.1981 | set |
-| Ardent Obsidian (csv5) | 2025/09/12 | hit | Ultra Rare | 15 | 0.0741 | 0.0741 | set |
-| Ardent Obsidian (csv5) | 2025/09/12 | hit | Special Illustration Rare | 8 | 0.0395 | 0.0395 | set |
-| Ardent Obsidian (csv5) | 2025/09/12 | hit | Hyper Rare | 4 | 0.0198 | 0.0198 | set |
-| Gem Pack Vol. 3 (cbb3) | 2025/09/26 | hit | Rare Holo | 48 | 0.9276 | 0.9276 | set |
-| Gem Pack Vol. 3 (cbb3) | 2025/09/26 | hit | Illustration Rare | 16 | 0.0724 | 0.0724 | set |
 | Mega Evolution (me1) | 2025/09/26 | hit | Double Rare | 10 | 0.2 | 0.2 | era |
 | Mega Evolution (me1) | 2025/09/26 | hit | Ultra Rare | 22 | 0.11 | 0.11 | era |
 | Mega Evolution (me1) | 2025/09/26 | hit | Mega Hyper Rare | 2 | 0.0008 | 0.0008 | set |
 | Mega Evolution (me1) | 2025/09/26 | reverse2hit | Illustration Rare | 22 | 0.09 | 0.09 | set |
 | Mega Evolution (me1) | 2025/09/26 | reverse2hit | Special Illustration Rare | 10 | 0.028 | 0.028 | set |
-| Arcane Truth (csv6) | 2025/11/07 | hit | Double Rare | 13 | 0.3313 | 0.3313 | set |
-| Arcane Truth (csv6) | 2025/11/07 | hit | Rare | 13 | 0.3313 | 0.3313 | set |
-| Arcane Truth (csv6) | 2025/11/07 | hit | Illustration Rare | 8 | 0.2039 | 0.2039 | set |
-| Arcane Truth (csv6) | 2025/11/07 | hit | Ultra Rare | 15 | 0.0741 | 0.0741 | set |
-| Arcane Truth (csv6) | 2025/11/07 | hit | Special Illustration Rare | 8 | 0.0395 | 0.0395 | set |
-| Arcane Truth (csv6) | 2025/11/07 | hit | Hyper Rare | 4 | 0.0198 | 0.0198 | set |
 | Phantasmal Flames (me2) | 2025/11/14 | hit | Double Rare | 10 | 0.2 | 0.2 | era |
 | Phantasmal Flames (me2) | 2025/11/14 | hit | Ultra Rare | 17 | 0.11 | 0.11 | era |
 | Phantasmal Flames (me2) | 2025/11/14 | hit | Mega Hyper Rare | 1 | 0.0008 | 0.0008 | set |
@@ -543,15 +431,11 @@ The last sweep of every set pinned the tiers that were resting on the legacy tab
 | Ascended Heroes (me2pt5) | 2026/01/30 | hit | Mega Hyper Rare | 2 | 0.0019 | 0.0019 | set |
 | Ascended Heroes (me2pt5) | 2026/01/30 | reverse2hit | Illustration Rare | 33 | 0.1125 | 0.1125 | set |
 | Ascended Heroes (me2pt5) | 2026/01/30 | reverse2hit | Special Illustration Rare | 22 | 0.0144 | 0.0144 | set |
-| Gem Pack Vol. 4 (cbb4) | 2026/02/06 | hit | Rare Holo | 56 | 0.9276 | 0.9276 | set |
-| Gem Pack Vol. 4 (cbb4) | 2026/02/06 | hit | Illustration Rare | 28 | 0.0724 | 0.0724 | set |
 | Perfect Order (me3) | 2026/03/27 | hit | Double Rare | 9 | 0.2 | 0.2 | era |
 | Perfect Order (me3) | 2026/03/27 | hit | Ultra Rare | 18 | 0.11 | 0.11 | era |
 | Perfect Order (me3) | 2026/03/27 | hit | Mega Hyper Rare | 1 | 0.0006 | 0.0006 | set |
 | Perfect Order (me3) | 2026/03/27 | reverse2hit | Illustration Rare | 11 | 0.09 | 0.09 | set |
 | Perfect Order (me3) | 2026/03/27 | reverse2hit | Special Illustration Rare | 6 | 0.028 | 0.028 | set |
-| Gem Pack Vol. 5 (cbb5) | 2026/04/24 | hit | Rare Holo | 56 | 0.9276 | 0.9276 | set |
-| Gem Pack Vol. 5 (cbb5) | 2026/04/24 | hit | Illustration Rare | 28 | 0.0724 | 0.0724 | set |
 | Chaos Rising (me4) | 2026/05/22 | hit | Double Rare | 10 | 0.2 | 0.2 | era |
 | Chaos Rising (me4) | 2026/05/22 | hit | Ultra Rare | 18 | 0.11 | 0.11 | era |
 | Chaos Rising (me4) | 2026/05/22 | hit | Mega Hyper Rare | 1 | 0.001 | 0.001 | set |
@@ -562,14 +446,10 @@ The last sweep of every set pinned the tiers that were resting on the legacy tab
 | Pitch Black (me5) | 2026/07/17 | hit | Mega Hyper Rare | 1 | 0.0009 | 0.0009 | set |
 | Pitch Black (me5) | 2026/07/17 | reverse2hit | Illustration Rare | 11 | 0.09 | 0.09 | set |
 | Pitch Black (me5) | 2026/07/17 | reverse2hit | Special Illustration Rare | 6 | 0.028 | 0.028 | set |
-| Gem Pack Vol. 6 (cbb6) | 2026/08/07 | hit | Rare Holo | 56 | 0.9276 | 0.9276 | set |
-| Gem Pack Vol. 6 (cbb6) | 2026/08/07 | hit | Illustration Rare | 28 | 0.0724 | 0.0724 | set |
 | 30th Celebration (me55) | 2026/09/16 | hit | Double Rare | 12 | 0.2 | 0.2 | era |
 | 30th Celebration (me55) | 2026/09/16 | hit | Futuristic Rare | 2 | 0.008 | 0.008 | set |
 | 30th Celebration (me55) | 2026/09/16 | reverse2hit | Illustration Rare | 18 | 0.09 | 0.09 | set |
 | 30th Celebration (me55) | 2026/09/16 | reverse2hit | Special Illustration Rare | 10 | 0.028 | 0.028 | set |
-| Gem Pack Vol. 7 (cbb7) | 2026/11/06 | hit | Rare Holo | 56 | 0.9276 | 0.9276 | set |
-| Gem Pack Vol. 7 (cbb7) | 2026/11/06 | hit | Illustration Rare | 28 | 0.0724 | 0.0724 | set |
 | Delta Reign (me6) | 2026/11/06 | hit | Double Rare | 10 | 0.2 | 0.2 | set |
 | Delta Reign (me6) | 2026/11/06 | hit | Ultra Rare | 17 | 0.0833 | 0.0833 | set |
 | Delta Reign (me6) | 2026/11/06 | hit | Mega Hyper Rare | 1 | 0.001 | 0.001 | set |

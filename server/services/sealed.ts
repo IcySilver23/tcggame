@@ -93,33 +93,9 @@ export const NO_BOOSTER_SETS = new Set([
   'mcd19',
 ])
 
-/**
- * Sets catalogued here but held off the shelf because they carry nothing of
- * their own: every card in them was printed in another language, and no
- * illustration is China-only. The shop's rule for a regional set is that it has
- * to earn its shelf with at least one card nobody else has.
- *
- * These are not subset-only sets and not phantom wrappers: their packs really
- * shipped and were sold, so the rows stay — priced, scanned and auditable — and
- * a save that already owns one can still rip it. Opening never consults this
- * list (only buying and offering do), which is why nothing is stranded. The
- * prune below must skip them for the same reason: `sellsProduct` is false for
- * every row here, and deleting them would be the opposite of holding them back.
- *
- * The evidence for each absence is on the set's own page: Ancient Times, Future
- * Progress and Miracle Journey have no Exclusive cards section, and Vivid
- * Portrayals states that no card in it is a China-only drawing.
- */
-export const NO_EXCLUSIVE_SETS: ReadonlySet<string> = new Set([
-  'csv1', // Ancient Times, Future Progress — 167 cards, all printed elsewhere
-  'csv2', // Miracle Journey — 163 cards, all printed elsewhere
-  'cs2a', // Vivid Portrayals · Obsidian — 143 cards, no China-only drawing
-  'cs2b', // Vivid Portrayals · Indigo — 143 cards, same
-])
-
 /** True when this set has sealed product of its own to sell. */
 export function sellsOwnPacks(setId: string): boolean {
-  return !NO_EXCLUSIVE_SETS.has(setId) && !SUBSET_ONLY_SETS.has(setId) && !NO_BOOSTER_SETS.has(setId)
+  return !SUBSET_ONLY_SETS.has(setId) && !NO_BOOSTER_SETS.has(setId)
 }
 
 /** True when this exact product is offered, not merely a product in a sellable set. */
@@ -157,9 +133,16 @@ export function pruneNeverShippedProducts(): number {
   const rows = db.prepare('SELECT id, set_id FROM pack_products').all() as { id: string; set_id: string }[]
   const held = db.prepare('SELECT 1 FROM sealed_inventory WHERE product_id = ? AND quantity > 0 LIMIT 1')
   const doomed = rows
-    // A held-back set is unsold, not phantom: its wrappers shipped, so its rows
-    // stay even though the shelf does not offer them.
-    .filter((r) => !sellsProduct(r.id, r.set_id) && !NO_EXCLUSIVE_SETS.has(r.set_id) && !held.get(r.id) && !PULL_TABLE_HOSTS.has(r.id))
+    // A held-back set is unsold, not phantom: its wrappers really shipped, so the
+    // rows the registry does not refuse stay even though the shelf does not offer
+    // them. What the registry DOES refuse goes anyway — a held-back set's era
+    // template grew a bundle, an ETB and a 36-pack display China never printed,
+    // and holding the set back is no reason to keep those shapes in the
+    // catalogue.
+    .filter((r) => {
+      if (held.get(r.id) || PULL_TABLE_HOSTS.has(r.id)) return false
+      return !sellsProduct(r.id, r.set_id)
+    })
     .map((r) => r.id)
   if (doomed.length === 0) return 0
   const marks = doomed.map(() => '?').join(',')
@@ -684,7 +667,14 @@ export function priceDetail(productId: string): {
     // rip made that arithmetic repeatable at scale. Single wrappers keep their
     // quote (that IS what a wrapper costs) and collections keep theirs (the
     // extras and the promo inside them are part of the price).
-    const quoted = row.kind === 'display' ? displayQuote(row.set_id, row.packs, shelf.market) : round2(shelf.market)
+    // A single wrapper takes the pull-EV floor too, and only for the reason a display
+    // takes it: a wrapper holds nothing but cards, so a quote under the cards it deals
+    // is a money printer at the counter — Delta Reign's 13 November quote read $5.91
+    // against $7.92 of pulls on the 4 December price read, and the audit caught it.
+    // A blister, a collection or an ETB keeps its quote, because the sleeves, dice and
+    // promo inside are part of what the buyer pays for.
+    const base = row.kind === 'display' ? displayQuote(row.set_id, row.packs, shelf.market) : round2(shelf.market)
+    const quoted = row.kind === 'booster' && base > 0 ? round2(atLeastPackEv(row.set_id, row.packs, base)) : base
     return {
       market: quoted,
       source: shelf.kind ?? 'tcgplayer',

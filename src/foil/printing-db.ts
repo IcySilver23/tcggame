@@ -64,38 +64,11 @@ export const PRINTING_LANGUAGES = ['en', 'ja', 'ko', 'zh', 'fr', 'de', 'it', 'es
 export type PrintingLanguage = (typeof PRINTING_LANGUAGES)[number]
 
 /**
- * The languages whose printings this database describes: English, and the
- * Simplified Chinese line this catalogue carries. A Japanese or Korean card still
- * makes no claim rather than borrowing an English paper.
+ * The languages whose printings this database describes: English, the only line
+ * this catalogue carries. A Japanese or Korean card makes no claim rather than
+ * borrowing an English paper.
  */
-export const CATALOGUED_LANGUAGES: PrintingLanguage[] = ['en', 'zh']
-
-/**
- * The catalogue's Simplified Chinese line, by set id: the six Sword & Shield sets,
- * their two enhancement subsets, the Gem Packs, Black Bolt / White Flare and
- * Collection 151.
- *
- * The language belongs to the SET. Set ids are language-specific here, so a card
- * resolves as the printing it is even when no caller passes a language — and a card
- * from an English set cannot be resolved as a Chinese one. `tmp/check-zh-foil.ts`
- * pins this list against the save's own `sets.language`, so it cannot drift.
- */
-export const ZH_SETS = [
-  'cs2a', 'cs2b', 'cs5a', 'cs5b', 'cs5pt5', 'cs6a', 'cs6b', 'cs6pt5',
-  'csv10pt5', 'csv10pt6', 'csv151c',
-  // The ten Scarlet & Violet expansions of the mainland line, and the CSV9.5 subset
-  // beside them. They were missing from this list while they were being imported one at
-  // a time, so their cards resolved through the English era rules; the first set an audit
-  // caught it on was Sparkling Fable. Every set joins this list in the same piece of work
-  // that adds it: CSV10 resolved 89 non-rares through the English rules until it did.
-  'csv1', 'csv2', 'csv3', 'csv4', 'csv5', 'csv6', 'csv7', 'csv8', 'csv9', 'csv10', 'csv9pt5',
-  'cbb1', 'cbb2', 'cbb3', 'cbb4', 'cbb5', 'cbb6', 'cbb7',
-]
-
-/** The language a set was printed in, or null for an English set. */
-export function languageForSet(setId: string): PrintingLanguage | null {
-  return ZH_SETS.includes(setId) ? 'zh' : null
-}
+export const CATALOGUED_LANGUAGES: PrintingLanguage[] = ['en']
 
 /**
  * The physical versions this database distinguishes. `promo` is its own
@@ -833,80 +806,15 @@ function yearForSet(setId: string): number | undefined {
 /** The δ holo rares, resolved once from the catalogue into a generated index. */
 const DELTA_SPECIES_HOLO_RARE_IDS = new Set(DELTA_SPECIES_HOLO_RARES.map((r) => r.cardId))
 
-// ---------------------------------------------------------------------------
-// 0. The language axis: the Simplified Chinese line
-// ---------------------------------------------------------------------------
-//
-// These sets are their own printings, not English cards with a different picture,
-// so no English era rule may answer for them. What the sources say is narrow:
-//
-//   * six set pages add "this set also includes Reverse Type Holofoil prints of all
-//     Common, Uncommon and Rare cards, which are exclusive to Simplified Chinese
-//     sets";
-//   * the printed R symbol marks a holofoil card (Bulbapedia, Holofoil: cards
-//     "designated with the R symbol" are "always holofoil when pulled from a
-//     booster pack");
-//   * no source read here names the paper those standard holos are printed on.
-//
-// So a Chinese card makes one of two claims: its documented reverse print, or an
-// unresolved record saying it is foil and its paper is unknown. It never falls
-// through to Cosmos, Tinsel, Line or Mirage, which describe other languages' cards.
-
-/** Where the reverse print is stated, by set. A split set's two halves share a page. */
-const ZH_REVERSE_PRINT: Record<string, { set: string; source: string }> = {
-  cs2a: { set: 'Vivid Portrayals', source: 'https://bulbapedia.bulbagarden.net/wiki/Vivid_Portrayals_(ATCG)' },
-  cs2b: { set: 'Vivid Portrayals', source: 'https://bulbapedia.bulbagarden.net/wiki/Vivid_Portrayals_(ATCG)' },
-  cs5a: { set: 'Gallant Galaxy', source: 'https://bulbapedia.bulbagarden.net/wiki/Gallant_Galaxy_(ATCG)' },
-  cs5b: { set: 'Gallant Galaxy', source: 'https://bulbapedia.bulbagarden.net/wiki/Gallant_Galaxy_(ATCG)' },
-  cs6a: { set: 'Marine Shadow', source: 'https://bulbapedia.bulbagarden.net/wiki/Marine_Shadow_(ATCG)' },
-  cs6b: { set: 'Marine Shadow', source: 'https://bulbapedia.bulbagarden.net/wiki/Marine_Shadow_(ATCG)' },
-}
-
-/** The rarities a source gives a reverse print, and the rarities that are foil. */
-const ZH_REVERSE_RARITY = /^(common|uncommon|rare holo)$/i
-const ZH_HOLO_RARITY = /^(rare holo|rare holo v|rare holo vstar|rare holo vmax|double rare)$/i
-
-function zhPrinting(
-  cardId: string,
-  setId: string,
-  number: string,
-  rarity: string,
-  reverse: boolean,
-): FoilPrinting | null {
-  if (reverse) {
-    const page = ZH_REVERSE_PRINT[setId]
-    // A V, VSTAR or ultra rare has no reverse print in these sets, so a marketplace
-    // flag on one must not invent it.
-    if (!page || !ZH_REVERSE_RARITY.test(rarity)) return null
-    return record({
-      cardId, setId, number, language: 'zh', variant: 'reverse',
-      product: `${page.set} booster pack (reverse slot)`,
-      pattern: 'reverse-tile', mask: 'outside-art', maskVerified: false,
-      status: 'inferred', matchedRule: 'expansion', source: page.source,
-      note: `Bulbapedia's ${page.set} page says this set “includes Reverse Type Holofoil prints of all Common, Uncommon and Rare cards, which are exclusive to Simplified Chinese sets”. The finish is the source's; the pattern is the Sword & Shield reverse paper — tiles carrying the card's own type symbol — extended to this print, because no source describes a separate Chinese design. So the pattern is inferred and the body mask modelled.`,
-    })
-  }
-  if (!ZH_HOLO_RARITY.test(rarity)) return null
-  return record({
-    cardId, setId, number, language: 'zh', variant: 'holo',
-    product: 'Simplified Chinese booster pack',
-    pattern: 'unresolved', mask: 'art', maskVerified: false,
-    status: 'unresolved', matchedRule: 'unresolved', source: SOURCES.bulbapediaHolofoil,
-    note: 'A Simplified Chinese holo card: Bulbapedia says the printed R symbol marks a card that is “always holofoil when pulled from a booster pack”, so it is foil. No source read here names the paper this line prints, and the English era rule is a claim about English cards, so no sheet is borrowed — it renders plain foil until a source names its paper.',
-  })
-}
-
 function resolvePrinting(input: PrintingInput): FoilPrinting | null {
   const cardId = input.cardId
   if (!cardId) return null
   const setId = setOf(cardId)
   if (!setId) return null
   const number = numberOf(cardId)
-  // The set knows its language; a caller's own statement must agree with it, so a
-  // Chinese card cannot be resolved as an English one (or the reverse).
-  const stated = input.language ? normalizeLanguage(input.language) : null
-  const language = languageForSet(setId) ?? stated ?? 'en'
-  if (stated && stated !== language) return null
+  // A card is an English printing unless the caller states another language. One
+  // with no claim here returns null below.
+  const language = input.language ? normalizeLanguage(input.language) : 'en'
   const rarity = input.rarity ?? ''
   const variantRaw = (input.variant ?? '').toLowerCase()
   const reverse = variantRaw.includes('reverse')
@@ -914,9 +822,6 @@ function resolvePrinting(input: PrintingInput): FoilPrinting | null {
   // A language with no claim returns null, which is the honest answer for a
   // Japanese or Korean card: its printing is a different physical object.
   if (!CATALOGUED_LANGUAGES.includes(language)) return null
-
-  // 0. The language axis answers before any English table can.
-  if (language === 'zh') return zhPrinting(cardId, setId, number, rarity, reverse)
 
   // 1. Cracked Ice: one named printing, and it outranks its expansion's era rule.
   const ice = CRACKED_ICE_BY_KEY.get(`${setId}:${number.toUpperCase()}`)

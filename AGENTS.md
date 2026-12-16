@@ -134,7 +134,7 @@ It is additive and idempotent, and the API wins later because its rows arrive
 with a later `retrieved_at` — so a row added here is a head start, never an
 override. A save whose marker already matches the line is still healed when a set has
 products but no pull table: the table is rebuilt from the file, published ladder included, because a
-generic rebuild would deal an English template over a Chinese wrapper.
+generic rebuild would deal a template the file never published.
 
 Release files live one per line in `server/catalog/releases/` and are registered in
 `server/catalog/releases/index.ts`; each states its own `line` and gets the marker
@@ -142,51 +142,12 @@ Release files live one per line in `server/catalog/releases/` and are registered
 writes through `tmp/release-file.mjs`, which carries the file's `sources`/`cardSources`,
 its `line`/`label`/pre-registry `marker`, and each row's citations across a rebuild;
 `npm run check:emitters` runs all of them into scratch copies and fails if one drops any
-of it. The mainland Scarlet & Violet imports are one pipeline, not one script per set: the
-per-set facts (list page, printed total, 52poke's rarity row, TCG Collector id, the release
-note) live in `tmp/cn-sets.mjs`, and `tmp/crawl-cn-set.mjs <id>` / `tmp/emit-cn-set.mjs <id>`
-/ `tmp/reprice-release.ts <id>` (the sticker comes from the config) / `tmp/refresh-set-prices.ts <id>` /
-`tmp/check-cn-set.ts <id>` take the set id. The reprice solves the stored prices against the shop's
-estimate and then lands them in the save, because the release loader seeds a price only once: a save
-that booted a set while it was still being solved keeps the earlier, higher tier and pays out a
-rip-positive pack. `tmp/refresh-set-prices.ts <id...>` repairs such a save from the file (absolute
-values, `--dry` first — a dry run reports the rows it would change, the rows it would INSERT, and
-counts only a card the save does not hold as missing, so "no row yet" is never mistaken for a gap),
-and the per-set check compares every stored row against the file for **every set the file prices**,
-not just the set under test, so a stale save fails loudly, names each drifting set and prints its
-repair command. That wider net is how the six Sword & Shield sets (cs5a, cs5b, cs5pt5, cs6a, cs6b,
-cs6pt5) were caught holding a previous emit's numbers after the English anchors they are valued
-against moved: re-running `tmp/emit-csgo.mjs` reproduced the file card for card (880/880 rows), which
-is what identifies the file as the current output and the save as the stale side. The shelf has a floor
-rule of its own, and it bit the same line: `derivedPrice` floors a modelled product at
-`SEALED_FLOOR` for its kind, but **never above the product's own recorded MSRP** — a US booster's
-$2.50 floor was charging 78% above a ¥10 mainland pack's $1.41 sticker, so every out-of-print
-Chinese Sword & Shield pack read 61–72% of a price nobody paid. Those packs now sit at their
-sticker and read 85% of it. The sealed audit's stacked-price allowance reads the same
-`sealedFloorFor`, so a pack quoted above its own sticker fails the audit instead of hiding
-under a US booster's $2.50 (`tmp/check-sealed-stacked-floor.ts` proves that with a fixture); `tmp/reprice-release.ts <id> 1.41` takes a set outside
-`tmp/cn-sets.mjs` when its sticker is passed, which is how CS2 and the six redrawn-GO sets were
-solved. A new
-row is a config entry, not a copy of four files. Every card the line carries shows its own
-scan — one file per card under `public/catalog-art/cs/<setId>/`, named by card id — because a Chinese
-printing must not wear another language's illustration: `tmp/cs-art-tcc.py` reads TCG Collector's
-Simplified Chinese set index (`/sets/cn`), takes each page's picture by the printed number in its
-image title, and shoots only the ids the release file holds; `applyCnScans` in
-`tmp/regional-shared.mjs` is what makes a rebuilt row point at the file. The note is split the same way: `LINE_NOTE` in that config states the line's wrapper, odds and pricing once and the emitter inserts it ahead of the sets, so a set's own `note` carries only what its page says. A regional set is stocked only when at least one of its cards exists nowhere else: `NO_EXCLUSIVE_SETS` in
-`server/services/sealed.ts` holds the four imported sets that do not (CSV1, CSV2 and both Vivid Portrayals
-halves). They are catalogued, priced and scanned, their rows survive the prune, and owned stock still rips;
-only the offer is gone. Importing a set with no card of its own means adding it there, not deleting rows. The seven Gem Packs qualify
-and have the evidence: every volume's Bulbapedia page carries an Exclusive cards section. The mainland line's perimeter is
-`server/catalog/mainland-index.json`: every published set or product with its printed
-mark, release date and card count, and a status of catalogued, refused (naming the bar
-that refused it) or unbuilt (naming what an import still needs). It is GENERATED by
-`tmp/add-mainland-index.mjs` from the published tables plus one page per set — never
-hand-edit it; `npm run check:mainland` pins the crawl's totals and both directions of
-coverage, and it is the gate's 13th step. Its `promos` array is phase 1.3's perimeter:
-the mainland line's two promo programmes — SV-P (495 cards, 001–496/SV-P with 382 absent
-from the list) and S-P (220) — with how many distinct distributions their pages name and
-how many rows name none. They are measured, never seeded: a promo gets a catalogue row
-only in phase 3, and only with the page that names its distribution. The English file is
+of it. The catalogue is English-only. The Simplified Chinese line — 31 sets and 5,868 cards, the
+Gem Packs, the mainland promo programmes and their scans — was removed in 0.95.0, together
+with the release file, the mainland index, the import scripts, the per-set checks and the
+six gate steps that served it. A regional line that returns is a release file plus one
+registry row, exactly as this one was; nothing else in the build is allowed to assume a
+second language while only English is catalogued. The English file is
 GENERATED by `tmp/dlr/emit.mjs` from the published card lists
 (Serebii for supertype, type and HP; YesTCG for number, rarity and TCGplayer
 market). Two absences are deliberate, not oversights: Pokémon stage subtypes are
@@ -421,13 +382,9 @@ promotional printings and uses `modern_fine`. `classic_sparse` is a pack variant
 no printing is assigned to. The dense/sparse split inside the era had no source
 and is gone.
 
-Languages are a separate axis, and it lives in `printing-db.ts`: the language comes from the SET
-(`ZH_SETS` is the catalogue's 29-set Simplified Chinese line, all ten Scarlet & Violet expansions and the CSV9.5 subset included — a set joins it in the same piece of work that imports the set), so a Japanese or Korean card resolves
-to no claim rather than borrowing the English one. The six Chinese Sword & Shield sets claim the
-"Reverse Type Holofoil" print their own pages describe - 615 cards on `reverse-tile`, marked inferred
-because the pages name the finish and not a separate Chinese design - and every other Chinese card
-at a standard holo rarity carries an `unresolved` record: it is foil, its paper is unnamed, and it
-renders plain foil rather than an English era sheet.
+Languages are a separate axis, and it lives in `printing-db.ts`: there is no set-language
+table any more, because only English printings are catalogued. A caller that states another
+language resolves to no claim rather than borrowing the English paper.
 `scripts/cosmos-report.ts` writes `reports/cosmos-printings.{json,md}` — the six
 numbers the brief asks for, including the unresolved bucket, plus an explicit
 statement that the catalogue is not exhaustive.

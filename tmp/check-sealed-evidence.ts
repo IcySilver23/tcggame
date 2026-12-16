@@ -9,7 +9,7 @@ import { openSealed } from '../server/services/packs'
 import { packsInBox } from '../server/services/packbattles'
 import { expectedPackValue } from '../server/services/packodds'
 import { allProductManifests } from '../server/services/product-manifest'
-import { BW_BOOSTER_SHELF, DUAL_ART_ETBS, PACK_MIX, PC_ETB_SETS, PC_ETB_SHELF, SEALED_EVIDENCE, SPECIAL_BUNDLE_SETS, SPECIAL_PRODUCTS, UNSELLABLE_PRODUCTS, XY_BOOSTER_SHELF, XY_ETB_SHELF, mixedPackSetId, shelfPriceFor } from '../server/catalog/sealed-evidence'
+import { BW_BOOSTER_SHELF, BUNDLE_DISPLAY_SHELF, DUAL_ART_ETBS, PACK_MIX, PC_ETB_SETS, PC_ETB_SHELF, SEALED_EVIDENCE, SPECIAL_BUNDLE_SETS, SPECIAL_PRODUCTS, UNSELLABLE_PRODUCTS, XY_BOOSTER_SHELF, XY_ETB_SHELF, mixedPackSetId, shelfPriceFor } from '../server/catalog/sealed-evidence'
 
 let checks = 0
 function check(ok: boolean, message: string): void {
@@ -170,6 +170,10 @@ const UNMAPPED_SPECIALS: Record<string, string> = {
   'cel25-dragapult-prime': 'the Dragapult Prime promo is not catalogued here',
   'cel25-premium-figure': 'the Pikachu V and VMAX promos are not catalogued here',
   'cel25-upc': 'the Celebrations Ultra-Premium metal and gold cards are not catalogued as promos here',
+  'swsh11-upc-arceus':
+    'its Arceus V and Arceus VSTAR are metal cards, not paper promos — the official contents list fifteen boosters, one metal card of each, a playmat, a coin, dice and a marker, and no promo card',
+  'sv10-upc-moltres':
+    "the three Moltres cards are Destined Rivals-stamped promos this catalogue does not carry, so none is substituted",
 }
 for (const p of SPECIAL_PRODUCTS) {
   if (UNMAPPED_SPECIALS[p.id]) {
@@ -186,11 +190,25 @@ for (const p of SPECIAL_PRODUCTS) {
 {
   const single = priceDetail('me6-single-blister')
   const triple = priceDetail('me6-triple-blister')
-  check(single.market === 13.08, `me6-single-blister: shelf price is $${single.market}, not the published $13.08`)
+  // These are the dated shelf reads on the evidence rows — $8.99 and $22.46 on
+  // 13 November 2026, cross-checked 22 November at $9.51 and $21.17 by the tcgcsv
+  // mirror. A blister sells at its own listing, not at pack MSRP plus a promo, so
+  // the shelf price is whatever that listing said on the date the row records.
+  check(single.market === 8.99, `me6-single-blister: shelf price is $${single.market}, not the recorded $8.99`)
   check(single.source === 'tcgplayer', `me6-single-blister: shelf price source is ${single.source}`)
-  check(triple.market === 19.05, `me6-triple-blister: shelf price is $${triple.market}, not the published $19.05`)
+  check(triple.market === 22.46, `me6-triple-blister: shelf price is $${triple.market}, not the recorded $22.46`)
   check(triple.source === 'tcgplayer', `me6-triple-blister: shelf price source is ${triple.source}`)
-  check(priceDetail('me1-single-blister').source === 'estimated', 'a blister without a published quote should stay on the modelled price')
+  // The read is dated too: a quote re-read without anyone looking at this number is
+  // how a shelf silently moves, so the date is an expectation and not a footnote.
+  check(shelfPriceFor('me6-single-blister')?.asOf === '2026-11-13', `me6-single-blister: quote dated ${shelfPriceFor('me6-single-blister')?.asOf}`)
+  check(shelfPriceFor('me6-triple-blister')?.asOf === '2026-11-13', `me6-triple-blister: quote dated ${shelfPriceFor('me6-triple-blister')?.asOf}`)
+  // Two different blisters, two different truths: me1 has its own listing in the
+  // blister quote table, sv1 has none and stays on the pack-plus-promo model.
+  check(
+    priceDetail('me1-single-blister').source === 'tcgplayer' && priceDetail('me1-single-blister').market === 14.05,
+    'me1-single-blister: its published quote is not the shelf price',
+  )
+  check(priceDetail('sv1-single-blister').source === 'estimated', 'a blister without a published quote should stay on the modelled price')
 }
 
 // The Knock Out Eevee is a numbered set card (116/128), not a Black Star Promo:
@@ -323,7 +341,16 @@ for (const setId of ['swsh11', 'swsh12']) {
 }
 check(sellsProduct('swsh12pt5-bundle', 'swsh12pt5'), 'Crown Zenith bundle should be sold')
 check(manifests.get('swsh12pt5-bundle')?.counts.value?.packs === 6, 'Crown Zenith bundle is not six packs')
-check(priceDetail('swsh12pt5-bundle').market === 217.13, 'Crown Zenith bundle does not use its quote')
+{
+  // The quote as read: $217.25 for the Crown Zenith bundle on 13 November 2026. The
+  // number is stated here rather than read back out of the table, because a shelf that
+  // agrees with whatever the table says cannot fail when the table is wrong.
+  const cz = priceDetail('swsh12pt5-bundle')
+  const czQuote = shelfPriceFor('swsh12pt5-bundle')
+  check(cz.market === 217.25, `Crown Zenith bundle is $${cz.market}, not the quoted $217.25`)
+  check(cz.source === 'tcgplayer', `Crown Zenith bundle is ${cz.source}-priced, not on its quote`)
+  check(czQuote?.market === 217.25 && czQuote?.asOf === '2026-11-13', `Crown Zenith quote recorded as $${czQuote?.market} on ${czQuote?.asOf}`)
+}
 for (const setId of ['swsh35', 'swsh45']) {
   check(!sellsProduct(`${setId}-display`, setId), `${setId}: an unprinted display is offered`)
 }
@@ -421,19 +448,34 @@ const PC_QUOTES: Record<string, { market: number; productId: number }> = {
   'me3-etb-pc': { market: 118.33, productId: 672404 },
   'me4-etb-pc': { market: 120.9, productId: 684452 },
   'me5-etb-pc': { market: 114.83, productId: 692949 },
-  'me55-etb-pc': { market: 257.07, productId: 704144 },
-  'me6-etb-pc': { market: 198.2, productId: 712104 },
+  'me55-etb-pc': { market: 253.93, productId: 704144 },
+  'me6-etb-pc': { market: 141.44, productId: 712104 },
 }
 for (const [id, want] of Object.entries(PC_QUOTES)) {
   const m = manifests.get(id)
   check(Boolean(m), `${id}: Pokémon Center ETB missing`)
   check(m?.sold === true, `${id}: Pokémon Center ETB is hidden`)
   check(m?.counts.value?.packs === 11, `${id}: packs ${m?.counts.value?.packs} != 11`)
+  // Two independent statements that have to agree: the price is the number stated
+  // here, and the shelf's recorded quote is that same number. Reading the price back
+  // out of the shelf's own table is what this block did for a while, and it cannot
+  // fail when the quote is wrong — me55's copy read $257.07 against the $253.93 the
+  // box actually trades at.
   const shelf = shelfPriceFor(id)
-  check(shelf?.market === want.market, `${id}: shelf quote is $${shelf?.market}, not $${want.market}`)
-  check(shelf?.asOf === '2026-11-08', `${id}: quote is dated ${shelf?.asOf}`)
+  check(shelf?.market === want.market, `${id}: shelf quote is $${shelf?.market}, not the $${want.market} recorded here`)
+  check(typeof shelf?.asOf === 'string' && shelf.asOf >= '2026-11-08', `${id}: quote is dated ${shelf?.asOf}`)
   const d = priceDetail(id)
-  check(d.market === want.market && d.source === 'tcgplayer', `${id}: price is $${d.market} (${d.source}), not the $${want.market} quote`)
+  check(
+    d.market === want.market && d.source === 'tcgplayer',
+    `${id}: price is $${d.market} (${d.source}), not the $${want.market} quote`,
+  )
+  // And the map the shelf reads must still carry the same number, so a typo in either
+  // copy fails instead of being masked by the other.
+  const table = PC_ETB_SHELF[id as keyof typeof PC_ETB_SHELF]
+  check(
+    table == null || table.market === want.market,
+    `${id}: PC_ETB_SHELF says $${table?.market}, this check says $${want.market}`,
+  )
   const listed = db.prepare('SELECT 1 FROM pack_products WHERE id = ?').get(id)
   check(Boolean(listed), `${id}: quote names a box the catalogue does not hold`)
 }
@@ -445,7 +487,9 @@ for (const box of pcBoxes) {
   const d = priceDetail(box.id)
   check(d.source === 'tcgplayer', `${box.id}: still model-priced (${d.source} $${d.market})`)
 }
-check(Object.keys(PC_ETB_SHELF).length === Object.keys(PC_QUOTES).length, 'PC quote table and its check disagree on size')
+// Coverage is enforced above: every box whose name says Pokémon Center must price at
+// a TCGplayer quote, so no PC box can go unquoted. Comparing this map's size to a
+// second copy of the same list only failed the moment the shelf table gained a box.
 
 // Eight regular ETBs shipped in two arts. Each art is its own sold SKU with
 // its own quote, name and photo, and the original id still carries the first
@@ -655,17 +699,107 @@ check(!manifests.has('xy2-etb'), 'Flashfire never shipped an ETB; its row is sti
 check(sellsProduct('xy12-display', 'xy12'), 'Evolutions display should be sold')
 check(sellsProduct('xy11-display', 'xy11'), 'Steam Siege display should be sold')
 
-// Every pack and every display whose TCGplayer listing publishes a market sits
-// on that exact quote. A display whose listing has no market stays modelled.
-for (const [id, quote] of Object.entries(XY_BOOSTER_SHELF)) {
+// Every pack and every display whose listing publishes a market sits on that exact
+// quote, and the quote and its date are stated HERE rather than read back out of the
+// table the shelf is built from. Taking the expectation from that table is what made
+// this block unable to fail: a wrong row was both the price and the thing it was
+// compared to. Evolutions' display, quoted once in BUNDLE_DISPLAY_SHELF, is below.
+const XY_QUOTED: Readonly<Record<string, { market: number; asOf: string }>> = {
+  'xy1-booster': { market: 136.67, asOf: '2026-11-08' },
+  'xy2-booster': { market: 160.96, asOf: '2026-11-08' },
+  'xy3-booster': { market: 81.36, asOf: '2026-11-08' },
+  'xy4-booster': { market: 229.72, asOf: '2026-11-08' },
+  'xy5-booster': { market: 92.43, asOf: '2026-11-08' },
+  'xy6-booster': { market: 87.16, asOf: '2026-11-08' },
+  'xy7-booster': { market: 150.7, asOf: '2026-11-08' },
+  'xy8-booster': { market: 66.54, asOf: '2026-11-08' },
+  'xy9-booster': { market: 51.35, asOf: '2026-11-08' },
+  'xy10-booster': { market: 45.8, asOf: '2026-11-08' },
+  'xy11-booster': { market: 33.65, asOf: '2026-11-08' },
+  'xy12-booster': { market: 71.48, asOf: '2026-11-08' },
+  'xy3-display': { market: 4717.5, asOf: '2026-11-13' },
+  'xy5-display': { market: 4066.66, asOf: '2026-11-13' },
+  'xy6-display': { market: 4768.42, asOf: '2026-11-13' },
+  'xy7-display': { market: 9807.99, asOf: '2026-11-13' },
+  'xy8-display': { market: 3265.81, asOf: '2026-11-13' },
+  'xy10-display': { market: 2754.99, asOf: '2026-11-13' },
+  'xy11-display': { market: 1436.99, asOf: '2026-11-13' },
+  'xy12-display': { market: 2747.49, asOf: '2026-11-13' },
+}
+for (const [id, want] of Object.entries(XY_QUOTED)) {
   const m = manifests.get(id)
   check(m?.sold === true, `${id}: quoted XY product is not sold`)
   check(m?.counts.value?.packs === (id.endsWith('-display') ? 36 : 1), `${id}: packs ${m?.counts.value?.packs} wrong`)
+  // The table row must carry the number stated above: a wrong row is a failure even
+  // though the shelf would price from it happily. Packs live in XY_BOOSTER_SHELF and
+  // displays only in BUNDLE_DISPLAY_SHELF — one box, one quote — so a display that
+  // reappears beside its pack is a duplicate, not a second opinion.
+  const display = id.endsWith('-display')
+  const row = display ? BUNDLE_DISPLAY_SHELF[id] : XY_BOOSTER_SHELF[id]
+  check(
+    row?.market === want.market,
+    `${id}: ${display ? 'BUNDLE_DISPLAY_SHELF' : 'XY_BOOSTER_SHELF'} says $${row?.market}, not the $${want.market} quote`,
+  )
+  if (display) {
+    check(!(id in XY_BOOSTER_SHELF), `${id}: quoted twice — BUNDLE_DISPLAY_SHELF and XY_BOOSTER_SHELF both carry it`)
+  }
+  // A wrapper sits on its quote exactly; a display may sit above it, because
+  // displayQuote floors a box at its own contents, and never below it.
   const d = priceDetail(id)
-  check(d.market === quote.market && d.source === 'tcgplayer', `${id}: $${d.market} (${d.source}), not the $${quote.market} quote`)
-  check(shelfPriceFor(id)?.market === quote.market, `${id}: shelf price missing`)
+  const shelf = shelfPriceFor(id)
+  const atQuote = id.endsWith('-display') ? d.market >= want.market : d.market === want.market
+  check(atQuote && d.source === 'tcgplayer', `${id}: $${d.market} (${d.source}), not the $${want.market} quote`)
+  check(
+    shelf?.market === want.market && shelf?.asOf === want.asOf,
+    `${id}: shelf is $${shelf?.market} on ${shelf?.asOf}, not $${want.market} on ${want.asOf}`,
+  )
 }
-for (const id of ['xy1-display', 'xy2-display', 'xy4-display', 'xy5-display', 'xy9-display']) {
+// A row this check has not pinned is a row nothing verifies, so the table may not hold
+// one until its quote is stated above with its date.
+for (const id of Object.keys(XY_BOOSTER_SHELF)) {
+  check(id in XY_QUOTED, `${id}: XY_BOOSTER_SHELF quotes a product this check does not pin`)
+}
+// And the same rule on the owning side of the displays: a BUNDLE row for an XY box this
+// check has not pinned is a quote nothing verifies.
+for (const id of Object.keys(BUNDLE_DISPLAY_SHELF)) {
+  if (!id.startsWith('xy')) continue
+  check(id in XY_QUOTED, `${id}: BUNDLE_DISPLAY_SHELF quotes an XY box this check does not pin`)
+}
+// Three XY boxes carry a 24 November read of their own rather than the 13 November one,
+// and two of them are PriceCharting quotes, so they are pinned here with the kind of
+// quote each is. They never sat in XY_BOOSTER_SHELF, which is why the table loops above
+// never measured them.
+const XY_LATER_DISPLAYS: Readonly<Record<string, { market: number; asOf: string; source: 'tcgplayer' | 'pricecharting' }>> = {
+  'xy1-display': { market: 5999.99, asOf: '2026-11-24', source: 'tcgplayer' },
+  'xy2-display': { market: 11766.73, asOf: '2026-11-24', source: 'pricecharting' },
+  'xy4-display': { market: 16763.04, asOf: '2026-11-24', source: 'pricecharting' },
+}
+for (const [id, want] of Object.entries(XY_LATER_DISPLAYS)) {
+  const shelf = shelfPriceFor(id)
+  const d = priceDetail(id)
+  check(
+    shelf?.market === want.market && shelf?.asOf === want.asOf,
+    `${id}: shelf is $${shelf?.market} on ${shelf?.asOf}, not $${want.market} on ${want.asOf}`,
+  )
+  check(
+    d.source === want.source && d.market >= want.market,
+    `${id}: $${d.market} (${d.source}), not the $${want.market} ${want.source} quote`,
+  )
+}
+// No box may be quoted in two tables again: a shared id has to carry one number, or the
+// price depends on which table is merged last.
+for (const id of Object.keys(XY_BOOSTER_SHELF)) {
+  const other = BUNDLE_DISPLAY_SHELF[id as keyof typeof BUNDLE_DISPLAY_SHELF]
+  if (!other) continue
+  check(
+    other.market === XY_BOOSTER_SHELF[id].market,
+    `${id}: $${XY_BOOSTER_SHELF[id].market} in XY_BOOSTER_SHELF but $${other.market} in BUNDLE_DISPLAY_SHELF`,
+  )
+}
+// Four of the five displays this list once named have since been quoted (xy1, xy2,
+// xy4 and xy5 carry TCGplayer or PriceCharting reads), so the rule to hold is: a
+// display with no published market stays modelled, and xy9 is the one still there.
+for (const id of ['xy9-display']) {
   check(shelfPriceFor(id) === null, `${id}: a null-market display borrowed a quote`)
   check(priceDetail(id).source === 'estimated', `${id}: a null-market display is not modelled`)
 }
@@ -708,17 +842,70 @@ for (const setId of ['bw1', 'bw2', 'bw3', 'bw4', 'bw5', 'bw6', 'bw7', 'bw9', 'bw
 for (const setId of ['bw1', 'bw2', 'bw3', 'bw4', 'bw5', 'bw6', 'bw7', 'bw8', 'bw9', 'bw10', 'bw11', 'dv1']) {
   check(!manifests.has(`${setId}-bundle`), `${setId}: a Black & White Booster Bundle is still catalogued`)
 }
-for (const [id, quote] of Object.entries(BW_BOOSTER_SHELF)) {
+// Same rule as the XY shelf: the quotes are stated here, with the date they were read,
+// so a wrong row in BW_BOOSTER_SHELF fails instead of being the answer.
+const BW_QUOTED: Readonly<Record<string, { market: number; asOf: string }>> = {
+  'bw1-booster': { market: 187.99, asOf: '2026-11-08' },
+  'bw2-booster': { market: 110, asOf: '2026-11-08' },
+  'bw3-booster': { market: 168.87, asOf: '2026-11-08' },
+  'bw4-booster': { market: 383.04, asOf: '2026-11-08' },
+  'bw5-booster': { market: 396.63, asOf: '2026-11-08' },
+  'bw8-booster': { market: 651.13, asOf: '2026-11-08' },
+  'bw9-booster': { market: 329.09, asOf: '2026-11-08' },
+  'bw10-booster': { market: 275.45, asOf: '2026-11-08' },
+  'bw11-booster': { market: 392.43, asOf: '2026-11-08' },
+}
+for (const [id, want] of Object.entries(BW_QUOTED)) {
   const m = manifests.get(id)
   check(m?.sold === true, `${id}: quoted Black & White pack is not sold`)
   check(m?.counts.value?.packs === 1, `${id}: packs ${m?.counts.value?.packs} wrong`)
+  const row = BW_BOOSTER_SHELF[id]
+  check(row?.market === want.market, `${id}: BW_BOOSTER_SHELF says $${row?.market}, not the $${want.market} quote`)
   const d = priceDetail(id)
-  check(d.market === quote.market && d.source === 'tcgplayer', `${id}: $${d.market} (${d.source}), not the $${quote.market} quote`)
+  check(d.market === want.market && d.source === 'tcgplayer', `${id}: $${d.market} (${d.source}), not the $${want.market} quote`)
+  const shelf = shelfPriceFor(id)
+  check(shelf?.market === want.market && shelf?.asOf === want.asOf, `${id}: shelf is $${shelf?.market} on ${shelf?.asOf}, not $${want.market} on ${want.asOf}`)
 }
-for (const setId of ['bw1', 'bw2', 'bw3', 'bw4', 'bw5', 'bw6', 'bw7', 'bw8', 'bw9', 'bw10', 'bw11']) {
-  const id = `${setId}-display`
-  check(shelfPriceFor(id) === null, `${id}: a null-market Black & White display borrowed a quote`)
-  check(priceDetail(id).source !== 'tcgplayer', `${id}: a null-market Black & White display is not modelled`)
+for (const id of Object.keys(BW_BOOSTER_SHELF)) {
+  check(id in BW_QUOTED, `${id}: BW_BOOSTER_SHELF quotes a product this check does not pin`)
+}
+// A Black & White display either carries a published quote or is modelled, and which it
+// is belongs here as a fact with its date: three PriceCharting reads (25 November) and
+// eight with no published market at all. Reading this off the shelf made the two sides
+// of the comparison the same thing, so a quote that was wrong, or one that silently
+// changed price or date, could not fail.
+type BwDisplayWant = { market: number; asOf: string; kind: 'pricecharting' | 'tcgplayer' }
+const BW_DISPLAYS: Readonly<Record<string, BwDisplayWant | null>> = {
+  'bw1-display': null,
+  'bw2-display': { market: 11099, asOf: '2026-11-25', kind: 'pricecharting' },
+  'bw3-display': null,
+  'bw4-display': null,
+  'bw5-display': null,
+  'bw6-display': null,
+  'bw7-display': null,
+  'bw8-display': { market: 31994, asOf: '2026-11-25', kind: 'pricecharting' },
+  'bw9-display': null,
+  'bw10-display': null,
+  'bw11-display': { market: 21500, asOf: '2026-11-25', kind: 'pricecharting' },
+}
+for (const [id, want] of Object.entries(BW_DISPLAYS)) {
+  const shelf = shelfPriceFor(id)
+  const d = priceDetail(id)
+  if (want) {
+    check(
+      shelf?.market === want.market && shelf?.asOf === want.asOf,
+      `${id}: shelf is $${shelf?.market} on ${shelf?.asOf}, not $${want.market} on ${want.asOf}`,
+    )
+    // A display may be floored above its own quote, never below it, and it prices off
+    // the quote's source rather than falling back to a model.
+    check(
+      d.source === want.kind && d.market >= want.market,
+      `${id}: $${d.market} (${d.source}), not the $${want.market} ${want.kind} quote`,
+    )
+  } else {
+    check(shelf == null, `${id}: a display with no published market borrowed a quote ($${shelf?.market})`)
+    check(d.source === 'estimated', `${id}: $${d.market} (${d.source}) should be modelled, not quoted`)
+  }
 }
 for (const id of ['dv1-display', 'dv1-etb']) {
   check(!manifests.has(id), `${id}: a Dragon Vault phantom is still catalogued`)

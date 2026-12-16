@@ -1262,7 +1262,14 @@ export function openSealed(productId: string) {
     const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
     // A General Mills mini pack rolls its own researched composition (one
     // Sequin card + reprints); everything else rolls the set's booster table.
-    const packCards = rollMiniPack(product.id, sessionId) ?? rollProductPack(product, i, sessionId, product.cards_per_pack)
+    const source = product
+    if (!source) {
+      if (sessions.length === 0) throw pullTableError(product)
+      break
+    }
+    const packCards =
+      rollMiniPack(source.id, sessionId) ??
+      rollProductPack({ id: source.id, set_id: source.set_id }, i, sessionId, source.cards_per_pack)
     if (!packCards) {
       if (sessions.length === 0) throw pullTableError(product)
       break
@@ -1566,14 +1573,22 @@ function grantPromo(product: { id: string; set_id: string; kind: string; release
   return promos
 }
 
+/** The pack product a contents box deals by name (the pouches' three volumes). */
+function packProductRow(id: string) {
+  return db
+    .prepare('SELECT id, set_id, cards_per_pack FROM pack_products WHERE id = ?')
+    .get(id) as { id: string; set_id: string; cards_per_pack: number } | undefined
+}
+
 /** Roll one pack out of a box and count it down. */
 function ripNextPack(box: BoxRow) {
   const product = db.prepare('SELECT id, name FROM pack_products WHERE id = ?').get(box.product_id) as { id: string; name: string } | undefined
   const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  const nextId = box.product_id
   const packCards =
-    rollMiniPack(box.product_id, sessionId) ??
+    rollMiniPack(nextId, sessionId) ??
     rollProductPack(
-      { id: box.product_id, set_id: box.set_id },
+      { id: nextId, set_id: box.set_id },
       box.packs_total - box.packs_left,
       sessionId,
       box.cards_per_pack,

@@ -13,7 +13,6 @@
 import { db } from '../lib/db'
 import { SEQUIN_PRINTINGS } from '../../src/foil/printing-db'
 import { ETB_PROMO_IDS } from '../catalog/sealed-evidence'
-import { SP_DISTRIBUTIONS, SP_DISTRIBUTION_SOURCE } from '../catalog/sp-distributions'
 import { MCD_DISTRIBUTIONS } from '../catalog/mcd-distributions'
 import { BWP_DISTRIBUTIONS, BWP_DISTRIBUTION_SOURCE } from '../catalog/bwp-distributions'
 import { SWSHP_DISTRIBUTIONS, SWSHP_DISTRIBUTION_SOURCE } from '../catalog/swshp-distributions'
@@ -187,30 +186,6 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
       place: s.product,
       country: 'US',
       source: s.source,
-    })
-  }
-
-  // The S-P programme: Bulbapedia's list names the promotion behind every card, so the
-  // route is the list's own statement rather than a reconstruction. The route word is a
-  // classification of that promotion (organised-play pack, placement prize, a box that
-  // carried it) and `place` keeps Bulbapedia's sentence, which is what the card sheet
-  // shows. A promotion the list never dates keeps null rather than a guessed window.
-  // The S-P table is this seeder's own statement about its own cards, so it replaces what
-  // an earlier build wrote rather than adding to it: a route that is re-classified (a gift
-  // box that is a box, not a purchase) must not leave the old row behind, and the unique
-  // index would keep both because the route is part of the key. Only rows citing this
-  // programme's page are touched.
-  db.prepare('DELETE FROM card_acquisition WHERE source = ? AND card_id LIKE ?').run(SP_DISTRIBUTION_SOURCE, 'spcn-%')
-  for (const d of SP_DISTRIBUTIONS) {
-    attempt({
-      ...plain,
-      cardId: d.cardId,
-      route: d.route,
-      place: d.promotion,
-      country: 'CN',
-      windowStart: d.windowStart,
-      windowEnd: d.windowEnd,
-      source: SP_DISTRIBUTION_SOURCE,
     })
   }
 

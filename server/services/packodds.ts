@@ -408,30 +408,6 @@ const MAX_UPGRADE_CHANCE = 0.85
 export type PackSlot = 'common' | 'uncommon' | 'holo' | 'hit' | 'reverse' | 'reverse2' | 'energy' | 'subset' | 'phantom'
 export type SlotPlan = { slot: PackSlot; count: number }
 
-/** The fixed collation of a Gem Pack: two ●, one ◆ and one hit from ★/★★/★★★. */
-const GEM_PACK: SlotPlan[] = [
-  { slot: 'common', count: 2 },
-  { slot: 'uncommon', count: 1 },
-  { slot: 'hit', count: 1 },
-]
-
-/**
- * The Simplified Chinese five-card wrapper: four body cards and one foil.
- *
- * The publisher's product copy for the line is "10元/包（内含 5张卡，1张闪卡）" —
- * five cards, one of them foil. The four body cards draw from the commons and
- * uncommons together, and the foil card is the set's own ladder: Gallant Galaxy
- * and its siblings are 2024 Sword & Shield compilations, so their foil slot
- * holds the plain rare and every tier above it, weighted per set by
- * `ladderPacks` in catalog/releases/zh-cn.json. No source read here
- * publishes this line's ratio table, so those weights are the era-typical
- * per-pack figures this file already uses, normalised onto the one foil card.
- */
-const CHINESE_FIVE: SlotPlan[] = [
-  { slot: 'common', count: 4 },
-  { slot: 'hit', count: 1 },
-]
-
 /**
  * Documented pack structures that are not the standard ten-card shape:
  * 30th Celebration (2 commons + 1 flex + 1 rare + a guaranteed Pikachu + a
@@ -472,97 +448,6 @@ export const BLUEPRINTS: Record<string, SlotPlan[]> = {
   ],
   me55c: [{ slot: 'subset', count: 10 }],
   cel25c: [{ slot: 'subset', count: 10 }],
-  // Every Gem Pack is one physical wrapper: FOUR cards, collated as two ●, one ◆
-  // and one hit from ★/★★/★★★ — the publisher's "每包含有 4张闪卡" line, and
-  // 52poke's summary of the line: "3张是●或◆…另外1张是★或★★或★★★". A Gem Pack is
-  // therefore not four draws from one pool: a pack has never held three commons or
-  // two art rares, and drawing it as a pool let it hold either.
-  //
-  // The hit slot is divided by the publisher's printed shares of the print run,
-  // ★ 17.39% / ★★ 5.80% / ★★★ 1.81% for Vols. 4-7 and 17.90% / 4.93% / 2.17%,
-  // 18.13% / 4.70% / 2.17% and 18.42% / 4.77% / 1.81% for Vols. 1, 2 and 3 — a
-  // Vol. 7 hit is 69.6% ★, 23.2% ★★ and 7.24% ★★★, one art rare per 13.8 packs,
-  // which is what "1.81% of production, 4 cards a pack" works out to. Vols. 1-7
-  // hold 115, 140, 136 then 196 cards, so each volume is listed rather than
-  // derived; the shares live per set in `ladderPacks` in
-  // catalog/releases/zh-cn.json, applied by the loader as share ÷ cards-at-tier.
-  cbb1: GEM_PACK,
-  cbb2: GEM_PACK,
-  cbb3: GEM_PACK,
-  cbb4: GEM_PACK,
-  cbb5: GEM_PACK,
-  cbb6: GEM_PACK,
-  cbb7: GEM_PACK,
-  // Black Bolt and White Flare are those sets' Simplified Chinese printing: five
-  // cards to a wrapper, one of them always a foil. The spec sheet gives each
-  // rarity group's share of all cards dealt, so this is the physical shape — four
-  // cards from the common/uncommon body and one drawn from the holo ladder, where
-  // the published shares of 13.23%, 6.04% and 0.73% are the weights
-  // (`ladderPacks` in the release file, applied by the loader).
-  csv10pt5: [
-    { slot: 'common', count: 4 },
-    { slot: 'holo', count: 1 },
-  ],
-  csv10pt6: [
-    { slot: 'common', count: 4 },
-    { slot: 'holo', count: 1 },
-  ],
-  // Collection 151 is the other Simplified Chinese five-card wrapper, and its
-  // line publishes no spec sheet: the only rates are a third-party count (~90%
-  // commons and uncommons, ~8% Rares and Double Rares, 1.5% higher), so the draw
-  // is one pool of five cards weighted by those shares (`ladderPacks` in the
-  // release file). The wrapper's own wording — one card is a reverse holo or Rare
-  // or better — is not modelled as a separate slot, because the estimate counts
-  // reverse holos of common cards as commons.
-  csv151c: [{ slot: 'holo', count: 5 }],
-  // The six Simplified Chinese Sword & Shield sets that carry the redrawn
-  // Pokémon GO cards — Gallant Galaxy's Charm and Brave halves, Overshadowed
-  // Radiance, Marine Shadow's Roar and Banish halves, and Victory Lodestar.
-  // Vivid Portrayals is the same five-card wrapper, and the first Chinese set here
-  // whose own page states it: one card is a reverse holo or Rare or above, thirty
-  // packs to a box. Its ladder is the widest on the line (Amazing Rare and the two
-  // shiny tiers included), so `ladderPacks` in the release file is what weights it.
-  // Ancient Times, Future Progress (CSV1) is the first Scarlet & Violet wrapper on
-  // the line, and the first whose odds are published rather than modelled: five
-  // cards, one of them a foil, at ¥10 with fifteen to a box, and a production-ratio
-  // row of 80.00% plain / 14.53% Poké Ball pattern / 4.74% R-band / 0.73% premium.
-  // Those sum to the wrapper — four plain cards are 80% of five — so the foil slot
-  // is the printed 4.74 : 0.73 and `ladderPacks` weights it. The Poké Ball band is
-  // documented and not dealt, because the line makes no Chinese reverse paper claim:
-  // the pack still holds its one foil, drawn from the two bands that are dealt.
-  csv1: CHINESE_FIVE,
-  // Miracle Journey and Fearless Terastal are the same five-card wrapper as the set
-  // before them, each with its own published ratio row (80.00 / 14.53 / 4.74 / 0.73)
-  // in `ladderPacks`.
-  csv2: CHINESE_FIVE,
-  csv3: CHINESE_FIVE,
-  csv4: CHINESE_FIVE,
-  csv5: CHINESE_FIVE,
-  csv6: CHINESE_FIVE,
-  csv7: CHINESE_FIVE,
-  csv8: CHINESE_FIVE,
-  csv9: CHINESE_FIVE,
-  // Together in Pursuit of Glory is the line's five-card wrapper again, after the
-  // ten-card subset: four plain cards and one foil, with its own published row of
-  // 80.00 / 14.01 / 5.26 / 0.73 in `ladderPacks`. It publishes fifteen to a box, so the
-  // box is stocked — Terastal Gathering's is not, because that set states no count.
-  csv10: CHINESE_FIVE,
-  // Terastal Gathering is the line's ten-card wrapper — ¥30, seven plain cards and three
-  // foil — and its ladder (`ladderPacks`) is the set's own 85.60 / 13.00 / 1.40 for the
-  // foil position. The 85.60 band reuses the C/U/R rows the body deals: those are the
-  // Poké Ball and Master Ball pattern prints' own cards, one row per printed number.
-  csv9pt5: [
-    { slot: 'common', count: 7 },
-    { slot: 'hit', count: 3 },
-  ],
-  cs2a: CHINESE_FIVE,
-  cs2b: CHINESE_FIVE,
-  cs5a: CHINESE_FIVE,
-  cs5b: CHINESE_FIVE,
-  cs5pt5: CHINESE_FIVE,
-  cs6a: CHINESE_FIVE,
-  cs6b: CHINESE_FIVE,
-  cs6pt5: CHINESE_FIVE,
   // Celebrations' real pack is four cards, all foil, in a fixed order: two
   // main-set cards, a third that is a Classic Collection reprint in two packs
   // of five (else a main-set card), and a fourth that is a main-set card or the
@@ -927,13 +812,12 @@ export function packSlots(setId: string, cardsPerPack = 10): PackSlotInfo[] {
   }
   const out = plan.map(({ slot, count }): PackSlotInfo => {
     let detail: string
-    const gemPack = setId.startsWith('cbb')
     switch (slot) {
       case 'common':
-        detail = gemPack ? 'two ● holo cards, the low rarity a Gem Pack opens with' : 'the body of the pack'
+        detail = 'the body of the pack'
         break
       case 'uncommon':
-        detail = gemPack ? 'one ◆ holo card' : 'three in every pack'
+        detail = 'three in every pack'
         break
       case 'reverse':
         detail = era === 'sv' ? 'first parallel' : 'a reverse printing of a common, uncommon or rare'
@@ -946,9 +830,8 @@ export function packSlots(setId: string, cardsPerPack = 10): PackSlotInfo[] {
         break
       }
       case 'hit':
-        detail = gemPack
-          ? 'the hit slot: ★ Master Ball, ★★ Gem Pack stamp or ★★★ art illustration, at the volume\u2019s printed shares'
-          : chance > 0
+        detail =
+          chance > 0
             ? `upgrades to a hit in ${pct(chance)} of packs, else the ${paper} rare`
             : `the ${paper} rare`
         break
@@ -1001,9 +884,8 @@ export function packSlots(setId: string, cardsPerPack = 10): PackSlotInfo[] {
     }
     // A card-by-card subset pack is not "guaranteed classic" — Shiny Vault and
     // the galleries are not reprints — so the label follows the shape.
-    const label = gemPack
-      ? slot === 'common' ? 'Two ●' : slot === 'uncommon' ? 'One ◆' : '★ / ★★ / ★★★'
-      : setId === 'dv1' && slot === 'holo'
+    const label =
+      setId === 'dv1' && slot === 'holo'
       ? 'Holofoil'
       : slot === 'holo' && slotRarities('holo').some((r) => !/^(Rare|Rare Holo)$/.test(r))
         ? 'Rare or better'

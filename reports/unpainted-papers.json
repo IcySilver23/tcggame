@@ -1,9 +1,9 @@
 {
   "generated": "scripts/unpainted-report.ts",
   "catalogue": {
-    "cards": 26099,
-    "foilCards": 9703,
-    "noFoil": 16396
+    "cards": 20901,
+    "foilCards": 7008,
+    "noFoil": 13893
   },
   "roadmapLine": {
     "text": "none",
@@ -20,7 +20,7 @@
       }
     ]
   },
-  "unresolvedCards": 1480,
+  "unresolvedCards": 0,
   "papers": [
     {
       "id": "starlight",
@@ -587,12 +587,10 @@
       "years": "—",
       "status": "unknown",
       "sheet": null,
-      "cards": 1480,
-      "sets": 29,
-      "statuses": {
-        "unresolved": 1480
-      },
-      "databaseRows": 1480,
+      "cards": 0,
+      "sets": 0,
+      "statuses": {},
+      "databaseRows": 0,
       "eraRows": 0
     }
   ],

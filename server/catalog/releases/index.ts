@@ -12,7 +12,6 @@
 // readdir would break the exe. Adding a line is one import and one row in FILES —
 // the file itself needs nothing but its `line` field.
 import en from './en.json'
-import zhCn from './zh-cn.json'
 import type { LocalCard, LocalReleases } from './types'
 
 export type { LocalCard, LocalProduct, LocalReleases, LocalSet, LadderGroup } from './types'
@@ -27,7 +26,7 @@ export type ReleaseFile = LocalReleases & {
   marker?: string
 }
 
-const FILES: ReleaseFile[] = [en as ReleaseFile, zhCn as ReleaseFile]
+const FILES: ReleaseFile[] = [en as ReleaseFile]
 
 export type ReleaseLine = {
   id: string

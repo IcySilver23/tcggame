@@ -1,6 +1,6 @@
 {
   "generated": "scripts/open-holo-questions.ts",
-  "catalogue": 26099,
+  "catalogue": 20901,
   "totals": {
     "papersAwaitingSheet": 0,
     "unnamedFinishCards": 416,
@@ -209,12 +209,12 @@
     {
       "id": "evidence:drawn-sheets",
       "section": "evidence",
-      "title": "Every drawn sheet is a reconstruction (9703 cards ride on them)",
+      "title": "Every drawn sheet is a reconstruction (7008 cards ride on them)",
       "today": "No identified paper ships without a sheet, but no factory scan or angled photograph of a paper exists in this repository either: the sheets are drawn from a sentence, and each metadata file says so (10 reverse papers, the era papers and the promo papers alike).",
       "closes": [
         "One tilted or macro photograph per paper, at a known angle and distance, catalogued so `textureVerified` can flip from false to true and the drawn pitch, density or ring size can be measured against it instead of disclosed."
       ],
-      "cards": 9703,
+      "cards": 7008,
       "sources": [
         "reports/unpainted-papers.json",
         "reports/reverse-printings.json"

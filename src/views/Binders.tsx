@@ -244,7 +244,7 @@ export function BindersView() {
                   <div className="binder-peek">
                     {peek.map((s) => (
                       <div key={s.inventory_id} className="binder-peek-cell">
-                        <CardImg src={s.image_small} alt={s.name} cardId={s.card_id} />
+                        <CardImg src={s.image_small} alt={s.name} cardId={s.card_id} variant={s.variant} />
                       </div>
                     ))}
                     {Array.from({ length: Math.max(0, 3 - peek.length) }, (_, i) => (
@@ -565,7 +565,7 @@ function BinderDetailV({ id, cat, onCovers, onBack, onChanged }: {
                       place(a.id).then(() => setAvailable((rows) => rows.filter((r) => r.id !== a.id)))
                     }}
                   >
-                    <CardImg src={a.image_small} alt={a.name} cardId={a.card_id} />
+                    <CardImg src={a.image_small} alt={a.name} cardId={a.card_id} variant={a.variant} />
                     <div className="card-meta">
                       <div className="nm">{a.name}</div>
                       <div className="st">{a.set_name} · {a.condition}</div>
@@ -621,7 +621,7 @@ function Pocket({ slotData, dragging, isDragOver, onDragStart, onDragEnd, onDrag
     >
       <div className="binder-pocket-art">
         <div className="binder-drag-handle" draggable onDragStart={onDragStart} onDragEnd={onDragEnd} title="Drag to another pocket">
-          <CardImg src={slotData.image_small} alt={slotData.name} cardId={slotData.card_id} />
+          <CardImg src={slotData.image_small} alt={slotData.name} cardId={slotData.card_id} variant={slotData.variant} />
         </div>
       </div>
       <div className="binder-pocket-label">

@@ -1,7 +1,7 @@
 {
   "name": "tcg-life",
   "private": true,
-  "version": "0.94.71",
+  "version": "0.95.0",
   "description": "TCG Life — a collector-life simulator built on the real Pokémon TCG. Real card data from pokemontcg.io, real TCGplayer USD market prices, official card imagery.",
   "type": "module",
   "scripts": {
@@ -30,22 +30,7 @@
     "check:changelog": "node scripts/check-changelog.mjs",
     "check:release": "tsx tmp/check-release-lines.ts",
     "check:sources": "tsx tmp/check-release-sources.ts",
-    "check:emitters": "tsx tmp/check-emitters.ts",
-    "check:mainland": "tsx tmp/check-mainland-index.ts",
-    "check:cn-art": "tsx tmp/check-cn-art.ts",
-    "check:csv1": "tsx tmp/check-cn-set.ts csv1",
-    "check:csv2": "tsx tmp/check-cn-set.ts csv2",
-    "check:csv3": "tsx tmp/check-cn-set.ts csv3",
-    "check:csv4": "tsx tmp/check-cn-set.ts csv4",
-    "check:csv5": "tsx tmp/check-cn-set.ts csv5",
-    "check:csv6": "tsx tmp/check-cn-set.ts csv6",
-    "check:csv7": "tsx tmp/check-cn-set.ts csv7",
-    "check:csv8": "tsx tmp/check-cn-set.ts csv8",
-    "check:csv9": "tsx tmp/check-cn-set.ts csv9",
-    "check:csv9pt5": "tsx tmp/check-cn-set.ts csv9pt5",
-    "check:csv10": "tsx tmp/check-cn-set.ts csv10",
-    "check:cn-boxes": "tsx tmp/check-cn-box-contents.ts",
-    "check:cn-box-rip": "tsx tmp/check-cn-box-rip.ts"
+    "check:emitters": "tsx tmp/check-emitters.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.1",

@@ -25,9 +25,11 @@ export function ballTag(variant?: string | null): string | null {
 }
 
 // The General Mills Sequin copy is a separate printing, not a finish of the plain promo, so
-// it carries its own inventory variant and its own name rather than a reverse tag.
+// it carries its own inventory variant and its own name rather than a reverse tag. The S-P
+// programme's mirror twin is the same idea one line over: its own token, its own name.
 const SEQUIN_TAGS: Record<string, string> = {
   sequinHolofoil: 'Sequin Holofoil',
+  mirrorReverseHolofoil: 'Mirror Reverse Holo',
 }
 
 /** The player-facing name for any explicit variant this build labels, else null. */

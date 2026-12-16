@@ -31,6 +31,9 @@ export const VARIANT_LABELS: Record<string, string> = {
   reverseHolofoilTeamRocket: 'Team Rocket Reverse Holofoil',
   reverseHolofoilEnergy: 'Energy Reverse Holofoil',
   sequinHolofoil: 'Sequin Holofoil',
+  // The S-P programme's paired numbers: the plain printing is the card row, and this is
+  // the copy that wears the mirror reverse paper.
+  mirrorReverseHolofoil: 'Mirror Reverse Holo',
   '1stEditionNormal': '1st Edition (Normal)',
   '1stEditionHolofoil': '1st Edition (Holo)',
 }

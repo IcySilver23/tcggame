@@ -24,7 +24,6 @@ async function main() {
   const acq = await import('../server/services/acquisitions')
   const { SEQUIN_PRINTINGS } = await import('../src/foil/printing-db')
   const { ETB_PROMO_IDS } = await import('../server/catalog/sealed-evidence')
-  const { SP_DISTRIBUTIONS } = await import('../server/catalog/sp-distributions')
   const { MCD_DISTRIBUTIONS } = await import('../server/catalog/mcd-distributions')
   const { BWP_DISTRIBUTIONS } = await import('../server/catalog/bwp-distributions')
   const { SWSHP_DISTRIBUTIONS } = await import('../server/catalog/swshp-distributions')
@@ -35,10 +34,6 @@ async function main() {
   const cardExists = (id: string) => Boolean(db.prepare('SELECT 1 FROM cards WHERE id = ?').get(id))
   const etbExpected = Object.entries(ETB_PROMO_IDS).flatMap(([, ids]) => ids.filter(cardExists))
   const sequinExpected = SEQUIN_PRINTINGS.map((p) => p.cardId).filter(cardExists)
-  // The S-P programme is one row per (card, promotion), which is the grain the table's
-  // unique index enforces; a card the list puts in two promotions gets two rows.
-  const spExpected = SP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
-  const spRows = new Set(spExpected.map((d) => `${d.cardId}|${d.route}|${d.promotion}`)).size
   // The McDonald's Collections are one row per card, all of them through a Happy Meal.
   const mcdExpected = MCD_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   // The BW programme is one row per (card, promotion), the grain the page prints.
@@ -51,7 +46,7 @@ async function main() {
     swshExpected.map((d) => `${d.cardId}|${d.route}|${d.promotion}|${d.condition ?? ''}`),
   ).size
   const expectedRows =
-    etbExpected.length + sequinExpected.length + spRows + mcdExpected.length + bwpRows + swshRows
+    etbExpected.length + sequinExpected.length + mcdExpected.length + bwpRows + swshRows
 
   console.log('\n1. the table exists on a save that predates it')
   const cols = (db.prepare('PRAGMA table_info(card_acquisition)').all() as { name: string }[]).map((c) => c.name)
@@ -70,7 +65,7 @@ async function main() {
   console.log(`     written=${first.written} alreadyThere=${first.alreadyThere}`)
   check(
     total === expectedRows,
-    `${total} row(s) = ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${spRows} S-P promotion rows + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW promotion rows + ${swshRows} Sword & Shield promotion rows`,
+    `${total} row(s) = ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW promotion rows + ${swshRows} Sword & Shield promotion rows`,
   )
   check(
     (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE source IS NULL OR TRIM(source) = ''`).get() as { n: number }).n === 0,
@@ -104,25 +99,6 @@ async function main() {
   const sequin = acq.acquisitionsFor(SEQUIN_PRINTINGS[0].cardId)
   check(sequin.some((a) => a.route === 'gift-with-purchase'), `${SEQUIN_PRINTINGS[0].cardId}: gift-with-purchase`)
   check(sequin.every((a) => a.printing !== 'plain' || a.route !== 'gift-with-purchase'), 'sequin rows carry their printing')
-
-  console.log('\n4b. a mainland promo says which promotion handed it out')
-  const gym = acq.acquisitionsFor('spcn-001')
-  check(gym.length === 1 && gym[0].route === 'league', `spcn-001: ${gym[0]?.route}`)
-  check(gym[0]?.place === 'Pokémon TCG Gym Event Promo Pack Vol. 1', 'the place keeps Bulbapedia’s own sentence')
-  check(gym[0]?.country === 'CN' && gym[0]?.windowStart === null, 'the programme’s country, and no window the list never states')
-  const unite = acq.acquisitionsFor('spcn-218')
-  check(unite[0]?.windowStart === '2024-11-16' && unite[0]?.windowEnd === '2024-12-15', 'a dated event reads back with its window')
-  check(acq.routeLabel(gym[0].route) === 'League reward', 'the label the card sheet shows for an organised-play pack')
-  // 028 was printed in a box and handed at a brand's store event, so it reads back twice,
-  // with different routes: the box is a box, the pack was a store handout, and neither
-  // claims a purchase.
-  const vw = acq.acquisitionsFor('spcn-028')
-  check(
-    vw.some((a) => a.route === 'gift-box') && vw.some((a) => a.route === 'store-event'),
-    `spcn-028: ${vw.map((a) => a.route).sort().join(' + ')}`,
-  )
-  check(vw.every((a) => a.route !== 'gift-with-purchase'), 'and neither route claims a purchase')
-  check(acq.routeLabel('gift-box') === 'Gift box' && acq.routeLabel('store-event') === 'Store event', 'both new labels reach the card sheet')
 
   console.log('\n4c. an English promo line records where its cards came from')
   const mcd21 = acq.acquisitionsFor('mcd21-1')
@@ -187,6 +163,7 @@ async function main() {
     (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE card_id LIKE 'swshp-%' AND source NOT LIKE '%bulbapedia%'`).get() as { n: number }).n === 0,
     'every Sword & Shield row cites the programme page',
   )
+  check(acq.routeLabel('store-event') === 'Store event', 'the label the card sheet shows for a store handout')
 
   console.log('\n5. running it again does no work')
   // The seed is memoised per process, so the second call answers without looking:
@@ -230,7 +207,6 @@ async function main() {
   const distinctCards = new Set([
     ...etbExpected,
     ...sequinExpected,
-    ...spExpected.map((d) => d.cardId),
     ...mcdExpected.map((d) => d.cardId),
     ...bwpExpected.map((d) => d.cardId),
     ...swshExpected.map((d) => d.cardId),

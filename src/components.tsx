@@ -151,14 +151,15 @@ export function CardImg({ src, alt, className, wrapProps, cardId, rarity, varian
   // cardId can stand alone (the flea reveal has nothing else), so it may not
   // be gated on src — with src null the chain came out empty and every
   // cardId-only thumbnail rendered "Image unavailable".
+  const printed = src
   const derived = cardId ? derivedTcgUrl(cardId) : null
   const chain = useMemo(() => {
     const arr: string[] = []
-    if (src) arr.push(src)
-    if (derived && derived !== src) arr.push(derived)
-    if (src) arr.push(src)
+    if (printed) arr.push(printed)
+    if (derived && derived !== printed) arr.push(derived)
+    if (printed) arr.push(printed)
     return arr
-  }, [src, derived])
+  }, [printed, derived])
   const [stage, setStage] = useState(0)
   const url = chain[stage] ?? null
   const [state, setState] = useState<'loading' | 'ok' | 'error'>(chain.length ? 'loading' : 'error')

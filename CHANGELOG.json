@@ -1,15 +1,33 @@
 {
  "entries": [
   {
+   "version": "0.95.0",
+   "date": "2026-12-14",
+   "title": "English only",
+   "highlights": [
+    "The Simplified Chinese line is gone: its sets, cards, scans, shop shelves and promo programmes were removed, and the catalogue is English-only.",
+    "The save was cleaned with it. Chinese cards a binder held, their prices and the packs they came from no longer exist in the game.",
+    "The release gate lost the steps that tested that line and keeps the ones that test this one."
+   ],
+   "features": [
+    "What left: 31 sets and 5,868 cards, the release file behind them, the mainland index, 1,494 scan files, the import and reprice tools, the per-set and per-programme checks, and six of the gate’s steps. Nothing in the build now reads a second language.",
+    "What changed with it: the printing database no longer carries a set-language table, so a card is an English printing unless a caller states another language and then it makes no claim. The shop no longer holds back four imported sets, the pack shapes lose the five-card Chinese wrapper and the Gem Pack collation, and a rip no longer deals a badge pouch’s own contents.",
+    "What the save lost, row by row: 5,868 price records, 5,369 pull-table rows, 25,746 pull records, 56 sealed products, 207 promo route rows and the listings, auctions and binders that named those cards. A vacuumed copy of the save from before the cut is kept in tmp/ for this session only.",
+    "What stayed: 178 sets and 20,901 cards, and every English promo route recorded so far — the BW programme, the Sword & Shield programme and the McDonald’s collections.",
+    "This is a deletion, not a hide. A Chinese card cannot be bought, opened, priced or sold, and any copy a binder held is gone with its set. Re-importing the line later means a release file plus one registry row, the same way it arrived.",
+    "The reports were regenerated against the smaller catalogue, so the foil counts, the unpainted-paper list and the open questions describe what is actually here: 20,901 cards, 7,008 of them foil."
+   ]
+  },
+  {
    "version": "0.94.71",
    "date": "2026-12-14",
    "title": "What handed the Sword & Shield promo over",
    "highlights": [
-    "Every Sword & Shield Black Star promo now records what handed it over: a tin, a box, a booster blister, a Build & Battle kit, a League distribution or a World Championships promo.",
-    "The record reaches past the shop: a cereal mini pack, a store’s gift with purchase and a Pokémon Center launch campaign each name why the card exists.",
-    "A staff print the page marks Unreleased keeps no route, and neither do its contest and programme lines: the page names no hand-out, so none is claimed."
+    "Every Sword & Shield Black Star promo now records what handed it over: a tin, a box, a booster blister, a Build & Battle kit, a League distribution or a World Championships promo."
    ],
    "features": [
+    "The record reaches past the shop: a cereal mini pack, a store’s gift with purchase and a Pokémon Center launch campaign each name why the card exists.",
+    "A staff print the page marks Unreleased keeps no route, and neither do its contest and programme lines: the page names no hand-out, so none is claimed.",
     "Bulbapedia’s Sword & Shield promo list prints a Promotion column behind every row, as the BW list does, so this is the second English programme with per-card evidence of how a card was obtained. The card sheet shows the page’s own words, so a player reads “Sword & Shield Single Pack Blister” or “2022 World Championships” rather than a summary.",
     "386 rows cover 289 of the 304 catalogued cards. The split: 244 boxed set, 56 prerelease, 49 blister, 16 League, 12 gift with purchase, 7 Elite Trainer Box, 1 store event and 1 tournament.",
     "A card can carry more than one route, and does. SWSH011 came from a single-pack blister and a General Mills cereal mini pack; SWSH122 from an Evolving Skies Build & Battle Box and a League distribution; SWSH193 from Battle Academy and a Tutorial Deck given out at stores and events.",

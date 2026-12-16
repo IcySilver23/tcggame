@@ -32,7 +32,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { db } from '../server/lib/db'
 import { rollPack } from '../server/services/packs'
 import { planFor, expectedPackValue, HOST_SUBSETS, SUBSET_TIER_ODDS, subsetChanceFor } from '../server/services/packodds'
-import { ensureFullCatalog, sellsProduct, priceDetail, promoValueOf, sealedFloorFor, SEALED_REALIZATION, DISPLAY_SEALED_PREMIUM, SUBSET_ONLY_SETS, NO_EXCLUSIVE_SETS } from '../server/services/sealed'
+import { ensureFullCatalog, sellsProduct, priceDetail, promoValueOf, sealedFloorFor, SEALED_REALIZATION, DISPLAY_SEALED_PREMIUM, SUBSET_ONLY_SETS } from '../server/services/sealed'
 import { miniPackFor } from '../server/catalog/general-mills'
 
 const N = Number(process.env.SEALED_PACKS ?? 40)
@@ -257,32 +257,13 @@ for (const host of Object.keys(HOST_SUBSETS)) {
 for (const i of subsetIssues) console.log(`  FAIL subset: ${i}`)
 if (hostSkipped) console.log(`  (${hostSkipped} subset host(s) are not in this save)`)
 
-// A set held back for having nothing of its own must still be HERE. The point of
-// the rule is that its rows stay — priced, scanned, rippable from owned stock —
-// and only the offer disappears. So every held-back set in this save is checked
-// both ways: no row is sellable, and its rows and cards were not pruned away.
-const heldIssues: string[] = []
-let heldMeasured = 0
-for (const setId of NO_EXCLUSIVE_SETS) {
-  if (!db.prepare('SELECT 1 FROM sets WHERE id = ?').get(setId)) continue
-  heldMeasured++
-  const own = rows.filter((r) => r.set === setId)
-  const cards = (db.prepare('SELECT COUNT(*) AS n FROM cards WHERE set_id = ?').get(setId) as { n: number }).n
-  const offered = own.filter((r) => !r.hidden)
-  if (own.length === 0) heldIssues.push(`${setId}: no product rows left (the data was meant to stay)`)
-  if (offered.length > 0) heldIssues.push(`${setId}: ${offered.length} product(s) still offered (${offered.map((r) => r.id).join(', ')})`)
-  if (cards === 0) heldIssues.push(`${setId}: no cards left`)
-  else console.log(`  held back: ${setId} — ${cards} card(s), ${own.length} row(s), 0 offered`)
-}
-for (const i of heldIssues) console.log(`  FAIL held-back: ${i}`)
-if (heldMeasured < NO_EXCLUSIVE_SETS.size) console.log(`  (${NO_EXCLUSIVE_SETS.size - heldMeasured} held-back set(s) are not in this save)`)
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`
 const md: string[] = []
 md.push('# Sealed products, every product')
 md.push('')
 md.push(
-  `Swept ${rows.length} sealed products across ${new Set(rows.map((r) => r.set)).size} sets; ${sold.length} offered for sale, ${hiddenRows.length} hidden (pull-table hosts and held-back sets), ${miniRows.length} mini packs with their own composition. Each set is dealt ${N} packs.`,
+  `Swept ${rows.length} sealed products across ${new Set(rows.map((r) => r.set)).size} sets; ${sold.length} offered for sale, ${hiddenRows.length} hidden (pull-table hosts), ${miniRows.length} mini packs with their own composition. Each set is dealt ${N} packs.`,
 )
 md.push('')
 md.push('## Summary')
@@ -327,18 +308,6 @@ else {
   for (const [set, n] of [...bySet.entries()].sort()) md.push(`| ${set} | ${n} |`)
 }
 md.push('')
-md.push('## Held-back sets (no card of their own)')
-md.push('')
-md.push('A regional set is offered only when at least one of its cards exists nowhere else. These are catalogued and priced and keep every row, so a pack already bought can still be ripped; the shelf simply does not offer them.')
-md.push('')
-md.push('| Set | Products | Cards |')
-md.push('|---|---:|---:|')
-for (const setId of NO_EXCLUSIVE_SETS) {
-  if (!db.prepare('SELECT 1 FROM sets WHERE id = ?').get(setId)) continue
-  const cards = (db.prepare('SELECT COUNT(*) AS n FROM cards WHERE set_id = ?').get(setId) as { n: number }).n
-  md.push(`| ${setId} | ${rows.filter((r) => r.set === setId).length} | ${cards} |`)
-}
-md.push('')
 md.push('## Mini packs')
 md.push('')
 if (miniRows.length === 0) md.push('None.')
@@ -372,7 +341,6 @@ writeFileSync(
       failures,
       ripPositive,
       hidden: hiddenRows.map((r) => ({ id: r.id, set: r.set, kind: r.kind })),
-      heldBack: { sets: [...NO_EXCLUSIVE_SETS], issues: heldIssues },
       rows,
     },
     null,
@@ -385,4 +353,4 @@ console.log(`products ${rows.length} | sold ${sold.length} | hidden ${hiddenRows
 for (const r of failures.slice(0, 40)) console.log(`  FAIL ${r.id} (${r.kind}) declared ${r.cards_per_pack} plan ${r.plan} dealt ${r.dealt}: ${r.issues.join(', ')}`)
 for (const r of ripPositive.slice(0, 10)) console.log(`  RIP-POSITIVE ${r.id}: EV $${r.ev.toFixed(2)} vs $${r.market.toFixed(2)} (${(r.ratio ?? 0).toFixed(2)}×)`)
 console.log(`report: ${REPORT_DIR}/sealed-products.{json,md}`)
-process.exit(failures.length === 0 && subsetIssues.length === 0 && heldIssues.length === 0 ? 0 : 1)
+process.exit(failures.length === 0 && subsetIssues.length === 0 ? 0 : 1)
