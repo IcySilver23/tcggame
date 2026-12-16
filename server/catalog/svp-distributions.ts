@@ -27,10 +27,13 @@
 // 293 rows over 221 cards: boxed-set 123 · prerelease 73 · blister 47 · etb 38 · tournament 5 · league 4 · gift-with-purchase 2 · store-event 1.
 // One card can carry more than one, and does: 151 cards came from a poster collection, a blister, an ETB and an ultra-premium collection.
 //
-// 7 row(s) over 7 card(s) carry no route: "Paradox Rift marketing kit", "Pokémon Trading Card Game Illustration Contest 2024", ""Professor Program" Stamped Professor Program Promos 2026".
+// 4 row(s) over 4 card(s) carry no route: "Paradox Rift marketing kit", ""Professor Program" Stamped Professor Program Promos 2026".
 // 17 line(s) name another language's printing and are left out, because this catalogue holds the English cards.
 //
 // The page also lists 0 number(s) this catalogue does not hold (); they are skipped.
+//
+// Rows the page names only by a contest are routed by tmp/emit-illustration-contest.mjs
+// from the cards' own pages.
 //
 // Source: https://bulbapedia.bulbagarden.net/wiki/SVP_Black_Star_Promos_(TCG)
 

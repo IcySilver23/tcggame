@@ -27,6 +27,7 @@ import { MEP_DISTRIBUTIONS, MEP_DISTRIBUTION_SOURCE } from '../catalog/mep-distr
 import { POP_DISTRIBUTIONS, POP_DISTRIBUTION_SOURCES } from '../catalog/pop-distributions'
 import { DV1_DISTRIBUTIONS, DV1_DISTRIBUTION_SOURCE } from '../catalog/dv1-distributions'
 import { BUCKET_DISTRIBUTIONS } from '../catalog/bucket-distributions'
+import { ILLUSTRATION_CONTEST_DISTRIBUTIONS } from '../catalog/illustration-contest-distributions'
 
 /**
  * The closed list of ways a card reaches a hand. Kept closed on purpose: a typo
@@ -343,6 +344,24 @@ export function seedAcquisitions(): { written: number; alreadyThere: number } {
         source: programme.source,
       })
     }
+  }
+
+  // Illustration Contest promos: the promo pages name only the contest, so the
+  // routes come from the cards' own Bulbapedia pages (see the generated file).
+  for (const source of new Set(ILLUSTRATION_CONTEST_DISTRIBUTIONS.map((d) => d.source))) {
+    db.prepare('DELETE FROM card_acquisition WHERE source = ?').run(source)
+  }
+  for (const d of ILLUSTRATION_CONTEST_DISTRIBUTIONS) {
+    attempt({
+      ...plain,
+      cardId: d.cardId,
+      route: d.route,
+      place: d.promotion,
+      country: d.country,
+      windowStart: d.windowStart,
+      windowEnd: d.windowEnd,
+      source: d.source,
+    })
   }
 
   // POP Series and Dragon Vault: the base card and its named holographic versions are

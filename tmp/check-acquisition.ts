@@ -38,6 +38,7 @@ async function main() {
   const { POP_DISTRIBUTIONS } = await import('../server/catalog/pop-distributions')
   const { DV1_DISTRIBUTIONS } = await import('../server/catalog/dv1-distributions')
   const { BUCKET_DISTRIBUTIONS } = await import('../server/catalog/bucket-distributions')
+  const { ILLUSTRATION_CONTEST_DISTRIBUTIONS } = await import('../server/catalog/illustration-contest-distributions')
   const localcatalog = await import('../server/services/localcatalog')
   localcatalog.applyReleaseLines()
 
@@ -77,6 +78,7 @@ async function main() {
   const mepExpected = MEP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   const popExpected = POP_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   const dvExpected = DV1_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
+  const illustrationExpected = ILLUSTRATION_CONTEST_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   // The table's unique key is card, printing, route and place. One programme's page
   // and the ETB seed can name the same row (the SVP page lists the retail box the ETB
   // seed already claimed), so the expectation is a set of keys, not a sum of lists.
@@ -97,6 +99,7 @@ async function main() {
   }
   const bucketExpected = BUCKET_DISTRIBUTIONS.filter((d) => cardExists(d.cardId))
   for (const d of bucketExpected) expectedKeys.add(`${d.cardId}|${d.printing}|${d.route}|${d.promotion}`)
+  for (const d of illustrationExpected) expectedKeys.add(`${d.cardId}|plain|${d.route}|${d.promotion}`)
   // POP and Dragon Vault keep the printing in the key: a holo version is a separate row.
   for (const d of [...POP_DISTRIBUTIONS, ...DV1_DISTRIBUTIONS]) {
     if (cardExists(d.cardId)) expectedKeys.add(`${d.cardId}|${d.printing}|${d.route}|${d.promotion}`)
@@ -120,7 +123,7 @@ async function main() {
   console.log(`     written=${first.written} alreadyThere=${first.alreadyThere}`)
   check(
     total === expectedRows,
-    `${total} row(s) from ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW + ${swshRows} Sword & Shield + ${xypRows} XY + ${smpRows} Sun & Moon + ${svpRows} Scarlet & Violet + ${basepExpected.length} Wizards + ${npExpected.length} Nintendo + ${dppExpected.length} DP + ${hspExpected.length} HGSS + ${mepExpected.length} MEP + ${popExpected.length} POP + ${dvExpected.length} Dragon Vault promotion rows, minus rows two sources share`,
+    `${total} row(s) from ${etbExpected.length} ETB promos + ${sequinHere} cereal-box prints + ${mcdExpected.length} McDonald's cards + ${bwpRows} BW + ${swshRows} Sword & Shield + ${xypRows} XY + ${smpRows} Sun & Moon + ${svpRows} Scarlet & Violet + ${basepExpected.length} Wizards + ${npExpected.length} Nintendo + ${dppExpected.length} DP + ${hspExpected.length} HGSS + ${mepExpected.length} MEP + ${popExpected.length} POP + ${dvExpected.length} Dragon Vault + ${illustrationExpected.length} Illustration Contest promotion rows, minus rows two sources share`,
   )
   check(
     (db.prepare(`SELECT COUNT(*) n FROM card_acquisition WHERE source IS NULL OR TRIM(source) = ''`).get() as { n: number }).n === 0,
@@ -225,7 +228,22 @@ async function main() {
   )
   check(acq.acquisitionsFor('swshp-SWSH296')[0]?.route === 'tournament', 'a World Championships promo is a tournament card')
   check(acq.acquisitionsFor('swshp-SWSH088').length === 0, 'a staff print the page marks Unreleased makes no claim')
-  check(acq.acquisitionsFor('swshp-SWSH303').length === 0, 'an Illustration Contest card makes no claim either: the page names a contest, not a hand-out')
+  const contestSwsh303 = acq.acquisitionsFor('swshp-SWSH303')
+  check(
+    contestSwsh303.length === 1 &&
+      contestSwsh303[0].route === 'gift-with-purchase' &&
+      /Pokémon Center/.test(contestSwsh303[0].place ?? '') &&
+      contestSwsh303[0].windowStart === '2022-12-19' &&
+      contestSwsh303[0].windowEnd === '2023-09-30',
+    'SWSH303 records the Pokémon Center purchase with a registration code',
+  )
+  check(
+    ['swshp-SWSH304', 'swshp-SWSH305'].every(
+      (id) => acq.acquisitionsFor(id).length === 1 && acq.acquisitionsFor(id)[0].route === 'gift-with-purchase',
+    ) && acq.acquisitionsFor('swshp-SWSH304')[0].windowEnd === '2023-09-30',
+    'SWSH304 and SWSH305 carry the same route and code expiry',
+  )
+  check(illustrationExpected.length === 12, `${illustrationExpected.length} Illustration Contest rows over 6 cards`)
   check(swshExpected.length === 389, `${swshExpected.length} Sword & Shield promotion rows`)
   check(new Set(swshExpected.map((d) => d.cardId)).size === 292, '292 of the 307 Sword & Shield cards carry one')
   check(acq.acquisitionsFor('swshp-SWSH299')[0]?.route === 'boxed-set' && acq.acquisitionsFor('swshp-SWSH300')[0]?.route === 'boxed-set', 'the Jirachi V Box and Crown Zenith collection promos are boxed sets')
@@ -283,6 +301,21 @@ async function main() {
   check(
     svpExpected.length === 293 && new Set(svpExpected.map((d) => d.cardId)).size === 221,
     '293 Scarlet & Violet rows over 221 of the 225 cards',
+  )
+  const contestSvp = ['svp-213', 'svp-214', 'svp-215'].map((id) => acq.acquisitionsFor(id))
+  check(
+    contestSvp.every(
+      (rows) =>
+        rows.length === 3 &&
+        rows.filter((a) => a.route === 'gift-with-purchase').length === 2 &&
+        rows.some((a) => a.route === 'league' && a.windowStart === '2025-02-27' && a.windowEnd === '2025-02-27'),
+    ),
+    'SVP 213-215 record the local retailer, Pokémon Center code and Pokémon Day League routes',
+  )
+  check(
+    contestSvp.every((rows) => rows.some((a) => a.route === 'gift-with-purchase' && a.windowEnd === '2025-12-31')) &&
+      contestSvp.every((rows) => rows.some((a) => a.route === 'gift-with-purchase' && a.windowEnd === null)),
+    'the Pokémon Center window ends December 31, 2025 and the retailer window has no stated end',
   )
   check(acq.acquisitionsFor('svp-175')[0]?.route === 'boxed-set' && acq.acquisitionsFor('svp-205')[0]?.route === 'boxed-set', 'the 2024-2025 SVP collection promos are boxed sets')
   check(acq.acquisitionsFor('svp-224')[0]?.route === 'tournament' && acq.acquisitionsFor('svp-225').some((a) => a.route === 'tournament') && acq.acquisitionsFor('svp-225').some((a) => a.route === 'league'), 'the 2025 Worlds promos carry their tournament and League routes')
@@ -435,7 +468,7 @@ async function main() {
   check(
     promoEventIds.length === expectedPromoEvents.size &&
       promoEventIds.every((id) => expectedPromoEvents.has(id)) &&
-      expectedPromoEvents.size === 394,
+      expectedPromoEvents.size === 400,
     `the filter finds the ${expectedPromoEvents.size} promo-event cards counted from the sources`,
   )
   check(promoEventSet.has('basep-1') && promoEventSet.has('basep-3') && promoEventSet.has('np-1'), 'a league card, a movie card and a tournament/magazine card are included')
@@ -443,7 +476,8 @@ async function main() {
   check(!promoEventSet.has('mep-001') && !promoEventSet.has('svp-209'), 'a Build & Battle Box card and an ETB card are not promo events')
   check(!promoEventSet.has('dv1-6') && !promoEventSet.has('pop1-1') && !promoEventSet.has('pop6-9'), 'a card with a tournament, League or store stamp that was also sold in a blister or box is excluded')
   check(promoEventSet.has('mep-Museum') && promoEventSet.has('bp-1') && promoEventSet.has('miscp-001'), 'the Museum gift, Best of Game tournament cards and Ancient Mew pass the promo-event filter')
-  check(!promoEventSet.has('svp-102') && !promoEventSet.has('svp-213'), 'a card with no recorded route makes no claim and is excluded')
+  check(promoEventSet.has('svp-213') && promoEventSet.has('swshp-SWSH303'), 'the Illustration Contest cards carry hand-out routes, so the filter includes them')
+  check(!promoEventSet.has('svp-102'), 'a card with no recorded route makes no claim and is excluded')
   check(
     (db.prepare(`SELECT COUNT(DISTINCT c.id) n FROM cards c WHERE ${acq.promoEventCardSql('c.id')} AND EXISTS (SELECT 1 FROM card_acquisition s WHERE s.card_id = c.id AND s.route IN (${acq.SOLD_PRODUCT_ROUTES.map((r) => `'${r}'`).join(',')}))`).get() as { n: number }).n === 0,
     'no card with a sold-product route passes the filter',
@@ -509,6 +543,7 @@ async function main() {
     ...popExpected.map((d) => d.cardId),
     ...dvExpected.map((d) => d.cardId),
     ...bucketExpected.map((d) => d.cardId),
+    ...illustrationExpected.map((d) => d.cardId),
   ]).size
   check(n('SELECT COUNT(*) n FROM card_acquisition') === total + 1, `${total + 1} row(s) after the later-phase route`)
   check(n('SELECT COUNT(DISTINCT card_id) n FROM card_acquisition') === distinctCards, `${distinctCards} distinct card(s), as counted from the sources`)

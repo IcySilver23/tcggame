@@ -23,11 +23,10 @@
 // One card can carry more than one, and does: SWSH011 came from a blister and a cereal
 // mini pack, and the Build & Battle boxes handed cards on at League for a while.
 //
-// 17 row(s) over 17 card(s) carry no route, because the page
-// names no hand-out for them: "Unreleased", "Professor Program promo", "Pokémon GO 5th anniversary and Pokémon TCG 25th anniversary", "Pokémon Trading Card Game Illustration Contest 2022". The first is the
+// 14 row(s) over 14 card(s) carry no route, because the page
+// names no hand-out for them: "Unreleased", "Professor Program promo", "Pokémon GO 5th anniversary and Pokémon TCG 25th anniversary". The first is the
 // page's own "Unreleased" mark — a planned promo that never went out — and the others
-// name a contest, a programme or an anniversary without saying what a player did to
-// get the card.
+// name a programme or an anniversary without saying what a player did to get the card.
 //
 // A staff print the page marks "Unreleased" takes no route from any line of its row: the
 // Build & Battle Box beside it never handed that copy over.
@@ -35,6 +34,9 @@
 // The page's Portuguese-only printings are left out: this catalogue holds the English
 // cards. It also lists 0 number(s) this catalogue does not hold
 // (), which are skipped for the same reason.
+//
+// 3 card(s) are routed by tmp/emit-illustration-contest.mjs from their own
+// card pages, because this page names only the contest.
 //
 // Source: https://bulbapedia.bulbagarden.net/wiki/SWSH_Black_Star_Promos_(TCG)
 

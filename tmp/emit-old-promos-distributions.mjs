@@ -103,14 +103,15 @@ export const PROGRAMS = [
 
 /**
  * A line the page prints that names no hand-out a player could act on. None of the
- * Wizards, Nintendo, DP or HGSS pages need one; the SVP page names a contest, a
- * programme and a kit sent to shops.
+ * Wizards, Nintendo, DP or HGSS pages need one; the SVP page names a programme and
+ * a kit sent to shops.
  */
 const NO_ROUTE = [
   '"Professor Program" Stamped Professor Program Promos 2026',
-  'Pokémon Trading Card Game Illustration Contest 2024',
   'Paradox Rift marketing kit',
 ]
+/** Lines whose route comes from the cards' own pages, in another module. */
+const HANDLED_ELSEWHERE = new Set(['Pokémon Trading Card Game Illustration Contest 2024'])
 
 /** A printing the catalogue does not hold: these pages list it beside the English card. */
 const OTHER_LANGUAGE = /\(Portuguese only\)|Portuguese-exclusive|Latin American Spanish only|French only/
@@ -205,6 +206,7 @@ for (const p of PROGRAMS) {
         otherLanguage.push(`${number} ${promotion}`)
         continue
       }
+      if (HANDLED_ELSEWHERE.has(promotion)) continue
       if (NO_ROUTE.includes(promotion)) {
         refused.push({ number, promotion })
         continue
@@ -290,7 +292,7 @@ for (const p of PROGRAMS) {
 // ${refusedRows.length} row(s) over ${refusedCards} card(s) carry no route${refusedByLine.length ? `: ${refusedByLine.map((x) => `"${x}"`).join(', ')}` : ''}.
 ${otherLanguage.length ? `// ${otherLanguage.length} line(s) name another language's printing and are left out, because this catalogue holds the English cards.\n//\n` : ''}// The page also lists ${offCatalogue.length} number(s) this catalogue does not hold (${offCatalogue.join(', ')}); they are skipped.
 ${unlisted.length ? `// ${unlisted.length} catalogued card(s) are not on this page and make no claim: ${unlisted.join(', ')}.\n//\n` : ''}//
-// Source: ${p.page}
+${p.setId === 'svp' ? `// Rows the page names only by a contest are routed by tmp/emit-illustration-contest.mjs\n// from the cards' own pages.\n//\n` : ''}// Source: ${p.page}
 `
 
   const body = `/** Where every row here comes from. */
