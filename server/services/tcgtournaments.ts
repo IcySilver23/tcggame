@@ -430,7 +430,7 @@ export function getTournamentBattleSetup(): TcgTournamentBattleSetup {
     deckId: row.deck_id,
     deckName: row.deck_name,
     deckCards: parseCards(row.deck_cards),
-    format: row.format === 'standard' ? 'standard' : 'expanded',
+    format: row.format === 'standard' ? 'standard' : row.format === 'unlimited' ? 'unlimited' : 'expanded',
     opponent,
   }
 }

@@ -22,6 +22,7 @@ import {
   type BattleAction,
   type BattleCard,
   type BattleLogEntry,
+  type BattlePendingChoice,
   type BattlePokemon,
   type BattleSide,
   type BattleState,
@@ -68,6 +69,7 @@ export type PublicBattleView = {
   opponent: PublicBattleSide
   cards: Record<string, PublicBattleCard>
   log: BattleLogEntry[]
+  pending: BattlePendingChoice | null
   finished: boolean
   winner: BattleSide | null
   savedBattleId: number | null
@@ -177,6 +179,9 @@ function visibleCardIds(state: BattleState, log: BattleLogEntry[]): Set<string> 
     for (const id of player.discard) add(id)
   }
   if (state.stadium) add(state.stadium.cardId)
+  if (state.pending) {
+    for (const option of state.pending.options) add(option.cardId)
+  }
   for (const entry of log) {
     add(entry.cardId)
     add(entry.attackerId)
@@ -229,6 +234,15 @@ function publicView(battle: ActiveBattle): PublicBattleView {
     opponent: sideView('opponent'),
     cards,
     log,
+    pending: state.pending
+      ? {
+          id: state.pending.id,
+          side: state.pending.side,
+          source: state.pending.source,
+          prompt: state.pending.prompt,
+          options: state.pending.options,
+        }
+      : null,
     finished: state.finished,
     winner: state.winner,
     savedBattleId: battle.savedBattleId,
@@ -469,6 +483,7 @@ function isBattleAction(value: unknown): value is BattleAction {
       (action.target === undefined || isTarget(action.target)) &&
       (action.choice === undefined || typeof action.choice === 'string')
   }
+  if (action.type === 'choose') return typeof action.optionId === 'string' && action.optionId.length > 0
   return false
 }
 
@@ -480,7 +495,7 @@ export function act(action: unknown): { ok: true; battle: PublicBattleView } | {
   try {
     applyAction(active.state, action)
     let guard = 0
-    while (!active.state.finished && (active.state.current as BattleSide) === 'opponent') {
+    while (!active.state.finished && !active.state.pending && (active.state.current as BattleSide) === 'opponent') {
       if (++guard > 1000) throw new Error('opponent turn did not finish')
       try {
         applyAction(active.state, chooseAiAction(aiView(active.state, 'opponent')))

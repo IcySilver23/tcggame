@@ -130,7 +130,12 @@ async function main() {
     )
     let steps = 0
     while (!state.finished && steps++ < 1000) {
-      engine.applyAction(state, engine.chooseAiAction(engine.aiView(state, state.current)))
+      if (state.pending) {
+        const option = state.pending.options.find((entry) => entry.kind !== 'skip' && entry.kind !== 'no') ?? state.pending.options[state.pending.options.length - 1]
+        engine.applyAction(state, { type: 'choose', optionId: option.id })
+      } else {
+        engine.applyAction(state, engine.chooseAiAction(engine.aiView(state, state.current)))
+      }
     }
     check(state.finished, 'a battle with the saved deck finishes')
   }

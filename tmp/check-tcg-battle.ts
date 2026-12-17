@@ -66,6 +66,7 @@ function prepare(state: BattleState) {
   state.current = 'player'
   state.finished = false
   state.winner = null
+  state.pending = null
   state.flags = { attached: false, retreated: false, attacked: false, supporterUsed: false, stadiumPlayed: false, stadiumUsed: false, abilityUsed: [] }
   for (const side of ['player', 'opponent'] as const) {
     const p = state.players[side]
@@ -81,6 +82,24 @@ function prepare(state: BattleState) {
 async function main() {
   const { db } = await import('../server/lib/db')
   const engine = await import('../server/services/tcgbattle')
+  const act = (
+    state: BattleState,
+    action: Parameters<typeof engine.applyAction>[1],
+    choose?: (pending: NonNullable<BattleState['pending']>) => string,
+  ) => {
+    engine.applyAction(state, action)
+    let guard = 0
+    while (state.pending) {
+      if (++guard > 80) throw new Error('choice chain did not finish')
+      const pending = state.pending
+      const optionId = choose
+        ? choose(pending)
+        : pending.options.find((option) => option.kind !== 'skip' && option.kind !== 'no')?.id ??
+          pending.options[pending.options.length - 1]?.id
+      if (!optionId) throw new Error('pending choice has no options')
+      engine.applyAction(state, { type: 'choose', optionId })
+    }
+  }
 
   const playerDeck = deck([
     ['sv1-115', 4],
@@ -244,7 +263,7 @@ async function main() {
     prepare(state)
     state.players.player.active = pokemonFor(state, engine, 'sv1-115')
     state.players.player.hand = ['sv1-191', 'sv1-117']
-    engine.applyAction(state, { type: 'play-trainer', handIndex: 0, target: { zone: 'active' } })
+    act(state, { type: 'play-trainer', handIndex: 0, target: { zone: 'active' } })
     const active = state.players.player.active!
     const log = state.log.find((entry) => entry.type === 'evolve')
     check(active.cardId === 'sv1-117' && active.under.includes('sv1-115') && log?.rareCandy === true, 'Rare Candy jumps a Basic straight to Stage 2')
@@ -269,7 +288,7 @@ async function main() {
     state.players.player.active = pokemonFor(state, engine, 'sv1-115')
     state.players.player.deck = ['sv1-258', 'sv1-258', 'sv1-258', 'sv1-258', ...state.players.player.deck]
     state.players.player.hand = ['sv1-180', 'sv1-258', 'sv1-258', 'sv1-258']
-    engine.applyAction(state, { type: 'play-trainer', handIndex: 0 })
+    act(state, { type: 'play-trainer', handIndex: 0 })
     check(state.players.player.hand.length === 6 && state.flags.supporterUsed, 'Nemona draws three cards and uses the Supporter slot')
     state.players.player.hand.unshift('sv1-180')
     let second = false
@@ -296,6 +315,13 @@ async function main() {
     state.players.player.deck = ['sv1-115', ...state.players.player.deck]
     state.players.player.hand = ['sv1-196', 'sv1-258', 'sv1-258', 'sv1-258']
     engine.applyAction(state, { type: 'play-trainer', handIndex: 0 })
+    check(state.pending != null, 'Ultra Ball opens a prompt instead of auto-picking')
+    let blocked = false
+    try { engine.applyAction(state, { type: 'pass' }) } catch (error) { blocked = error instanceof Error && /Choose first/.test(error.message) }
+    check(blocked, 'other actions are blocked while a choice is waiting')
+    const firstPrompt = state.pending
+    check(Boolean(firstPrompt && firstPrompt.options.length === 3 && firstPrompt.options.every((option) => option.kind === 'card')), 'the prompt lists the cards in hand')
+    act(state, { type: 'choose', optionId: state.pending!.options[0].id })
     check(
       state.players.player.discard.includes('sv1-196') &&
         state.players.player.discard.filter((id) => id === 'sv1-258').length === 2 &&
@@ -305,12 +331,25 @@ async function main() {
   }
 
   {
+    const state = engine.createBattle({ seed: 'rule-choice-pick', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.bench = [pokemonFor(state, engine, 'sv1-112'), pokemonFor(state, engine, 'sv1-116')]
+    state.players.player.hand = ['sv1-194']
+    engine.applyAction(state, { type: 'play-trainer', handIndex: 0 })
+    const switchPrompt = state.pending
+    check(Boolean(switchPrompt && switchPrompt.options.length === 2 && switchPrompt.options[1].id === 'bench-1'), 'Switch prompts for the Benched Pokémon and offers each option')
+    engine.applyAction(state, { type: 'choose', optionId: 'bench-1' })
+    check(state.players.player.active?.cardId === 'sv1-116' && state.players.player.bench.some((p) => p.cardId === 'sv1-115'), 'the chosen option resolves the card effect')
+  }
+
+  {
     const state = engine.createBattle({ seed: 'rule-dino-cry', playerDeck, opponentDeck })
     prepare(state)
     state.players.player.active = pokemonFor(state, engine, 'sv1-125')
     state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
     state.players.player.discard = ['sv1-258', 'sv1-258']
-    engine.applyAction(state, { type: 'use-ability', target: { zone: 'active' }, abilityIndex: 0 })
+    act(state, { type: 'use-ability', target: { zone: 'active' }, abilityIndex: 0 })
     check(
       state.players.player.active!.energy.length === 2 &&
         state.current === 'opponent' &&
@@ -327,7 +366,7 @@ async function main() {
     state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
     state.players.opponent.active.hp = 10
     state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
-    engine.applyAction(state, { type: 'attack', attackIndex: 0 })
+    act(state, { type: 'attack', attackIndex: 0 })
     check(
       state.players.player.prizes.length === 5 &&
         state.players.player.hand.length === 2 &&
@@ -365,7 +404,7 @@ async function main() {
     state.players.player.active = pokemonFor(state, engine, 'sv1-140', ['sv1-258'])
     state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
     state.players.opponent.active.hp = 80
-    engine.applyAction(state, { type: 'attack', attackIndex: 0 })
+    act(state, { type: 'attack', attackIndex: 0 })
     const foe = state.players.opponent.active!
     check(foe.status.poisoned, 'Poison Gas applies Poisoned to the opponent Active')
     check(foe.hp === 70, 'Poison puts one damage counter on the Active at Pokémon Checkup')

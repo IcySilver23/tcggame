@@ -9,7 +9,7 @@ import type { TcgFormat } from './tcgcombat'
 import { createBattle, validateBattleDeck, type BattleState } from './tcgbattle'
 
 export const DECK_SIZE = 60
-const DEFAULT_FORMAT: TcgFormat = 'expanded'
+const DEFAULT_FORMAT: TcgFormat = 'unlimited'
 
 export type OwnedCard = {
   cardId: string
@@ -65,7 +65,7 @@ function rowToDeck(row: DeckRow): SavedDeck {
   return {
     id: row.id,
     name: row.name,
-    format: row.format === 'standard' ? 'standard' : 'expanded',
+    format: row.format === 'standard' ? 'standard' : row.format === 'unlimited' ? 'unlimited' : row.format === 'expanded' ? 'expanded' : DEFAULT_FORMAT,
     cards: parseCards(row.cards),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -107,7 +107,7 @@ function cardLabel(cardId: string): string {
  */
 export function validateDeck(cards: string[], format: TcgFormat = DEFAULT_FORMAT): DeckValidation {
   const reasons = new Set<string>()
-  if (format !== 'standard' && format !== 'expanded') reasons.add(`unknown format: ${String(format)}`)
+  if (format !== 'standard' && format !== 'expanded' && format !== 'unlimited') reasons.add(`unknown format: ${String(format)}`)
   if (cards.length !== DECK_SIZE) reasons.add(`deck has ${cards.length} cards; a legal deck needs ${DECK_SIZE}`)
 
   const owned = ownedCountMap()

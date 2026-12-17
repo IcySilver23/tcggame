@@ -3900,6 +3900,15 @@ to{opacity:1;transform:none}
 .tcg-hub{display:flex;flex-direction:column;gap:12px}
 .tcg-hub-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .tcg-board-wrap{display:flex;flex-direction:column;gap:12px}
+.tcg-choice-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,18,.62);backdrop-filter:blur(2px)}
+.tcg-choice-panel{width:min(680px,100%);max-height:min(80vh,720px);overflow:auto;display:flex;flex-direction:column;gap:10px;border-color:var(--yellow);box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.tcg-choice-prompt{font-size:14px;line-height:1.45}
+.tcg-choice-options{display:flex;flex-wrap:wrap;gap:8px}
+.tcg-choice-option{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:inherit;cursor:pointer;text-align:left}
+.tcg-choice-option:hover:not(:disabled){border-color:var(--yellow)}
+.tcg-choice-option:disabled{opacity:.55;cursor:default}
+.tcg-choice-option img,.tcg-choice-option .card-img{width:44px;height:auto;border-radius:4px;flex:none}
+.tcg-choice-option.kind-skip,.tcg-choice-option.kind-no{opacity:.85}
 .tcg-board-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .tcg-board{display:grid;gap:12px}
 @media (min-width:900px){.tcg-board{grid-template-columns:1fr 1fr;align-items:start}}

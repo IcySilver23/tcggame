@@ -11,7 +11,7 @@ import { db, nowIso } from '../lib/db'
 import { cardLegality, type TcgFormat } from './tcgcombat'
 
 export const RULES_VERSION = 'tcg-live-1'
-const DEFAULT_FORMAT: TcgFormat = 'expanded'
+const DEFAULT_FORMAT: TcgFormat = 'unlimited'
 export const BENCH_SIZE = 5
 export const PRIZE_COUNT = 6
 
@@ -137,11 +137,35 @@ export type BattleState = {
   log: BattleLogEntry[]
   winner: BattleSide | null
   finished: boolean
+  pending: BattlePending | null
+  /** Tests and AI-vs-AI battles resolve choices with the deterministic picker. */
+  autoResolve: boolean
 }
 
 export type BattleTarget =
   | { zone: 'active' }
   | { zone: 'bench'; index: number }
+
+export type BattleChoiceOption = {
+  id: string
+  label: string
+  kind?: 'card' | 'target' | 'energy' | 'condition' | 'yes' | 'no' | 'skip' | 'confirm' | 'option'
+  cardId?: string
+  target?: BattleTarget
+  detail?: string
+}
+
+export type BattlePendingChoice = {
+  id: string
+  side: BattleSide
+  source: string
+  prompt: string
+  options: BattleChoiceOption[]
+}
+
+export type BattlePending = BattlePendingChoice & {
+  resolve: (optionId: string) => void
+}
 
 export type BattleAction =
   | { type: 'attach'; handIndex: number; target?: BattleTarget }
@@ -152,6 +176,7 @@ export type BattleAction =
   | { type: 'use-ability'; target: BattleTarget; abilityIndex?: number }
   | { type: 'use-stadium' }
   | { type: 'attack'; attackIndex: number; target?: BattleTarget; choice?: string }
+  | { type: 'choose'; optionId: string }
   | { type: 'pass' }
 
 export type BattleOptions = {
@@ -545,6 +570,405 @@ function pokemonAt(player: BattlePlayerState, target: BattleTarget): BattlePokem
 
 function targetLabel(target: BattleTarget): string {
   return target.zone === 'active' ? 'Active' : `Bench ${target.index + 1}`
+}
+
+let pendingSequence = 0
+
+function pickAutoOption(options: BattleChoiceOption[]): BattleChoiceOption {
+  return options.find((option) => option.kind !== 'skip' && option.kind !== 'no') ?? options[options.length - 1]
+}
+
+/**
+ * Ask a player to choose. The AI and auto-resolved test battles pick at once;
+ * a live player's battle waits in `state.pending` until a `choose` action.
+ */
+function askChoice(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  options: BattleChoiceOption[],
+  onChoose: (optionId: string) => void,
+): void {
+  if (options.length === 0) return
+  if (side === 'opponent' || state.autoResolve) {
+    onChoose(pickAutoOption(options).id)
+    return
+  }
+  state.pending = {
+    id: `choice-${++pendingSequence}`,
+    side,
+    source,
+    prompt,
+    options,
+    resolve: (optionId) => {
+      if (!options.some((option) => option.id === optionId)) throw new Error('that choice is not available')
+      onChoose(optionId)
+    },
+  }
+}
+
+function askYesNo(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  onYes: () => void,
+  onNo: () => void = () => {},
+): void {
+  askChoice(
+    state,
+    side,
+    source,
+    prompt,
+    [
+      { id: 'yes', label: 'Yes', kind: 'yes' },
+      { id: 'no', label: 'No', kind: 'no' },
+    ],
+    (optionId) => (optionId === 'yes' ? onYes() : onNo()),
+  )
+}
+
+function pokemonChoiceLabel(state: BattleState, pokemon: BattlePokemon, zoneLabel: string): string {
+  const card = cardOf(state, pokemon)
+  return `${card.name} — ${zoneLabel} · ${pokemon.hp}/${pokemon.maxHp} HP`
+}
+
+function ownPokemonOptions(
+  state: BattleState,
+  side: BattleSide,
+  predicate: (pokemon: BattlePokemon) => boolean = () => true,
+): { option: BattleChoiceOption; pokemon: BattlePokemon }[] {
+  const player = state.players[side]
+  const entries: { option: BattleChoiceOption; pokemon: BattlePokemon }[] = []
+  if (player.active && predicate(player.active)) {
+    entries.push({
+      pokemon: player.active,
+      option: {
+        id: 'active',
+        label: pokemonChoiceLabel(state, player.active, 'Active'),
+        kind: 'target',
+        cardId: player.active.cardId,
+        target: { zone: 'active' },
+      },
+    })
+  }
+  player.bench.forEach((pokemon, index) => {
+    if (!predicate(pokemon)) return
+    entries.push({
+      pokemon,
+      option: {
+        id: `bench-${index}`,
+        label: pokemonChoiceLabel(state, pokemon, `Bench ${index + 1}`),
+        kind: 'target',
+        cardId: pokemon.cardId,
+        target: { zone: 'bench', index },
+      },
+    })
+  })
+  return entries
+}
+
+function opponentPokemonOptions(
+  state: BattleState,
+  side: BattleSide,
+  predicate: (pokemon: BattlePokemon) => boolean = () => true,
+): { option: BattleChoiceOption; pokemon: BattlePokemon; target: BattleTarget }[] {
+  const player = state.players[otherSide(side)]
+  const entries: { option: BattleChoiceOption; pokemon: BattlePokemon; target: BattleTarget }[] = []
+  if (player.active && predicate(player.active)) {
+    entries.push({
+      pokemon: player.active,
+      target: { zone: 'active' },
+      option: {
+        id: 'active',
+        label: pokemonChoiceLabel(state, player.active, 'Active'),
+        kind: 'target',
+        cardId: player.active.cardId,
+        target: { zone: 'active' },
+      },
+    })
+  }
+  player.bench.forEach((pokemon, index) => {
+    if (!predicate(pokemon)) return
+    entries.push({
+      pokemon,
+      target: { zone: 'bench', index },
+      option: {
+        id: `bench-${index}`,
+        label: pokemonChoiceLabel(state, pokemon, `Bench ${index + 1}`),
+        kind: 'target',
+        cardId: pokemon.cardId,
+        target: { zone: 'bench', index },
+      },
+    })
+  })
+  return entries
+}
+
+function targetFromOptionId(optionId: string): BattleTarget | null {
+  if (optionId === 'active') return { zone: 'active' }
+  const match = /^bench-(\d+)$/.exec(optionId)
+  return match ? { zone: 'bench', index: Number(match[1]) } : null
+}
+
+function chooseOwnPokemon(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  predicate: (pokemon: BattlePokemon) => boolean,
+  onChoose: (pokemon: BattlePokemon | null) => void,
+): void {
+  const entries = ownPokemonOptions(state, side, predicate)
+  if (entries.length === 0) {
+    onChoose(null)
+    return
+  }
+  if (entries.length === 1) {
+    onChoose(entries[0].pokemon)
+    return
+  }
+  askChoice(state, side, source, prompt, entries.map((entry) => entry.option), (optionId) => {
+    const hit = entries.find((entry) => entry.option.id === optionId)
+    if (hit) onChoose(hit.pokemon)
+  })
+}
+
+function chooseOpponentPokemon(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  predicate: (pokemon: BattlePokemon) => boolean,
+  onChoose: (pokemon: BattlePokemon) => void,
+): void {
+  const entries = opponentPokemonOptions(state, side, predicate)
+  if (entries.length === 0) return
+  if (entries.length === 1) {
+    onChoose(entries[0].pokemon)
+    return
+  }
+  askChoice(state, side, source, prompt, entries.map((entry) => entry.option), (optionId) => {
+    const hit = entries.find((entry) => entry.option.id === optionId)
+    if (hit) onChoose(hit.pokemon)
+  })
+}
+
+function chooseHandCard(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  predicate: (card: BattleCard) => boolean,
+  allowSkip: boolean,
+  onChoose: (handIndex: number | null) => void,
+): void {
+  const player = state.players[side]
+  const entries = player.hand
+    .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+    .filter((entry): entry is { cardId: string; index: number; card: BattleCard } => Boolean(entry.card && predicate(entry.card)))
+  const options: BattleChoiceOption[] = entries.map((entry) => ({
+    id: `hand-${entry.index}`,
+    label: `${entry.card.name}`,
+    kind: 'card',
+    cardId: entry.cardId,
+  }))
+  if (allowSkip && entries.length > 0) options.push({ id: 'skip', label: 'Done', kind: 'skip' })
+  if (options.length === 0) {
+    onChoose(null)
+    return
+  }
+  askChoice(state, side, source, prompt, options, (optionId) => {
+    if (optionId === 'skip') {
+      onChoose(null)
+      return
+    }
+    const index = Number(optionId.replace(/^hand-/, ''))
+    onChoose(Number.isInteger(index) && player.hand[index] ? index : null)
+  })
+}
+
+function chooseDeckCard(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  predicate: (card: BattleCard) => boolean,
+  allowSkip: boolean,
+  onChoose: (cardId: string | null) => void,
+): void {
+  const player = state.players[side]
+  const entries = player.deck
+    .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+    .filter((entry): entry is { cardId: string; index: number; card: BattleCard } => Boolean(entry.card && predicate(entry.card)))
+  const options: BattleChoiceOption[] = entries.map((entry) => ({
+    id: `deck-${entry.index}`,
+    label: entry.card.name,
+    kind: 'card',
+    cardId: entry.cardId,
+  }))
+  if (allowSkip && options.length > 0) options.push({ id: 'skip', label: 'Done', kind: 'skip' })
+  if (options.length === 0) {
+    onChoose(null)
+    return
+  }
+  askChoice(state, side, source, prompt, options, (optionId) => {
+    if (optionId === 'skip') {
+      onChoose(null)
+      return
+    }
+    const index = Number(optionId.replace(/^deck-/, ''))
+    if (!Number.isInteger(index) || !player.deck[index]) {
+      onChoose(null)
+      return
+    }
+    const [cardId] = player.deck.splice(index, 1)
+    onChoose(cardId)
+  })
+}
+
+function collectDeckCards(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  predicate: (card: BattleCard) => boolean,
+  max: number,
+  allowSkip: boolean,
+  onDone: (cardIds: string[]) => void,
+): void {
+  const chosen: string[] = []
+  const step = (): void => {
+    if (chosen.length >= max) {
+      onDone(chosen)
+      return
+    }
+    const player = state.players[side]
+    const matching = player.deck.some((id) => state.cards[id] && predicate(state.cards[id]))
+    if (!matching) {
+      onDone(chosen)
+      return
+    }
+    if (chosen.length === 0 && !allowSkip) {
+      chooseDeckCard(state, side, source, prompt, predicate, false, (cardId) => {
+        if (!cardId) {
+          onDone(chosen)
+          return
+        }
+        chosen.push(cardId)
+        step()
+      })
+      return
+    }
+    // chooseDeckCard removes the card; show Done alongside the options so
+    // "up to N" can end early.
+    const current = chosen.length
+    const optionsPlayer = state.players[side]
+    const entries = optionsPlayer.deck
+      .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+      .filter((entry): entry is { cardId: string; index: number; card: BattleCard } => Boolean(entry.card && predicate(entry.card)))
+    const options: BattleChoiceOption[] = entries.map((entry) => ({
+      id: `deck-${entry.index}`,
+      label: entry.card.name,
+      kind: 'card',
+      cardId: entry.cardId,
+    }))
+    if (allowSkip) options.push({ id: 'skip', label: current > 0 ? 'Done' : 'Skip', kind: 'skip' })
+    askChoice(state, side, source, prompt, options, (optionId) => {
+      if (optionId === 'skip') {
+        onDone(chosen)
+        return
+      }
+      const index = Number(optionId.replace(/^deck-/, ''))
+      if (!Number.isInteger(index) || !optionsPlayer.deck[index]) {
+        onDone(chosen)
+        return
+      }
+      const [cardId] = optionsPlayer.deck.splice(index, 1)
+      chosen.push(cardId)
+      step()
+    })
+  }
+  step()
+}
+
+function collectDiscardCards(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  predicate: (card: BattleCard) => boolean,
+  max: number,
+  allowSkip: boolean,
+  onDone: (cardIds: string[]) => void,
+): void {
+  const chosen: string[] = []
+  const step = (): void => {
+    if (chosen.length >= max) {
+      onDone(chosen)
+      return
+    }
+    const player = state.players[side]
+    const entries = player.discard
+      .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+      .filter((entry): entry is { cardId: string; index: number; card: BattleCard } => Boolean(entry.card && predicate(entry.card)))
+    if (entries.length === 0) {
+      onDone(chosen)
+      return
+    }
+    const options: BattleChoiceOption[] = entries.map((entry) => ({
+      id: `discard-${entry.index}`,
+      label: entry.card.name,
+      kind: 'card',
+      cardId: entry.cardId,
+    }))
+    if (allowSkip) options.push({ id: 'skip', label: chosen.length > 0 ? 'Done' : 'Skip', kind: 'skip' })
+    askChoice(state, side, source, prompt, options, (optionId) => {
+      if (optionId === 'skip') {
+        onDone(chosen)
+        return
+      }
+      const index = Number(optionId.replace(/^discard-/, ''))
+      if (!Number.isInteger(index) || !player.discard[index]) {
+        onDone(chosen)
+        return
+      }
+      const [cardId] = player.discard.splice(index, 1)
+      chosen.push(cardId)
+      step()
+    })
+  }
+  step()
+}
+
+function chooseEnergyFromPokemon(
+  state: BattleState,
+  side: BattleSide,
+  source: string,
+  prompt: string,
+  pokemon: BattlePokemon,
+  predicate: (card: BattleCard) => boolean,
+  onChoose: (energyIndex: number) => void,
+): void {
+  const entries = pokemon.energy
+    .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+    .filter((entry): entry is { cardId: string; index: number; card: BattleCard } => Boolean(entry.card && predicate(entry.card)))
+  if (entries.length === 0) return
+  if (entries.length === 1) {
+    onChoose(entries[0].index)
+    return
+  }
+  const options: BattleChoiceOption[] = entries.map((entry) => ({
+    id: `energy-${entry.index}`,
+    label: `${entry.card.name}`,
+    kind: 'energy',
+    cardId: entry.cardId,
+  }))
+  askChoice(state, side, source, prompt, options, (optionId) => {
+    const index = Number(optionId.replace(/^energy-/, ''))
+    if (Number.isInteger(index)) onChoose(index)
+  })
 }
 
 function abilityOf(state: BattleState, pokemon: BattlePokemon, name?: string): BattleAbility | undefined {
@@ -1079,6 +1503,8 @@ export function createBattle(options: BattleOptions): BattleState {
     log: [],
     winner: null,
     finished: false,
+    pending: null,
+    autoResolve: false,
   }
 
   for (const side of SIDES) shuffle(state, state.players[side].deck)
@@ -1240,23 +1666,58 @@ function retreatAction(state: BattleState, side: BattleSide, benchIndex: number,
       throw new Error('choose Energy equal to the Retreat Cost')
     }
   }
+  const finishRetreat = (energyDiscarded: number): void => {
+    const incoming = player.bench[benchIndex]
+    player.bench[benchIndex] = active
+    player.active = incoming
+    state.flags.retreated = true
+    log(state, side, 'retreat', {
+      fromCardId: active.cardId,
+      toCardId: incoming.cardId,
+      retreatCost: cost,
+      energyDiscarded,
+    })
+  }
   const discardCount = Math.max(0, Math.min(cost, active.energy.length))
+  if ((!energyIndices || energyIndices.length === 0) && discardCount > 0 && active.energy.length > discardCount) {
+    // More Energy is attached than the Retreat Cost: the player chooses which
+    // Energy cards to discard.
+    const step = (): void => {
+      const energies = active.energy
+        .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+        .filter((entry) => Boolean(entry.card))
+      if (energies.length <= discardCount) {
+        const remaining = [...active.energy]
+        active.energy = []
+        player.discard.push(...remaining)
+        finishRetreat(discardCount)
+        return
+      }
+      const options: BattleChoiceOption[] = energies.map((entry) => ({
+        id: `energy-${entry.index}`,
+        label: entry.card!.name,
+        kind: 'energy',
+        cardId: entry.cardId,
+      }))
+      askChoice(state, side, 'Retreat', `Retreat: choose ${discardCount} Energy to discard (${energies.length} left to choose from)`, options, (optionId) => {
+        const index = Number(optionId.replace(/^energy-/, ''))
+        if (Number.isInteger(index) && active.energy[index] && energies.length > discardCount) {
+          const [energyId] = active.energy.splice(index, 1)
+          player.discard.push(energyId)
+          step()
+        }
+      })
+    }
+    step()
+    return
+  }
   const chosen = new Set(energyIndices ?? [])
   const indices = chosen.size > 0 ? [...chosen].sort((a, b) => b - a) : Array.from({ length: discardCount }, (_, i) => active.energy.length - 1 - i)
   for (const index of indices) {
     const [energy] = active.energy.splice(index, 1)
     player.discard.push(energy)
   }
-  const incoming = player.bench[benchIndex]
-  player.bench[benchIndex] = active
-  player.active = incoming
-  state.flags.retreated = true
-  log(state, side, 'retreat', {
-    fromCardId: active.cardId,
-    toCardId: incoming.cardId,
-    retreatCost: cost,
-    energyDiscarded: discardCount,
-  })
+  finishRetreat(discardCount)
 }
 
 function handlerKey(pokemon: BattlePokemon, ability: BattleAbility): string {
@@ -1281,12 +1742,19 @@ function useAbilityAction(state: BattleState, side: BattleSide, target: BattleTa
   if (abilityUsedThisTurn(state, pokemon, ability) && !isRepeatableAbility(ability.name)) {
     throw new Error(`${ability.name} has already been used this turn`)
   }
-  applyAbility(state, side, pokemon, ability)
+  const previousUsed = state.flags.abilityUsed.length
   markAbilityUsed(state, pokemon, ability)
-  resolveKnockouts(state, false)
-  if (ability.name === 'Dino Cry') {
-    log(state, side, 'turn-end-by-ability', { ability: ability.name })
-    if (!state.finished) endTurn(state)
+  try {
+    applyAbility(state, side, pokemon, ability, () => {
+      resolveKnockouts(state, false)
+      if (ability.name === 'Dino Cry') {
+        log(state, side, 'turn-end-by-ability', { ability: ability.name })
+        if (!state.finished) endTurn(state)
+      }
+    })
+  } catch (error) {
+    state.flags.abilityUsed.length = previousUsed
+    throw error
   }
 }
 
@@ -1294,7 +1762,13 @@ function isRepeatableAbility(name: string): boolean {
   return name === 'Fire Off' || name === 'Strange Behavior' || name === 'Psychic Embrace'
 }
 
-function applyAbility(state: BattleState, side: BattleSide, pokemon: BattlePokemon, ability: BattleAbility): void {
+function applyAbility(
+  state: BattleState,
+  side: BattleSide,
+  pokemon: BattlePokemon,
+  ability: BattleAbility,
+  done: () => void,
+): void {
   const player = state.players[side]
   const foeSide = otherSide(side)
   const foe = state.players[foeSide]
@@ -1302,83 +1776,187 @@ function applyAbility(state: BattleState, side: BattleSide, pokemon: BattlePokem
   switch (ability.name) {
     case 'Fire Off': {
       const active = player.active
-      const source = player.bench.find((p) => p.energy.some((id) => state.cards[id]?.types[0] === 'Fire'))
-      if (!active || !source) throw new Error('no Benched Pokémon has Fire Energy to move')
-      const moved = moveBasicEnergy(state, side, source, active, 1, 'Fire')
-      log(state, side, 'ability', { name: ability.name, target: active.cardId, moved })
+      if (!active) throw new Error('no Active Pokémon to move Fire Energy to')
+      const sources = ownPokemonOptions(state, side, (p) =>
+        player.bench.includes(p) && p.energy.some((id) => {
+          const c = state.cards[id]
+          return Boolean(c && isBasicEnergy(c) && c.types[0] === 'Fire')
+        }),
+      )
+      if (sources.length === 0) throw new Error('no Benched Pokémon has Fire Energy to move')
+      const moveFrom = (source: BattlePokemon): void => {
+        const moved = moveBasicEnergy(state, side, source, active, 1, 'Fire')
+        log(state, side, 'ability', { name: ability.name, target: active.cardId, moved })
+        done()
+      }
+      if (sources.length === 1) moveFrom(sources[0].pokemon)
+      else askChoice(state, side, ability.name, 'Fire Off: choose a Benched Pokémon with Fire Energy', sources.map((entry) => entry.option), (optionId) => {
+        const hit = sources.find((entry) => entry.option.id === optionId)
+        if (hit) moveFrom(hit.pokemon)
+      })
       return
     }
     case 'Strange Behavior': {
-      const damaged = [...(player.active ? [player.active] : []), ...player.bench].filter((p) => p !== pokemon && p.hp < p.maxHp)
-      const source = damaged.sort((a, b) => a.hp - b.hp)[0]
-      if (!source) throw new Error('no other damaged Pokémon')
-      source.hp = Math.min(source.maxHp, source.hp + 10)
-      pokemon.hp = Math.max(0, pokemon.hp - 10)
-      log(state, side, 'ability', { name: ability.name, from: source.cardId, to: pokemon.cardId })
+      const damaged = ownPokemonOptions(state, side, (p) => p !== pokemon && p.hp < p.maxHp)
+      if (damaged.length === 0) throw new Error('no other damaged Pokémon')
+      const moveFrom = (source: BattlePokemon): void => {
+        source.hp = Math.min(source.maxHp, source.hp + 10)
+        pokemon.hp = Math.max(0, pokemon.hp - 10)
+        log(state, side, 'ability', { name: ability.name, from: source.cardId, to: pokemon.cardId })
+        done()
+      }
+      if (damaged.length === 1) moveFrom(damaged[0].pokemon)
+      else askChoice(state, side, ability.name, 'Strange Behavior: choose a damaged Pokémon to move 1 damage counter from', damaged.map((entry) => entry.option), (optionId) => {
+        const hit = damaged.find((entry) => entry.option.id === optionId)
+        if (hit) moveFrom(hit.pokemon)
+      })
       return
     }
     case 'Energy Carnival': {
-      const index = player.hand.findIndex((id) => state.cards[id] && isBasicEnergy(state.cards[id]))
-      if (index < 0) throw new Error('no Basic Energy card in hand')
-      const energyId = removeHandAt(player, index)
-      const target = player.active ?? pokemon
-      target.energy.push(energyId)
-      log(state, side, 'ability', { name: ability.name, target: target.cardId, energyId })
+      const hasEnergy = player.hand.some((id) => state.cards[id] && isBasicEnergy(state.cards[id]))
+      if (!hasEnergy) throw new Error('no Basic Energy card in hand')
+      chooseHandCard(state, side, ability.name, 'Energy Carnival: choose a Basic Energy card from your hand', isBasicEnergy, false, (handIndex) => {
+        if (handIndex == null) throw new Error('no Basic Energy card in hand')
+        const energyId = removeHandAt(player, handIndex)
+        const targets = ownPokemonOptions(state, side)
+        const attach = (target: BattlePokemon): void => {
+          target.energy.push(energyId)
+          log(state, side, 'ability', { name: ability.name, target: target.cardId, energyId })
+          done()
+        }
+        if (targets.length === 1) attach(targets[0].pokemon)
+        else askChoice(state, side, ability.name, 'Energy Carnival: choose a Pokémon to attach the Energy to', targets.map((entry) => entry.option), (optionId) => {
+          const hit = targets.find((entry) => entry.option.id === optionId)
+          if (hit) attach(hit.pokemon)
+        })
+      })
       return
     }
     case 'Electrogenesis':
     case 'Genius': {
-      attachFromDeck(state, side, pokemon, 1, 'Lightning')
-      log(state, side, 'ability', { name: ability.name, target: pokemon.cardId })
+      const hasEnergy = player.deck.some((id) => {
+        const c = state.cards[id]
+        return Boolean(c && isBasicEnergy(c) && c.types[0] === 'Lightning')
+      })
+      if (!hasEnergy) {
+        log(state, side, 'ability', { name: ability.name, target: pokemon.cardId, found: 0 })
+        done()
+        return
+      }
+      chooseDeckCard(state, side, ability.name, `${ability.name}: choose a Basic Lightning Energy card from your deck`, (c) =>
+        isBasicEnergy(c) && c.types[0] === 'Lightning', false, (found) => {
+        if (found) pokemon.energy.push(found)
+        shuffle(state, player.deck)
+        log(state, side, 'ability', { name: ability.name, target: pokemon.cardId, energyId: found })
+        done()
+      })
       return
     }
     case 'Tandem Unit': {
-      const found = searchDeck(state, side, (c) => isBasicPokemon(c) && c.types.includes('Lightning'), 2, 'bench')
-      if (found.length === 0) {
+      if (player.bench.length >= BENCH_SIZE) {
         log(state, side, 'ability', { name: ability.name, found: 0 })
+        done()
         return
       }
-      log(state, side, 'ability', { name: ability.name, found: found.length })
+      const space = BENCH_SIZE - player.bench.length
+      collectDeckCards(state, side, ability.name, 'Tandem Unit: choose up to 2 Basic Lightning Pokémon to put on your Bench', (c) => isBasicPokemon(c) && c.types.includes('Lightning'), Math.min(2, space), true, (ids) => {
+        for (const id of ids) {
+          if (player.bench.length >= BENCH_SIZE) break
+          const benched = makePokemon(state, side, id)
+          player.bench.push(benched)
+        }
+        shuffle(state, player.deck)
+        log(state, side, 'ability', { name: ability.name, found: ids.length })
+        done()
+      })
       return
     }
     case 'Psychic Embrace': {
-      const candidates = allPokemon(player).filter((p) => cardOf(state, p).types.includes('Psychic') && p.hp > 20)
-      const target = candidates[0] ?? (pokemon.hp > 20 ? pokemon : null)
-      if (!target) throw new Error('no Psychic Pokémon that can take 2 damage counters')
-      const moved = attachFromDiscard(state, side, target, 1, 'Psychic')
-      if (moved === 0) throw new Error('no Basic Psychic Energy card in the discard pile')
-      placeDamageCountersOn(state, side, target, 2, 'Psychic Embrace')
-      log(state, side, 'ability', { name: ability.name, target: target.cardId })
+      const hasEnergy = player.discard.some((id) => {
+        const c = state.cards[id]
+        return Boolean(c && isBasicEnergy(c) && c.types[0] === 'Psychic')
+      })
+      if (!hasEnergy) throw new Error('no Basic Psychic Energy card in the discard pile')
+      const targets = ownPokemonOptions(state, side, (p) => cardOf(state, p).types.includes('Psychic') && p.hp > 20)
+      if (targets.length === 0) throw new Error('no Psychic Pokémon that can take 2 damage counters')
+      const attachTo = (target: BattlePokemon): void => {
+        collectDiscardCards(state, side, ability.name, 'Psychic Embrace: choose a Basic Psychic Energy card from your discard pile', (c) => isBasicEnergy(c) && c.types[0] === 'Psychic', 1, false, (ids) => {
+          const energyId = ids[0]
+          if (!energyId) return
+          target.energy.push(energyId)
+          placeDamageCountersOn(state, side, target, 2, 'Psychic Embrace')
+          log(state, side, 'ability', { name: ability.name, target: target.cardId, energyId })
+          done()
+        })
+      }
+      if (targets.length === 1) attachTo(targets[0].pokemon)
+      else askChoice(state, side, ability.name, 'Psychic Embrace: choose a Psychic Pokémon to attach the Energy to', targets.map((entry) => entry.option), (optionId) => {
+        const hit = targets.find((entry) => entry.option.id === optionId)
+        if (hit) attachTo(hit.pokemon)
+      })
       return
     }
     case 'Dino Cry': {
-      const targets = allPokemon(player).filter((p) => isBasicPokemon(cardOf(state, p)) && cardOf(state, p).types.includes('Fighting'))
-      const target = targets.find((p) => p === player.active) ?? targets[0]
-      if (!target) throw new Error('no Basic Fighting Pokémon in play')
-      const moved = attachFromDiscard(state, side, target, 2, 'Fighting')
-      log(state, side, 'ability', { name: ability.name, target: target.cardId, moved })
+      const hasEnergy = player.discard.some((id) => {
+        const c = state.cards[id]
+        return Boolean(c && isBasicEnergy(c) && c.types[0] === 'Fighting')
+      })
+      if (!hasEnergy) throw new Error('no Basic Fighting Energy card in the discard pile')
+      const targets = ownPokemonOptions(state, side, (p) => isBasicPokemon(cardOf(state, p)) && cardOf(state, p).types.includes('Fighting'))
+      if (targets.length === 0) throw new Error('no Basic Fighting Pokémon in play')
+      collectDiscardCards(state, side, ability.name, 'Dino Cry: choose up to 2 Basic Fighting Energy cards from your discard pile', (c) => isBasicEnergy(c) && c.types[0] === 'Fighting', 2, true, (ids) => {
+        let index = 0
+        let attached = 0
+        const next = (): void => {
+          if (index >= ids.length) {
+            log(state, side, 'ability', { name: ability.name, moved: attached })
+            done()
+            return
+          }
+          const energyId = ids[index++]
+          const attachTo = (target: BattlePokemon): void => {
+            target.energy.push(energyId)
+            attached++
+            log(state, side, 'ability-attach', { name: ability.name, target: target.cardId, energyId })
+            next()
+          }
+          if (targets.length === 1) attachTo(targets[0].pokemon)
+          else askChoice(state, side, ability.name, 'Dino Cry: choose a Basic Fighting Pokémon to attach the Energy to', targets.map((entry) => entry.option), (optionId) => {
+            const hit = targets.find((entry) => entry.option.id === optionId)
+            if (hit) attachTo(hit.pokemon)
+          })
+        }
+        next()
+      })
       return
     }
     case 'Intimidating Howl': {
       if (foe.bench.length === 0) throw new Error('opponent has no Benched Pokémon')
+      // The opponent chooses their new Active Pokémon; the AI picks one.
       switchOpponentToBench(state, foeSide, 0, 'Intimidating Howl')
       log(state, side, 'ability', { name: ability.name })
+      done()
       return
     }
     case 'Rumbling Engine': {
-      const index = player.hand.findIndex((id) => state.cards[id]?.supertype === 'Energy')
-      if (index < 0) throw new Error('discard an Energy card from hand to use Rumbling Engine')
-      const energyId = removeHandAt(player, index)
-      player.discard.push(energyId)
-      const need = Math.max(0, 6 - player.hand.length)
-      drawCards(state, side, need)
-      log(state, side, 'ability', { name: ability.name, discarded: energyId })
+      const hasEnergy = player.hand.some((id) => state.cards[id]?.supertype === 'Energy')
+      if (!hasEnergy) throw new Error('discard an Energy card from hand to use Rumbling Engine')
+      chooseHandCard(state, side, ability.name, 'Rumbling Engine: choose an Energy card from your hand to discard', (c) => c.supertype === 'Energy', false, (handIndex) => {
+        if (handIndex == null) throw new Error('discard an Energy card from hand to use Rumbling Engine')
+        const energyId = removeHandAt(player, handIndex)
+        player.discard.push(energyId)
+        const need = Math.max(0, 6 - player.hand.length)
+        drawCards(state, side, need)
+        log(state, side, 'ability', { name: ability.name, discarded: energyId })
+        done()
+      })
       return
     }
     case 'Busybody Nurse': {
       const active = requireActive(state, side)
       active.status = emptyStatus()
       log(state, side, 'ability', { name: ability.name, target: active.cardId })
+      done()
       return
     }
     case 'Nest Stash': {
@@ -1389,6 +1967,7 @@ function applyAbility(state: BattleState, side: BattleSide, pokemon: BattlePokem
         drawCards(state, side, 1)
       }
       log(state, side, 'ability', { name: ability.name, shuffled: count })
+      done()
       return
     }
     case 'Counterattack Quills':
@@ -1406,9 +1985,11 @@ function applyAbility(state: BattleState, side: BattleSide, pokemon: BattlePokem
       // Passive abilities apply from the static helpers in the damage and rule
       // checks; clicking them explains that in the log.
       log(state, side, 'ability', { name: ability.name, passive: true })
+      done()
       return
     default:
       log(state, side, 'ability', { name: ability.name, passive: true, note: 'ability data is not handled by an effect rule' })
+      done()
       void card
   }
 }
@@ -1422,8 +2003,11 @@ function useStadiumAction(state: BattleState): void {
     log(state, side, 'stadium', { name: 'Mesagoza', heads: false })
     return
   }
-  searchDeck(state, side, (c) => c.supertype === 'Pokémon', 1, 'hand')
-  log(state, side, 'stadium', { name: 'Mesagoza', heads: true })
+  chooseDeckCard(state, side, 'Mesagoza', 'Mesagoza: choose a Pokémon from your deck', (c) => c.supertype === 'Pokémon', false, (found) => {
+    if (found) state.players[side].hand.push(found)
+    shuffle(state, state.players[side].deck)
+    log(state, side, 'stadium', { name: 'Mesagoza', heads: true, found: found ?? null })
+  })
 }
 
 function trainerTargets(state: BattleState, side: BattleSide, card: BattleCard): BattleTarget[] {
@@ -1469,10 +2053,15 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
     return
   }
   if (kind === 'Pokémon Tool') {
-    const targetPokemon = ownTarget(state, side, target)
-    if (targetPokemon.tools.length >= 1) throw new Error('that Pokémon already has a Pokémon Tool attached')
-    targetPokemon.tools.push(cardId)
-    log(state, side, 'tool', { cardId, name, target: targetPokemon.cardId })
+    const attachTool = (targetPokemon: BattlePokemon | null): void => {
+      if (!targetPokemon) throw new Error('no Pokémon can hold this Tool')
+      if (targetPokemon.tools.length >= 1) throw new Error('that Pokémon already has a Pokémon Tool attached')
+      targetPokemon.tools.push(cardId)
+      log(state, side, 'tool', { cardId, name, target: targetPokemon.cardId })
+      resolveKnockouts(state, false)
+    }
+    if (target) attachTool(ownTarget(state, side, target))
+    else chooseOwnPokemon(state, side, name, `Choose a Pokémon to attach ${name} to`, (p) => p.tools.length === 0, attachTool)
     return
   }
 
@@ -1485,69 +2074,152 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
 
   switch (true) {
     case cardId === 'sv1-166' || name === 'Arven': {
-      const item = searchDeck(state, side, (c) => c.supertype === 'Trainer' && trainerKind(c) === 'Item', 1, 'hand')
-      const tool = searchDeck(state, side, (c) => c.supertype === 'Trainer' && trainerKind(c) === 'Pokémon Tool', 1, 'hand')
-      log(state, side, 'trainer-effect', { name, item: item[0] ?? null, tool: tool[0] ?? null })
-      break
+      chooseDeckCard(state, side, name, 'Arven: choose an Item card from your deck', (c) => c.supertype === 'Trainer' && trainerKind(c) === 'Item', false, (itemId) => {
+        chooseDeckCard(state, side, name, 'Arven: choose a Pokémon Tool card from your deck', (c) => c.supertype === 'Trainer' && trainerKind(c) === 'Pokémon Tool', false, (toolId) => {
+          if (itemId) player.hand.push(itemId)
+          if (toolId) player.hand.push(toolId)
+          shuffle(state, player.deck)
+          log(state, side, 'trainer-effect', { name, item: itemId ?? null, tool: toolId ?? null })
+          resolveKnockouts(state, false)
+        })
+      })
+      return
     }
     case cardId === 'sv1-173' || name === 'Energy Switch': {
-      const fromTarget = target ? ownTarget(state, side, target) : active
-      if (!fromTarget) throw new Error('no Pokémon to move Energy from')
-      const toTarget = allPokemon(player).find((p) => p !== fromTarget)
-      if (!toTarget) throw new Error('no other Pokémon to move Energy to')
-      const moved = moveBasicEnergy(state, side, fromTarget, toTarget, 1)
-      log(state, side, 'trainer-effect', { name, from: fromTarget.cardId, to: toTarget.cardId, moved })
-      break
+      const moveFrom = (fromTarget: BattlePokemon): void => {
+        chooseEnergyFromPokemon(state, side, name, 'Energy Switch: choose a Basic Energy to move', fromTarget, isBasicEnergy, (energyIndex) => {
+          const destinations = ownPokemonOptions(state, side, (p) => p !== fromTarget)
+          if (destinations.length === 0) throw new Error('no other Pokémon to move Energy to')
+          const finishMove = (toTarget: BattlePokemon): void => {
+            const [energyId] = fromTarget.energy.splice(energyIndex, 1)
+            if (!energyId) return
+            toTarget.energy.push(energyId)
+            log(state, side, 'trainer-effect', { name, from: fromTarget.cardId, to: toTarget.cardId, moved: 1 })
+            resolveKnockouts(state, false)
+          }
+          if (destinations.length === 1) {
+            finishMove(destinations[0].pokemon)
+            return
+          }
+          askChoice(state, side, name, 'Energy Switch: choose the Pokémon to move the Energy to', destinations.map((entry) => entry.option), (optionId) => {
+            const hit = destinations.find((entry) => entry.option.id === optionId)
+            if (hit) finishMove(hit.pokemon)
+          })
+        })
+      }
+      const sources = ownPokemonOptions(state, side, (p) => p.energy.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c)) }))
+      if (sources.length === 0) throw new Error('no Pokémon has a Basic Energy to move')
+      const clickedSource = target ? pokemonAt(player, target) : null
+      if (clickedSource && sources.some((entry) => entry.pokemon === clickedSource)) moveFrom(clickedSource)
+      else if (sources.length === 1) moveFrom(sources[0].pokemon)
+      else askChoice(state, side, name, 'Energy Switch: choose the Pokémon to move Energy from', sources.map((entry) => entry.option), (optionId) => {
+        const hit = sources.find((entry) => entry.option.id === optionId)
+        if (hit) moveFrom(hit.pokemon)
+      })
+      return
     }
     case cardId === 'sv1-171' || name === 'Energy Retrieval': {
-      let found = 0
-      for (let i = 0; i < player.discard.length && found < 2; i++) {
-        const id = player.discard[i]
-        const c = state.cards[id]
-        if (!c || !isBasicEnergy(c)) continue
-        player.discard.splice(i, 1)
-        i--
-        player.hand.push(id)
-        found++
-      }
-      log(state, side, 'trainer-effect', { name, found })
-      break
+      collectDiscardCards(state, side, name, 'Energy Retrieval: choose up to 2 Basic Energy cards from your discard pile', isBasicEnergy, 2, true, (ids) => {
+        player.hand.push(...ids)
+        log(state, side, 'trainer-effect', { name, found: ids.length })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-172' || name === 'Energy Search': {
-      searchBasicEnergyToHand(state, side, 1)
-      break
+      chooseDeckCard(state, side, name, 'Energy Search: choose a Basic Energy card from your deck', isBasicEnergy, false, (found) => {
+        if (found) player.hand.push(found)
+        shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, found: found ?? null })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-168' || name === 'Crushing Hammer': {
-      if (coinFlip(state, side, 'Crushing Hammer')) {
-        const targetPokemon = foe.active ?? foe.bench[0]
-        if (targetPokemon) {
-          discardEnergyFrom(state, foeSide, targetPokemon, 1)
-          log(state, side, 'trainer-effect', { name, heads: true, target: targetPokemon.cardId })
-        }
-      } else {
+      if (!coinFlip(state, side, 'Crushing Hammer')) {
         log(state, side, 'trainer-effect', { name, heads: false })
+        resolveKnockouts(state, false)
+        return
       }
-      break
+      const targets = opponentPokemonOptions(state, side, (p) => p.energy.length > 0)
+      if (targets.length === 0) {
+        log(state, side, 'trainer-effect', { name, heads: true, target: null })
+        resolveKnockouts(state, false)
+        return
+      }
+      const discardFrom = (targetPokemon: BattlePokemon): void => {
+        chooseEnergyFromPokemon(state, side, name, 'Crushing Hammer: choose an Energy to discard', targetPokemon, () => true, (energyIndex) => {
+          const [energyId] = targetPokemon.energy.splice(energyIndex, 1)
+          if (energyId) {
+            foe.discard.push(energyId)
+            log(state, foeSide, 'discard-energy', { pokemon: targetPokemon.cardId, count: 1 })
+          }
+          log(state, side, 'trainer-effect', { name, heads: true, target: targetPokemon.cardId, energyId: energyId ?? null })
+          resolveKnockouts(state, false)
+        })
+      }
+      if (targets.length === 1) discardFrom(targets[0].pokemon)
+      else askChoice(state, side, name, 'Crushing Hammer: choose an opponent Pokémon with Energy', targets.map((entry) => entry.option), (optionId) => {
+        const hit = targets.find((entry) => entry.option.id === optionId)
+        if (hit) discardFrom(hit.pokemon)
+      })
+      return
     }
     case cardId === 'sv1-170' || name === 'Electric Generator': {
-      const looked = player.deck.slice(0, 5)
-      player.deck.splice(0, Math.min(5, player.deck.length))
+      const looked = player.deck.splice(0, Math.min(5, player.deck.length))
+      const leftover = [...looked]
       let attached = 0
-      for (const id of looked) {
-        const c = state.cards[id]
-        if (attached >= 2 || !c || !isBasicEnergy(c) || c.types[0] !== 'Lightning') {
-          continue
-        }
-        const targetBench = player.bench.find((p) => cardOf(state, p).types.includes('Lightning'))
-        if (!targetBench) continue
-        targetBench.energy.push(id)
-        attached++
+      const finish = (): void => {
+        player.deck.push(...leftover)
+        shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, attached, looked: looked.length })
+        resolveKnockouts(state, false)
       }
-      const leftover = looked.filter((id) => !player.bench.some((p) => p.energy.includes(id)))
-      player.deck.push(...leftover)
-      shuffle(state, player.deck)
-      log(state, side, 'trainer-effect', { name, attached, looked: looked.length })
-      break
+      const step = (): void => {
+        const energyIndexes = leftover
+          .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+          .filter((entry): entry is { cardId: string; index: number; card: BattleCard } =>
+            Boolean(entry.card && isBasicEnergy(entry.card) && entry.card.types[0] === 'Lightning'),
+          )
+        const benchTargets = ownPokemonOptions(state, side, (p) => player.bench.includes(p) && cardOf(state, p).types.includes('Lightning'))
+        if (attached >= 2 || energyIndexes.length === 0 || benchTargets.length === 0) {
+          finish()
+          return
+        }
+        const options: BattleChoiceOption[] = energyIndexes.map((entry) => ({
+          id: `looked-${entry.index}`,
+          label: entry.card.name,
+          kind: 'energy',
+          cardId: entry.cardId,
+        }))
+        options.push({ id: 'skip', label: 'Done', kind: 'skip' })
+        askChoice(state, side, name, 'Electric Generator: choose up to 2 Basic Lightning Energy cards to attach', options, (optionId) => {
+          if (optionId === 'skip') {
+            finish()
+            return
+          }
+          const lookedIndex = Number(optionId.replace(/^looked-/, ''))
+          const energyId = leftover[lookedIndex]
+          if (!energyId) {
+            step()
+            return
+          }
+          askChoice(state, side, name, 'Electric Generator: choose a Benched Lightning Pokémon', benchTargets.map((entry) => entry.option), (targetId) => {
+            const hit = benchTargets.find((entry) => entry.option.id === targetId)
+            if (!hit) {
+              step()
+              return
+            }
+            leftover.splice(lookedIndex, 1)
+            hit.pokemon.energy.push(energyId)
+            attached++
+            log(state, side, 'attach-search', { target: hit.pokemon.cardId, count: 1, type: 'Lightning' })
+            step()
+          })
+        })
+      }
+      step()
+      return
     }
     case cardId === 'sv1-176' || name === 'Judge': {
       for (const s of SIDES) {
@@ -1559,8 +2231,13 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       break
     }
     case cardId === 'sv1-175' || name === 'Jacq': {
-      searchDeck(state, side, (c) => c.supertype === 'Pokémon' && (stageOf(c) === 'Stage1' || stageOf(c) === 'Stage2'), 2, 'hand')
-      break
+      collectDeckCards(state, side, name, 'Jacq: choose up to 2 Evolution Pokémon from your deck', (c) => c.supertype === 'Pokémon' && (stageOf(c) === 'Stage1' || stageOf(c) === 'Stage2'), 2, true, (ids) => {
+        player.hand.push(...ids)
+        shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, found: ids })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-177' || name === 'Katy': {
       shuffleHandIntoDeck(state, side)
@@ -1571,68 +2248,86 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       return
     }
     case cardId === 'sv1-179' || name === 'Miriam': {
-      let count = 0
-      for (let i = 0; i < player.discard.length && count < 5; i++) {
-        const id = player.discard[i]
-        if (state.cards[id]?.supertype !== 'Pokémon') continue
-        player.discard.splice(i, 1)
-        i--
-        player.deck.push(id)
-        count++
-      }
-      if (count > 0) {
-        shuffle(state, player.deck)
-        drawCards(state, side, 3)
-      }
-      log(state, side, 'trainer-effect', { name, shuffled: count })
-      break
+      collectDiscardCards(state, side, name, 'Miriam: choose up to 5 Pokémon from your discard pile', (c) => c.supertype === 'Pokémon', 5, true, (ids) => {
+        player.deck.push(...ids)
+        if (ids.length > 0) {
+          shuffle(state, player.deck)
+          drawCards(state, side, 3)
+        }
+        log(state, side, 'trainer-effect', { name, shuffled: ids.length })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-180' || name === 'Nemona': {
       drawCards(state, side, 3)
       break
     }
     case cardId === 'sv1-181' || name === 'Nest Ball': {
-      const found = searchDeck(state, side, (c) => isBasicPokemon(c), 1, 'bench')
-      log(state, side, 'trainer-effect', { name, found: found[0] ?? null })
-      break
+      if (player.bench.length >= BENCH_SIZE) {
+        log(state, side, 'trainer-effect', { name, found: null, note: 'Bench is full' })
+        resolveKnockouts(state, false)
+        return
+      }
+      chooseDeckCard(state, side, name, 'Nest Ball: choose a Basic Pokémon from your deck', isBasicPokemon, false, (found) => {
+        if (found) {
+          const benched = makePokemon(state, side, found)
+          player.bench.push(benched)
+          triggerOnBenchAbility(state, side, benched)
+        }
+        shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, found: found ?? null })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-183' || name === 'Penny': {
-      const targets = allPokemon(player).filter((p) => isBasicPokemon(cardOf(state, p)))
-      const chosen = target ? pokemonAt(player, target) : targets.find((p) => p === player.active) ?? targets[0]
-      if (!chosen || !isBasicPokemon(cardOf(state, chosen))) throw new Error('choose a Basic Pokémon in play')
-      const wasActive = player.active === chosen
-      player.hand.push(chosen.cardId, ...chosen.under, ...chosen.energy, ...chosen.tools)
-      chosen.status = emptyStatus()
-      if (wasActive) {
+      const returnBasic = (chosen: BattlePokemon | null): void => {
+        if (!chosen || !isBasicPokemon(cardOf(state, chosen))) throw new Error('choose a Basic Pokémon in play')
+        const wasActive = player.active === chosen
+        player.hand.push(chosen.cardId, ...chosen.under, ...chosen.energy, ...chosen.tools)
+        chosen.status = emptyStatus()
+        if (!wasActive) {
+          const index = player.bench.indexOf(chosen)
+          if (index >= 0) player.bench.splice(index, 1)
+          log(state, side, 'trainer-effect', { name, returned: chosen.cardId })
+          resolveKnockouts(state, false)
+          return
+        }
         player.active = null
         if (player.bench.length === 0) {
-          log(state, side, 'trainer-effect', { name, returned: chosen.cardId })
+          log(state, side, 'trainer-effect', { name, returned: chosen.cardId, discarded: true })
           finishBattle(state, foeSide, 'no-pokemon')
           return
         }
-        const promoted = player.bench.shift() as BattlePokemon
-        player.active = promoted
-      } else {
-        const index = player.bench.indexOf(chosen)
-        if (index >= 0) player.bench.splice(index, 1)
+        const promote = (promoted: BattlePokemon): void => {
+          const index = player.bench.indexOf(promoted)
+          if (index >= 0) player.bench.splice(index, 1)
+          player.active = promoted
+          log(state, side, 'trainer-effect', { name, returned: chosen.cardId })
+          log(state, side, 'promote', { cardId: promoted.cardId, name: cardOf(state, promoted).name })
+          resolveKnockouts(state, false)
+        }
+        const benchEntries = ownPokemonOptions(state, side, (p) => player.bench.includes(p))
+        if (benchEntries.length === 1) promote(benchEntries[0].pokemon)
+        else askChoice(state, side, name, 'Penny: choose your new Active Pokémon', benchEntries.map((entry) => entry.option), (optionId) => {
+          const hit = benchEntries.find((entry) => entry.option.id === optionId)
+          if (hit) promote(hit.pokemon)
+        })
       }
-      log(state, side, 'trainer-effect', { name, returned: chosen.cardId })
-      break
+      const clicked = target ? pokemonAt(player, target) : null
+      if (clicked && isBasicPokemon(cardOf(state, clicked))) returnBasic(clicked)
+      else chooseOwnPokemon(state, side, name, 'Penny: choose a Basic Pokémon in play to return to your hand', (p) => isBasicPokemon(cardOf(state, p)), returnBasic)
+      return
     }
     case cardId === 'sv1-182' || name === 'Pal Pad': {
-      let count = 0
-      for (let i = 0; i < player.discard.length && count < 2; i++) {
-        const id = player.discard[i]
-        const c = state.cards[id]
-        if (!c || trainerKind(c) !== 'Supporter') continue
-        player.discard.splice(i, 1)
-        i--
-        player.deck.push(id)
-        count++
-      }
-      if (count > 0) shuffle(state, player.deck)
-      log(state, side, 'trainer-effect', { name, shuffled: count })
-      break
+      collectDiscardCards(state, side, name, 'Pal Pad: choose up to 2 Supporter cards from your discard pile', (c) => trainerKind(c) === 'Supporter', 2, true, (ids) => {
+        player.deck.push(...ids)
+        if (ids.length > 0) shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, shuffled: ids.length })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-184' || name === 'Picnic Basket': {
       for (const s of SIDES) {
@@ -1641,42 +2336,89 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       break
     }
     case cardId === 'sv1-185' || name === 'Poké Ball': {
-      if (coinFlip(state, side, 'Poké Ball')) {
-        searchDeck(state, side, (c) => c.supertype === 'Pokémon', 1, 'hand')
+      if (!coinFlip(state, side, 'Poké Ball')) {
+        log(state, side, 'trainer-effect', { name, heads: false })
+        resolveKnockouts(state, false)
+        return
       }
-      break
+      chooseDeckCard(state, side, name, 'Poké Ball: choose a Pokémon from your deck', (c) => c.supertype === 'Pokémon', false, (found) => {
+        if (found) player.hand.push(found)
+        shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, heads: true, found: found ?? null })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-187' || name === 'Pokémon Catcher': {
-      if (coinFlip(state, side, 'Pokémon Catcher') && foe.bench.length > 0) {
-        switchOpponentToBench(state, foeSide, 0, 'Pokémon Catcher')
-        log(state, side, 'trainer-effect', { name, heads: true })
-      } else {
+      if (!coinFlip(state, side, 'Pokémon Catcher') || foe.bench.length === 0) {
         log(state, side, 'trainer-effect', { name, heads: false })
+        resolveKnockouts(state, false)
+        return
       }
-      break
+      const benchEntries = opponentPokemonOptions(state, side, (p) => foe.bench.includes(p))
+      const switchIn = (benchIndex: number): void => {
+        if (!foe.bench[benchIndex]) return
+        switchOpponentToBench(state, foeSide, benchIndex, 'Pokémon Catcher')
+        log(state, side, 'trainer-effect', { name, heads: true, benchIndex })
+        resolveKnockouts(state, false)
+      }
+      if (benchEntries.length === 1) {
+        const optionIndex = benchEntries[0].option.target?.zone === 'bench' ? benchEntries[0].option.target.index : 0
+        switchIn(optionIndex)
+      } else {
+        askChoice(state, side, name, "Pokémon Catcher: choose an opponent's Benched Pokémon to switch in", benchEntries.map((entry) => entry.option), (optionId) => {
+          const t = targetFromOptionId(optionId)
+          if (t?.zone === 'bench') switchIn(t.index)
+        })
+      }
+      return
     }
     case cardId === 'sv1-188' || name === 'Potion': {
-      const candidates = allPokemon(player).filter((p) => p.hp < p.maxHp).sort((a, b) => a.hp - b.hp)
-      const chosen = target ? pokemonAt(player, target) : candidates[0]
-      if (chosen) healDamage(state, side, chosen, 30, name)
-      log(state, side, 'trainer-effect', { name, target: chosen?.cardId ?? null })
-      break
+      const healChosen = (chosen: BattlePokemon | null): void => {
+        if (chosen && chosen.hp < chosen.maxHp) healDamage(state, side, chosen, 30, name)
+        log(state, side, 'trainer-effect', { name, target: chosen?.cardId ?? null })
+        resolveKnockouts(state, false)
+      }
+      const clicked = target ? pokemonAt(player, target) : null
+      if (clicked && clicked.hp < clicked.maxHp) healChosen(clicked)
+      else chooseOwnPokemon(state, side, name, 'Potion: choose a damaged Pokémon to heal', (p) => p.hp < p.maxHp, healChosen)
+      return
     }
     case cardId === 'sv1-186' || name === 'Pokégear 3.0': {
-      const looked = player.deck.slice(0, 7)
-      player.deck.splice(0, Math.min(7, player.deck.length))
-      const supporter = looked.find((id) => {
-        const c = state.cards[id]
-        return Boolean(c && trainerKind(c) === 'Supporter')
-      })
-      if (supporter) {
-        player.hand.push(supporter)
-        looked.splice(looked.indexOf(supporter), 1)
+      const looked = player.deck.splice(0, Math.min(7, player.deck.length))
+      const supporters = looked
+        .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+        .filter((entry): entry is { cardId: string; index: number; card: BattleCard } => Boolean(entry.card && trainerKind(entry.card) === 'Supporter'))
+      if (supporters.length === 0) {
+        player.deck.push(...looked)
+        shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, supporter: null })
+        resolveKnockouts(state, false)
+        return
       }
-      player.deck.push(...looked)
-      shuffle(state, player.deck)
-      log(state, side, 'trainer-effect', { name, supporter: supporter ?? null })
-      break
+      const options: BattleChoiceOption[] = supporters.map((entry) => ({
+        id: `looked-${entry.index}`,
+        label: entry.card.name,
+        kind: 'card',
+        cardId: entry.cardId,
+      }))
+      options.push({ id: 'skip', label: 'None', kind: 'skip' })
+      askChoice(state, side, name, 'Pokégear 3.0: choose a Supporter card to put into your hand (or None)', options, (optionId) => {
+        let supporter: string | null = null
+        if (optionId !== 'skip') {
+          const index = Number(optionId.replace(/^looked-/, ''))
+          if (Number.isInteger(index) && looked[index]) {
+            const removed = looked.splice(index, 1)[0]
+            player.hand.push(removed)
+            supporter = removed
+          }
+        }
+        player.deck.push(...looked)
+        shuffle(state, player.deck)
+        log(state, side, 'trainer-effect', { name, supporter })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-189' || cardId === 'sv1-190' || name === "Professor's Research (Professor Sada)" || name === "Professor's Research (Professor Turo)": {
       discardHand(state, side)
@@ -1685,47 +2427,110 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       break
     }
     case cardId === 'sv1-191' || name === 'Rare Candy': {
-      const basicTargets = allPokemon(player).filter((p) => stageOf(cardOf(state, p)) === 'Basic')
-      const stage2Indexes = player.hand.map((id, index) => ({ id, index, card: state.cards[id] })).filter((entry) =>
-        entry.card && stageOf(entry.card) === 'Stage2' && basicTargets.some((p) => cardOf(state, p).name === basicStage1Name(state, entry.card)),
-      )
-      if (stage2Indexes.length === 0) throw new Error('no Stage 2 card in hand matches a Basic Pokémon in play')
-      let chosenTarget: BattlePokemon | undefined
-      if (target) chosenTarget = pokemonAt(player, target) ?? undefined
-      if (!chosenTarget) {
-        chosenTarget = basicTargets.find((p) => basicStage1Name(state, stage2Indexes[0].card as BattleCard) === cardOf(state, p).name)
+      if (player.turnsStarted <= 1) throw new Error('Rare Candy cannot be used on your first turn')
+      const stage2Entries = player.hand
+        .map((id, index) => ({ id, index, card: state.cards[id] }))
+        .filter((entry): entry is { id: string; index: number; card: BattleCard } => Boolean(entry.card && stageOf(entry.card) === 'Stage2'))
+      const basics = ownPokemonOptions(state, side, (p) => {
+        if (stageOf(cardOf(state, p)) !== 'Basic') return false
+        if (p.playedTurn >= state.turn) return false
+        return stage2Entries.some((entry) => basicStage1Name(state, entry.card) === cardOf(state, p).name)
+      })
+      if (basics.length === 0) {
+        const anyBasic = allPokemon(player).some((p) => stageOf(cardOf(state, p)) === 'Basic')
+        if (anyBasic) throw new Error('Rare Candy cannot evolve a Pokémon put into play this turn or without a matching Stage 2 in hand')
+        throw new Error('no Stage 2 card in hand matches a Basic Pokémon in play')
       }
-      if (!chosenTarget) throw new Error('choose a Basic Pokémon in play')
-      const stage2Entry = stage2Indexes.find((entry) => basicStage1Name(state, entry.card as BattleCard) === cardOf(state, chosenTarget!).name)
-      if (!stage2Entry) throw new Error('no Stage 2 card in hand evolves from that Basic')
-      player.hand.splice(stage2Entry.index, 1)
-      evolvePokemon(state, side, chosenTarget, stage2Entry.id, { rareCandy: true })
-      log(state, side, 'trainer-effect', { name, target: chosenTarget.cardId })
-      break
+      const evolveBasic = (basicPokemon: BattlePokemon): void => {
+        const matches = player.hand
+          .map((id, index) => ({ id, index, card: state.cards[id] }))
+          .filter((entry): entry is { id: string; index: number; card: BattleCard } =>
+            Boolean(entry.card && stageOf(entry.card) === 'Stage2' && basicStage1Name(state, entry.card) === cardOf(state, basicPokemon).name),
+          )
+        if (matches.length === 0) throw new Error('no Stage 2 card in hand evolves from that Basic')
+        const doEvolve = (entry: { id: string; index: number }): void => {
+          player.hand.splice(entry.index, 1)
+          evolvePokemon(state, side, basicPokemon, entry.id, { rareCandy: true })
+          log(state, side, 'trainer-effect', { name, target: basicPokemon.cardId })
+          resolveKnockouts(state, false)
+        }
+        if (matches.length === 1) doEvolve(matches[0])
+        else askChoice(state, side, name, 'Rare Candy: choose the Stage 2 card to evolve into', matches.map((entry) => ({
+          id: `stage2-${entry.index}`,
+          label: entry.card.name,
+          kind: 'card',
+          cardId: entry.id,
+        })), (optionId) => {
+          const index = Number(optionId.replace(/^stage2-/, ''))
+          const hit = matches.find((entry) => entry.index === index)
+          if (hit) doEvolve(hit)
+        })
+      }
+      const clicked = target ? pokemonAt(player, target) : null
+      if (clicked && stageOf(cardOf(state, clicked)) === 'Basic' && clicked.playedTurn < state.turn) {
+        const hasMatch = stage2Entries.some((entry) => basicStage1Name(state, entry.card) === cardOf(state, clicked).name)
+        if (hasMatch) {
+          evolveBasic(clicked)
+          return
+        }
+      }
+      if (basics.length === 1) evolveBasic(basics[0].pokemon)
+      else askChoice(state, side, name, 'Rare Candy: choose a Basic Pokémon in play to evolve', basics.map((entry) => entry.option), (optionId) => {
+        const hit = basics.find((entry) => entry.option.id === optionId)
+        if (hit) evolveBasic(hit.pokemon)
+      })
+      return
     }
     case cardId === 'sv1-194' || name === 'Switch': {
       if (player.bench.length === 0) throw new Error('no Benched Pokémon to switch in')
-      let index = 0
-      if (target?.zone === 'bench') index = target.index
-      if (!player.bench[index]) throw new Error('choose a Benched Pokémon to switch in')
-      switchActiveWithBench(state, side, index, 'Switch')
-      break
+      const doSwitch = (index: number): void => {
+        if (!player.bench[index]) throw new Error('choose a Benched Pokémon to switch in')
+        switchActiveWithBench(state, side, index, 'Switch')
+        log(state, side, 'trainer-effect', { name, benchIndex: index })
+        resolveKnockouts(state, false)
+      }
+      if (target?.zone === 'bench' && player.bench[target.index]) doSwitch(target.index)
+      else {
+        const benchEntries = ownPokemonOptions(state, side, (p) => player.bench.includes(p))
+        askChoice(state, side, name, 'Switch: choose a Benched Pokémon to switch into the Active Spot', benchEntries.map((entry) => entry.option), (optionId) => {
+          const t = targetFromOptionId(optionId)
+          if (t?.zone === 'bench') doSwitch(t.index)
+        })
+      }
+      return
     }
     case cardId === 'sv1-195' || name === 'Team Star Grunt': {
       const targetPokemon = foe.active
       if (!targetPokemon || targetPokemon.energy.length === 0) throw new Error('opponent Active has no Energy')
-      const [energyId] = targetPokemon.energy.splice(0, 1)
-      foe.deck.unshift(energyId)
-      log(state, side, 'trainer-effect', { name, energyId, target: targetPokemon.cardId })
-      break
+      chooseEnergyFromPokemon(state, side, name, "Team Star Grunt: choose an Energy from your opponent's Active Pokémon", targetPokemon, () => true, (energyIndex) => {
+        const [energyId] = targetPokemon.energy.splice(energyIndex, 1)
+        if (energyId) foe.deck.unshift(energyId)
+        log(state, side, 'trainer-effect', { name, energyId: energyId ?? null, target: targetPokemon.cardId })
+        resolveKnockouts(state, false)
+      })
+      return
     }
     case cardId === 'sv1-196' || name === 'Ultra Ball': {
-      const discardCount = Math.min(2, player.hand.length)
-      const discarded = player.hand.splice(0, discardCount)
-      player.discard.push(...discarded)
-      const found = searchDeck(state, side, (c) => c.supertype === 'Pokémon', 1, 'hand')
-      log(state, side, 'trainer-effect', { name, discarded, found: found[0] ?? null })
-      break
+      const discardStep = (count: number, discarded: string[]): void => {
+        chooseHandCard(state, side, name, `Ultra Ball: discard ${count === 0 ? 'a card' : 'another card'} from your hand`, () => true, false, (handIndex) => {
+          if (handIndex == null) throw new Error('Ultra Ball needs 2 other cards in hand to discard')
+          const [discardedId] = player.hand.splice(handIndex, 1)
+          player.discard.push(discardedId)
+          const nextDiscarded = [...discarded, discardedId]
+          if (nextDiscarded.length < 2) {
+            discardStep(nextDiscarded.length, nextDiscarded)
+            return
+          }
+          chooseDeckCard(state, side, name, 'Ultra Ball: choose a Pokémon from your deck', (c) => c.supertype === 'Pokémon', false, (found) => {
+            if (found) player.hand.push(found)
+            shuffle(state, player.deck)
+            log(state, side, 'trainer-effect', { name, discarded: nextDiscarded, found: found ?? null })
+            resolveKnockouts(state, false)
+          })
+        })
+      }
+      discardStep(0, [])
+      return
     }
     case cardId === 'sv1-198' || name === 'Youngster': {
       shuffleHandIntoDeck(state, side)
@@ -2014,9 +2819,13 @@ function applyAttackText(
   attacker: BattlePokemon,
   defender: BattlePokemon,
   attack: BattleAttack,
+  done: () => void,
 ): void {
   const text = attack.effect ?? ''
-  if (!text) return
+  if (!text) {
+    done()
+    return
+  }
   const attackerCard = cardOf(state, attacker)
   const defenderCard = cardOf(state, defender)
   const player = state.players[side]
@@ -2058,9 +2867,22 @@ function applyAttackText(
     if (canBeAffectedByCondition(state, foeSide, defender, 'Burned')) applySpecialCondition(defender, 'Burned')
   }
   if (/Flip a coin\. If heads, choose a Special Condition\. Your opponent's Active Pokémon is now affected by that Special Condition\./.test(text) && heads === true) {
-    const choice = canBeAffectedByCondition(state, foeSide, defender, 'Paralyzed') ? 'Paralyzed' : 'Burned'
-    applySpecialCondition(defender, choice)
-    log(state, side, 'attack-condition', { condition: choice, target: defender.cardId })
+    const conditions = ['Asleep', 'Burned', 'Confused', 'Paralyzed', 'Poisoned'].filter((condition) =>
+      canBeAffectedByCondition(state, foeSide, defender, condition),
+    )
+    if (conditions.length > 0) {
+      askChoice(state, side, attack.name, 'Choose a Special Condition for the Defending Pokémon (or skip)', [
+        ...conditions.map((condition) => ({ id: condition, label: condition, kind: 'condition' as const })),
+        { id: 'skip', label: 'None', kind: 'skip' as const },
+      ], (optionId) => {
+        if (optionId !== 'skip' && canBeAffectedByCondition(state, foeSide, defender, optionId)) {
+          applySpecialCondition(defender, optionId)
+          log(state, side, 'attack-condition', { condition: optionId, target: defender.cardId })
+        }
+        done()
+      })
+      return
+    }
   }
   if (/This Pokémon is now Asleep\. Heal 30 damage from it\./.test(text)) {
     applySpecialCondition(attacker, 'Asleep')
@@ -2077,12 +2899,36 @@ function applyAttackText(
     healDamage(state, side, attacker, Number(/Heal (\d+) damage from this Pokémon/.exec(text)![1]), attack.name)
   }
   if (/Heal (\d+) damage from 1 of your Pokémon\./.test(text)) {
-    const damaged = allPokemon(player).filter((p) => p.hp < p.maxHp).sort((a, b) => a.hp - b.hp)[0]
-    if (damaged) healDamage(state, side, damaged, Number(/Heal (\d+) damage/.exec(text)![1]), attack.name)
+    const amount = Number(/Heal (\d+) damage/.exec(text)![1])
+    const damaged = ownPokemonOptions(state, side, (p) => p.hp < p.maxHp)
+    if (damaged.length > 0) {
+      const finishHeal = (target: BattlePokemon | null): void => {
+        if (target) healDamage(state, side, target, amount, attack.name)
+        done()
+      }
+      if (damaged.length === 1) finishHeal(damaged[0].pokemon)
+      else askChoice(state, side, attack.name, `Heal ${amount} damage: choose one of your Pokémon`, damaged.map((entry) => entry.option), (optionId) => {
+        const hit = damaged.find((entry) => entry.option.id === optionId)
+        finishHeal(hit?.pokemon ?? null)
+      })
+      return
+    }
   }
   if (/Heal (\d+) damage from 1 of your Benched Pokémon\./.test(text)) {
-    const damaged = player.bench.filter((p) => p.hp < p.maxHp).sort((a, b) => a.hp - b.hp)[0]
-    if (damaged) healDamage(state, side, damaged, Number(/Heal (\d+) damage/.exec(text)![1]), attack.name)
+    const amount = Number(/Heal (\d+) damage/.exec(text)![1])
+    const damaged = ownPokemonOptions(state, side, (p) => player.bench.includes(p) && p.hp < p.maxHp)
+    if (damaged.length > 0) {
+      const finishHeal = (target: BattlePokemon | null): void => {
+        if (target) healDamage(state, side, target, amount, attack.name)
+        done()
+      }
+      if (damaged.length === 1) finishHeal(damaged[0].pokemon)
+      else askChoice(state, side, attack.name, `Heal ${amount} damage: choose one of your Benched Pokémon`, damaged.map((entry) => entry.option), (optionId) => {
+        const hit = damaged.find((entry) => entry.option.id === optionId)
+        finishHeal(hit?.pokemon ?? null)
+      })
+      return
+    }
   }
   if (/Flip a coin\. If heads, this attack does (\d+) more damage, and heal (\d+) damage from this Pokémon\./.test(text) && heads === true) {
     healDamage(state, side, attacker, Number(/heal (\d+) damage/.exec(text)![1]), attack.name)
@@ -2097,37 +2943,99 @@ function applyAttackText(
   }
   if (/This attack also does (\d+) damage to 1 of your opponent's Benched Pokémon\./.test(text)) {
     const amount = Number(/also does (\d+) damage to 1 of your opponent's Benched/.exec(text)![1])
-    const target = foe.bench[0]
-    if (target) {
-      target.hp = Math.max(0, target.hp - amount)
-      log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+    const benchEntries = opponentPokemonOptions(state, side, (p) => foe.bench.includes(p))
+    if (benchEntries.length > 0) {
+      const hitBench = (target: BattlePokemon | null): void => {
+        if (target) {
+          target.hp = Math.max(0, target.hp - amount)
+          log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+        }
+        done()
+      }
+      if (benchEntries.length === 1) hitBench(benchEntries[0].pokemon)
+      else askChoice(state, side, attack.name, `Choose an opponent's Benched Pokémon to do ${amount} damage to`, benchEntries.map((entry) => entry.option), (optionId) => {
+        const hit = benchEntries.find((entry) => entry.option.id === optionId)
+        hitBench(hit?.pokemon ?? null)
+      })
+      return
     }
   }
   const jumpCoin = /Flip a coin\. If heads, this attack does (\d+) damage to 1 of your opponent's Pokémon/.test(text)
   if (/This attack does (\d+) damage to 1 of your opponent's Pokémon\./.test(text) && (!jumpCoin || heads === true)) {
     const amount = Number(/does (\d+) damage to 1 of your opponent's Pokémon/.exec(text)![1])
-    const targets = allPokemon(foe)
-    const target = targets.find((p) => p.hp > 0)
-    if (target) {
-      target.hp = Math.max(0, target.hp - amount)
-      log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+    const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0)
+    if (targets.length > 0) {
+      const hitOne = (target: BattlePokemon | null): void => {
+        if (target) {
+          target.hp = Math.max(0, target.hp - amount)
+          log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+        }
+        done()
+      }
+      if (targets.length === 1) hitOne(targets[0].pokemon)
+      else askChoice(state, side, attack.name, `Choose an opponent's Pokémon to do ${amount} damage to`, targets.map((entry) => entry.option), (optionId) => {
+        const hit = targets.find((entry) => entry.option.id === optionId)
+        hitOne(hit?.pokemon ?? null)
+      })
+      return
     }
   }
   if (/This attack does (\d+) damage to 3 of your opponent's Pokémon\./.test(text)) {
     const amount = Number(/does (\d+) damage to 3 of your opponent's Pokémon/.exec(text)![1])
-    for (const target of allPokemon(foe).slice(0, 3)) {
-      target.hp = Math.max(0, target.hp - amount)
-      log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+    let left = Math.min(3, allPokemon(foe).length)
+    const step = (): void => {
+      if (left <= 0) {
+        done()
+        return
+      }
+      const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0)
+      if (targets.length === 0) {
+        done()
+        return
+      }
+      const hit = (target: BattlePokemon | null): void => {
+        if (target) {
+          target.hp = Math.max(0, target.hp - amount)
+          log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+        }
+        left--
+        step()
+      }
+      if (left === 1 && targets.length === 1) hit(targets[0].pokemon)
+      else askChoice(state, side, attack.name, `Choose an opponent's Pokémon to do ${amount} damage to (${left} remaining)`, targets.map((entry) => entry.option), (optionId) => {
+        const found = targets.find((entry) => entry.option.id === optionId)
+        hit(found?.pokemon ?? null)
+      })
     }
+    step()
+    return
   }
   if (/Put 8 damage counters on your opponent's Pokémon in any way you like\./.test(text)) {
     let left = 8
-    for (const target of allPokemon(foe)) {
-      if (left <= 0) break
-      const counters = Math.min(left, Math.ceil((target.hp || 10) / 10))
-      placeDamageCountersOn(state, side, target, counters, attack.name)
-      left -= counters
+    const step = (): void => {
+      if (left <= 0) {
+        done()
+        return
+      }
+      const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0)
+      if (targets.length === 0) {
+        done()
+        return
+      }
+      const place = (target: BattlePokemon | null): void => {
+        if (target) {
+          placeDamageCountersOn(state, side, target, 1, attack.name)
+          left--
+          step()
+        }
+      }
+      askChoice(state, side, attack.name, `Put 8 damage counters on your opponent's Pokémon (${left} remaining): choose a Pokémon`, targets.map((entry) => entry.option), (optionId) => {
+        const found = targets.find((entry) => entry.option.id === optionId)
+        place(found?.pokemon ?? null)
+      })
     }
+    step()
+    return
   }
 
   // Energy discard, moving and attachment.
@@ -2156,83 +3064,251 @@ function applyAttackText(
   }
   if (/You may put an Energy attached to your opponent's Active Pokémon into their hand\./.test(text)) {
     if (defender.energy.length > 0) {
-      const [energyId] = defender.energy.splice(0, 1)
-      foe.hand.push(energyId)
-      log(state, side, 'return-energy', { pokemon: defender.cardId, energyId })
+      askChoice(state, side, attack.name, "Put an Energy attached to your opponent's Active Pokémon into their hand?", [
+        { id: 'yes', label: 'Yes', kind: 'confirm' },
+        { id: 'no', label: 'No', kind: 'skip' },
+      ], (optionId) => {
+        if (optionId === 'yes' && defender.energy.length > 0) {
+          const [energyId] = defender.energy.splice(0, 1)
+          foe.hand.push(energyId)
+          log(state, side, 'return-energy', { pokemon: defender.cardId, energyId })
+        }
+        done()
+      })
+      return
     }
   }
   if (/Move an Energy from your opponent's Active Pokémon to 1 of their Benched Pokémon\./.test(text)) {
     if (defender.energy.length > 0 && foe.bench.length > 0) {
-      const [energyId] = defender.energy.splice(0, 1)
-      foe.bench[0].energy.push(energyId)
-      log(state, side, 'move-energy', { from: defender.cardId, to: foe.bench[0].cardId })
+      const benchEntries = opponentPokemonOptions(state, side, (p) => foe.bench.includes(p))
+      const moveTo = (target: BattlePokemon | null): void => {
+        if (!target) {
+          done()
+          return
+        }
+        const energyId = defender.energy.shift()
+        if (energyId) target.energy.push(energyId)
+        log(state, side, 'move-energy', { from: defender.cardId, to: target.cardId })
+        done()
+      }
+      if (benchEntries.length === 1) moveTo(benchEntries[0].pokemon)
+      else askChoice(state, side, attack.name, "Choose an opponent's Benched Pokémon to move the Energy to", benchEntries.map((entry) => entry.option), (optionId) => {
+        const hit = benchEntries.find((entry) => entry.option.id === optionId)
+        moveTo(hit?.pokemon ?? null)
+      })
+      return
     }
   }
   if (/Attach up to 2 Basic Energy cards from your discard pile to your Pokémon in any way you like\./.test(text)) {
-    const targets = allPokemon(player)
-    for (let i = 0; i < 2 && targets.length > 0; i++) {
-      const target = targets[i % targets.length]
-      attachFromDiscard(state, side, target, 1)
+    const hasEnergy = player.discard.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c)) })
+    if (hasEnergy) {
+      collectDiscardCards(state, side, attack.name, 'Choose up to 2 Basic Energy cards from your discard pile to attach', isBasicEnergy, 2, true, (ids) => {
+        let index = 0
+        const attachNext = (): void => {
+          if (index >= ids.length) {
+            done()
+            return
+          }
+          const energyId = ids[index++]
+          const targets = ownPokemonOptions(state, side)
+          const attachTo = (target: BattlePokemon | null): void => {
+            if (target) {
+              target.energy.push(energyId)
+              log(state, side, 'attach-energy', { pokemon: target.cardId, energyId, source: attack.name })
+            }
+            attachNext()
+          }
+          if (targets.length === 1) attachTo(targets[0].pokemon)
+          else askChoice(state, side, attack.name, 'Choose one of your Pokémon to attach the Energy to', targets.map((entry) => entry.option), (optionId) => {
+            const hit = targets.find((entry) => entry.option.id === optionId)
+            attachTo(hit?.pokemon ?? null)
+          })
+        }
+        attachNext()
+      })
+      return
     }
   }
   if (/Move all Energy from this Pokémon to 1 of your Benched Pokémon\./.test(text)) {
-    if (player.bench[0]) {
-      while (attacker.energy.length > 0) {
-        const id = attacker.energy.shift() as string
-        player.bench[0].energy.push(id)
+    const benchEntries = ownPokemonOptions(state, side, (p) => player.bench.includes(p))
+    if (benchEntries.length > 0) {
+      const moveTo = (target: BattlePokemon | null): void => {
+        if (target) {
+          while (attacker.energy.length > 0) {
+            const id = attacker.energy.shift() as string
+            target.energy.push(id)
+          }
+          log(state, side, 'move-energy', { from: attacker.cardId, to: target.cardId })
+        }
+        done()
       }
-      log(state, side, 'move-energy', { from: attacker.cardId, to: player.bench[0].cardId })
+      if (benchEntries.length === 1) moveTo(benchEntries[0].pokemon)
+      else askChoice(state, side, attack.name, 'Choose one of your Benched Pokémon to move all Energy to', benchEntries.map((entry) => entry.option), (optionId) => {
+        const hit = benchEntries.find((entry) => entry.option.id === optionId)
+        moveTo(hit?.pokemon ?? null)
+      })
+      return
     }
   }
   if (/Search your deck for a Basic \{(\w+)\} Energy card and attach it to this Pokémon\. Then, shuffle your deck\./.test(text)) {
     const type = /Basic \{(\w+)\} Energy/.exec(text)![1]
-    attachFromDeck(state, side, attacker, 1, type)
+    const hasEnergy = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c) && c.types[0] === type) })
+    if (hasEnergy) {
+      chooseDeckCard(state, side, attack.name, `Choose a Basic ${type} Energy card from your deck to attach`, (c) => isBasicEnergy(c) && c.types[0] === type, true, (found) => {
+        if (found) attacker.energy.push(found)
+        shuffle(state, player.deck)
+        log(state, side, 'attach-search', { pokemon: attacker.cardId, energyId: found, type })
+        done()
+      })
+      return
+    }
   }
   if (/Search your deck for up to 2 Basic \{(\w+)\} Energy cards and attach them to this Pokémon\. Then, shuffle your deck\./.test(text)) {
     const type = /Basic \{(\w+)\} Energy/.exec(text)![1]
-    attachFromDeck(state, side, attacker, 2, type)
+    const hasEnergy = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c) && c.types[0] === type) })
+    if (hasEnergy) {
+      collectDeckCards(state, side, attack.name, `Choose up to 2 Basic ${type} Energy cards from your deck to attach`, (c) => isBasicEnergy(c) && c.types[0] === type, 2, true, (ids) => {
+        for (const id of ids) attacker.energy.push(id)
+        shuffle(state, player.deck)
+        log(state, side, 'attach-search', { pokemon: attacker.cardId, count: ids.length, type })
+        done()
+      })
+      return
+    }
   }
   if (/Search your deck for up to 2 Basic \{(\w+)\} Energy cards and attach them to 1 of your Basic Pokémon\. Then, shuffle your deck\./.test(text)) {
     const type = /Basic \{(\w+)\} Energy/.exec(text)![1]
-    const target = allPokemon(player).find((p) => isBasicPokemon(cardOf(state, p))) ?? attacker
-    attachFromDeck(state, side, target, 2, type)
+    const hasEnergy = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c) && c.types[0] === type) })
+    const basics = ownPokemonOptions(state, side, (p) => isBasicPokemon(cardOf(state, p)))
+    if (hasEnergy && basics.length > 0) {
+      const attachFor = (target: BattlePokemon | null): void => {
+        if (!target) {
+          done()
+          return
+        }
+        collectDeckCards(state, side, attack.name, `Choose up to 2 Basic ${type} Energy cards from your deck to attach`, (c) => isBasicEnergy(c) && c.types[0] === type, 2, true, (ids) => {
+          for (const id of ids) target.energy.push(id)
+          shuffle(state, player.deck)
+          log(state, side, 'attach-search', { pokemon: target.cardId, count: ids.length, type })
+          done()
+        })
+      }
+      if (basics.length === 1) attachFor(basics[0].pokemon)
+      else askChoice(state, side, attack.name, 'Choose one of your Basic Pokémon to attach the Energy to', basics.map((entry) => entry.option), (optionId) => {
+        const hit = basics.find((entry) => entry.option.id === optionId)
+        attachFor(hit?.pokemon ?? null)
+      })
+      return
+    }
   }
   if (/Search your deck for up to 3 Basic Energy cards, reveal them, and put them into your hand\. Then, shuffle your deck\./.test(text)) {
-    searchBasicEnergyToHand(state, side, 3)
+    const hasEnergy = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c)) })
+    if (hasEnergy) {
+      collectDeckCards(state, side, attack.name, 'Choose up to 3 Basic Energy cards from your deck', isBasicEnergy, 3, true, (ids) => {
+        player.hand.push(...ids)
+        shuffle(state, player.deck)
+        log(state, side, 'search-hand', { count: ids.length, source: attack.name })
+        done()
+      })
+      return
+    }
   }
   if (/Search your deck for up to 2 cards and put them into your hand\. Then, shuffle your deck\./.test(text)) {
-    searchDeck(state, side, () => true, 2, 'hand')
+    collectDeckCards(state, side, attack.name, 'Choose up to 2 cards from your deck', () => true, 2, true, (ids) => {
+      player.hand.push(...ids)
+      shuffle(state, player.deck)
+      log(state, side, 'search-hand', { count: ids.length, source: attack.name })
+      done()
+    })
+    return
   }
   if (/Search your deck for up to 3 Pokémon Tool cards, reveal them, and put them into your hand\. Then, shuffle your deck\./.test(text)) {
-    searchDeck(state, side, (c) => c.supertype === 'Trainer' && trainerKind(c) === 'Pokémon Tool', 3, 'hand')
+    const hasTool = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && c.supertype === 'Trainer' && trainerKind(c) === 'Pokémon Tool') })
+    if (hasTool) {
+      collectDeckCards(state, side, attack.name, 'Choose up to 3 Pokémon Tool cards from your deck', (c) => c.supertype === 'Trainer' && trainerKind(c) === 'Pokémon Tool', 3, true, (ids) => {
+        player.hand.push(...ids)
+        shuffle(state, player.deck)
+        log(state, side, 'search-hand', { count: ids.length, source: attack.name })
+        done()
+      })
+      return
+    }
   }
   if (/Search your deck for up to 2 Basic Pokémon and put them onto your Bench\. Then, shuffle your deck\./.test(text)) {
-    searchDeck(state, side, (c) => isBasicPokemon(c), 2, 'bench')
+    const hasBasic = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicPokemon(c)) })
+    const space = BENCH_SIZE - player.bench.length
+    if (hasBasic && space > 0) {
+      collectDeckCards(state, side, attack.name, 'Choose up to 2 Basic Pokémon to put on your Bench', isBasicPokemon, Math.min(2, space), true, (ids) => {
+        for (const id of ids) {
+          if (player.bench.length >= BENCH_SIZE) break
+          const benched = makePokemon(state, side, id)
+          player.bench.push(benched)
+        }
+        shuffle(state, player.deck)
+        log(state, side, 'search-bench', { count: ids.length, source: attack.name })
+        done()
+      })
+      return
+    }
   }
   if (/Search your deck for a card that evolves from 1 of your Pokémon and put it onto that Pokémon to evolve it\. Then, shuffle your deck\./.test(text)) {
-    const targets = allPokemon(player)
-    for (const target of targets) {
-      const targetCard = cardOf(state, target)
-      const index = player.deck.findIndex((id) => state.cards[id]?.evolvesFrom === targetCard.name)
-      if (index >= 0) {
-        const [evoId] = player.deck.splice(index, 1)
-        evolvePokemon(state, side, target, evoId, { fromDeck: true })
-        shuffle(state, player.deck)
-        break
+    const targets = ownPokemonOptions(state, side, (p) =>
+      player.deck.some((id) => state.cards[id]?.evolvesFrom === cardOf(state, p).name),
+    )
+    if (targets.length > 0) {
+      const evolveTarget = (target: BattlePokemon | null): void => {
+        if (target) {
+          const targetCard = cardOf(state, target)
+          const matches = player.deck
+            .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
+            .filter((entry) => entry.card?.evolvesFrom === targetCard.name)
+          const evolveWith = (cardId: string | null): void => {
+            if (cardId) {
+              const index = player.deck.indexOf(cardId)
+              if (index >= 0) {
+                player.deck.splice(index, 1)
+                evolvePokemon(state, side, target, cardId, { fromDeck: true })
+              }
+            }
+            shuffle(state, player.deck)
+            done()
+          }
+          if (matches.length === 1) evolveWith(matches[0].cardId)
+          else if (matches.length > 1) {
+            askChoice(state, side, attack.name, 'Choose a card from your deck to evolve the Pokémon', matches.map((entry) => ({
+              id: `deck-${entry.index}`,
+              label: entry.card!.name,
+              kind: 'card' as const,
+              cardId: entry.cardId,
+            })), (optionId) => {
+              const index = Number(optionId.replace(/^deck-/, ''))
+              evolveWith(matches.find((entry) => entry.index === index)?.cardId ?? null)
+            })
+          } else evolveWith(null)
+        } else done()
       }
+      if (targets.length === 1) evolveTarget(targets[0].pokemon)
+      else askChoice(state, side, attack.name, 'Choose one of your Pokémon to evolve', targets.map((entry) => entry.option), (optionId) => {
+        const hit = targets.find((entry) => entry.option.id === optionId)
+        evolveTarget(hit?.pokemon ?? null)
+      })
+      return
     }
   }
   if (/Draw a card\./.test(text)) drawCards(state, side, 1)
   if (/Draw 2 cards\./.test(text)) drawCards(state, side, 2)
   if (/Put an Item card from your discard pile into your hand\./.test(text)) {
-    const index = player.discard.findIndex((id) => {
-      const c = state.cards[id]
-      return Boolean(c && trainerKind(c) === 'Item')
-    })
-    if (index >= 0) {
-      const [id] = player.discard.splice(index, 1)
-      player.hand.push(id)
-      log(state, side, 'recover', { cardId: id })
+    const hasItem = player.discard.some((id) => { const c = state.cards[id]; return Boolean(c && trainerKind(c) === 'Item') })
+    if (hasItem) {
+      collectDiscardCards(state, side, attack.name, 'Choose an Item card from your discard pile', (c) => trainerKind(c) === 'Item', 1, false, (ids) => {
+        const id = ids[0]
+        if (id) {
+          player.hand.push(id)
+          log(state, side, 'recover', { cardId: id })
+        }
+        done()
+      })
+      return
     }
   }
   if (/Discard a Stadium in play\./.test(text) && state.stadium) {
@@ -2244,8 +3320,23 @@ function applyAttackText(
 
   // Switching, returning and deck manipulation.
   if (/Switch this Pokémon with 1 of your Benched Pokémon\./.test(text)) {
-    if (player.bench.length > 0) switchActiveWithBench(state, side, 0, attack.name)
-    resolveKnockouts(state, false)
+    const benchEntries = ownPokemonOptions(state, side, (p) => player.bench.includes(p))
+    if (benchEntries.length > 0) {
+      const doSwitch = (target: BattlePokemon | null): void => {
+        if (target) {
+          const index = player.bench.indexOf(target)
+          if (index >= 0) switchActiveWithBench(state, side, index, attack.name)
+        }
+        resolveKnockouts(state, false)
+        done()
+      }
+      if (benchEntries.length === 1) doSwitch(benchEntries[0].pokemon)
+      else askChoice(state, side, attack.name, 'Choose a Benched Pokémon to switch into the Active Spot', benchEntries.map((entry) => entry.option), (optionId) => {
+        const hit = benchEntries.find((entry) => entry.option.id === optionId)
+        doSwitch(hit?.pokemon ?? null)
+      })
+      return
+    }
   }
   if (/Put this Pokémon and all attached cards into your hand\./.test(text)) {
     const wasActive = player.active === attacker
@@ -2259,16 +3350,32 @@ function applyAttackText(
       if (index >= 0) player.bench.splice(index, 1)
     }
   }
-  if (/Switch in 1 of your opponent's Benched Pokémon to the Active Spot\. This attack does (\d+) damage to the new Active Pokémon\./.test(text)) {
-    if (foe.bench.length > 0) {
-      switchOpponentToBench(state, foeSide, 0, attack.name)
-      if (foe.active) {
-        const amount = Number(/does (\d+) damage to the new Active/.exec(text)![1])
-        foe.active.hp = Math.max(0, foe.active.hp - amount)
+  if (/Switch in 1 of your opponent's Benched Pokémon to the Active Spot\./.test(text)) {
+    const benchEntries = opponentPokemonOptions(state, side, (p) => foe.bench.includes(p))
+    if (benchEntries.length > 0) {
+      const amount = /This attack does (\d+) damage to the new Active Pokémon/.test(text)
+        ? Number(/does (\d+) damage to the new Active/.exec(text)![1])
+        : 0
+      const switchIn = (target: BattlePokemon | null): void => {
+        if (target) {
+          const index = foe.bench.indexOf(target)
+          if (index >= 0) {
+            switchOpponentToBench(state, foeSide, index, attack.name)
+            if (amount > 0 && foe.active) {
+              foe.active.hp = Math.max(0, foe.active.hp - amount)
+              log(state, side, 'bench-damage', { pokemon: foe.active.cardId, damage: amount })
+            }
+          }
+        }
+        done()
       }
+      if (benchEntries.length === 1) switchIn(benchEntries[0].pokemon)
+      else askChoice(state, side, attack.name, "Choose an opponent's Benched Pokémon to switch into the Active Spot", benchEntries.map((entry) => entry.option), (optionId) => {
+        const hit = benchEntries.find((entry) => entry.option.id === optionId)
+        switchIn(hit?.pokemon ?? null)
+      })
+      return
     }
-  } else if (/Switch in 1 of your opponent's Benched Pokémon to the Active Spot\./.test(text)) {
-    if (foe.bench.length > 0) switchOpponentToBench(state, foeSide, 0, attack.name)
   }
   if (/Your opponent chooses 1 of their Benched Pokémon and switches it with their Active Pokémon\. The new Active Pokémon is now Asleep\./.test(text)) {
     if (foe.bench.length > 0) {
@@ -2294,14 +3401,30 @@ function applyAttackText(
     log(state, side, 'shuffle-hand-into-deck', { side: foeSide, count: removed.length, cardIds: removed })
   }
   if (/Your opponent reveals their hand\. Choose a Supporter card you find there and put it on the bottom of their deck\./.test(text)) {
-    const index = foe.hand.findIndex((id) => {
-      const c = state.cards[id]
-      return Boolean(c && c.supertype === 'Trainer' && trainerKind(c) === 'Supporter')
-    })
-    if (index >= 0) {
-      const [id] = foe.hand.splice(index, 1)
-      foe.deck.push(id)
-      log(state, side, 'reveal-hand', { side: foeSide, supporter: id })
+    log(state, side, 'reveal-hand', { side: foeSide, cardIds: [...foe.hand] })
+    const supporters = foe.hand
+      .map((id, index) => ({ id, index, card: state.cards[id] }))
+      .filter((entry): entry is { id: string; index: number; card: BattleCard } => Boolean(entry.card && entry.card.supertype === 'Trainer' && trainerKind(entry.card) === 'Supporter'))
+    if (supporters.length > 0) {
+      const putBottom = (optionId: string): void => {
+        if (optionId !== 'skip') {
+          const t = targetFromOptionId(optionId)
+          void t
+          const parts = /^hand-(\d+)$/.exec(optionId)
+          const index = parts ? Number(parts[1]) : -1
+          if (index >= 0 && foe.hand[index]) {
+            const [id] = foe.hand.splice(index, 1)
+            foe.deck.push(id)
+            log(state, side, 'opponent-supporter-bottom', { cardId: id })
+          }
+        }
+        done()
+      }
+      askChoice(state, side, attack.name, "Choose a Supporter from your opponent's hand to put on the bottom of their deck (or skip)", [
+        ...supporters.map((entry) => ({ id: `hand-${entry.index}`, label: entry.card.name, kind: 'card' as const, cardId: entry.id })),
+        { id: 'skip', label: 'None', kind: 'skip' as const },
+      ], putBottom)
+      return
     }
   }
   if (/Flip a coin\. If heads, discard the top card of your opponent's deck\./.test(text) && heads === true) {
@@ -2362,10 +3485,22 @@ function applyAttackText(
 
   // Copy attack and attack-name effects.
   if (/Choose 1 of your opponent's Active Pokémon's attacks\. During your opponent's next turn, that Pokémon can't use that attack\./.test(text)) {
-    const named = defenderCard.attacks.find((a) => a.cost.length > 0) ?? defenderCard.attacks[0]
-    if (named) {
-      defender.lockedAttackName = named.name
+    const options = defenderCard.attacks.map((a, index) => ({ id: `attack-${index}`, label: a.name, kind: 'option' as const }))
+    if (options.length === 1) {
+      defender.lockedAttackName = defenderCard.attacks[0].name
       defender.lockedAttackTurn = state.turn + 1
+    } else if (options.length > 1) {
+      askChoice(state, side, attack.name, "Choose an attack from your opponent's Active Pokémon to lock next turn", options, (optionId) => {
+        const index = Number(optionId.replace(/^attack-/, ''))
+        const named = defenderCard.attacks[index]
+        if (named) {
+          defender.lockedAttackName = named.name
+          defender.lockedAttackTurn = state.turn + 1
+          log(state, side, 'lock-attack', { target: defender.cardId, attack: named.name })
+        }
+        done()
+      })
+      return
     }
   }
   if (/Flip a coin\. If heads, choose an attack from 1 of your opponent's Pokémon in play and use it as this attack\./.test(text) && heads === true) {
@@ -2389,6 +3524,7 @@ function applyAttackText(
   void attackerCard
   void defenderCard
   void player
+  done()
 }
 
 /**
@@ -2412,25 +3548,76 @@ function applyGenericEffect(
     handled = true
   }
   if (/Flip a coin\. If heads, search your deck for a Pokémon/.test(text)) {
-    if (coinFlip(state, side, options.source)) searchDeck(state, side, (c) => c.supertype === 'Pokémon', 1, 'hand')
+    if (coinFlip(state, side, options.source)) {
+      const hasPokemon = player.deck.some((id) => state.cards[id]?.supertype === 'Pokémon')
+      if (hasPokemon) {
+        chooseDeckCard(state, side, options.source, `${options.source}: choose a Pokémon from your deck`, (c) => c.supertype === 'Pokémon', false, (found) => {
+          if (found) player.hand.push(found)
+          shuffle(state, player.deck)
+          log(state, side, 'search-hand', { cardId: found ?? null, source: options.source })
+        })
+      }
+    }
     handled = true
   }
   if (/Search your deck for a Basic Energy card.*put it into your hand/.test(text)) {
-    searchBasicEnergyToHand(state, side, 1)
+    const hasEnergy = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c)) })
+    if (hasEnergy) {
+      chooseDeckCard(state, side, options.source, `${options.source}: choose a Basic Energy card from your deck`, isBasicEnergy, false, (found) => {
+        if (found) player.hand.push(found)
+        shuffle(state, player.deck)
+        log(state, side, 'search-hand', { cardId: found ?? null, source: options.source })
+      })
+    }
     handled = true
   }
   if (/Search your deck for a Basic Pokémon and put it onto your Bench/.test(text)) {
-    searchDeck(state, side, (c) => isBasicPokemon(c), 1, 'bench')
+    if (player.bench.length < BENCH_SIZE) {
+      const hasBasic = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicPokemon(c)) })
+      if (hasBasic) {
+        chooseDeckCard(state, side, options.source, `${options.source}: choose a Basic Pokémon to put on your Bench`, isBasicPokemon, false, (found) => {
+          if (found) {
+            const benched = makePokemon(state, side, found)
+            player.bench.push(benched)
+            triggerOnBenchAbility(state, side, benched)
+          }
+          shuffle(state, player.deck)
+          log(state, side, 'search-bench', { cardId: found ?? null, source: options.source })
+        })
+      }
+    }
     handled = true
   }
   if (/Heal \d+ damage from 1 of your Pokémon/.test(text)) {
-    const target = allPokemon(player).filter((p) => p.hp < p.maxHp).sort((a, b) => a.hp - b.hp)[0]
     const amount = Number(/Heal (\d+) damage/.exec(text)?.[1] ?? 0)
-    if (target && amount > 0) healDamage(state, side, target, amount, options.source)
+    const damaged = ownPokemonOptions(state, side, (p) => p.hp < p.maxHp)
+    if (amount > 0 && damaged.length > 0) {
+      const finishHeal = (target: BattlePokemon | null): void => {
+        if (target) healDamage(state, side, target, amount, options.source)
+      }
+      if (damaged.length === 1) finishHeal(damaged[0].pokemon)
+      else askChoice(state, side, options.source, `${options.source}: choose one of your damaged Pokémon to heal ${amount}`, damaged.map((entry) => entry.option), (optionId) => {
+        const hit = damaged.find((entry) => entry.option.id === optionId)
+        finishHeal(hit?.pokemon ?? null)
+      })
+    }
     handled = true
   }
   if (/Switch your Active Pokémon with 1 of your Benched Pokémon/.test(text)) {
-    if (player.bench.length > 0) switchActiveWithBench(state, side, 0, options.source)
+    const benchEntries = ownPokemonOptions(state, side, (p) => player.bench.includes(p))
+    if (benchEntries.length > 0) {
+      const doSwitch = (target: BattlePokemon | null): void => {
+        if (target) {
+          const index = player.bench.indexOf(target)
+          if (index >= 0) switchActiveWithBench(state, side, index, options.source)
+        }
+      }
+      if (benchEntries.length === 1) doSwitch(benchEntries[0].pokemon)
+      else askChoice(state, side, options.source, `${options.source}: choose a Benched Pokémon to switch into the Active Spot`, benchEntries.map((entry) => entry.option), (optionId) => {
+        const hit = benchEntries.find((entry) => entry.option.id === optionId)
+        doSwitch(hit?.pokemon ?? null)
+      })
+    }
     handled = true
   }
   if (/Discard your hand and draw 7 cards/.test(text)) {
@@ -2439,15 +3626,12 @@ function applyGenericEffect(
     handled = true
   }
   if (/Put up to 2 Basic Energy cards from your discard pile into your hand/.test(text)) {
-    let found = 0
-    for (let i = 0; i < player.discard.length && found < 2; i++) {
-      const id = player.discard[i]
-      const c = state.cards[id]
-      if (!c || !isBasicEnergy(c)) continue
-      player.discard.splice(i, 1)
-      i--
-      player.hand.push(id)
-      found++
+    const hasEnergy = player.discard.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c)) })
+    if (hasEnergy) {
+      collectDiscardCards(state, side, options.source, `${options.source}: choose up to 2 Basic Energy cards from your discard pile`, isBasicEnergy, 2, true, (ids) => {
+        player.hand.push(...ids)
+        log(state, side, 'recover', { cardIds: ids, source: options.source })
+      })
     }
     handled = true
   }
@@ -2462,41 +3646,51 @@ function applyGenericEffect(
     handled = true
   }
   if (/Shuffle up to 5 Pokémon from your discard pile into your deck\. If you shuffled any cards into your deck in this way, draw 3 cards/.test(text)) {
-    let count = 0
-    for (let i = 0; i < player.discard.length && count < 5; i++) {
-      const id = player.discard[i]
-      if (state.cards[id]?.supertype !== 'Pokémon') continue
-      player.discard.splice(i, 1)
-      i--
-      player.deck.push(id)
-      count++
-    }
-    if (count > 0) {
-      shuffle(state, player.deck)
-      drawCards(state, side, 3)
+    const hasPokemon = player.discard.some((id) => state.cards[id]?.supertype === 'Pokémon')
+    if (hasPokemon) {
+      collectDiscardCards(state, side, options.source, `${options.source}: choose up to 5 Pokémon from your discard pile to shuffle into your deck`, (c) => c.supertype === 'Pokémon', 5, true, (ids) => {
+        player.deck.push(...ids)
+        if (ids.length > 0) {
+          shuffle(state, player.deck)
+          drawCards(state, side, 3)
+        }
+        log(state, side, 'shuffle-discard', { count: ids.length, source: options.source })
+      })
     }
     handled = true
   }
   if (/Put an Energy attached to your opponent's Active Pokémon on top of their deck/.test(text)) {
     const target = foe.active
     if (target && target.energy.length > 0) {
-      const [energyId] = target.energy.splice(0, 1)
-      foe.deck.unshift(energyId)
+      chooseEnergyFromPokemon(state, side, options.source, `${options.source}: choose an Energy from your opponent's Active Pokémon to put on top of their deck`, target, () => true, (energyIndex) => {
+        const [energyId] = target.energy.splice(energyIndex, 1)
+        if (energyId) foe.deck.unshift(energyId)
+        log(state, side, 'return-energy', { pokemon: target.cardId, energyId: energyId ?? null, deck: true })
+      })
       handled = true
     }
   }
   if (/Put 1 of your Basic Pokémon and all attached cards into your hand/.test(text)) {
-    const target = allPokemon(player).find((p) => isBasicPokemon(cardOf(state, p)))
-    if (target) {
-      const wasActive = player.active === target
-      player.hand.push(target.cardId, ...target.under, ...target.energy, ...target.tools)
-      if (wasActive) {
-        player.active = null
-        if (player.bench.length > 0) player.active = player.bench.shift() as BattlePokemon
-      } else {
-        const index = player.bench.indexOf(target)
-        if (index >= 0) player.bench.splice(index, 1)
+    const basics = ownPokemonOptions(state, side, (p) => isBasicPokemon(cardOf(state, p)))
+    if (basics.length > 0) {
+      const returnBasic = (target: BattlePokemon | null): void => {
+        if (!target) return
+        const wasActive = player.active === target
+        player.hand.push(target.cardId, ...target.under, ...target.energy, ...target.tools)
+        if (wasActive) {
+          player.active = null
+          if (player.bench.length > 0) player.active = player.bench.shift() as BattlePokemon
+        } else {
+          const index = player.bench.indexOf(target)
+          if (index >= 0) player.bench.splice(index, 1)
+        }
+        log(state, side, 'return-pokemon', { cardId: target.cardId, source: options.source })
       }
+      if (basics.length === 1) returnBasic(basics[0].pokemon)
+      else askChoice(state, side, options.source, `${options.source}: choose a Basic Pokémon to return to your hand`, basics.map((entry) => entry.option), (optionId) => {
+        const hit = basics.find((entry) => entry.option.id === optionId)
+        returnBasic(hit?.pokemon ?? null)
+      })
       handled = true
     }
   }
@@ -2516,7 +3710,14 @@ function checkAttackPreconditions(state: BattleState, side: BattleSide, attacker
   if (attacker.noAttackTurn === state.turn) throw new Error(`${cardOf(state, attacker).name} cannot attack this turn`)
 }
 
-function executeAttack(state: BattleState, side: BattleSide, attackIndex: number, target?: BattleTarget): void {
+function executeAttack(
+  state: BattleState,
+  side: BattleSide,
+  attackIndex: number,
+  target?: BattleTarget,
+  choice?: string,
+): void {
+  void choice
   if (state.flags.attacked) throw new Error('already attacked this turn')
   if (state.turn === 1) throw new Error('the starting player cannot attack on the first turn')
   const foeSide = otherSide(side)
@@ -2600,10 +3801,11 @@ function executeAttack(state: BattleState, side: BattleSide, attackIndex: number
       defenderHp: targetPokemon.hp,
       ...mods.extraLog,
     })
-    applyAttackText(state, side, active, foeActive, chosen)
-    state.flags.attacked = true
-    resolveKnockouts(state, false)
-    if (!state.finished) endTurn(state)
+    applyAttackText(state, side, active, foeActive, chosen, () => {
+      state.flags.attacked = true
+      resolveKnockouts(state, false)
+      if (!state.finished) endTurn(state)
+    })
     return
   }
   let finalDamage = 0
@@ -2651,20 +3853,21 @@ function executeAttack(state: BattleState, side: BattleSide, attackIndex: number
   }
   // Attack effects that trigger only if damage was dealt are still printed
   // effects on the attack; apply them after the hit.
-  applyAttackText(state, side, active, foeActive, chosen)
-  // Defender retaliation tools/abilities (even if knocked out).
-  if (finalDamage > 0 || instantKo) {
-    if (hasAbilityName(state, foeActive, 'Counterattack Quills') && !abilitySuppressed(state, foeSide, foeActive)) {
-      placeDamageCountersOn(state, foeSide, active, 3, 'Counterattack Quills')
+  applyAttackText(state, side, active, foeActive, chosen, () => {
+    // Defender retaliation tools/abilities (even if knocked out).
+    if (finalDamage > 0 || instantKo) {
+      if (hasAbilityName(state, foeActive, 'Counterattack Quills') && !abilitySuppressed(state, foeSide, foeActive)) {
+        placeDamageCountersOn(state, foeSide, active, 3, 'Counterattack Quills')
+      }
+      if (hasTool(state, foeActive, 'sv1-193')) {
+        placeDamageCountersOn(state, foeSide, active, 2, 'Rocky Helmet')
+      }
     }
-    if (hasTool(state, foeActive, 'sv1-193')) {
-      placeDamageCountersOn(state, foeSide, active, 2, 'Rocky Helmet')
-    }
-  }
-  if (instantKo) foeActive.hp = 0
-  state.flags.attacked = true
-  resolveKnockouts(state, true)
-  if (!state.finished) endTurn(state)
+    if (instantKo) foeActive.hp = 0
+    state.flags.attacked = true
+    resolveKnockouts(state, true)
+    if (!state.finished) endTurn(state)
+  })
 }
 
 function damageForAttackReduction(
@@ -2684,6 +3887,10 @@ function damageForAttackReduction(
 
 export function applyAction(state: BattleState, action: BattleAction): BattleState {
   if (state.finished) throw new Error('battle is finished')
+  if (state.pending && action.type !== 'choose') {
+    throw new Error(`Choose first: ${state.pending.prompt}`)
+  }
+  if (!state.pending && action.type === 'choose') throw new Error('no choice is waiting')
   if (state.current !== 'player' && state.current !== 'opponent') throw new Error('invalid turn side')
   const side = state.current
   switch (action.type) {
@@ -2709,8 +3916,18 @@ export function applyAction(state: BattleState, action: BattleAction): BattleSta
       useStadiumAction(state)
       break
     case 'attack':
-      executeAttack(state, side, action.attackIndex, action.target)
+      executeAttack(state, side, action.attackIndex, action.target, action.choice)
       break
+    case 'choose': {
+      const pending = state.pending
+      if (!pending) throw new Error('no choice is waiting')
+      if (!pending.options.some((option) => option.id === action.optionId)) {
+        throw new Error('that choice is not available')
+      }
+      state.pending = null
+      pending.resolve(action.optionId)
+      break
+    }
     case 'pass':
       log(state, side, 'pass')
       if (!state.finished) endTurn(state)
@@ -2889,10 +4106,19 @@ export function chooseAiAction(view: AiView): BattleAction {
     if (ability.name === 'Energy Carnival' && view.self.hand.some((id) => { const c = view.cards[id]; return Boolean(c && isBasicEnergy(c)) })) {
       return { type: 'use-ability', target: candidate.target, abilityIndex: 0 }
     }
-    if (ability.name === 'Psychic Embrace' && view.self.discard.some((id) => view.cards[id]?.types?.[0] === 'Psychic')) {
+    if (ability.name === 'Psychic Embrace' && view.self.discard.some((id) => {
+      const c = view.cards[id]
+      return Boolean(c && isBasicEnergy(c) && c.types[0] === 'Psychic')
+    }) && [active, ...view.self.bench].some((p) => {
+      const c = view.cards[p.cardId]
+      return Boolean(c && c.types.includes('Psychic') && p.hp > 20)
+    })) {
       return { type: 'use-ability', target: candidate.target, abilityIndex: 0 }
     }
-    if (ability.name === 'Dino Cry' && view.self.discard.some((id) => view.cards[id]?.types?.[0] === 'Fighting')) {
+    if (ability.name === 'Dino Cry' && view.self.discard.some((id) => {
+      const c = view.cards[id]
+      return Boolean(c && isBasicEnergy(c) && c.types[0] === 'Fighting')
+    })) {
       const hasBasicFighting = [active, ...view.self.bench].some((p) => {
         const c = view.cards[p.cardId]
         return Boolean(c && isBasicPokemon(c) && c.types.includes('Fighting'))
@@ -2911,7 +4137,10 @@ export function chooseAiAction(view: AiView): BattleAction {
     if (ability.name === 'Nest Stash' && view.self.hand.length > 0) {
       return { type: 'use-ability', target: candidate.target, abilityIndex: 0 }
     }
-    if (ability.name === 'Fire Off' && view.self.bench.some((p) => p.energy.some((id) => view.cards[id]?.types?.[0] === 'Fire'))) {
+    if (ability.name === 'Fire Off' && view.self.bench.some((p) => p.energy.some((id) => {
+      const c = view.cards[id]
+      return Boolean(c && isBasicEnergy(c) && c.types[0] === 'Fire')
+    }))) {
       return { type: 'use-ability', target: candidate.target, abilityIndex: 0 }
     }
   }
@@ -2957,9 +4186,13 @@ export function chooseAiAction(view: AiView): BattleAction {
       })
       if (!hasLine || ownNames.size === 0) continue
     }
+    if (card.name === 'Nest Ball' && view.self.bench.length >= BENCH_SIZE) continue
     if (card.name === 'Energy Switch') {
       const inPlay = [active, ...view.self.bench]
-      if (inPlay.length < 2 || !inPlay.some((p) => p.energy.length > 0)) continue
+      if (inPlay.length < 2 || !inPlay.some((p) => p.energy.some((id) => {
+        const c = view.cards[id]
+        return Boolean(c && isBasicEnergy(c))
+      }))) continue
     }
     if (card.name === 'Energy Retrieval' && !view.self.discard.some((did) => { const c = view.cards[did]; return Boolean(c && isBasicEnergy(c)) })) continue
     if (card.name === 'Energy Search' && !view.self.hand.some((hid) => view.cards[hid]?.supertype === 'Energy')) {
@@ -3023,6 +4256,7 @@ export function chooseAiAction(view: AiView): BattleAction {
 /** Play both sides with the AI until one side wins by Prizes, no Pokémon or deck-out. */
 export function autoBattle(options: BattleOptions & { maxTurns?: number }): { state: BattleState; result: BattleResult } {
   const state = createBattle(options)
+  state.autoResolve = true
   const maxTurns = options.maxTurns ?? 300
   let steps = 0
   while (!state.finished) {

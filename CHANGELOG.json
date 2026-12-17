@@ -1,15 +1,30 @@
 {
  "entries": [
   {
+   "version": "0.106.0",
+   "date": "2026-12-17",
+   "title": "More cards and real choices in TCG Battle",
+   "highlights": [
+    "Combat data for 178 sets (20,809 of 20,925 cards) now comes from TCGdex, with its source URL and fetch date. Owned cards from old and promo sets can enter decks.",
+    "A new Unlimited format accepts any card with sourced combat data. Decks, saves and new deck builders use Unlimited by default, while Expanded and Standard stay available.",
+    "Optional card choices now open a prompt instead of picking for you: Ultra Ball discards, searches, Switch targets, Energy moves, ability costs, damage targets and heals wait for your choice.",
+    "Cards whose TCGdex row lacks printed fields (Retreat Cost or effect text) stay unplayable and are named by the importer. Generic fallback covers only common effect sentences."
+   ],
+   "features": [
+    "A verified local-to-TCGdex set map now lists 179 sets; all catalogue sets except fut20 and me55c are mapped after checking set ids and names. The TCGdex importer uses up to 24 workers, matches collector numbers with alphanumeric normalisation, rejects mismatched card names, and fills stage, types and HP from local catalogue fields only when TCGdex omits them. Each stored row keeps its TCGdex card URL and fetch timestamp.",
+    "The importer accepts --set for one or more comma-separated sets or --all for the whole map. It reports failed, unmapped and incomplete cards and exits non-zero when any set is not complete. A full import stored 20,809 of 20,925 catalogue cards on the scratch save; the remaining 116 and cards with missing printed fields are reported rather than guessed.",
+    "Unlimited is now a deck format in the server, deck validation, saved decks, tournament setup and battle defaults. Standard and Expanded keep their TCGdex legality flags; Unlimited accepts every card with a complete sourced combat row. The deck builder selects Unlimited for new decks and keeps the format name in saved decks.",
+    "Battle choices use a pending prompt in the engine. Only a choose action can resolve it while it is open, and AI or auto-battle turns use the deterministic picker. Prompts cover Arven, Energy Switch, Energy Retrieval, Energy Search, Crushing Hammer, Electric Generator, Jacq, Miriam, Nest Ball, Pal Pad, Penny, Poké Ball, Pokémon Catcher, Potion, Pokégear 3.0, Rare Candy, Switch, Team Star Grunt, Ultra Ball, Mesagoza, tool targets, abilities (Fire Off, Strange Behavior, Energy Carnival, Electrogenesis/Genius, Tandem Unit, Psychic Embrace, Dino Cry, Rumbling Engine) and attack targets, conditions, heals, searches, switches and optional discard choices.",
+    "The battle board shows a modal choice panel with the card or Pokémon options. Board and hand actions are blocked until the choice is resolved. The public battle view hides the resolver callback and includes the card art for pending options.",
+    "npm run check:battle now checks that Ultra Ball and Switch open prompts, block other actions, list their options, and resolve the selected option. The deck, hub, ranked and tournament checks continue to pass."
+   ]
+  },
+  {
    "version": "0.105.0",
    "date": "2026-12-17",
    "title": "TCG steps out of Pack Battles",
    "highlights": [
-    "TCG is now its own top-level screen with Battle and Tournament tabs. Pack Battles keeps Versus and Tournament, and old TCG links open the new screen.",
-    "The battle board now follows Pokémon TCG Live: Active Spot, five Bench slots, six Prize cards, deck and discard piles, a shared Stadium, a hand fan and a yellow turn highlight.",
-    "Cards now follow the printed rules: evolution and Rare Candy, SV1 Trainer cards, abilities, Tools, Stadiums, Special Conditions, Weakness, Resistance, Retreat, knockouts, Prizes and deck-out.",
-    "Tap a hand card to attach Energy, play a Basic, evolve or play a Trainer, and click a highlighted Pokémon to choose its target. Attacks and abilities sit on the board beside the Active Pokémon.",
-    "All 258 Scarlet & Violet base set cards with sourced combat data are playable. Other sets do not have combat data yet and stay out of decks."
+    "TCG is now its own top-level screen with a Pokémon TCG Live-style board, printed rules for the SV1 base set, Trainers, abilities, attacks, Weakness, Resistance, Retreat, Prizes and deck-out."
    ],
    "features": [
     "TCG is its own top-level sidebar screen under PLAY, ahead of Pack Battles. The TCG screen has two tabs: Battle and Tournament. Pack Battles keeps only Versus and Tournament. The old #/battles/tcg and #/battles/tcg-tournament hashes redirect to #/tcg and #/tcg/tournament; Home, Calendar, Events, Academy, activity rows and tournament links point at the new screen.",

@@ -5,17 +5,23 @@
 // `card_combat`, one row per card, with the source URL and fetch date. A card
 // with no row is not playable; the check names it instead of approximating it.
 import { db, nowIso } from '../lib/db'
+import { TCGDEX_SET_MAP } from './tcgdex-set-map'
+
+export { TCGDEX_SET_MAP }
 
 const TCGDEX_BASE = 'https://api.tcgdex.net/v2/en'
 
-/** Local set id -> TCGdex set id. One modern set first; add only verified maps. */
-export const TCGDEX_SET_MAP: Record<string, string> = {
-  sv1: 'sv01',
+type LocalCard = {
+  id: string
+  number: string
+  name: string
+  supertype: string | null
+  subtypes: string | null
+  types: string | null
+  hp: number | null
 }
 
-type LocalCard = { id: string; number: string; name: string; supertype: string | null }
-
-type TcgdexSetCard = { id: string; localId?: string }
+type TcgdexSetCard = { id: string; localId?: string; name?: string }
 type TcgdexSet = { cards?: TcgdexSetCard[] }
 
 type TcgdexAttack = {
@@ -31,6 +37,7 @@ type TcgdexAbility = { type?: string; name?: string; effect?: string }
 
 type TcgdexCard = {
   id: string
+  name?: string
   category?: string
   stage?: string
   evolveFrom?: string
@@ -53,7 +60,7 @@ export type MissingCombatCard = {
   reasons: string[]
 }
 
-export type TcgFormat = 'standard' | 'expanded'
+export type TcgFormat = 'standard' | 'expanded' | 'unlimited'
 
 export type CardLegality = {
   cardId: string
@@ -107,8 +114,87 @@ export type CombatImportResult = {
 }
 
 function numberKey(value: string): string {
-  const text = value.trim()
-  return /^\d+$/.test(text) ? String(Number(text)) : text.toLowerCase()
+  const text = value.trim().toLowerCase()
+  const match = /^([a-z]*?)(\d+)([a-z]?)$/.exec(text)
+  if (match) return `${match[1]}${Number(match[2])}${match[3]}`
+  return text
+}
+
+function nameKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/♀/g, ' F ')
+    .replace(/♂/g, ' M ')
+    .replace(/[★☆]/g, ' Star ')
+    .replace(/\([^)]*\)/g, ' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .replace(/^basic/, '')
+    .replace(/lvx$/, '')
+}
+
+function namesCompatible(localName: string, tcgdexName: string): boolean {
+  const a = nameKey(localName)
+  const b = nameKey(tcgdexName)
+  if (a === b) return true
+  if (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a))) return true
+  // One-letter spelling variation, e.g. Imposter/Impostor, at the same
+  // collector number within the same set.
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  let j = 0
+  let edits = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++
+      j++
+      continue
+    }
+    if (++edits > 1) return false
+    if (a.length > b.length) i++
+    else if (b.length > a.length) j++
+    else {
+      i++
+      j++
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1
+}
+
+function stageFromLocal(subtypes: string | null): string | null {
+  const parsed = jsonArray(subtypes)
+  if (!parsed) return null
+  for (const subtype of parsed) {
+    if (typeof subtype !== 'string') continue
+    const compact = subtype.replace(/\s+/g, '')
+    if (compact === 'Basic') return 'Basic'
+    if (compact === 'Stage1') return 'Stage1'
+    if (compact === 'Stage2') return 'Stage2'
+  }
+  return null
+}
+
+const BASIC_ENERGY_TYPES = [
+  'Grass',
+  'Fire',
+  'Water',
+  'Lightning',
+  'Psychic',
+  'Fighting',
+  'Darkness',
+  'Metal',
+  'Fairy',
+  'Dragon',
+  'Colorless',
+]
+
+/** A basic Energy's printed name gives its type when TCGdex omits `types`. */
+function energyTypeFromName(name: string): string[] {
+  const match = /^(Basic )?([A-Za-z]+) Energy$/.exec(name.trim())
+  if (!match) return []
+  const type = BASIC_ENERGY_TYPES.find((candidate) => candidate.toLowerCase() === match[2].toLowerCase())
+  return type ? [type] : []
 }
 
 function categoryForSupertype(supertype: string | null): string | null {
@@ -199,7 +285,7 @@ export function cardLegality(cardId: string, format: TcgFormat): CardLegality {
   const row = db.prepare(`${COMBAT_CHECK_SELECT}\nWHERE c.id = ?`).get(cardId) as CombatCheckRow | undefined
   if (!row) return { cardId, format, playable: false, reasons: ['card not found'] }
   const reasons = combatReasons(row)
-  if (reasons.length === 0) {
+  if (reasons.length === 0 && format !== 'unlimited') {
     const legal = format === 'standard' ? row.legalStandard : row.legalExpanded
     if (legal !== 1) reasons.push(`not legal in ${format}`)
   }
@@ -214,7 +300,7 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
   const tcgdexSetId = TCGDEX_SET_MAP[setId]
   if (!tcgdexSetId) throw new Error(`No TCGdex set map for ${setId}`)
   const localCards = db
-    .prepare('SELECT id, number, name, supertype FROM cards WHERE set_id = ? ORDER BY position ASC, id ASC')
+    .prepare('SELECT id, number, name, supertype, subtypes, types, hp FROM cards WHERE set_id = ? ORDER BY position ASC, id ASC')
     .all(setId) as LocalCard[]
   if (localCards.length === 0) throw new Error(`No local cards for set ${setId}`)
 
@@ -225,6 +311,7 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
   }
 
   const missingMapping: CombatImportResult['missingMapping'] = []
+  const failed: CombatImportResult['failed'] = []
   const targets: { local: LocalCard; tcgdexId: string }[] = []
   for (const local of localCards) {
     const hit = byNumber.get(numberKey(local.number))
@@ -232,11 +319,18 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
       missingMapping.push({ cardId: local.id, number: local.number, name: local.name })
       continue
     }
+    if (hit.name && !namesCompatible(local.name, hit.name)) {
+      failed.push({
+        cardId: local.id,
+        tcgdexId: hit.id,
+        error: `name mismatch: local ${local.name}, TCGdex ${hit.name}`,
+      })
+      continue
+    }
     targets.push({ local, tcgdexId: hit.id })
   }
 
   const details = new Map<string, TcgdexCard>()
-  const failed: CombatImportResult['failed'] = []
   let next = 0
   async function worker(): Promise<void> {
     while (next < targets.length) {
@@ -253,7 +347,7 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
       }
     }
   }
-  await Promise.all(Array.from({ length: 8 }, worker))
+  await Promise.all(Array.from({ length: 24 }, worker))
 
   const fetchedAt = nowIso()
   const upsert = db.prepare(
@@ -299,15 +393,24 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
         })
         continue
       }
+      const localTypes = jsonArray(target.local.types)?.filter((value): value is string => typeof value === 'string') ?? []
+      const types =
+        detail.types && detail.types.length > 0
+          ? detail.types
+          : localTypes.length > 0
+            ? localTypes
+            : detail.category === 'Energy'
+              ? energyTypeFromName(detail.name ?? target.local.name)
+              : []
       upsert.run({
         cardId: target.local.id,
         sourceId: detail.id,
         sourceUrl: `${TCGDEX_BASE}/cards/${detail.id}`,
         fetchedAt,
-        stage: detail.stage ?? null,
+        stage: detail.stage ?? stageFromLocal(target.local.subtypes),
         evolvesFrom: detail.evolveFrom ?? null,
-        hp: detail.hp ?? null,
-        types: JSON.stringify(detail.types ?? []),
+        hp: detail.hp ?? target.local.hp ?? null,
+        types: JSON.stringify(types),
         weaknesses: JSON.stringify(detail.weaknesses ?? []),
         resistances: JSON.stringify(detail.resistances ?? []),
         retreat: detail.retreat ?? null,

@@ -2549,7 +2549,7 @@ app.get('/api/tcg/decks', (c) => {
 app.post('/api/tcg/decks/validate', async (c) => {
   const body = await c.req.json<{ cards?: unknown; format?: unknown }>().catch(() => ({}) as { cards?: unknown; format?: unknown })
   const cards = Array.isArray(body.cards) ? body.cards.filter((id): id is string => typeof id === 'string') : []
-  const format = body.format === 'standard' ? 'standard' : 'expanded'
+  const format = body.format === 'standard' ? 'standard' : body.format === 'expanded' ? 'expanded' : 'unlimited'
   return c.json(tcgdecks.validateDeck(cards, format))
 })
 
@@ -2558,7 +2558,7 @@ app.post('/api/tcg/decks', async (c) => {
     .json<{ name?: unknown; cards?: unknown; format?: unknown }>()
     .catch(() => ({}) as { name?: unknown; cards?: unknown; format?: unknown })
   const cards = Array.isArray(body.cards) ? body.cards.filter((id): id is string => typeof id === 'string') : []
-  const format = body.format === 'standard' ? 'standard' : 'expanded'
+  const format = body.format === 'standard' ? 'standard' : body.format === 'expanded' ? 'expanded' : 'unlimited'
   return c.json(tcgdecks.saveDeck(String(body.name ?? ''), cards, format))
 })
 

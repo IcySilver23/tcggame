@@ -57,7 +57,10 @@ function playOut(
   let steps = 0
   while (!battle.finished && steps++ < 800) {
     let action: TcgBattleAction = { type: 'pass' }
-    if (mode === 'win') {
+    if (battle.pending) {
+      const option = battle.pending.options.find((entry) => entry.kind !== 'skip' && entry.kind !== 'no') ?? battle.pending.options[battle.pending.options.length - 1]
+      action = { type: 'choose', optionId: option.id }
+    } else if (mode === 'win') {
       if (battle.player.bench.length < 5) {
         const basicIndex = battle.player.hand.findIndex((id) => {
           const c = battle.cards[id]

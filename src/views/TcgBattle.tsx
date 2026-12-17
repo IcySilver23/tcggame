@@ -441,7 +441,7 @@ export function BattleBoard({
   const cards = battle.cards
   const player = battle.player
   const opponent = battle.opponent
-  const playerTurn = battle.current === 'player' && !battle.finished
+  const playerTurn = battle.current === 'player' && !battle.finished && !battle.pending
   const [selectedHand, setSelectedHand] = useState<number | null>(null)
   const [retreatMode, setRetreatMode] = useState(false)
   const [pileView, setPileView] = useState<{ side: 'player' | 'opponent'; kind: 'discard' } | null>(null)
@@ -450,7 +450,7 @@ export function BattleBoard({
   useEffect(() => {
     setSelectedHand(null)
     setRetreatMode(false)
-  }, [battle.turn, battle.current, battle.finished])
+  }, [battle.turn, battle.current, battle.finished, battle.pending?.id])
 
   useEffect(() => {
     const el = logRef.current
@@ -603,6 +603,42 @@ export function BattleBoard({
           <button className="small ghost" disabled={busy} onClick={onClear}>{battle.finished ? finishClearLabel : 'Concede'}</button>
         </div>
       </div>
+
+      {battle.pending && !battle.finished && (
+        <div className="tcg-choice-overlay" role="dialog" aria-modal="true" aria-label="Card choice">
+          <div className="panel tcg-choice-panel">
+            <div className="home-sec-head">
+              <b className="small">Choose — {battle.pending.source}</b>
+              <span className="badge">Action needed</span>
+            </div>
+            <div className="tcg-choice-prompt">{battle.pending.prompt}</div>
+            <div className="tcg-choice-options">
+              {battle.pending.options.map((option) => {
+                const optionCard = option.cardId ? cards[option.cardId] ?? null : null
+                return (
+                  <button
+                    key={option.id}
+                    className={`tcg-choice-option kind-${option.kind ?? 'option'}`}
+                    disabled={busy}
+                    onClick={() => send({ type: 'choose', optionId: option.id })}
+                  >
+                    {optionCard && (
+                      <CardImg
+                        src={optionCard.imageSmall}
+                        alt={optionCard.name}
+                        cardId={optionCard.id}
+                        rarity={optionCard.rarity}
+                        noZoom
+                      />
+                    )}
+                    <span>{option.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {battle.finished && (
         <div className={`panel tcg-result ${battle.winner === 'player' ? 'win' : 'lose'}`}>
@@ -1162,7 +1198,7 @@ export function TcgBattleTab() {
   const [builderOpen, setBuilderOpen] = useState(false)
   const [deckName, setDeckName] = useState('')
   const [deckCards, setDeckCards] = useState<string[]>([])
-  const [deckFormat, setDeckFormat] = useState<TcgFormat>('expanded')
+  const [deckFormat, setDeckFormat] = useState<TcgFormat>('unlimited')
   const [validation, setValidation] = useState<TcgDeckValidation | null>(null)
   const [validating, setValidating] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -1328,7 +1364,7 @@ export function TcgBattleTab() {
   const newDeck = () => {
     setDeckName('')
     setDeckCards([])
-    setDeckFormat('expanded')
+    setDeckFormat('unlimited')
     setValidation(null)
     setBuilderOpen(true)
   }
@@ -1438,7 +1474,8 @@ export function TcgBattleTab() {
                 </label>
                 <label className="tcg-field">
                   <span className="faint small">Format</span>
-                  <select value={deckFormat} onChange={(e) => setDeckFormat(e.target.value === 'standard' ? 'standard' : 'expanded')}>
+                  <select value={deckFormat} onChange={(e) => setDeckFormat(e.target.value === 'standard' ? 'standard' : e.target.value === 'expanded' ? 'expanded' : 'unlimited')}>
+                    <option value="unlimited">Unlimited</option>
                     <option value="expanded">Expanded</option>
                     <option value="standard">Standard</option>
                   </select>

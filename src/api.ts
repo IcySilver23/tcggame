@@ -2605,7 +2605,7 @@ export type BattleRecord = {
 
 // ------------------------------------------------------------- TCG Battle
 
-export type TcgFormat = 'expanded' | 'standard'
+export type TcgFormat = 'expanded' | 'standard' | 'unlimited'
 
 export type TcgOwnedCard = {
   cardId: string
@@ -2729,6 +2729,23 @@ export type TcgBattleLogEntry = {
 
 export type TcgBattleMode = 'casual' | 'ranked' | 'tournament'
 
+export type TcgBattleChoiceOption = {
+  id: string
+  label: string
+  kind?: 'card' | 'target' | 'energy' | 'condition' | 'yes' | 'no' | 'skip' | 'confirm' | 'option'
+  cardId?: string
+  target?: TcgBattleTarget
+  detail?: string
+}
+
+export type TcgBattlePending = {
+  id: string
+  side: 'player' | 'opponent'
+  source: string
+  prompt: string
+  options: TcgBattleChoiceOption[]
+}
+
 export type TcgBattleView = {
   sessionId: string
   turn: number
@@ -2739,6 +2756,7 @@ export type TcgBattleView = {
   opponent: TcgBattleSide
   cards: Record<string, TcgBattleCard>
   log: TcgBattleLogEntry[]
+  pending: TcgBattlePending | null
   finished: boolean
   winner: 'player' | 'opponent' | null
   savedBattleId: number | null
@@ -2783,6 +2801,7 @@ export type TcgBattleAction =
   | { type: 'use-ability'; target: TcgBattleTarget; abilityIndex?: number }
   | { type: 'use-stadium' }
   | { type: 'attack'; attackIndex: number; target?: TcgBattleTarget; choice?: string }
+  | { type: 'choose'; optionId: string }
   | { type: 'pass' }
 
 export type TcgRankedDivision = {
