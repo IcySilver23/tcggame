@@ -116,12 +116,15 @@ export type BattleResult = {
 }
 
 export type BattleSaveMeta = {
-  mode?: 'casual' | 'ranked'
+  mode?: 'casual' | 'ranked' | 'tournament'
   opponentTier?: string | null
+  opponentName?: string | null
   seasonKey?: string | null
   ratingBefore?: number | null
   ratingAfter?: number | null
   ratingDelta?: number | null
+  tournamentId?: number | null
+  tournamentRound?: number | null
 }
 
 export type AiView = {
@@ -614,9 +617,9 @@ export function saveBattleResult(result: BattleResult, meta: BattleSaveMeta = {}
     .prepare(
       `INSERT INTO tcg_battles (
          seed, rules_version, card_data_version, format, player_deck, opponent_deck,
-         winner, turns, log, mode, opponent_tier, season_key, rating_before, rating_after,
-         rating_delta, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         winner, turns, log, mode, opponent_tier, opponent_name, season_key, rating_before, rating_after,
+         rating_delta, tournament_id, tournament_round, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       result.seed,
@@ -630,10 +633,13 @@ export function saveBattleResult(result: BattleResult, meta: BattleSaveMeta = {}
       JSON.stringify(result.log),
       meta.mode ?? 'casual',
       meta.opponentTier ?? null,
+      meta.opponentName ?? null,
       meta.seasonKey ?? null,
       meta.ratingBefore ?? null,
       meta.ratingAfter ?? null,
       meta.ratingDelta ?? null,
+      meta.tournamentId ?? null,
+      meta.tournamentRound ?? null,
       nowIso(),
     )
   return Number(info.lastInsertRowid)

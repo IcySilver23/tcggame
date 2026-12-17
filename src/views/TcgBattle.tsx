@@ -5,7 +5,6 @@ import {
   type TcgBattleCard,
   type TcgBattleHistoryRow,
   type TcgBattleLogEntry,
-  type TcgBattleMode,
   type TcgBattleView,
   type TcgDeckValidation,
   type TcgDecksResponse,
@@ -240,19 +239,22 @@ function ActivePanel({
   )
 }
 
-function BattleBoard({
+export function BattleBoard({
   battle,
   busy,
   onAction,
   onClear,
   onRematch,
+  clearLabel,
 }: {
   battle: TcgBattleView
   busy: boolean
   onAction: (action: TcgBattleAction) => void
   onClear: () => void
-  onRematch: () => void
+  onRematch?: () => void
+  clearLabel?: string
 }) {
+  const finishedClearLabel = clearLabel ?? 'Back to decks'
   const cards = battle.cards
   const playerActive = battle.player.active
   const opponentActive = battle.opponent.active
@@ -270,7 +272,9 @@ function BattleBoard({
     <div className="tcg-board-wrap">
       <div className="panel tcg-board-head">
         <div>
-          <div className="home-kicker">{battle.mode === 'ranked' ? 'Ranked TCG Battle' : 'TCG Battle'}</div>
+          <div className="home-kicker">
+            {battle.mode === 'ranked' ? 'Ranked TCG Battle' : battle.mode === 'tournament' ? 'TCG Tournament' : 'TCG Battle'}
+          </div>
           <h2 style={{ margin: '2px 0 0', padding: 0, border: 0 }}>{battle.deckName} <span className="faint">vs</span> {battle.opponentName}</h2>
           <div className="faint small">
             Turn {battle.turn} · {battle.finished ? 'Battle finished' : battle.current === 'player' ? 'Your turn' : 'Rival turn'}
@@ -279,9 +283,10 @@ function BattleBoard({
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {battle.mode === 'ranked' && <span className="badge">Ranked</span>}
+          {battle.mode === 'tournament' && <span className="badge">Tournament</span>}
           <span className="badge">Deck {battle.player.deckCount}</span>
           <span className="badge">Hand {battle.player.handCount}</span>
-          <button className="small ghost" disabled={busy} onClick={onClear}>{battle.finished ? 'Back to decks' : 'Concede'}</button>
+          <button className="small ghost" disabled={busy} onClick={onClear}>{battle.finished ? finishedClearLabel : 'Concede'}</button>
         </div>
       </div>
 
@@ -299,10 +304,11 @@ function BattleBoard({
           <div className="small">
             The result is saved to battle history{battle.savedBattleId ? ` (#${battle.savedBattleId})` : ''} and the activity feed.
             {battle.mode === 'ranked' ? ' The ranked ladder is updated.' : ''}
+            {battle.mode === 'tournament' ? ' The tournament bracket is updated.' : ''}
           </div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-            <button className="primary small" disabled={busy} onClick={onRematch}>Rematch</button>
-            <button className="small" disabled={busy} onClick={onClear}>Back to decks</button>
+            {onRematch && <button className="primary small" disabled={busy} onClick={onRematch}>Rematch</button>}
+            <button className="small" disabled={busy} onClick={onClear}>{finishedClearLabel}</button>
             <button className="small ghost" onClick={() => { window.location.hash = '#/home' }}>See activity →</button>
           </div>
         </div>
@@ -416,7 +422,11 @@ function BattleHistory({ history }: { history: TcgBattleHistoryRow[] }) {
               <span>{row.winner === 'player' ? '🏆' : '💀'}</span>
               <span className="grow small">
                 {row.winner === 'player' ? 'Win' : 'Loss'} ·{' '}
-                {row.mode === 'ranked' ? `Ranked vs ${tierName(row.opponentTier)}` : `Casual vs ${OPPONENT_NAME}`} · {row.turns} turn{row.turns === 1 ? '' : 's'} · {row.format}
+                {row.mode === 'ranked'
+                  ? `Ranked vs ${row.opponentName ?? tierName(row.opponentTier)}`
+                  : row.mode === 'tournament'
+                    ? `Tournament vs ${row.opponentName ?? 'Opponent'}`
+                    : `Casual vs ${row.opponentName ?? OPPONENT_NAME}`} · {row.turns} turn{row.turns === 1 ? '' : 's'} · {row.format}
                 {row.mode === 'ranked' && row.ratingDelta != null && (
                   <span className="faint"> · rating {row.ratingDelta >= 0 ? '+' : ''}{row.ratingDelta}{row.ratingAfter != null ? ` → ${row.ratingAfter}` : ''}</span>
                 )}
@@ -611,7 +621,7 @@ export function TcgBattleTab() {
     }))
   }, [deckCards, ownedById])
 
-  const startBattle = async (deckId: number, mode: TcgBattleMode = 'casual') => {
+  const startBattle = async (deckId: number, mode: 'casual' | 'ranked' = 'casual') => {
     setBusy(true)
     try {
       const res = await api.tcgStartBattle(deckId, mode)
@@ -668,7 +678,7 @@ export function TcgBattleTab() {
   }
 
   const rematch = async () => {
-    if (battle) await startBattle(battle.deckId, battle.mode)
+    if (battle && battle.mode !== 'tournament') await startBattle(battle.deckId, battle.mode)
   }
 
   const claimReward = async (rewardId: string) => {
@@ -766,7 +776,17 @@ export function TcgBattleTab() {
 
   return (
     <div className="tcg-hub">
-      {battle ? (
+      {battle && battle.mode === 'tournament' ? (
+        <div className="panel">
+          <div className="home-sec-head">
+            <b className="small">🏆 TCG Tournament battle in progress</b>
+          </div>
+          <div className="small">You have an active TCG tournament battle. Open the TCG Tournament tab to continue it.</div>
+          <div className="row" style={{ gap: 8, marginTop: 8 }}>
+            <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg-tournament' }}>Open TCG Tournament →</button>
+          </div>
+        </div>
+      ) : battle ? (
         <BattleBoard battle={battle} busy={busy} onAction={act} onClear={clearBattle} onRematch={rematch} />
       ) : (
         <>

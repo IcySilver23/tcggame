@@ -775,6 +775,15 @@ existing Scarlet & Violet Pack Shop products. `tcg_ranked_seasons` stores each
 season; `tcg_battles` records mode, tier and rating change. `npm run
 check:tcg-ranked` proves the flow.
 
+**Built (Slice 5):** `server/services/tcgtournaments.ts` and the TCG Tournament
+tab in Pack Battles: separate `tcg_tournaments` brackets for 4-player TCG Night
+($10, two rounds, Thursday 20:00 UTC) and 8-player TCG Championship ($20, three
+rounds, Saturday 19:00 UTC), locked deck snapshots, 30-minute round timers, AI
+opponents from the ranked decks, and prizes of existing Pack Shop products in
+sealed stock. Calendar lists TCG nights beside pack-rip windows; `tcg_battles`
+history, activity and the Bracket Breaker achievement record results. `npm run
+check:tcg-tournaments` proves the flow.
+
 **5.4 Pacing and reward.** Turn timer, one AI opponent per tier, stakes in in-game cash
 only, and a first-win reward that is a promo or a pack — never a card that can't be
 obtained otherwise, or the game invents its own exclusives.

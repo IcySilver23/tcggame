@@ -10,7 +10,7 @@ import * as shows from './shows'
 // spawners with scheduled windows so the world has a pulse you can plan around.
 // ---------------------------------------------------------------------------
 
-export type EventKind = 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event' | 'movie' | 'magazine' | 'prerelease'
+export type EventKind = 'convention' | 'tournament' | 'tcg-tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event' | 'movie' | 'magazine' | 'prerelease'
 
 export type CalendarEvent = {
   id: string
@@ -44,6 +44,8 @@ export const WEEKLY_SLOTS: WeeklySlot[] = [
   { id: 'mega', kind: 'convention', day: 0, hour: 17, durationHours: 5, title: 'Mega Collectors Show', blurb: 'The big one — slab dealers, trap tables, deep pockets everywhere.' },
   { id: 'mini', kind: 'tournament', day: 3, hour: 19, durationHours: 6, title: 'Mini Invitational Night', blurb: '4-player bracket night — booster rip into a bundle final.' },
   { id: 'grand', kind: 'tournament', day: 5, hour: 19, durationHours: 8, title: 'Grand Slam Weekend Opener', blurb: '8 players, three rounds, an ETB championship on the line.' },
+  { id: 'tcg_night', kind: 'tcg-tournament', day: 4, hour: 20, durationHours: 4, title: 'TCG Night — 4-player bracket', blurb: 'Bring a locked 60-card deck; two single-elimination rounds; booster bundle prize.' },
+  { id: 'tcg_champ', kind: 'tcg-tournament', day: 6, hour: 19, durationHours: 4, title: 'TCG Championship — 8-player bracket', blurb: 'Three single-elimination rounds with a locked deck; Elite Trainer Box prize.' },
   { id: 'sponsor', kind: 'sponsor', day: 5, hour: 16, durationHours: 2, title: 'Sponsor Drop', blurb: 'Brands finalize weekly budgets — offers slide in for channels they like.' },
   { id: 'host_show', kind: 'hosted-show', day: 5, hour: 16, durationHours: 3, title: 'Your Card Show', blurb: "Your hall, your rules — gate, tables, and your name on the door. Book it from the Card Shows page." },
   { id: 'live_fri', kind: 'live-shopping', day: 5, hour: 18, durationHours: 3, title: 'Friday Night Live Rips', blurb: "The scene's sellers go live — flash drops, rolling hammers, mystery boxes. Camp it from the Live Shopping page." },
@@ -150,8 +152,7 @@ export function nextConvention(): { start: string; end: string; title: string; l
 }
 
 function isOpen(slotId: string): boolean {
-  const live = liveEvent()
-  return live?.id.startsWith(slotId + '@') ?? false
+  return upcoming(1).some((event) => event.now && event.id.startsWith(slotId + '@'))
 }
 
 // ---------------------------------------------------------------------------
@@ -167,6 +168,13 @@ export function conventionAllowed(): boolean {
 export function tournamentAllowed(): 'mini' | 'grand' | null {
   if (isOpen('mini')) return 'mini'
   if (isOpen('grand')) return 'grand'
+  return null
+}
+
+/** Which TCG tournament window is open right now, if either. */
+export function tcgTournamentAllowed(): 'night' | 'championship' | null {
+  if (isOpen('tcg_night')) return 'night'
+  if (isOpen('tcg_champ')) return 'championship'
   return null
 }
 

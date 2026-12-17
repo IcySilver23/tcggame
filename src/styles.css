@@ -3969,3 +3969,26 @@ to{opacity:1;transform:none}
 .tcg-ranked-reward.claimed{opacity:.72}
 .tcg-ranked-past{margin-top:10px}
 .tcg-ranked-result{margin-top:6px;font-weight:700}
+
+/* TCG tournaments (PLAYABLE-TCG-ROADMAP.md, Slice 5) */
+.tcg-tournament-lobby,.tcg-tournament-active,.tcg-tournament-result{margin:0}
+.tcg-tournament-result.win{border-color:var(--yellow);background:linear-gradient(180deg,var(--yellow-soft),var(--panel))}
+.tcg-tournament-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+@media (max-width:700px){.tcg-tournament-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tcg-tournament-facts div{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border:1px solid var(--border-soft);border-radius:8px;background:var(--panel2);min-width:0}
+.tcg-tournament-facts b{font-size:13px;overflow-wrap:anywhere}
+.tcg-tournament-decks{margin-top:10px}
+.tcg-tournament-formats{display:grid;gap:10px;margin-top:12px}
+@media (min-width:760px){.tcg-tournament-formats{grid-template-columns:1fr 1fr;align-items:start}}
+.tcg-tournament-format{margin:0;display:flex;flex-direction:column;gap:5px}
+.tcg-tournament-format button{align-self:flex-start;margin-top:4px}
+.tcg-bracket{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:12px}
+.tcg-bracket-round{flex:1;min-width:190px}
+.tcg-bracket-round-name{font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:var(--text-faint);font-weight:800;margin-bottom:6px}
+.tcg-bracket-slots{display:flex;flex-direction:column;gap:8px}
+.tcg-bracket-slot{border:1.5px solid var(--border-soft);border-radius:9px;background:var(--panel2);overflow:hidden}
+.tcg-bracket-slot.live{border-color:var(--yellow);box-shadow:inset 3px 0 0 var(--yellow)}
+.tcg-bracket-line{padding:5px 8px;font-size:11.5px;line-height:1.3;border-bottom:1px solid var(--border-soft);overflow-wrap:anywhere}
+.tcg-bracket-line:last-child{border-bottom:0}
+.tcg-bracket-line.won{font-weight:800;color:var(--green)}
+.tcg-bracket-line.out{opacity:.45}

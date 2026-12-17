@@ -1,14 +1,30 @@
 {
  "entries": [
   {
+   "version": "0.104.0",
+   "date": "2026-12-17",
+   "title": "TCG Night brackets",
+   "highlights": [
+    "TCG Battle now has a TCG Tournament tab with 4-player TCG Night and 8-player TCG Championship brackets.",
+    "Entry costs cash, locks your saved deck for the whole bracket and starts a 30-minute round timer.",
+    "Win the bracket to receive an existing Scarlet & Violet bundle or Elite Trainer Box in sealed stock; no exclusive cards.",
+    "TCG nights appear on the Calendar beside pack-rip windows, with separate records, activity, history and a Bracket Breaker achievement."
+   ],
+   "features": [
+    "Pack Battles now has a TCG Tournament tab beside Versus, Tournament and TCG Battle. It lists legal saved decks, the two bracket formats and the current window. The pack-rip Tournament tab and the tournaments table are unchanged; TCG brackets live in their own tcg_tournaments table.",
+    "TCG Night is a 4-player bracket with a $10 entry and two rounds (Semifinal, Final); it runs Thursdays 20:00–00:00 UTC. TCG Championship is an 8-player bracket with a $20 entry and three rounds (Quarterfinal, Semifinal, Final); it runs Saturdays 19:00–23:00 UTC. Each window accepts only its own bracket size.",
+    "Entering takes the entry fee in cash and snapshots the saved deck's name, format and 60 cards. The bracket uses that snapshot for every round even if the saved deck is edited or deleted. Each round has a 30-minute timer; an expired round eliminates the player with no prize.",
+    "Opponents are AI decks built from real Scarlet & Violet cards, reused from the ranked AI tiers. NPC matches are simulated with the same battle-lite engine. Live multiplayer is not in this slice.",
+    "Winning the Final adds one existing Pack Shop product to sealed stock: a Scarlet & Violet Booster Bundle for TCG Night or a Scarlet & Violet Elite Trainer Box for TCG Championship. No prize is an exclusive card. The result is recorded in tcg_battles history, the activity feed and the Bracket Breaker achievement.",
+    "The Calendar lists TCG Night and TCG Championship as tcg-tournament events and links to the tab. Home and the Events hub link to TCG Tournament. A new check, npm run check:tcg-tournaments, proves the windows, entry fees, deck lock, 4-player and 8-player rounds, timer expiry, prize stock, activity, history, achievement and unchanged card inventory."
+   ]
+  },
+  {
    "version": "0.103.0",
    "date": "2026-12-17",
    "title": "Climb the ranked ladder",
    "highlights": [
-    "TCG Battle now has a ranked ladder with rating, six divisions, 28-day seasons and AI opponents for each tier.",
-    "Ranked wins and losses change your rating, record, streak and season best; a new season resets rating to 1000.",
-    "Claim season rewards in cash or existing Scarlet & Violet packs and bundles; no exclusive cards.",
-    "The TCG Battle tab shows the current season, reset rule, rewards and past seasons."
+    "TCG Battle now has a ranked ladder with rating, six divisions, 28-day seasons and AI opponents for each tier."
    ],
    "features": [
     "The TCG Battle tab has a Ranked ladder panel. Each season lasts 28 days and starts every four weeks on Monday at 00:00 UTC. A new season resets rating to 1000, record, streak, season best and rewards; the six most recent past seasons stay listed with their final rating, division and record.",

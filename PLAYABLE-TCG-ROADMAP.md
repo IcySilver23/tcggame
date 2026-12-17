@@ -158,6 +158,21 @@ season view, reward claims and unchanged card inventory.
 **Done when:** a player can enter a TCG bracket, play every round with a saved deck,
 and receive a prize that is recorded in activity and inventory.
 
+**Built:** `server/services/tcgtournaments.ts` adds separate `tcg_tournaments`
+records for 4-player TCG Night ($10 entry, two rounds, Thursday 20:00–00:00 UTC)
+and 8-player TCG Championship ($20 entry, three rounds, Saturday 19:00–23:00 UTC).
+Entry snapshots the saved deck's name, format and 60 cards; the bracket uses that
+snapshot even if the deck is edited or deleted. Each round has a 30-minute timer;
+an expired round eliminates the player. Opponents reuse the ranked AI decks and NPC
+matches run through the battle-lite engine; live multiplayer is not in this slice.
+Winning the Final adds an existing Pack Shop product to sealed stock (Scarlet &
+Violet Booster Bundle or Elite Trainer Box), never an exclusive card. The TCG
+Tournament tab in Pack Battles shows the lobby, locked deck, bracket, timer and
+battle board; Calendar lists TCG nights beside pack-rip windows; Home and Events
+link to the tab. `tcg_battles` records the tournament, round and opponent name;
+activity and the Bracket Breaker achievement record the result. `npm run
+check:tcg-tournaments` proves the flow.
+
 ### Slice 6 — Full TCG extension
 
 **Size:** XL

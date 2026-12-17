@@ -40,7 +40,7 @@ function feedRows(rows: ActivityRow[]): { row: ActivityRow; n: number }[] {
 const kindIcon = (kind: string) =>
   kind === 'sale' ? '💰' : kind === 'buy' ? '🛒' : kind === 'pack' ? '📦' : kind === 'listing' ? '🏷'
   : kind === 'release' ? '🆕' : kind === 'show' ? '🏟' : kind === 'digest' ? '📋' : kind === 'market' ? '📈'
-  : kind === 'live' ? '📺' : kind === 'yard' ? '🛗' : kind === 'insurance' ? '🛡' : kind === 'tcg_battle' ? '⚔️' : '•'
+  : kind === 'live' ? '📺' : kind === 'yard' ? '🛗' : kind === 'insurance' ? '🛡' : kind === 'tcg_battle' ? '⚔️' : kind === 'tcg_tournament' ? '🏆' : '•'
 
 /** Compact "2d 4h" / "3h 20m" / "40m" — the clock copy everywhere on this page. */
 function fmtCd(ms: number): string {
@@ -402,9 +402,10 @@ export function HomePage() {
         </div>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <div className="grow small">
-            Pick a legal 60-card deck you own and battle the Rival Trainer or climb the ranked ladder. Cards are never consumed.
+            Pick a legal 60-card deck you own and battle the Rival Trainer, climb the ranked ladder or enter a TCG tournament. Cards are never consumed.
           </div>
           <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg' }}>Open TCG Battle →</button>
+          <button className="small" onClick={() => { window.location.hash = '#/battles/tcg-tournament' }}>TCG Tournament →</button>
         </div>
       </div>
 

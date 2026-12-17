@@ -185,6 +185,7 @@ ins(`INSERT INTO sponsor_contracts (brand, product_kind, brand_label, packs_requ
 ins(`INSERT INTO pack_battles (product_id, opponent_id, stake, player_total, opponent_total, player_cards, opponent_cards, winner, created_at) VALUES ('trap-pack', 'opp', 10, 20, 15, '[]', '[]', 'player', ?)`, T)
 ins(`INSERT INTO rival_memory (opponent_id, updated_at) VALUES ('opp', ?)`, T)
 ins(`INSERT INTO tournaments (size, entry, bracket, created_at) VALUES (4, 10, '[]', ?)`, T)
+ins(`INSERT INTO tcg_tournaments (size, entry, deck_name, deck_cards, bracket, status, prize_product_id, round_started_at, round_deadline, created_at, finished_at) VALUES (4, 10, 'Trap Deck', '[]', '[]', 'eliminated', 'sv1-bundle', ?, NULL, ?, ?)`, T, T, T)
 ins(`INSERT INTO resale_deals (id, seller, seller_type, message, ask, true_value, created_at, expires_at) VALUES (1, 'S', 'collection', 'm', 30, 40, ?, ?)`, T, T)
 ins(`INSERT INTO resale_deal_cards (deal_id, card_id, position) VALUES (1, 'trap-card', 1)`)
 ins(`INSERT INTO buylist_shelf (shop_id, card_id, price, listed_at) VALUES (1, 'trap-card', 12, ?)`, T)
@@ -313,7 +314,7 @@ const wipedTables = [
   'shipments', 'vendor_sales', 'vendor_tables', 'auth_tickets', 'auth_accusations', 'binder_slots', 'inventory',
   'sealed_inventory', 'sealed_loans', 'sale_history', 'pull_history', 'activity_log', 'wishlist', 'listings',
   'trade_offers', 'trader_cards', 'traders', 'convention_items', 'convention_booths', 'estate_lot_cards',
-  'estate_lots', 'conventions', 'auctions', 'pack_battles', 'tcg_battles', 'tcg_decks', 'tcg_ranked_seasons', 'rival_memory', 'tournaments', 'stream_break_pulls',
+  'estate_lots', 'conventions', 'auctions', 'pack_battles', 'tcg_battles', 'tcg_decks', 'tcg_ranked_seasons', 'tcg_tournaments', 'rival_memory', 'tournaments', 'stream_break_pulls',
   'stream_break_spots', 'stream_breaks', 'streams', 'stream_stats', 'sponsor_offers', 'sponsor_contracts',
   'resale_deal_cards', 'resale_deals', 'pawn_loans', 'pawn_shelf', 'buylist_wants', 'buylist_credit_history',
   'buylist_shelf', 'yard_sale_cards', 'yard_sales', 'local_listings', 'auth_tickets',

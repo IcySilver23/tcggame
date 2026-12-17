@@ -10,11 +10,13 @@ import { db, logActivity } from '../lib/db'
 import { achievementsTick } from './achievements'
 import { applyRankedResult, currentRankedMatch } from './tcgranked'
 import { createBattleFromDeck, getDeck, validateDeck } from './tcgdecks'
+import { getTournamentBattleSetup, recordTournamentResult } from './tcgtournaments'
 import {
   aiView,
   applyAction,
   battleResult,
   chooseAiAction,
+  createBattle,
   loadBattleCard,
   saveBattleResult,
   type ActivePokemon,
@@ -37,7 +39,7 @@ const CASUAL_OPPONENT_DECK = [
   ...Array(48).fill('sv1-258'),
 ]
 
-export type BattleMode = 'casual' | 'ranked'
+export type BattleMode = 'casual' | 'ranked' | 'tournament'
 
 export type PublicBattleCard = BattleCard & {
   imageSmall: string | null
@@ -76,6 +78,8 @@ export type PublicBattleView = {
   ratingDelta: number | null
   divisionBefore: string | null
   divisionAfter: string | null
+  tournamentId: number | null
+  tournamentRound: number | null
 }
 
 export type BattleHistoryRow = {
@@ -86,9 +90,12 @@ export type BattleHistoryRow = {
   createdAt: string
   mode: BattleMode
   opponentTier: string | null
+  opponentName: string | null
   seasonKey: string | null
   ratingDelta: number | null
   ratingAfter: number | null
+  tournamentId: number | null
+  tournamentRound: number | null
 }
 
 type ActiveBattle = {
@@ -107,6 +114,8 @@ type ActiveBattle = {
   ratingDelta: number | null
   divisionBefore: string | null
   divisionAfter: string | null
+  tournamentId: number | null
+  tournamentRound: number | null
 }
 
 let active: ActiveBattle | null = null
@@ -202,6 +211,8 @@ function publicView(battle: ActiveBattle): PublicBattleView {
     ratingDelta: battle.ratingDelta,
     divisionBefore: battle.divisionBefore,
     divisionAfter: battle.divisionAfter,
+    tournamentId: battle.tournamentId,
+    tournamentRound: battle.tournamentRound,
   }
 }
 
@@ -220,6 +231,7 @@ function finishBattle(battle: ActiveBattle): void {
     battle.savedBattleId = saveBattleResult(result, {
       mode: 'ranked',
       opponentTier: battle.opponentTier,
+      opponentName: battle.opponentName,
       seasonKey: battle.seasonKey,
       ratingBefore: outcome.before,
       ratingAfter: outcome.after,
@@ -234,8 +246,48 @@ function finishBattle(battle: ActiveBattle): void {
       0,
       '#/battles/tcg',
     )
+  } else if (battle.mode === 'tournament' && battle.tournamentId != null && battle.tournamentRound != null) {
+    const outcome = recordTournamentResult(battle.tournamentId, battle.tournamentRound, won)
+    battle.savedBattleId = saveBattleResult(result, {
+      mode: 'tournament',
+      opponentTier: battle.opponentTier,
+      opponentName: battle.opponentName,
+      tournamentId: battle.tournamentId,
+      tournamentRound: battle.tournamentRound,
+    })
+    if (outcome.ok) {
+      if (outcome.champion) {
+        logActivity(
+          'tcg_tournament',
+          `TCG Tournament — champion of the ${outcome.title}! Prize: 1× ${outcome.prizeName} added to sealed stock.`,
+          0,
+          '#/battles/tcg-tournament',
+        )
+      } else if (outcome.eliminated) {
+        logActivity(
+          'tcg_tournament',
+          `TCG Tournament — knocked out in the ${outcome.roundLabel} vs ${outcome.opponentName}${outcome.expired ? ' (round timer expired)' : ''}.`,
+          0,
+          '#/battles/tcg-tournament',
+        )
+      } else {
+        logActivity(
+          'tcg_tournament',
+          `TCG Tournament — won the ${outcome.roundLabel} vs ${outcome.opponentName}. Next: ${outcome.nextRoundLabel ?? 'Final'}.`,
+          0,
+          '#/battles/tcg-tournament',
+        )
+      }
+    } else {
+      logActivity(
+        'tcg_tournament',
+        `TCG Tournament — result could not be recorded: ${outcome.error}`,
+        0,
+        '#/battles/tcg-tournament',
+      )
+    }
   } else {
-    battle.savedBattleId = saveBattleResult(result, { mode: 'casual' })
+    battle.savedBattleId = saveBattleResult(result, { mode: 'casual', opponentName: battle.opponentName })
     logActivity(
       'tcg_battle',
       `TCG Battle — ${won ? 'you won' : 'you lost'} with ${battle.deckName} vs ${battle.opponentName} in ${turns}.`,
@@ -255,14 +307,26 @@ export function getActiveBattle(): PublicBattleView | null {
 }
 
 export function clearActiveBattle(): { ok: true } {
+  if (active && active.mode === 'tournament' && !active.state.finished && active.tournamentId != null && active.tournamentRound != null) {
+    const outcome = recordTournamentResult(active.tournamentId, active.tournamentRound, false)
+    if (outcome.ok) {
+      logActivity(
+        'tcg_tournament',
+        `TCG Tournament — conceded the ${outcome.roundLabel} vs ${outcome.opponentName}.`,
+        0,
+        '#/battles/tcg-tournament',
+      )
+    }
+  }
   active = null
   return { ok: true }
 }
 
 export function startBattle(
   deckId: number,
-  mode: BattleMode = 'casual',
+  mode: 'casual' | 'ranked' = 'casual',
 ): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
   const deck = getDeck(deckId)
   if (!deck) return { ok: false, error: 'Deck not found.' }
   const validation = validateDeck(deck.cards, deck.format)
@@ -288,10 +352,49 @@ export function startBattle(
       ratingDelta: null,
       divisionBefore: ranked ? ranked.division.name : null,
       divisionAfter: null,
+      tournamentId: null,
+      tournamentRound: null,
     }
     return { ok: true, battle: publicView(active) }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not start the battle.' }
+  }
+}
+
+/** Start the player's next TCG tournament round with the locked deck snapshot. */
+export function startTournamentBattle(): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
+  const setup = getTournamentBattleSetup()
+  if (!setup.ok) return setup
+  try {
+    const state = createBattle({
+      seed: randomUUID(),
+      playerDeck: setup.deckCards,
+      opponentDeck: setup.opponent.deck,
+      format: setup.format,
+    })
+    active = {
+      sessionId: randomUUID(),
+      state,
+      deckId: setup.deckId ?? 0,
+      deckName: setup.deckName,
+      savedBattleId: null,
+      mode: 'tournament',
+      opponentName: setup.opponent.name,
+      opponentAvatar: setup.opponent.avatar,
+      opponentTier: setup.opponent.id,
+      seasonKey: null,
+      ratingBefore: null,
+      ratingAfter: null,
+      ratingDelta: null,
+      divisionBefore: null,
+      divisionAfter: null,
+      tournamentId: setup.tournamentId,
+      tournamentRound: setup.round,
+    }
+    return { ok: true, battle: publicView(active) }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Could not start the tournament battle.' }
   }
 }
 
@@ -333,7 +436,9 @@ export function battleHistory(limit = 20): BattleHistoryRow[] {
     .prepare(
       `SELECT id, winner, turns, format, created_at AS createdAt,
               COALESCE(mode, 'casual') AS mode, opponent_tier AS opponentTier,
-              season_key AS seasonKey, rating_delta AS ratingDelta, rating_after AS ratingAfter
+              opponent_name AS opponentName, season_key AS seasonKey,
+              rating_delta AS ratingDelta, rating_after AS ratingAfter,
+              tournament_id AS tournamentId, tournament_round AS tournamentRound
        FROM tcg_battles
        ORDER BY id DESC
        LIMIT ?`,

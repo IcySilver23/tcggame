@@ -66,6 +66,7 @@ import * as packbattles from './services/packbattles'
 import * as tcgdecks from './services/tcgdecks'
 import * as tcgbattlehub from './services/tcgbattlehub'
 import * as tcgranked from './services/tcgranked'
+import * as tcgtournaments from './services/tcgtournaments'
 import * as tournaments from './services/tournaments'
 import * as streaming from './services/streaming'
 import * as stacks from './services/stacks'
@@ -2589,6 +2590,24 @@ app.post('/api/tcg/battles/action', async (c) => {
 })
 
 app.post('/api/tcg/battles/clear', (c) => c.json(tcgbattlehub.clearActiveBattle()))
+
+// TCG tournaments (PLAYABLE-TCG-ROADMAP.md, Slice 5) — separate card brackets.
+app.get('/api/tcg/tournaments', (c) => c.json(tcgtournaments.tournamentStatus()))
+
+app.post('/api/tcg/tournaments/join', async (c) => {
+  const body = await c.req
+    .json<{ size?: unknown; deckId?: unknown }>()
+    .catch(() => ({}) as { size?: unknown; deckId?: unknown })
+  const size = Number(body.size)
+  const deckId = Number(body.deckId)
+  if (!Number.isInteger(size) || !Number.isInteger(deckId)) {
+    return c.json({ ok: false, error: 'Choose a bracket and a saved deck.' })
+  }
+  return c.json(tcgtournaments.joinTournament(size, deckId))
+})
+
+app.post('/api/tcg/tournaments/play', (c) => c.json(tcgbattlehub.startTournamentBattle()))
+app.post('/api/tcg/tournaments/abandon', (c) => c.json(tcgtournaments.abandonTournament()))
 
 // ---------------------------------------------------------------------------
 // Tournaments (Phase 3) — brackets with escalating rounds

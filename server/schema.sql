@@ -91,12 +91,15 @@ CREATE TABLE IF NOT EXISTS tcg_battles (
   winner TEXT NOT NULL,               -- player / opponent
   turns INTEGER NOT NULL,
   log TEXT NOT NULL,                  -- JSON array of battle events
-  mode TEXT NOT NULL DEFAULT 'casual', -- casual / ranked
-  opponent_tier TEXT,                 -- rookie / veteran / champion for ranked
+  mode TEXT NOT NULL DEFAULT 'casual', -- casual / ranked / tournament
+  opponent_tier TEXT,                 -- rookie / veteran / champion for ranked, opponent id for tournament
+  opponent_name TEXT,                 -- display name for history
   season_key TEXT,                    -- ranked season start date (YYYY-MM-DD)
   rating_before INTEGER,
   rating_after INTEGER,
   rating_delta INTEGER,
+  tournament_id INTEGER,              -- tcg_tournaments.id for tournament battles
+  tournament_round INTEGER,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tcg_battles_created ON tcg_battles (created_at DESC);
@@ -125,6 +128,27 @@ CREATE TABLE IF NOT EXISTS tcg_ranked_seasons (
   rewards_claimed TEXT NOT NULL DEFAULT '[]', -- JSON array of reward ids
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+-- TCG tournaments (PLAYABLE-TCG-ROADMAP.md, Slice 5). Separate from the
+-- pack-rip tournaments table: a card-battle bracket is never a pack-rip bracket.
+CREATE TABLE IF NOT EXISTS tcg_tournaments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  size INTEGER NOT NULL,              -- 4 or 8 players
+  entry REAL NOT NULL,
+  deck_id INTEGER,                    -- saved deck id at entry (may be deleted later)
+  deck_name TEXT NOT NULL,
+  deck_cards TEXT NOT NULL,           -- JSON snapshot of the locked 60-card deck
+  format TEXT NOT NULL DEFAULT 'expanded',
+  round INTEGER NOT NULL DEFAULT 0,
+  bracket TEXT NOT NULL,              -- JSON rounds of { a, b, winner }
+  status TEXT NOT NULL DEFAULT 'active', -- active | won | eliminated | abandoned
+  prize_product_id TEXT NOT NULL,     -- existing Pack Shop product
+  prize_granted INTEGER NOT NULL DEFAULT 0,
+  round_started_at TEXT NOT NULL,
+  round_deadline TEXT,                -- round timer; null after the bracket ends
+  created_at TEXT NOT NULL,
+  finished_at TEXT
 );
 
 -- How a card actually reached a hand (roadmap 2.0, phase 0.4). One row per

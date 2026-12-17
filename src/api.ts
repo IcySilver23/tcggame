@@ -343,6 +343,11 @@ export const api = {
   tcgBattleAction: (action: TcgBattleAction) =>
     post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/action', { action }),
   tcgClearBattle: () => post<{ ok: boolean }>('/api/tcg/battles/clear'),
+  tcgTournamentStatus: () => req<TcgTournamentStatus>('/api/tcg/tournaments'),
+  tcgTournamentJoin: (size: number, deckId: number) =>
+    post<TcgTournamentJoinResult>('/api/tcg/tournaments/join', { size, deckId }),
+  tcgTournamentPlay: () => post<TcgTournamentPlayResult>('/api/tcg/tournaments/play'),
+  tcgTournamentAbandon: () => post<TcgTournamentAbandonResult>('/api/tcg/tournaments/abandon'),
   tournamentStatus: () => req<TournamentStatus>('/api/tournaments'),
   tournamentJoin: (size: number) => post<TournamentJoinResult>('/api/tournaments/join', { size }),
   tournamentPlay: () => post<TournamentPlayResult>('/api/tournaments/play'),
@@ -1569,7 +1574,7 @@ export type CalendarPromoEvent = {
 
 export type CalendarEvent = {
   id: string
-  kind: 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event' | 'movie' | 'magazine' | 'prerelease'
+  kind: 'convention' | 'tournament' | 'tcg-tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event' | 'movie' | 'magazine' | 'prerelease'
   title: string
   blurb: string
   start: string
@@ -2685,7 +2690,7 @@ export type TcgBattleLogEntry = {
   [key: string]: unknown
 }
 
-export type TcgBattleMode = 'casual' | 'ranked'
+export type TcgBattleMode = 'casual' | 'ranked' | 'tournament'
 
 export type TcgBattleView = {
   sessionId: string
@@ -2711,6 +2716,8 @@ export type TcgBattleView = {
   ratingDelta: number | null
   divisionBefore: string | null
   divisionAfter: string | null
+  tournamentId: number | null
+  tournamentRound: number | null
 }
 
 export type TcgBattleHistoryRow = {
@@ -2721,9 +2728,12 @@ export type TcgBattleHistoryRow = {
   createdAt: string
   mode: TcgBattleMode
   opponentTier: string | null
+  opponentName: string | null
   seasonKey: string | null
   ratingDelta: number | null
   ratingAfter: number | null
+  tournamentId: number | null
+  tournamentRound: number | null
 }
 
 export type TcgBattleAction =
@@ -2793,6 +2803,82 @@ export type TcgRankedState = {
 export type TcgRankedClaimResult =
   | { ok: true; state: TcgRankedState }
   | { ok: false; error: string }
+
+export type TcgTournamentFormat = {
+  size: number
+  title: string
+  entry: number
+  prizeProductId: string
+  prizeName: string
+  rounds: string[]
+  window: 'night' | 'championship'
+  windowLabel: string
+  windowOpen: boolean
+}
+
+export type TcgTournamentOpponent = {
+  id: string
+  name: string
+  avatar: string
+}
+
+export type TcgTournamentBracketSlot = {
+  a: string | null
+  b: string | null
+  winner: string | null
+}
+
+export type TcgTournamentBracket = TcgTournamentBracketSlot[][]
+
+export type TcgTournamentLast = {
+  id: number
+  size: number
+  title: string
+  status: 'won' | 'eliminated' | 'abandoned'
+  deckName: string
+  prizeName: string
+  prizeGranted: boolean
+  roundLabel: string
+  finishedAt: string | null
+}
+
+type TcgTournamentBase = {
+  serverNow: string
+  opponents: TcgTournamentOpponent[]
+  formats: TcgTournamentFormat[]
+  last: TcgTournamentLast | null
+}
+
+export type TcgTournamentStatus =
+  | (TcgTournamentBase & { active: false })
+  | (TcgTournamentBase & {
+      active: true
+      id: number
+      size: number
+      title: string
+      entry: number
+      round: number
+      roundLabel: string
+      rounds: string[]
+      bracket: TcgTournamentBracket
+      deckName: string
+      deckId: number | null
+      prizeProductId: string
+      prizeName: string
+      roundDeadline: string
+      roundStartedAt: string
+      nextOpponent: TcgTournamentOpponent | null
+    })
+
+export type TcgTournamentJoinResult =
+  | { ok: true; title: string; size: number; entry: number; prizeName: string }
+  | { ok: false; error: string }
+
+export type TcgTournamentPlayResult =
+  | { ok: true; battle: TcgBattleView }
+  | { ok: false; error: string }
+
+export type TcgTournamentAbandonResult = { ok: true } | { ok: false; error: string }
 
 // ------------------------------------------------------------- tournaments
 

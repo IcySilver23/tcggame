@@ -140,6 +140,11 @@ try { db.exec('ALTER TABLE tcg_battles ADD COLUMN season_key TEXT') } catch { /*
 try { db.exec('ALTER TABLE tcg_battles ADD COLUMN rating_before INTEGER') } catch { /* exists */ }
 try { db.exec('ALTER TABLE tcg_battles ADD COLUMN rating_after INTEGER') } catch { /* exists */ }
 try { db.exec('ALTER TABLE tcg_battles ADD COLUMN rating_delta INTEGER') } catch { /* exists */ }
+// TCG tournaments (PLAYABLE-TCG-ROADMAP.md, Slice 5): battle rows carry the
+// tournament and opponent name for history.
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN opponent_name TEXT') } catch { /* exists */ }
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN tournament_id INTEGER') } catch { /* exists */ }
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN tournament_round INTEGER') } catch { /* exists */ }
 // stream_breaks on old saves may carry a NOT NULL stream_id — rebuild it NULLable.
 // NOTE: plain `ALTER TABLE ... RENAME TO` rewrites REFERENCES clauses in *other*
 // tables, which repointed the spots/pulls foreign keys at the dropped _old table
