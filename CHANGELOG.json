@@ -1,13 +1,26 @@
 {
  "entries": [
   {
+   "version": "0.107.1",
+   "date": "2026-12-17",
+   "title": "Battle table fits phones and keeps piles clear",
+   "highlights": [
+    "The TCG battle board now works at phone width: the app sidebar becomes a compact horizontal nav strip and the board uses the full screen.",
+    "Prize markers sit under their stack, and pairs of cards, the hand fan, End Turn badge and active controls no longer overlap or clip on desktop or mobile.",
+    "Disabled Attack and Retreat controls, pile labels and empty Bench labels have stronger contrast on the red and blue halves."
+   ],
+   "features": [
+    "At 720px wide and below, the sidebar becomes a horizontal scrolling nav strip with the brand, notification bell and nav labels, and the topbar hides duplicate crumbs so content gets full width. TCG battle controls stack below the active card, Bench slots keep their card image visible, and the arena uses smaller piles and a narrower End Turn badge.",
+    "The hand fan centers short hands, scrolls from the first card when a hand is too wide, and reserves top space so hover and selected cards are not clipped. Prize markers are stacked under their Prize pile instead of floating beside it. Pile labels, empty Bench labels, field hints and disabled Attack and Retreat buttons use higher-contrast colors.",
+    "No battle rules, card data, deck validation or choice prompts changed."
+   ]
+  },
+  {
    "version": "0.107.0",
    "date": "2026-12-17",
    "title": "A battle table that looks like TCG Live",
    "highlights": [
-    "The TCG battle board now has a red rival half and a blue player half around a metal-framed grass field with a center Poké Ball pattern.",
-    "Prizes sit on the left and the deck and face-up discard sit on the right, with the hand fanned across the bottom and a large End Turn badge on the right.",
-    "The selected card now shows a large preview in the side panel, and choice prompts use a dark overlay with larger card art."
+    "The TCG battle board now has a red rival half and a blue player half around a metal-framed grass field with a center Poké Ball pattern."
    ],
    "features": [
     "The battle board is restyled around the Pokémon TCG Live layout. The opponent side is red and the player side is blue, with a bright yellow rim on the active turn. Each side has a grass field area inside a thick metal gradient frame, with a Poké Ball centre motif split across the two halves.",

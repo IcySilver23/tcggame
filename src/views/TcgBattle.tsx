@@ -697,7 +697,7 @@ export function BattleBoard({
               <HandBacks count={opponent.handCount} />
             </div>
             <div className="tcg-field-grid">
-              <div className="tcg-piles">
+              <div className="tcg-piles tcg-piles-prizes">
                 <Pile label="Prizes" count={opponent.prizesRemaining} variant="prize" title={`Opponent has ${opponent.prizesRemaining} Prize cards left`} />
                 <PrizeRow remaining={opponent.prizesRemaining} />
               </div>
@@ -729,7 +729,7 @@ export function BattleBoard({
                   />
                 </div>
               </div>
-              <div className="tcg-piles">
+              <div className="tcg-piles tcg-piles-deck">
                 <Pile label="Discard" count={opponent.discard.length} variant="discard" topCard={opponent.discard.length > 0 ? cards[opponent.discard[opponent.discard.length - 1]] ?? null : null} onClick={() => setPileView({ side: 'opponent', kind: 'discard' })} title="View opponent's discard pile" />
                 <Pile label="Deck" count={opponent.deckCount} variant="deck" />
               </div>
@@ -754,7 +754,7 @@ export function BattleBoard({
 
           <section className={`tcg-half player${playerTurn ? ' turn-active' : ''}`}>
             <div className="tcg-field-grid">
-              <div className="tcg-piles">
+              <div className="tcg-piles tcg-piles-prizes">
                 <Pile label="Prizes" count={player.prizesRemaining} variant="prize" title={`You have ${player.prizesRemaining} Prize cards left`} />
                 <PrizeRow remaining={player.prizesRemaining} />
               </div>
@@ -874,7 +874,7 @@ export function BattleBoard({
                   })}
                 </div>
               </div>
-              <div className="tcg-piles">
+              <div className="tcg-piles tcg-piles-deck">
                 <Pile label="Discard" count={player.discard.length} variant="discard" topCard={player.discard.length > 0 ? cards[player.discard[player.discard.length - 1]] ?? null : null} onClick={() => setPileView({ side: 'player', kind: 'discard' })} title="View your discard pile" />
                 <Pile label="Deck" count={player.deckCount} variant="deck" />
               </div>
