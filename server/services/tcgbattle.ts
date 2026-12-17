@@ -199,7 +199,7 @@ export type BattleResult = {
 }
 
 export type BattleSaveMeta = {
-  mode?: 'casual' | 'ranked' | 'tournament'
+  mode?: 'casual' | 'ranked' | 'tournament' | 'event'
   opponentTier?: string | null
   opponentName?: string | null
   seasonKey?: string | null

@@ -67,6 +67,7 @@ import * as tcgdecks from './services/tcgdecks'
 import * as tcgbattlehub from './services/tcgbattlehub'
 import * as tcgranked from './services/tcgranked'
 import * as tcgtournaments from './services/tcgtournaments'
+import * as tcgevents from './services/tcgevents'
 import * as tournaments from './services/tournaments'
 import * as streaming from './services/streaming'
 import * as stacks from './services/stacks'
@@ -2543,7 +2544,7 @@ app.get('/api/tcg/decks', (c) => {
     ...deck,
     validation: tcgdecks.validateDeck(deck.cards, deck.format),
   }))
-  return c.json({ decks, owned: tcgdecks.ownedCards() })
+  return c.json({ decks, owned: tcgdecks.ownedCards(), casualOpponents: tcgbattlehub.casualOpponents() })
 })
 
 app.post('/api/tcg/decks/validate', async (c) => {
@@ -2577,12 +2578,13 @@ app.post('/api/tcg/ranked/claim', async (c) => {
 
 app.post('/api/tcg/battles/start', async (c) => {
   const body = await c.req
-    .json<{ deckId?: unknown; mode?: unknown }>()
-    .catch(() => ({}) as { deckId?: unknown; mode?: unknown })
+    .json<{ deckId?: unknown; mode?: unknown; opponentId?: unknown }>()
+    .catch(() => ({}) as { deckId?: unknown; mode?: unknown; opponentId?: unknown })
   const deckId = Number(body.deckId)
   if (!Number.isInteger(deckId)) return c.json({ ok: false, error: 'Choose a saved deck.' })
   const mode = body.mode === 'ranked' ? 'ranked' : 'casual'
-  return c.json(tcgbattlehub.startBattle(deckId, mode))
+  const opponentId = typeof body.opponentId === 'string' ? body.opponentId : null
+  return c.json(tcgbattlehub.startBattle(deckId, mode, opponentId))
 })
 
 app.post('/api/tcg/battles/action', async (c) => {
@@ -2591,6 +2593,19 @@ app.post('/api/tcg/battles/action', async (c) => {
 })
 
 app.post('/api/tcg/battles/clear', (c) => c.json(tcgbattlehub.clearActiveBattle()))
+
+// Weekly TCG events — one reward per event per UTC week.
+app.get('/api/tcg/events', (c) => c.json(tcgevents.eventStatus()))
+
+app.post('/api/tcg/events/start', async (c) => {
+  const body = await c.req
+    .json<{ deckId?: unknown; eventId?: unknown }>()
+    .catch(() => ({}) as { deckId?: unknown; eventId?: unknown })
+  const deckId = Number(body.deckId)
+  const eventId = typeof body.eventId === 'string' ? body.eventId : ''
+  if (!Number.isInteger(deckId) || !eventId) return c.json({ ok: false, error: 'Choose an event and a saved deck.' })
+  return c.json(tcgbattlehub.startEventBattle(deckId, eventId))
+})
 
 // TCG tournaments (PLAYABLE-TCG-ROADMAP.md, Slice 5) — separate card brackets.
 app.get('/api/tcg/tournaments', (c) => c.json(tcgtournaments.tournamentStatus()))

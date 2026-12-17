@@ -642,10 +642,21 @@ export function BattleBoard({
                 : ''}
             </div>
           )}
+          {battle.mode === 'event' && (
+            <div className="tcg-event-result small">
+              🎯 {battle.eventTitle ?? 'TCG Event'}
+              {battle.winner === 'player'
+                ? battle.eventRewardGranted
+                  ? ` cleared — reward: ${battle.eventRewardLabel ?? 'claimed'}.`
+                  : ' won — the reward could not be granted.'
+                : ` — win to claim ${battle.eventRewardLabel ?? 'the event reward'}. You can retry this week.`}
+            </div>
+          )}
           <div className="small">
             The result is saved to battle history{battle.savedBattleId ? ` (#${battle.savedBattleId})` : ''} and the activity feed.
             {battle.mode === 'ranked' ? ' The ranked ladder is updated.' : ''}
             {battle.mode === 'tournament' ? ' The tournament bracket is updated.' : ''}
+            {battle.mode === 'event' ? ' The event reward is added to your account.' : ''}
           </div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
             {onRematch && <button className="primary small" disabled={busy} onClick={onRematch}>Rematch</button>}
@@ -1085,7 +1096,9 @@ function BattleHistory({ history }: { history: TcgBattleHistoryRow[] }) {
                   ? `Ranked vs ${row.opponentName ?? tierName(row.opponentTier)}`
                   : row.mode === 'tournament'
                     ? `Tournament vs ${row.opponentName ?? 'Opponent'}`
-                    : `Casual vs ${row.opponentName ?? OPPONENT_NAME}`} · {row.turns} turn{row.turns === 1 ? '' : 's'} · {row.format}
+                    : row.mode === 'event'
+                      ? `Event vs ${row.opponentName ?? 'Opponent'}`
+                      : `Casual vs ${row.opponentName ?? OPPONENT_NAME}`} · {row.turns} turn{row.turns === 1 ? '' : 's'} · {row.format}
                 {row.mode === 'ranked' && row.ratingDelta != null && (
                   <span className="faint"> · rating {row.ratingDelta >= 0 ? '+' : ''}{row.ratingDelta}{row.ratingAfter != null ? ` → ${row.ratingAfter}` : ''}</span>
                 )}
@@ -1201,6 +1214,7 @@ export function TcgBattleTab() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [busy, setBusy] = useState(false)
   const [selectedDeckId, setSelectedDeckId] = useState<number | null>(null)
+  const [casualOpponentId, setCasualOpponentId] = useState<string | null>(null)
   const [builderOpen, setBuilderOpen] = useState(false)
   const [deckName, setDeckName] = useState('')
   const [deckCards, setDeckCards] = useState<string[]>([])
@@ -1225,6 +1239,7 @@ export function TcgBattleTab() {
       setBattle(activeRes.battle)
       setStatus('ready')
       setSelectedDeckId((cur) => cur ?? decksRes.decks.find((deck) => deck.validation?.ok)?.id ?? decksRes.decks[0]?.id ?? null)
+      setCasualOpponentId((cur) => cur ?? decksRes.casualOpponents?.[0]?.id ?? 'rival')
     } catch {
       setStatus('error')
     }
@@ -1280,16 +1295,16 @@ export function TcgBattleTab() {
     }))
   }, [deckCards, ownedById])
 
-  const startBattle = async (deckId: number, mode: 'casual' | 'ranked' = 'casual') => {
+  const startBattle = async (deckId: number, mode: 'casual' | 'ranked' = 'casual', opponentId?: string) => {
     setBusy(true)
     try {
-      const res = await api.tcgStartBattle(deckId, mode)
+      const res = await api.tcgStartBattle(deckId, mode, mode === 'casual' ? opponentId ?? casualOpponentId : undefined)
       if (res.ok) {
         setBattle(res.battle)
         setBuilderOpen(false)
         await refreshHistory()
         refreshState()
-        toast(mode === 'ranked' ? 'Ranked battle started.' : 'Battle started.', 'good')
+        toast(mode === 'ranked' ? 'Ranked battle started.' : `Casual duel started vs ${res.battle.opponentName}.`, 'good')
       } else {
         toast(res.error, 'bad')
       }
@@ -1337,7 +1352,7 @@ export function TcgBattleTab() {
   }
 
   const rematch = async () => {
-    if (battle && battle.mode !== 'tournament') await startBattle(battle.deckId, battle.mode)
+    if (battle && (battle.mode === 'casual' || battle.mode === 'ranked')) await startBattle(battle.deckId, battle.mode)
   }
 
   const claimReward = async (rewardId: string) => {
@@ -1445,6 +1460,16 @@ export function TcgBattleTab() {
             <button className="small primary" onClick={() => { window.location.hash = '#/tcg/tournament' }}>Open TCG Tournament →</button>
           </div>
         </div>
+      ) : battle && battle.mode === 'event' ? (
+        <div className="panel">
+          <div className="home-sec-head">
+            <b className="small">🎯 TCG Event battle in progress</b>
+          </div>
+          <div className="small">You have an active weekly event battle. Open the TCG Events tab to continue it.</div>
+          <div className="row" style={{ gap: 8, marginTop: 8 }}>
+            <button className="small primary" onClick={() => { window.location.hash = '#/tcg/events' }}>Open TCG Events →</button>
+          </div>
+        </div>
       ) : battle ? (
         <BattleBoard battle={battle} busy={busy} onAction={act} onClear={clearBattle} onRematch={rematch} />
       ) : (
@@ -1453,7 +1478,7 @@ export function TcgBattleTab() {
             <div>
               <div className="home-kicker">TCG Battle</div>
               <div className="small" style={{ marginTop: 4 }}>
-                Build a 60-card deck from cards you own, then battle the Rival Trainer or climb the ranked ladder. Cards are never consumed.
+                Build a 60-card deck from cards you own, pick a casual opponent, play a weekly event or climb the ranked ladder. Cards are never consumed.
               </div>
               <div className="faint small" style={{ marginTop: 4 }}>
                 {playableOwned} owned card{playableOwned === 1 ? '' : 's'} with combat data · {data.decks.length} saved deck{data.decks.length === 1 ? '' : 's'}
@@ -1571,6 +1596,24 @@ export function TcgBattleTab() {
                 <b className="small">🗂 Your decks</b>
                 <span className="faint small">Pick a legal deck to start a battle</span>
               </div>
+              {data.casualOpponents?.length > 0 && (
+                <div className="tcg-casual-pick">
+                  <b className="small">⚔️ Casual duel opponent</b>
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                    {data.casualOpponents.map((opponent) => (
+                      <button
+                        key={opponent.id}
+                        className={`small${casualOpponentId === opponent.id ? ' primary' : ''}`}
+                        aria-pressed={casualOpponentId === opponent.id}
+                        title={`Face ${opponent.name} in casual duels.`}
+                        onClick={() => setCasualOpponentId(opponent.id)}
+                      >
+                        {opponent.avatar} {opponent.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {data.decks.length === 0 ? (
                 <EmptyState
                   icon="🗂"
@@ -1614,8 +1657,8 @@ export function TcgBattleTab() {
                           <button
                             className="small"
                             disabled={busy || !legal}
-                            title={legal ? 'Start a casual battle with this deck.' : 'Fix the deck before battle.'}
-                            onClick={(e) => { e.stopPropagation(); startBattle(deck.id, 'casual') }}
+                            title={legal ? `Start a casual duel vs ${data.casualOpponents?.find((o) => o.id === casualOpponentId)?.name ?? OPPONENT_NAME} with this deck.` : 'Fix the deck before battle.'}
+                            onClick={(e) => { e.stopPropagation(); startBattle(deck.id, 'casual', casualOpponentId ?? undefined) }}
                           >
                             Casual
                           </button>

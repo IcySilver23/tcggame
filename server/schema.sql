@@ -152,6 +152,18 @@ CREATE TABLE IF NOT EXISTS tcg_tournaments (
   finished_at TEXT
 );
 
+-- Weekly TCG events. One row per event cleared per UTC week; the primary key
+-- enforces the once-per-week reward. The reward is cash or an existing Pack
+-- Shop product added to sealed stock.
+CREATE TABLE IF NOT EXISTS tcg_event_clears (
+  week_key TEXT NOT NULL,             -- Monday 00:00 UTC date (YYYY-MM-DD)
+  event_id TEXT NOT NULL,
+  reward_kind TEXT NOT NULL,          -- cash | pack
+  reward_label TEXT NOT NULL,
+  cleared_at TEXT NOT NULL,
+  PRIMARY KEY (week_key, event_id)
+);
+
 -- How a card actually reached a hand (roadmap 2.0, phase 0.4). One row per
 -- printing-and-route: 'ETB', 'movie pre-order', 'Play! Pokémon prize pack'. A row
 -- is a claim, so `source` is required and a card with no row simply has no

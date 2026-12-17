@@ -71,6 +71,9 @@ export function EventsHubView({ mode }: { mode?: string }) {
         <button className="small primary" style={{ marginLeft: 'auto' }} onClick={() => { window.location.hash = '#/tcg' }}>
           ⚔️ TCG Battle
         </button>
+        <button className="small" onClick={() => { window.location.hash = '#/tcg/events' }}>
+          🎯 TCG Events
+        </button>
         <button className="small" onClick={() => { window.location.hash = '#/tcg/tournament' }}>
           🏆 TCG Tournament
         </button>

@@ -1,13 +1,28 @@
 {
  "entries": [
   {
+   "version": "0.109.0",
+   "date": "2026-12-17",
+   "title": "Weekly TCG events and selectable casual rivals",
+   "highlights": [
+    "TCG Battle now has a casual opponent picker: face Rival Trainer, League Veteran or Champion Rival with any legal saved deck.",
+    "A new Events tab holds three free weekly duels — Rookie Rush, Veteran Trial and Champion's Challenge — with a reset countdown and deck picker.",
+    "Each event pays once per UTC week: $10 cash, an existing Scarlet & Violet Booster Pack or Booster Bundle added to sealed stock; no exclusive cards.",
+    "Event battles use the shared table, record results in history and the activity feed, and clearing one unlocks the Event Contender achievement."
+   ],
+   "features": [
+    "The TCG Battle deck list now has a Casual duel opponent picker with three choices built from the existing AI decks: Rival Trainer (the old default), League Veteran and Champion Rival. The Casual button on each legal saved deck starts against the selected opponent; Ranked still picks the opponent from your rank.",
+    "A new Events tab sits beside Battle and Tournament on the TCG screen, and the Events hub, Home and Calendar now link to it. It lists three free weekly event duels: Rookie Rush vs Rookie AI for $10 cash, Veteran Trial vs Veteran AI for 1× Scarlet & Violet Booster Pack, and Champion's Challenge vs Champion AI for 1× Scarlet & Violet Booster Bundle.",
+    "Events reset every Monday 00:00 UTC. Each event can be cleared once per week; a win grants its reward and marks the event cleared, while a loss or leaving the duel grants nothing and lets you retry. Rewards are cash or existing Pack Shop products added to sealed stock, never exclusive cards.",
+    "Event duels use the shared full-rules battle board. The result panel shows the event reward, battle history marks Event battles, cleared events write to the activity feed, and the Event Contender achievement unlocks on the first clear. The new tcg_event_clears table enforces one reward per event per week."
+   ]
+  },
+  {
    "version": "0.108.1",
    "date": "2026-12-17",
    "title": "A cleaner table under the cards",
    "highlights": [
-    "The TCG card-choice prompt no longer shows a disabled Inspect Board button; the cyan prompt bar keeps the prompt text and SELECT button.",
-    "Hidden duplicate battle panels are removed, so the full-screen table keeps the same layout, card backs, hand fan and action bar.",
-    "Battle actions, choice prompts, hover previews, card inspect, battle log, discard popup and the gear menu work as before."
+    "The TCG card-choice prompt no longer shows a disabled Inspect Board button; the cyan prompt bar keeps the prompt text and SELECT button."
    ],
    "features": [
     "The card-choice prompt used to show a disabled Inspect Board button beside the prompt text. That dead button is gone, and the prompt bar now shows only the prompt text and the SELECT button. Picking an option still shows its large card preview.",

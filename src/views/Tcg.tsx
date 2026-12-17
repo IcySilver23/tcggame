@@ -1,26 +1,34 @@
 import { useEffect, useState } from 'react'
 import { TcgBattleTab } from './TcgBattle'
+import { TcgEventsTab } from './TcgEvents'
 import { TcgTournamentTab } from './TcgTournament'
 
 // ---------------------------------------------------------------------------
 // TCG — its own top-level screen, separate from Pack Battles.
 //
 // Battle mode holds the deck builder, casual/ranked battles and the ranked
-// ladder. Tournament mode holds the TCG bracket. Both share the same
-// full-rules battle board.
+// ladder. Events mode holds the weekly event duels. Tournament mode holds the
+// TCG bracket. All three share the same full-rules battle board.
 // ---------------------------------------------------------------------------
 
-export function TcgView({ initialTab }: { initialTab?: 'battle' | 'tournament' } = {}) {
-  const [tab, setTab] = useState<'battle' | 'tournament'>(initialTab ?? 'battle')
+type TcgTab = 'battle' | 'events' | 'tournament'
+
+const TAB_HASH: Record<TcgTab, string> = {
+  battle: '#/tcg',
+  events: '#/tcg/events',
+  tournament: '#/tcg/tournament',
+}
+
+export function TcgView({ initialTab }: { initialTab?: TcgTab } = {}) {
+  const [tab, setTab] = useState<TcgTab>(initialTab ?? 'battle')
 
   useEffect(() => {
     if (initialTab) setTab(initialTab)
   }, [initialTab])
 
-  const pickTab = (next: 'battle' | 'tournament') => {
+  const pickTab = (next: TcgTab) => {
     setTab(next)
-    const hash = next === 'tournament' ? '#/tcg/tournament' : '#/tcg'
-    if (window.location.hash !== hash) window.location.hash = hash
+    if (window.location.hash !== TAB_HASH[next]) window.location.hash = TAB_HASH[next]
   }
 
   return (
@@ -32,8 +40,8 @@ export function TcgView({ initialTab }: { initialTab?: 'battle' | 'tournament' }
             <h1>TCG</h1>
             <div className="sub">
               Build a 60-card deck from the cards you own and play the full Trading Card Game — Active Spot,
-              Bench, Prizes, evolution, Trainers, abilities and Special Conditions. Casual, ranked and
-              tournament play all live here.
+              Bench, Prizes, evolution, Trainers, abilities and Special Conditions. Casual, ranked, weekly
+              events and tournament play all live here.
             </div>
           </div>
         </div>
@@ -51,6 +59,15 @@ export function TcgView({ initialTab }: { initialTab?: 'battle' | 'tournament' }
         </button>
         <button
           role="tab"
+          aria-selected={tab === 'events'}
+          className={`seg-item${tab === 'events' ? ' on' : ''}`}
+          title="Weekly TCG event duels with special rewards"
+          onClick={() => pickTab('events')}
+        >
+          🎯 Events
+        </button>
+        <button
+          role="tab"
           aria-selected={tab === 'tournament'}
           className={`seg-item${tab === 'tournament' ? ' on' : ''}`}
           title="Single-elimination TCG bracket with a locked deck and round timer"
@@ -60,7 +77,7 @@ export function TcgView({ initialTab }: { initialTab?: 'battle' | 'tournament' }
         </button>
       </div>
 
-      {tab === 'tournament' ? <TcgTournamentTab /> : <TcgBattleTab />}
+      {tab === 'tournament' ? <TcgTournamentTab /> : tab === 'events' ? <TcgEventsTab /> : <TcgBattleTab />}
     </div>
   )
 }

@@ -8,9 +8,10 @@
 import { randomUUID } from 'node:crypto'
 import { db, logActivity } from '../lib/db'
 import { achievementsTick } from './achievements'
-import { applyRankedResult, currentRankedMatch } from './tcgranked'
+import { RANKED_AI_TIERS, applyRankedResult, currentRankedMatch } from './tcgranked'
 import { createBattleFromDeck, getDeck, validateDeck } from './tcgdecks'
 import { getTournamentBattleSetup, recordTournamentResult } from './tcgtournaments'
+import { completeEvent, eventBattleSetup } from './tcgevents'
 import {
   aiView,
   applyAction,
@@ -42,7 +43,31 @@ const CASUAL_OPPONENT_DECK = [
   ...Array(48).fill('sv1-258'),
 ]
 
-export type BattleMode = 'casual' | 'ranked' | 'tournament'
+export type CasualOpponentInfo = { id: string; name: string; avatar: string }
+
+// Selectable casual opponents reuse the existing AI decks. Rival Trainer stays
+// the default so old saves and checks keep the same first match.
+export const CASUAL_OPPONENTS: (CasualOpponentInfo & { deck: string[] })[] = [
+  { id: 'rival', name: OPPONENT_NAME, avatar: OPPONENT_AVATAR, deck: CASUAL_OPPONENT_DECK },
+  {
+    id: 'veteran',
+    name: 'League Veteran',
+    avatar: '🎓',
+    deck: RANKED_AI_TIERS.find((tier) => tier.id === 'veteran')?.deck ?? CASUAL_OPPONENT_DECK,
+  },
+  {
+    id: 'champion',
+    name: 'Champion Rival',
+    avatar: '👑',
+    deck: RANKED_AI_TIERS.find((tier) => tier.id === 'champion')?.deck ?? CASUAL_OPPONENT_DECK,
+  },
+]
+
+export function casualOpponents(): CasualOpponentInfo[] {
+  return CASUAL_OPPONENTS.map(({ id, name, avatar }) => ({ id, name, avatar }))
+}
+
+export type BattleMode = 'casual' | 'ranked' | 'tournament' | 'event'
 
 export type PublicBattleCard = BattleCard & {
   imageSmall: string | null
@@ -87,6 +112,10 @@ export type PublicBattleView = {
   divisionAfter: string | null
   tournamentId: number | null
   tournamentRound: number | null
+  eventId: string | null
+  eventTitle: string | null
+  eventRewardLabel: string | null
+  eventRewardGranted: boolean
 }
 
 export type BattleHistoryRow = {
@@ -123,6 +152,11 @@ type ActiveBattle = {
   divisionAfter: string | null
   tournamentId: number | null
   tournamentRound: number | null
+  eventId: string | null
+  eventTitle: string | null
+  eventWeekKey: string | null
+  eventRewardLabel: string | null
+  eventRewardGranted: boolean
 }
 
 let active: ActiveBattle | null = null
@@ -260,6 +294,10 @@ function publicView(battle: ActiveBattle): PublicBattleView {
     divisionAfter: battle.divisionAfter,
     tournamentId: battle.tournamentId,
     tournamentRound: battle.tournamentRound,
+    eventId: battle.eventId,
+    eventTitle: battle.eventTitle,
+    eventRewardLabel: battle.eventRewardLabel,
+    eventRewardGranted: battle.eventRewardGranted,
   }
 }
 
@@ -333,8 +371,52 @@ function finishBattle(battle: ActiveBattle): void {
         '#/tcg/tournament',
       )
     }
+  } else if (battle.mode === 'event' && battle.eventId && battle.eventWeekKey) {
+    let granted: { kind: 'cash' | 'pack'; label: string; amount?: number } | null = null
+    let failure: string | null = null
+    if (won) {
+      const outcome = completeEvent(battle.eventWeekKey, battle.eventId)
+      if (outcome.ok) {
+        granted = outcome.reward
+        battle.eventRewardGranted = true
+        battle.eventRewardLabel = outcome.reward.label
+      } else {
+        failure = outcome.error
+      }
+    }
+    battle.savedBattleId = saveBattleResult(result, {
+      mode: 'event',
+      opponentTier: battle.opponentTier,
+      opponentName: battle.opponentName,
+    })
+    if (won && granted) {
+      logActivity(
+        'tcg_event',
+        `TCG Event — cleared ${battle.eventTitle} vs ${battle.opponentName} in ${turns}! Reward: ${granted.label}.`,
+        granted.kind === 'cash' ? granted.amount ?? 0 : 0,
+        '#/tcg/events',
+      )
+    } else if (!won) {
+      logActivity(
+        'tcg_event',
+        `TCG Event — lost ${battle.eventTitle} vs ${battle.opponentName} in ${turns}. You can retry this week.`,
+        0,
+        '#/tcg/events',
+      )
+    } else {
+      logActivity(
+        'tcg_event',
+        `TCG Event — won ${battle.eventTitle} vs ${battle.opponentName}, but the reward could not be granted: ${failure ?? 'unknown error'}.`,
+        0,
+        '#/tcg/events',
+      )
+    }
   } else {
-    battle.savedBattleId = saveBattleResult(result, { mode: 'casual', opponentName: battle.opponentName })
+    battle.savedBattleId = saveBattleResult(result, {
+      mode: 'casual',
+      opponentTier: battle.opponentTier,
+      opponentName: battle.opponentName,
+    })
     logActivity(
       'tcg_battle',
       `TCG Battle — ${won ? 'you won' : 'you lost'} with ${battle.deckName} vs ${battle.opponentName} in ${turns}.`,
@@ -372,6 +454,7 @@ export function clearActiveBattle(): { ok: true } {
 export function startBattle(
   deckId: number,
   mode: 'casual' | 'ranked' = 'casual',
+  opponentId?: string | null,
 ): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
   if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
   const deck = getDeck(deckId)
@@ -380,8 +463,11 @@ export function startBattle(
   if (!validation.ok) return { ok: false, error: `Deck is not legal: ${validation.reasons.join('; ')}` }
   try {
     const ranked = mode === 'ranked' ? currentRankedMatch() : null
-    const tier = ranked ? ranked.tier : null
-    const opponentDeck = tier ? tier.deck : CASUAL_OPPONENT_DECK
+    const casual = mode === 'casual'
+      ? CASUAL_OPPONENTS.find((opponent) => opponent.id === opponentId) ?? CASUAL_OPPONENTS[0]
+      : null
+    const opponent = ranked ? ranked.tier : casual
+    const opponentDeck = opponent ? opponent.deck : CASUAL_OPPONENT_DECK
     const state = createBattleFromDeck(deckId, opponentDeck, randomUUID())
     active = {
       sessionId: randomUUID(),
@@ -390,9 +476,9 @@ export function startBattle(
       deckName: deck.name,
       savedBattleId: null,
       mode,
-      opponentName: tier ? tier.name : OPPONENT_NAME,
-      opponentAvatar: tier ? tier.avatar : OPPONENT_AVATAR,
-      opponentTier: tier ? tier.id : null,
+      opponentName: opponent ? opponent.name : OPPONENT_NAME,
+      opponentAvatar: opponent ? opponent.avatar : OPPONENT_AVATAR,
+      opponentTier: opponent ? opponent.id : null,
       seasonKey: ranked ? ranked.season.key : null,
       ratingBefore: ranked ? ranked.rating : null,
       ratingAfter: null,
@@ -401,10 +487,59 @@ export function startBattle(
       divisionAfter: null,
       tournamentId: null,
       tournamentRound: null,
+      eventId: null,
+      eventTitle: null,
+      eventWeekKey: null,
+      eventRewardLabel: null,
+      eventRewardGranted: false,
     }
     return { ok: true, battle: publicView(active) }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not start the battle.' }
+  }
+}
+
+/** Start a weekly TCG event duel against its AI opponent. */
+export function startEventBattle(
+  deckId: number,
+  eventId: string,
+): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
+  const deck = getDeck(deckId)
+  if (!deck) return { ok: false, error: 'Deck not found.' }
+  const validation = validateDeck(deck.cards, deck.format)
+  if (!validation.ok) return { ok: false, error: `Deck is not legal: ${validation.reasons.join('; ')}` }
+  const setup = eventBattleSetup(eventId)
+  if (!setup.ok) return setup
+  try {
+    const state = createBattleFromDeck(deckId, setup.opponent.deck, randomUUID())
+    active = {
+      sessionId: randomUUID(),
+      state,
+      deckId: deck.id,
+      deckName: deck.name,
+      savedBattleId: null,
+      mode: 'event',
+      opponentName: setup.opponent.name,
+      opponentAvatar: setup.opponent.avatar,
+      opponentTier: setup.opponent.id,
+      seasonKey: null,
+      ratingBefore: null,
+      ratingAfter: null,
+      ratingDelta: null,
+      divisionBefore: null,
+      divisionAfter: null,
+      tournamentId: null,
+      tournamentRound: null,
+      eventId: setup.event.id,
+      eventTitle: setup.event.title,
+      eventWeekKey: setup.weekKey,
+      eventRewardLabel: setup.reward.label,
+      eventRewardGranted: false,
+    }
+    return { ok: true, battle: publicView(active) }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Could not start the event battle.' }
   }
 }
 
@@ -438,6 +573,11 @@ export function startTournamentBattle(): { ok: true; battle: PublicBattleView } 
       divisionAfter: null,
       tournamentId: setup.tournamentId,
       tournamentRound: setup.round,
+      eventId: null,
+      eventTitle: null,
+      eventWeekKey: null,
+      eventRewardLabel: null,
+      eventRewardGranted: false,
     }
     return { ok: true, battle: publicView(active) }
   } catch (error) {

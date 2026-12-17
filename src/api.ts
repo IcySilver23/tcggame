@@ -328,6 +328,9 @@ export const api = {
   battleDuck: (opponentId: string) =>
     post<{ ok: boolean; grudge?: number; message?: string; error?: string }>(`/api/battles/duck/${opponentId}`),
   tcgDecks: () => req<TcgDecksResponse>('/api/tcg/decks'),
+  tcgEvents: () => req<TcgEventStatus>('/api/tcg/events'),
+  tcgEventStart: (deckId: number, eventId: string) =>
+    post<TcgEventStartResult>('/api/tcg/events/start', { deckId, eventId }),
   tcgValidateDeck: (cards: string[], format: TcgFormat) =>
     post<TcgDeckValidation>('/api/tcg/decks/validate', { cards, format }),
   tcgSaveDeck: (name: string, cards: string[], format: TcgFormat) =>
@@ -338,8 +341,8 @@ export const api = {
   tcgRanked: () => req<TcgRankedState>('/api/tcg/ranked'),
   tcgClaimRankedReward: (rewardId: string) =>
     post<TcgRankedClaimResult>('/api/tcg/ranked/claim', { rewardId }),
-  tcgStartBattle: (deckId: number, mode: TcgBattleMode = 'casual') =>
-    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode }),
+  tcgStartBattle: (deckId: number, mode: TcgBattleMode = 'casual', opponentId?: string | null) =>
+    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode, opponentId }),
   tcgBattleAction: (action: TcgBattleAction) =>
     post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/action', { action }),
   tcgClearBattle: () => post<{ ok: boolean }>('/api/tcg/battles/clear'),
@@ -2636,9 +2639,16 @@ export type TcgSavedDeck = {
   validation?: TcgDeckValidation
 }
 
+export type TcgCasualOpponent = {
+  id: string
+  name: string
+  avatar: string
+}
+
 export type TcgDecksResponse = {
   decks: TcgSavedDeck[]
   owned: TcgOwnedCard[]
+  casualOpponents: TcgCasualOpponent[]
 }
 
 export type TcgBattleModifier = { type: string; value: string }
@@ -2727,7 +2737,7 @@ export type TcgBattleLogEntry = {
   [key: string]: unknown
 }
 
-export type TcgBattleMode = 'casual' | 'ranked' | 'tournament'
+export type TcgBattleMode = 'casual' | 'ranked' | 'tournament' | 'event'
 
 export type TcgBattleChoiceOption = {
   id: string
@@ -2774,6 +2784,10 @@ export type TcgBattleView = {
   divisionAfter: string | null
   tournamentId: number | null
   tournamentRound: number | null
+  eventId: string | null
+  eventTitle: string | null
+  eventRewardLabel: string | null
+  eventRewardGranted: boolean
 }
 
 export type TcgBattleHistoryRow = {
@@ -2941,6 +2955,36 @@ export type TcgTournamentPlayResult =
   | { ok: false; error: string }
 
 export type TcgTournamentAbandonResult = { ok: true } | { ok: false; error: string }
+
+export type TcgEventReward = {
+  kind: 'cash' | 'pack'
+  label: string
+  amount?: number
+  productId?: string
+}
+
+export type TcgEventInfo = {
+  id: string
+  title: string
+  blurb: string
+  opponent: TcgCasualOpponent
+  reward: TcgEventReward
+  cleared: boolean
+  clearedAt: string | null
+}
+
+export type TcgEventStatus = {
+  serverNow: string
+  weekKey: string
+  weekStart: string
+  weekEnd: string
+  resetsInMs: number
+  events: TcgEventInfo[]
+}
+
+export type TcgEventStartResult =
+  | { ok: true; battle: TcgBattleView }
+  | { ok: false; error: string }
 
 // ------------------------------------------------------------- tournaments
 

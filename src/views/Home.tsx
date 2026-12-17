@@ -402,9 +402,10 @@ export function HomePage() {
         </div>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <div className="grow small">
-            Pick a legal 60-card deck you own and battle the Rival Trainer, climb the ranked ladder or enter a TCG tournament. Cards are never consumed.
+            Pick a legal 60-card deck you own, challenge a casual opponent, play the weekly event, climb the ranked ladder or enter a TCG tournament. Cards are never consumed.
           </div>
           <button className="small primary" onClick={() => { window.location.hash = '#/tcg' }}>Open TCG Battle →</button>
+          <button className="small" onClick={() => { window.location.hash = '#/tcg/events' }}>TCG Events →</button>
           <button className="small" onClick={() => { window.location.hash = '#/tcg/tournament' }}>TCG Tournament →</button>
         </div>
       </div>
