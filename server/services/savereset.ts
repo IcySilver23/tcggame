@@ -115,6 +115,7 @@ export function resetSave(): void {
     run("DELETE FROM meta WHERE key LIKE 'conventionEntry:%'")
     del('auctions')
     del('pack_battles')
+    del('tcg_battles')
     del('rival_memory')
     del('tournaments')
     del('stream_break_pulls')        // children of stream_breaks

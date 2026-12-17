@@ -29,6 +29,7 @@
     "sim:hustles": "tsx server/scripts/hustle-sim.ts",
     "check:changelog": "node scripts/check-changelog.mjs",
     "check:moves": "tsx tmp/check-moves.ts",
+    "check:battle": "tsx tmp/check-tcg-battle.ts",
     "import:tcgdex-combat": "tsx scripts/import-tcgdex-combat.ts",
     "check:release": "tsx tmp/check-release-lines.ts",
     "check:sources": "tsx tmp/check-release-sources.ts",

@@ -72,6 +72,13 @@ playable.
 **Done when:** a check plays the same seed twice and gets the same result, and a
 battle can finish without a Trainers, evolution, status, prize or deck-out rule.
 
+**Built:** `server/services/tcgbattle.ts` with `createBattle`, `applyAction`,
+`autoBattle`, `calculateDamage`, `aiView`, `chooseAiAction` and `saveBattleResult`;
+`tcg_battles` records the seed, rules version, card data version and log; `npm run
+check:battle` replays one seed twice. Battle-lite uses fixed printed damage only and
+logs attack effects without applying them. Because battle-lite has no Bench, Retreat
+discards the attached Energy and swaps the Active with a Basic Pokémon from hand.
+
 ### Slice 2 — Deck builder from the binder
 
 **Size:** M

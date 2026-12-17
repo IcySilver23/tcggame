@@ -746,6 +746,12 @@ engine that is honest, fast, and upgradeable. **Decided 2026-12-17:** build batt
 on real card text and real HP first, ship it, then extend. The slice plan is in
 `PLAYABLE-TCG-ROADMAP.md`.
 
+**Built:** `server/services/tcgbattle.ts` with deterministic seeded battles, real
+attack costs and fixed printed damage, Weakness, Resistance, Retreat, a hidden-info AI,
+and `tcg_battles` result rows. `npm run check:battle` replays one seed twice. Attack
+effects are logged but not applied yet; Retreat swaps with a Basic from hand because
+battle-lite has no Bench.
+
 **5.3 The deck comes from the binder.** A legal deck is 60 cards you own; the deck
 builder refuses copies you don't own, and a battle consumes nothing (no ante, no burn).
 This is what connects the battle to the collection instead of sitting beside it.

@@ -78,6 +78,23 @@ CREATE TABLE IF NOT EXISTS card_combat (
   legal_expanded INTEGER
 );
 
+-- Deterministic battle-lite results (PLAYABLE-TCG-ROADMAP.md, Slice 1). The seed,
+-- rules version and card data version let a result be replayed and checked.
+CREATE TABLE IF NOT EXISTS tcg_battles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  seed TEXT NOT NULL,
+  rules_version TEXT NOT NULL,
+  card_data_version TEXT NOT NULL,
+  format TEXT NOT NULL,
+  player_deck TEXT NOT NULL,          -- JSON array of card ids
+  opponent_deck TEXT NOT NULL,        -- JSON array of card ids
+  winner TEXT NOT NULL,               -- player / opponent
+  turns INTEGER NOT NULL,
+  log TEXT NOT NULL,                  -- JSON array of battle events
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tcg_battles_created ON tcg_battles (created_at DESC);
+
 -- How a card actually reached a hand (roadmap 2.0, phase 0.4). One row per
 -- printing-and-route: 'ETB', 'movie pre-order', 'Play! Pokémon prize pack'. A row
 -- is a claim, so `source` is required and a card with no row simply has no
