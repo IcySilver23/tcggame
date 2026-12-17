@@ -95,6 +95,17 @@ CREATE TABLE IF NOT EXISTS tcg_battles (
 );
 CREATE INDEX IF NOT EXISTS idx_tcg_battles_created ON tcg_battles (created_at DESC);
 
+-- Saved TCG decks (PLAYABLE-TCG-ROADMAP.md, Slice 2). A deck is a named list
+-- of 60 owned card ids; it never removes cards from inventory.
+CREATE TABLE IF NOT EXISTS tcg_decks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  format TEXT NOT NULL DEFAULT 'expanded',
+  cards TEXT NOT NULL,                -- JSON array of 60 card ids
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 -- How a card actually reached a hand (roadmap 2.0, phase 0.4). One row per
 -- printing-and-route: 'ETB', 'movie pre-order', 'Play! Pokémon prize pack'. A row
 -- is a claim, so `source` is required and a card with no row simply has no

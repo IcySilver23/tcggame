@@ -756,6 +756,11 @@ Retreat Cost and swaps with a Basic from hand because battle-lite has no Bench.
 builder refuses copies you don't own, and a battle consumes nothing (no ante, no burn).
 This is what connects the battle to the collection instead of sitting beside it.
 
+**Built:** `server/services/tcgdecks.ts` and `tcg_decks`. `npm run check:decks`
+proves the 60-card owned rule, names wrong count, unowned copies, missing combat
+data and format bans, saves and loads named decks, starts a battle from a saved deck,
+and confirms inventory quantities do not change.
+
 **5.4 Pacing and reward.** Turn timer, one AI opponent per tier, stakes in in-game cash
 only, and a first-win reward that is a promo or a pack — never a card that can't be
 obtained otherwise, or the game invents its own exclusives.

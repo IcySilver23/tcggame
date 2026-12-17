@@ -116,6 +116,7 @@ export function resetSave(): void {
     del('auctions')
     del('pack_battles')
     del('tcg_battles')
+    del('tcg_decks')
     del('rival_memory')
     del('tournaments')
     del('stream_break_pulls')        // children of stream_breaks

@@ -93,6 +93,12 @@ and swaps in a Basic Pokémon from hand.
 **Done when:** a deck can be built from the binder, saved, and used in a battle
 without changing inventory quantities.
 
+**Built:** `server/services/tcgdecks.ts` with `ownedCards`, `validateDeck`,
+`saveDeck`, `listDecks`, `getDeck`, `deleteDeck` and `createBattleFromDeck`;
+`tcg_decks` stores named decks. `npm run check:decks` proves 60 owned cards are
+required, unowned copies, missing combat data and format bans are named, a saved
+deck can start a battle, and inventory quantities do not change.
+
 ### Slice 3 — Battle screen and Pack Battles hub
 
 **Size:** L

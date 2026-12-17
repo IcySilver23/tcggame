@@ -313,7 +313,7 @@ const wipedTables = [
   'shipments', 'vendor_sales', 'vendor_tables', 'auth_tickets', 'auth_accusations', 'binder_slots', 'inventory',
   'sealed_inventory', 'sealed_loans', 'sale_history', 'pull_history', 'activity_log', 'wishlist', 'listings',
   'trade_offers', 'trader_cards', 'traders', 'convention_items', 'convention_booths', 'estate_lot_cards',
-  'estate_lots', 'conventions', 'auctions', 'pack_battles', 'tcg_battles', 'rival_memory', 'tournaments', 'stream_break_pulls',
+  'estate_lots', 'conventions', 'auctions', 'pack_battles', 'tcg_battles', 'tcg_decks', 'rival_memory', 'tournaments', 'stream_break_pulls',
   'stream_break_spots', 'stream_breaks', 'streams', 'stream_stats', 'sponsor_offers', 'sponsor_contracts',
   'resale_deal_cards', 'resale_deals', 'pawn_loans', 'pawn_shelf', 'buylist_wants', 'buylist_credit_history',
   'buylist_shelf', 'yard_sale_cards', 'yard_sales', 'local_listings', 'auth_tickets',
