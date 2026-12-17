@@ -3,6 +3,7 @@ import { onDerivedDataChanged } from '../lib/derived-cache'
 import { valueOf, round2 } from './market'
 import { MINI_PACKS, miniPackFor, type MiniPackDef, type MiniPoolEntry, type MiniSlot } from '../catalog/general-mills'
 import { SEQUIN_VARIANT } from '../../src/foil/printing-db'
+import { productImageFor } from '../catalog/sealed-evidence'
 
 // ---------------------------------------------------------------------------
 // General Mills mini packs: seeding, rolling and the shop's estimate.
@@ -18,8 +19,8 @@ export { miniPackFor }
 /** Seed the three products. Idempotent; refreshes copy and price on an old row. */
 export function ensureMiniPacks(): number {
   const upsert = db.prepare(
-    `INSERT INTO pack_products (id, set_id, name, kind, msrp, market_price, packs, cards_per_pack, release_date, description)
-     SELECT @id, @setId, @name, 'special', @msrp, NULL, 1, 3, @releaseDate, @description
+    `INSERT INTO pack_products (id, set_id, name, kind, msrp, market_price, packs, cards_per_pack, release_date, description, image_url)
+     SELECT @id, @setId, @name, 'special', @msrp, NULL, 1, 3, @releaseDate, @description, @image
        FROM sets s WHERE s.id = @setId
      ON CONFLICT(id) DO UPDATE SET
        name = excluded.name,
@@ -30,9 +31,12 @@ export function ensureMiniPacks(): number {
        release_date = excluded.release_date,
        description = excluded.description`,
   )
+  // Fill a missing wrapper photo without replacing one a save already holds.
+  const fillArt = db.prepare("UPDATE pack_products SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = '')")
   let touched = 0
   db.transaction(() => {
     for (const p of MINI_PACKS) {
+      const image = productImageFor(p.id)
       touched += upsert.run({
         id: p.id,
         setId: p.setId,
@@ -40,7 +44,9 @@ export function ensureMiniPacks(): number {
         msrp: p.msrp,
         releaseDate: p.releaseDate,
         description: p.description,
+        image,
       }).changes
+      if (image) fillArt.run(image, p.id)
     }
   })()
   return touched

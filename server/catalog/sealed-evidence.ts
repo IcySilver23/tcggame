@@ -2709,16 +2709,12 @@ export function sealedEvidenceFor(productId: string): SealedEvidence | null {
  * does sell packs. They survive because an old save may already own stock.
  */
 /**
- * Rows whose box art genuinely does not exist. TCGplayer lists the Surging
- * Sparks half box but publishes no photo for it: tcgrate states "No image
- * published for this product" and every TCGplayer CDN size answers 403. The
- * shop draws the set symbol for that one rather than borrowing the 36-pack
- * display's picture, and a stale URL from an earlier pass is cleared.
+ * Rows whose box art genuinely does not exist. No sold product needs this list
+ * now that both half displays carry a real sealed photo from a local asset;
+ * the map stays so a future product with no published photo can be named here
+ * and have a stale URL cleared.
  */
-export const ART_LESS_PRODUCTS: Readonly<Record<string, string>> = {
-  'sv8-half-display': 'TCGplayer publishes no photo for the Surging Sparks Half Booster Box; its CDN 403s at every size.',
-  'swsh10-half-display': 'TCGplayer lists the Astral Radiance Half Booster Box but serves no photo; every CDN size answers 403. The shop draws the set symbol rather than borrowing the full display picture.',
-}
+export const ART_LESS_PRODUCTS: Readonly<Record<string, string>> = {}
 
 /**
  * Sealed rows whose photo is an exact TCGplayer listing the generic pack-art
@@ -2796,13 +2792,39 @@ export const PRODUCT_IMAGE_PRODUCT_IDS: Readonly<Record<string, number>> = {
   'mcd22-booster': 282530,
   'mcd23-booster': 516527,
   'mcd24-booster': 615609,
+
+  // Older Build & Battle Boxes whose TCGplayer listings the tcgcsv mirror did
+  // not carry. Each id is the exact prerelease-kit listing, not a set photo.
+  'xy10-build-battle': 118334,
+  'xy12-build-battle': 125741,
+  'sm1-build-battle': 206409,
+  'sm2-build-battle': 131273,
+  'sm3-build-battle': 139888,
+  'sm4-build-battle': 153081,
+  'sm5-build-battle': 158254,
+  'sm6-build-battle': 166413,
+  'sm9-build-battle': 183975,
+  'sm10-build-battle': 189823,
+  'sm11-build-battle': 195612,
+  'sv1-build-battle': 478253,
+
+  // General Mills cereal-box mini packs: TCGplayer lists the sealed wrappers.
+  'gm-sunmoon-mini': 190360,
+  'gm-letsgo-mini': 190359,
+  'gm-25th-mini': 232770,
 }
 
 /**
  * Product photos that are stable local assets rather than a marketplace CDN.
- * The five products below are real sealed products whose TCGplayer listings
- * carry no image; PriceCharting's product photos are copied into `public/` so
- * the shelf keeps the same picture when the marketplace URL changes.
+ * The first five are real sealed products whose TCGplayer listings carry no
+ * image; PriceCharting's product photos are copied into `public/`. The last
+ * three are real sealed photos TCGplayer does not host: Baker Breaks' Steam
+ * Siege Build & Battle box photo, PriceCharting's Surging Sparks half display,
+ * and Moon Whale's Astral Radiance half display.
+ *
+ * Sources: bakerbreaks.com/cdn/shop/files/poke_xy11_prepack.jpg;
+ * storage.googleapis.com/images.pricecharting.com/dbiaw73fvmx6prdv/1600.jpg;
+ * moon-whale.com/cdn/shop/files/astral-radiance-booster-box-half.webp
  */
 export const LOCAL_PRODUCT_IMAGES: Readonly<Record<string, string>> = {
   'bw8-etb': '/product-art/bw8-etb.jpg',
@@ -2810,6 +2832,9 @@ export const LOCAL_PRODUCT_IMAGES: Readonly<Record<string, string>> = {
   'ecard3-display': '/product-art/ecard3-display.jpg',
   'ecard2-display': '/product-art/ecard2-display.jpg',
   'neo2-display': '/product-art/neo2-display.jpg',
+  'xy11-build-battle': '/product-art/xy11-build-battle.jpg',
+  'sv8-half-display': '/product-art/sv8-half-display.jpg',
+  'swsh10-half-display': '/product-art/swsh10-half-display.jpg',
 }
 
 /** Product-image URL for a catalogue row, when one is known. */

@@ -1,13 +1,30 @@
 {
  "entries": [
   {
+   "version": "0.98.3",
+   "date": "2026-12-17",
+   "title": "Every shelf photo is real",
+   "highlights": [
+    "The last art gaps on the shop shelf are filled: both half displays, the older Build & Battle Boxes and the General Mills mini packs now show real sealed photos.",
+    "Twelve Build & Battle Boxes and the three General Mills mini packs use their exact TCGplayer listing photos.",
+    "The Steam Siege Build & Battle Box, the Surging Sparks half display and the Astral Radiance half display use local photos of the real products.",
+    "New checks pin every added photo and fail if any sold shop product lacks an image."
+   ],
+   "features": [
+    "The Surging Sparks Half Booster Display and the Astral Radiance Half Booster Display now show real product photos: PriceCharting's clean half-display image and Moon Whale's photo of the sealed 18-pack half box. TCGplayer still serves no photo for either half box.",
+    "The older Build & Battle Boxes whose TCGplayer listings the tcgcsv mirror did not carry now use their exact TCGplayer prerelease-kit listing photos: Fates Collide (118334), Evolutions (125741), Sun & Moon (206409), Guardians Rising (131273), Burning Shadows (139888), Crimson Invasion (153081), Ultra Prism (158254), Forbidden Light (166413), Team Up (183975), Unbroken Bonds (189823), Unified Minds (195612) and Scarlet & Violet (478253).",
+    "The Steam Siege Build & Battle Box uses a local photo of the real box from Baker Breaks because its TCGplayer listing photo (121393) is only the set logo.",
+    "The three General Mills mini packs now show their exact TCGplayer wrapper photos: Sun & Moon (190360), Let's Go, Kanto! (190359) and 25th Anniversary (232770).",
+    "ART_LESS_PRODUCTS is now empty: no sold shop product is left without art. Existing product photos are never overwritten.",
+    "New checks pin all added TCGplayer ids and local asset paths, verify the local files exist, and fail if any sold product has no image."
+   ]
+  },
+  {
    "version": "0.98.2",
    "date": "2026-12-16",
    "title": "New shop products wear their art",
    "highlights": [
-    "Every product on the shop shelf now shows its own sealed-wrapper photo: the two new McDonald's packs and all 270 quoted promo products.",
-    "Promo products take the photo of the TCGplayer listing their quote came from; the McDonald's 2023 and 2024 packs use their listing photos.",
-    "The 318 unquoted promo products stay hidden, so no new shelf item borrows a set logo because its own photo is missing."
+    "Every product on the shop shelf now shows its own sealed-wrapper photo: the two new McDonald's packs and all 270 quoted promo products."
    ],
    "features": [
     "The McDonald's Collection 2023 Booster Pack and McDonald's Collection 2024 Booster Pack now show the TCGplayer photos for the McDonald's 2023 Match & Battle Pack (product 516527) and McDonald's 2024 Match & Battle Pack (product 615609). Both image URLs returned HTTP 200 when checked.",

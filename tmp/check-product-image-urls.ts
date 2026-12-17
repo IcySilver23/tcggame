@@ -13,7 +13,9 @@ process.env.TCGLIFE_HOME = home
 
 const { db } = await import('../server/lib/db')
 const sealed = await import('../server/services/sealed')
+const { ensureMiniPacks } = await import('../server/services/gmpacks')
 sealed.ensureFullCatalog()
+ensureMiniPacks()
 
 const rows = db.prepare(`SELECT id, set_id, image_url FROM pack_products`).all() as {
   id: string
@@ -48,5 +50,10 @@ async function worker(): Promise<void> {
   }
 }
 await Promise.all(Array.from({ length: 8 }, () => worker()))
-console.log(`sold=${sold.length} local=${local.length} remote=${remote.length} broken=${broken.length}`)
+const missing = sold.filter((r) => !r.image_url)
+const localBroken = local.filter((r) => !fs.existsSync(path.join(root, 'public', r.image_url!)))
+console.log(`sold=${sold.length} local=${local.length} remote=${remote.length} broken=${broken.length} missing=${missing.length} localBroken=${localBroken.length}`)
 for (const id of broken) console.log(`BROKEN ${id}`)
+for (const r of missing) console.log(`MISSING ${r.id}`)
+for (const r of localBroken) console.log(`LOCAL BROKEN ${r.id} ${r.image_url}`)
+if (broken.length > 0 || missing.length > 0 || localBroken.length > 0) process.exit(1)

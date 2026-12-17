@@ -3,9 +3,12 @@
 // Run on a copy of the save:
 //   TCGLIFE_HOME=$PWD/tmp/audit-home node ./node_modules/tsx/dist/cli.mjs tmp/check-sealed-evidence.ts
 
+import fs from 'node:fs'
+import path from 'node:path'
 import { db } from '../server/lib/db'
 import { applyReleaseLines } from '../server/services/localcatalog'
 import { ensureFullCatalog, priceDetail, sellsProduct, PULL_TABLE_HOSTS } from '../server/services/sealed'
+import { ensureMiniPacks } from '../server/services/gmpacks'
 import { openSealed } from '../server/services/packs'
 import { packsInBox } from '../server/services/packbattles'
 import { expectedPackValue } from '../server/services/packodds'
@@ -20,6 +23,7 @@ function check(ok: boolean, message: string): void {
 
 applyReleaseLines()
 ensureFullCatalog()
+ensureMiniPacks()
 const manifests = new Map(allProductManifests().map((m) => [m.productId, m]))
 
 for (const [id, evidence] of Object.entries(SEALED_EVIDENCE)) {
@@ -231,13 +235,13 @@ for (const id of ['sv3pt5', 'sv4pt5', 'sv6pt5', 'sv8pt5', 'rsv10pt5', 'zsv10pt5'
 // 36-pack display sold as its own SKU, and the five half displays are the
 // 18-pack European configuration. Both keep the display kind so battle counts
 // and the catalogue's own maths read the row, not a format guess.
-const VARIANT_DISPLAYS: Record<string, { setId: string; packs: number; kind: string; shelf: number | null; promos: string[]; art: number }> = {
+const VARIANT_DISPLAYS: Record<string, { setId: string; packs: number; kind: string; shelf: number | null; promos: string[]; art: number | string }> = {
   'sv9-display-enhanced': { setId: 'sv9', packs: 36, kind: 'display', shelf: 225.73, promos: ["N's Reshiram"], art: 623628 },
   'sv6-half-display': { setId: 'sv6', packs: 18, kind: 'display', shelf: null, promos: [], art: 649421 },
   'sv7-half-display': { setId: 'sv7', packs: 18, kind: 'display', shelf: 253.23, promos: [], art: 649420 },
-  // No photo is published for the Surging Sparks half box (TCGplayer 403s at
-  // every size), so this row is the one documented art gap.
-  'sv8-half-display': { setId: 'sv8', packs: 18, kind: 'display', shelf: 193.27, promos: [], art: 0 },
+  // TCGplayer publishes no photo for the Surging Sparks half box (403 at every
+  // size); its real photo is PriceCharting's image stored locally.
+  'sv8-half-display': { setId: 'sv8', packs: 18, kind: 'display', shelf: 193.27, promos: [], art: '/product-art/sv8-half-display.jpg' },
   'sv9-half-display': { setId: 'sv9', packs: 18, kind: 'display', shelf: null, promos: [], art: 649492 },
   'sv10-half-display': { setId: 'sv10', packs: 18, kind: 'display', shelf: 317.5, promos: [], art: 624681 },
 }
@@ -258,7 +262,9 @@ for (const [id, want] of Object.entries(VARIANT_DISPLAYS)) {
   // Its own box art, not the set symbol and not another SKU's photo: the URL is
   // the TCGplayer product id the price quote came from.
   const art = db.prepare('SELECT image_url FROM pack_products WHERE id = ?').get(id) as { image_url: string | null } | undefined
-  const expectedArt = want.art > 0 ? `https://tcgplayer-cdn.tcgplayer.com/product/${want.art}_in_400x400.jpg` : null
+  const expectedArt = typeof want.art === 'string'
+    ? want.art
+    : want.art > 0 ? `https://tcgplayer-cdn.tcgplayer.com/product/${want.art}_in_400x400.jpg` : null
   check(art?.image_url === expectedArt, `${id}: box art is ${art?.image_url ?? 'missing'}, expected ${expectedArt ?? 'no published photo'}`)
   check(packsInBox(want.kind, m.counts.value?.packs) === want.packs, `${id}: battle opens the wrong pack count`)
 }
@@ -947,6 +953,43 @@ for (const [id, imageId] of [['mcd23-booster', 516527], ['mcd24-booster', 615609
     art?.image_url === `https://tcgplayer-cdn.tcgplayer.com/product/${imageId}_in_400x400.jpg`,
     `${id}: wrapper art is ${art?.image_url ?? 'missing'}`,
   )
+}
+
+// The older shelf gaps all carry real sealed photos: twelve Build & Battle
+// boxes and the three General Mills mini packs use TCGplayer's exact listing
+// photos; the Steam Siege Build & Battle box, the Surging Sparks half display
+// and the Astral Radiance half display use local photos of the real products.
+const REMOTE_SHELF_ART: ReadonlyArray<[string, number]> = [
+  ['xy10-build-battle', 118334],
+  ['xy12-build-battle', 125741],
+  ['sm1-build-battle', 206409],
+  ['sm2-build-battle', 131273],
+  ['sm3-build-battle', 139888],
+  ['sm4-build-battle', 153081],
+  ['sm5-build-battle', 158254],
+  ['sm6-build-battle', 166413],
+  ['sm9-build-battle', 183975],
+  ['sm10-build-battle', 189823],
+  ['sm11-build-battle', 195612],
+  ['sv1-build-battle', 478253],
+  ['gm-sunmoon-mini', 190360],
+  ['gm-letsgo-mini', 190359],
+  ['gm-25th-mini', 232770],
+]
+const LOCAL_SHELF_ART: ReadonlyArray<[string, string]> = [
+  ['xy11-build-battle', '/product-art/xy11-build-battle.jpg'],
+  ['sv8-half-display', '/product-art/sv8-half-display.jpg'],
+  ['swsh10-half-display', '/product-art/swsh10-half-display.jpg'],
+]
+for (const [id, productId] of REMOTE_SHELF_ART) {
+  const row = db.prepare('SELECT image_url FROM pack_products WHERE id = ?').get(id) as { image_url: string | null } | undefined
+  const want = `https://tcgplayer-cdn.tcgplayer.com/product/${productId}_in_400x400.jpg`
+  check(row?.image_url === want, `${id}: art is ${row?.image_url ?? 'missing'}, expected ${want}`)
+}
+for (const [id, want] of LOCAL_SHELF_ART) {
+  const row = db.prepare('SELECT image_url FROM pack_products WHERE id = ?').get(id) as { image_url: string | null } | undefined
+  check(row?.image_url === want, `${id}: art is ${row?.image_url ?? 'missing'}, expected ${want}`)
+  check(fs.existsSync(path.join(process.cwd(), 'public', want)), `${id}: local art file ${want} is missing`)
 }
 
 console.log(`sealed evidence: ${checks} checks passed`)
