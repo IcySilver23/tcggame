@@ -65,7 +65,6 @@ CREATE TABLE IF NOT EXISTS card_combat (
   source_id TEXT NOT NULL,
   source_url TEXT NOT NULL,
   fetched_at TEXT NOT NULL,
-  category TEXT,                      -- Pokemon / Trainer / Energy
   stage TEXT,                         -- Basic / Stage1 / Stage2
   evolves_from TEXT,
   hp INTEGER,
@@ -75,11 +74,9 @@ CREATE TABLE IF NOT EXISTS card_combat (
   retreat INTEGER,
   attacks TEXT,                       -- JSON array of { name, cost, damage, effect }
   effect TEXT,                        -- Trainer / Energy rules text
-  suffix TEXT,                        -- ex, V, VSTAR, ...
   legal_standard INTEGER,
   legal_expanded INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_card_combat_source ON card_combat (source);
 
 -- How a card actually reached a hand (roadmap 2.0, phase 0.4). One row per
 -- printing-and-route: 'ETB', 'movie pre-order', 'Play! Pokémon prize pack'. A row

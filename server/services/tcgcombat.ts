@@ -6,7 +6,7 @@
 // with no row is not playable; the check names it instead of approximating it.
 import { db, nowIso } from '../lib/db'
 
-export const TCGDEX_BASE = 'https://api.tcgdex.net/v2/en'
+const TCGDEX_BASE = 'https://api.tcgdex.net/v2/en'
 
 /** Local set id -> TCGdex set id. One modern set first; add only verified maps. */
 export const TCGDEX_SET_MAP: Record<string, string> = {
@@ -15,8 +15,8 @@ export const TCGDEX_SET_MAP: Record<string, string> = {
 
 type LocalCard = { id: string; number: string; name: string; supertype: string | null }
 
-type TcgdexSetCard = { id: string; localId?: string; name?: string }
-type TcgdexSet = { id?: string; cards?: TcgdexSetCard[] }
+type TcgdexSetCard = { id: string; localId?: string }
+type TcgdexSet = { cards?: TcgdexSetCard[] }
 
 type TcgdexAttack = {
   name?: string
@@ -29,8 +29,6 @@ type TcgdexWeakness = { type?: string; value?: string }
 
 type TcgdexCard = {
   id: string
-  localId?: string
-  name?: string
   category?: string
   stage?: string
   evolveFrom?: string
@@ -41,7 +39,6 @@ type TcgdexCard = {
   resistances?: TcgdexWeakness[]
   retreat?: number
   effect?: string
-  suffix?: string
   legal?: { standard?: boolean; expanded?: boolean }
 }
 
@@ -72,7 +69,6 @@ type CombatCheckRow = {
   sourceId: string | null
   sourceUrl: string | null
   fetchedAt: string | null
-  category: string | null
   stage: string | null
   evolvesFrom: string | null
   hp: number | null
@@ -88,7 +84,7 @@ type CombatCheckRow = {
 
 const COMBAT_CHECK_SELECT = `SELECT c.id AS cardId, c.name AS name, c.number AS number, c.supertype AS supertype,
        cc.card_id AS combatId, cc.source AS source, cc.source_id AS sourceId,
-       cc.source_url AS sourceUrl, cc.fetched_at AS fetchedAt, cc.category AS category,
+       cc.source_url AS sourceUrl, cc.fetched_at AS fetchedAt,
        cc.stage AS stage, cc.evolves_from AS evolvesFrom, cc.hp AS hp,
        cc.types AS types, cc.weaknesses AS weaknesses, cc.resistances AS resistances,
        cc.retreat AS retreat, cc.attacks AS attacks, cc.effect AS effect,
@@ -100,7 +96,6 @@ export type CombatImportResult = {
   setId: string
   tcgdexSetId: string
   localCards: number
-  matched: number
   imported: number
   missingMapping: { cardId: string; number: string; name: string }[]
   failed: { cardId: string; tcgdexId: string; error: string }[]
@@ -156,8 +151,6 @@ function combatReasons(row: CombatCheckRow): string[] {
     return reasons
   }
   if (!row.source || !row.sourceId || !row.sourceUrl || !row.fetchedAt) reasons.push('missing source')
-  const expected = categoryForSupertype(row.supertype)
-  if (expected && row.category && row.category !== expected) reasons.push('category mismatch')
   if (row.supertype === 'Pokémon') {
     if (row.hp == null) reasons.push('missing HP')
     const types = jsonArray(row.types)
@@ -207,10 +200,6 @@ export function cardLegality(cardId: string, format: TcgFormat): CardLegality {
     if (legal !== 1) reasons.push(`not legal in ${format}`)
   }
   return { cardId, format, playable: reasons.length === 0, reasons }
-}
-
-export function isCardPlayable(cardId: string, format: TcgFormat): boolean {
-  return cardLegality(cardId, format).playable
 }
 
 /**
@@ -265,12 +254,12 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
   const fetchedAt = nowIso()
   const upsert = db.prepare(
     `INSERT INTO card_combat (
-       card_id, source, source_id, source_url, fetched_at, category, stage, evolves_from,
-       hp, types, weaknesses, resistances, retreat, attacks, effect, suffix,
+       card_id, source, source_id, source_url, fetched_at, stage, evolves_from,
+       hp, types, weaknesses, resistances, retreat, attacks, effect,
        legal_standard, legal_expanded
      ) VALUES (
-       @cardId, 'tcgdex', @sourceId, @sourceUrl, @fetchedAt, @category, @stage, @evolvesFrom,
-       @hp, @types, @weaknesses, @resistances, @retreat, @attacks, @effect, @suffix,
+       @cardId, 'tcgdex', @sourceId, @sourceUrl, @fetchedAt, @stage, @evolvesFrom,
+       @hp, @types, @weaknesses, @resistances, @retreat, @attacks, @effect,
        @legalStandard, @legalExpanded
      )
      ON CONFLICT(card_id) DO UPDATE SET
@@ -278,7 +267,6 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
        source_id = excluded.source_id,
        source_url = excluded.source_url,
        fetched_at = excluded.fetched_at,
-       category = excluded.category,
        stage = excluded.stage,
        evolves_from = excluded.evolves_from,
        hp = excluded.hp,
@@ -288,7 +276,6 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
        retreat = excluded.retreat,
        attacks = excluded.attacks,
        effect = excluded.effect,
-       suffix = excluded.suffix,
        legal_standard = excluded.legal_standard,
        legal_expanded = excluded.legal_expanded`,
   )
@@ -312,7 +299,6 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
         sourceId: detail.id,
         sourceUrl: `${TCGDEX_BASE}/cards/${detail.id}`,
         fetchedAt,
-        category: detail.category ?? null,
         stage: detail.stage ?? null,
         evolvesFrom: detail.evolveFrom ?? null,
         hp: detail.hp ?? null,
@@ -322,7 +308,6 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
         retreat: detail.retreat ?? null,
         attacks: JSON.stringify(detail.attacks ?? []),
         effect: detail.effect ?? null,
-        suffix: detail.suffix ?? null,
         legalStandard: detail.legal?.standard == null ? null : detail.legal.standard ? 1 : 0,
         legalExpanded: detail.legal?.expanded == null ? null : detail.legal.expanded ? 1 : 0,
       })
@@ -334,7 +319,6 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
     setId,
     tcgdexSetId,
     localCards: localCards.length,
-    matched: targets.length,
     imported,
     missingMapping,
     failed,

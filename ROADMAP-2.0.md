@@ -735,7 +735,7 @@ move data is missing is not playable rather than approximated. Rough shape: name
 cards that don't.
 
 **Built:** `card_combat`, the TCGdex importer for `sv1` (`npm run import:tcgdex-combat --
---set sv1`), `npm run check:moves`, and the `cardLegality` / `isCardPlayable` helper.
+--set sv1`), `npm run check:moves`, and the `cardLegality` helper.
 The importer stores all 258 cards; the check names every card with no usable row; a
 card without data or outside the chosen format is not playable.
 
