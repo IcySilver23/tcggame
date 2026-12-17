@@ -1,14 +1,28 @@
 {
  "entries": [
   {
+   "version": "0.107.0",
+   "date": "2026-12-17",
+   "title": "A battle table that looks like TCG Live",
+   "highlights": [
+    "The TCG battle board now has a red rival half and a blue player half around a metal-framed grass field with a center Poké Ball pattern.",
+    "Prizes sit on the left and the deck and face-up discard sit on the right, with the hand fanned across the bottom and a large End Turn badge on the right.",
+    "The selected card now shows a large preview in the side panel, and choice prompts use a dark overlay with larger card art."
+   ],
+   "features": [
+    "The battle board is restyled around the Pokémon TCG Live layout. The opponent side is red and the player side is blue, with a bright yellow rim on the active turn. Each side has a grass field area inside a thick metal gradient frame, with a Poké Ball centre motif split across the two halves.",
+    "Deck and discard piles moved to the right side with the discard pile showing its top card face-up. The six Prize cards sit on the left with their remaining count. Opponent hand backs and the player hand use green card backs, and the hand fan overlaps cards along the bottom edge with a lift on hover or selection.",
+    "A large End Turn badge sits on the right edge of the table. The small End Turn button beside Retreat is removed; attacks, Retreat and the active Pokémon details stay in the player controls.",
+    "Selecting a hand card now shows its card image at a larger size in the side panel. Choice prompts keep the same rules and buttons but use a larger card preview and a dark panel style.",
+    "No battle rules, card data, deck validation or prompts changed in this visual update."
+   ]
+  },
+  {
    "version": "0.106.0",
    "date": "2026-12-17",
    "title": "More cards and real choices in TCG Battle",
    "highlights": [
-    "Combat data for 178 sets (20,809 of 20,925 cards) now comes from TCGdex, with its source URL and fetch date. Owned cards from old and promo sets can enter decks.",
-    "A new Unlimited format accepts any card with sourced combat data. Decks, saves and new deck builders use Unlimited by default, while Expanded and Standard stay available.",
-    "Optional card choices now open a prompt instead of picking for you: Ultra Ball discards, searches, Switch targets, Energy moves, ability costs, damage targets and heals wait for your choice.",
-    "Cards whose TCGdex row lacks printed fields (Retreat Cost or effect text) stay unplayable and are named by the importer. Generic fallback covers only common effect sentences."
+    "Combat data for 178 sets, the Unlimited format and player choice prompts came to TCG Battle."
    ],
    "features": [
     "A verified local-to-TCGdex set map now lists 179 sets; all catalogue sets except fut20 and me55c are mapped after checking set ids and names. The TCGdex importer uses up to 24 workers, matches collector numbers with alphanumeric normalisation, rejects mismatched card names, and fills stage, types and HP from local catalogue fields only when TCGdex omits them. Each stored row keeps its TCGdex card URL and fetch timestamp.",

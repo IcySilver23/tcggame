@@ -280,16 +280,24 @@ function Pile({
   onClick,
   variant,
   title,
+  topCard,
 }: {
   label: string
   count: number
   onClick?: () => void
   variant?: 'deck' | 'discard' | 'prize'
   title?: string
+  topCard?: TcgBattleCard | null
 }) {
   const content = (
     <>
-      <span className={`tcg-pile-back ${variant ?? ''}`} aria-hidden />
+      {variant === 'discard' && topCard?.imageSmall ? (
+        <span className="tcg-pile-topcard">
+          <CardImg src={topCard.imageSmall} alt={topCard.name} cardId={topCard.id} rarity={topCard.rarity} noZoom />
+        </span>
+      ) : (
+        <span className={`tcg-pile-back ${variant ?? ''}`} aria-hidden />
+      )}
       <b>{count}</b>
       <span className="tcg-pile-label">{label}</span>
     </>
@@ -671,6 +679,15 @@ export function BattleBoard({
             <b>{battle.finished ? 'Battle over' : playerTurn ? 'Your turn' : `${battle.opponentName}'s turn`}</b>
             {playerTurn && <span className="faint small">Select a hand card, or attack with your Active Pokémon.</span>}
           </div>
+          <button
+            className="tcg-end-turn"
+            disabled={busy || !playerTurn}
+            title={playerTurn ? 'End your turn' : 'Wait for your turn'}
+            onClick={() => send({ type: 'pass' })}
+          >
+            <span>END</span>
+            <span>TURN</span>
+          </button>
 
           <section className={`tcg-half opponent${battle.current === 'opponent' && !battle.finished ? ' turn-active' : ''}`}>
             <div className="tcg-half-head">
@@ -713,8 +730,8 @@ export function BattleBoard({
                 </div>
               </div>
               <div className="tcg-piles">
+                <Pile label="Discard" count={opponent.discard.length} variant="discard" topCard={opponent.discard.length > 0 ? cards[opponent.discard[opponent.discard.length - 1]] ?? null : null} onClick={() => setPileView({ side: 'opponent', kind: 'discard' })} title="View opponent's discard pile" />
                 <Pile label="Deck" count={opponent.deckCount} variant="deck" />
-                <Pile label="Discard" count={opponent.discard.length} variant="discard" onClick={() => setPileView({ side: 'opponent', kind: 'discard' })} title="View opponent's discard pile" />
               </div>
             </div>
           </section>
@@ -812,9 +829,6 @@ export function BattleBoard({
                           >
                             {retreatMode ? 'Choose Bench…' : `Retreat (${retreatCost})`}
                           </button>
-                          <button className="small ghost" disabled={busy || !playerTurn} onClick={() => send({ type: 'pass' })}>
-                            End turn
-                          </button>
                         </div>
                       </>
                     ) : (
@@ -861,8 +875,8 @@ export function BattleBoard({
                 </div>
               </div>
               <div className="tcg-piles">
+                <Pile label="Discard" count={player.discard.length} variant="discard" topCard={player.discard.length > 0 ? cards[player.discard[player.discard.length - 1]] ?? null : null} onClick={() => setPileView({ side: 'player', kind: 'discard' })} title="View your discard pile" />
                 <Pile label="Deck" count={player.deckCount} variant="deck" />
-                <Pile label="Discard" count={player.discard.length} variant="discard" onClick={() => setPileView({ side: 'player', kind: 'discard' })} title="View your discard pile" />
               </div>
             </div>
             <div className="tcg-hand-area">
@@ -925,6 +939,11 @@ export function BattleBoard({
               </div>
             ) : (
               <div className="tcg-selected">
+                {selectedCard.imageSmall && (
+                  <div className="tcg-selected-preview">
+                    <CardImg src={selectedCard.imageSmall} alt={selectedCard.name} cardId={selectedCard.id} rarity={selectedCard.rarity} noZoom />
+                  </div>
+                )}
                 <div className="small"><b>{selectedCard.name}</b>{selectedCard.stage ? ` · ${selectedCard.stage}` : ''}</div>
                 <div className="faint small">
                   {selectedCard.supertype}
