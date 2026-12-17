@@ -31,6 +31,7 @@ const ForumView = lazy(() => import('./views/Forum').then((m) => ({ default: m.F
 const DealsView = lazy(() => import('./views/Deals').then((m) => ({ default: m.DealsView })))
 const EventsHubView = lazy(() => import('./views/EventsHub').then((m) => ({ default: m.EventsHubView })))
 const PackBattlesView = lazy(() => import('./views/PackBattles').then((m) => ({ default: m.PackBattlesView })))
+const TcgView = lazy(() => import('./views/Tcg').then((m) => ({ default: m.TcgView })))
 const StreamView = lazy(() => import('./views/Stream').then((m) => ({ default: m.StreamView })))
 const ResaleView = lazy(() => import('./views/Resale').then((m) => ({ default: m.ResaleView })))
 const ShopView = lazy(() => import('./views/Shop').then((m) => ({ default: m.ShopView })))
@@ -50,7 +51,7 @@ const HoloDebugLauncher = import.meta.env.DEV
   : null
 
 export type ViewId =
-  | 'home' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events'  | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy'
+  | 'home' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events'  | 'tcg' | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy'
 
 type UnlockState = { cash: number; collectionValue: number; inventoryValue: number; netWorth: number; progress: { cardsOwned: number; salesCount: number; followers: number; hasShop: boolean; hasResale: boolean } }
 type NavEntry = { id: ViewId; label: string; icon: string; section: string; /** When set, the view stays locked (shown as a 🔒 hint row) until the predicate fires. */ locked?: (s: UnlockState) => boolean; hint?: string; /** One sentence of the locked screen's own guidance, shown on the lock row. */ note?: string; /** Tie-break for next-unlock sorting when two goals need the same progress. */ goal?: number }
@@ -93,7 +94,8 @@ const NAV: NavEntry[] = [
   // used, and the first lot spends it. `progress.hasResale` is set by that
   // purchase, so the tab stays open while the stock it bought is still yours.
   { id: 'resale', label: 'Resale Desk', icon: '💼', section: '', locked: (s) => s.progress.hasResale || s.cash >= 400, hint: 'Save $400', note: 'Sellers leave lots priced under market — buy, then flip the cards.', goal: 400 },
-  { id: 'battles', label: 'Pack Battles', icon: '⚔️', section: 'PLAY' },
+  { id: 'tcg', label: 'TCG', icon: '🃏', section: 'PLAY' },
+  { id: 'battles', label: 'Pack Battles', icon: '⚔️', section: '' },
   // Streaming EARNS the followers, so gating Stream behind five of them was a
   // deadlock on a fresh save: the one screen that grows the channel was the one
   // the channel count kept shut. It opens from the start; the default following
@@ -352,9 +354,18 @@ export default function App() {
   // strip and old bookmarks still write #/storage, so it lands on the
   // Inventory hub's storage mode instead of bouncing home.
   const legacyStorage = rawRoute === 'storage'
-  const route = legacyVenue ? 'deals' : legacyCollect ? 'collection' : legacyMarket ? 'market' : legacyEvents ? 'events' : legacyStorage ? 'inventory' : rawRoute
-  const routeParam = legacyVenue || legacyCollect || legacyMarket ? rawRoute : legacyEvents ?? (legacyStorage ? 'storage' : rawParam)
+  // TCG used to be two tabs inside Pack Battles. Old deep links and saved
+  // activity hrefs open the new top-level TCG screen instead.
+  const legacyTcg = rawRoute === 'battles' && (rawParam === 'tcg' || rawParam === 'tcg-tournament')
+  const route = legacyVenue ? 'deals' : legacyCollect ? 'collection' : legacyMarket ? 'market' : legacyEvents ? 'events' : legacyStorage ? 'inventory' : legacyTcg ? 'tcg' : rawRoute
+  const routeParam = legacyVenue || legacyCollect || legacyMarket ? rawRoute : legacyEvents ?? (legacyStorage ? 'storage' : legacyTcg ? (rawParam === 'tcg-tournament' ? 'tournament' : undefined) : rawParam)
   const view = (route || 'home') as ViewId
+
+  useEffect(() => {
+    if (!legacyTcg) return
+    const next = rawParam === 'tcg-tournament' ? '#/tcg/tournament' : '#/tcg'
+    if (window.location.hash !== next) window.history.replaceState(null, '', next)
+  }, [legacyTcg, rawParam])
 
   useEffect(() => {
     refreshState()
@@ -483,6 +494,7 @@ export default function App() {
     : view === 'collection' ? collectionModeLabel(routeParam) ?? 'Collection'
     : view === 'market' ? marketModeLabel(routeParam) ?? 'Market'
     : view === 'events' ? eventsModeLabel(routeParam) ?? 'Events'
+    : view === 'tcg' ? (routeParam === 'tournament' ? 'TCG Tournament' : 'TCG')
     : NAV.find((n) => n.id === view)?.label ?? 'TCG Life'
 
   return (
@@ -615,7 +627,8 @@ export default function App() {
               {view === 'forum' && <ForumView />}
               {view === 'deals' && <DealsView venue={routeParam} />}
               {view === 'events' && <EventsHubView mode={routeParam} />}
-              {view === 'battles' && <PackBattlesView initialTab={routeParam === 'tcg' ? 'tcg' : routeParam === 'tcg-tournament' ? 'tcg-tournament' : routeParam === 'tournament' ? 'tournament' : undefined} />}
+              {view === 'tcg' && <TcgView initialTab={routeParam === 'tournament' ? 'tournament' : 'battle'} />}
+              {view === 'battles' && <PackBattlesView initialTab={routeParam === 'tournament' ? 'tournament' : undefined} />}
               {view === 'stream' && <StreamView />}
               {view === 'resale' && <ResaleView />}
               {view === 'shop' && <ShopView />}

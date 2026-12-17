@@ -132,7 +132,7 @@ function derivedTcgUrl(cardId: string): string | null {
 
 import { FoilOverlay } from './foil/FoilOverlay'
 
-export function CardImg({ src, alt, className, wrapProps, cardId, rarity, variant }: {
+export function CardImg({ src, alt, className, wrapProps, cardId, rarity, variant, noZoom }: {
   src: string | null | undefined
   alt: string
   className?: string
@@ -142,6 +142,8 @@ export function CardImg({ src, alt, className, wrapProps, cardId, rarity, varian
   variant?: string | null
   /** Rarity, for printings whose foil follows rarity rather than variant. */
   rarity?: string | null
+  /** Skip the hover zoom and click-to-open modal (battlefield cards own their clicks). */
+  noZoom?: boolean
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
   // Fallback chain: the row's URL → the derived pokemontcg.io URL → the row's
@@ -202,7 +204,7 @@ export function CardImg({ src, alt, className, wrapProps, cardId, rarity, varian
     const x = roomRight >= roomLeft ? r.right + gap : Math.max(8, r.left - gap - width)
     return { x, y: Math.max(8, Math.min(r.top, window.innerHeight - width * 1.4 - 34)), width }
   }
-  const zoom = !!(cardId && url)
+  const zoom = !!(cardId && url && !noZoom)
   const zoomHandlers: React.HTMLAttributes<HTMLDivElement> = zoom
     ? {
         title: 'Click to open the card',

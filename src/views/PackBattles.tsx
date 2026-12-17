@@ -13,17 +13,15 @@ import {
 import { useStore } from '../store'
 import { byNum, CardImg, Chip, EmptyState, fmtUsd, LoadFailure, matchesQuery, SearchInput, SortSelect, TearPack, RecordMoment, glowClass } from '../components'
 import { hitStinger } from '../audio'
-import { TcgBattleTab } from './TcgBattle'
-import { TcgTournamentTab } from './TcgTournament'
 
 // ---------------------------------------------------------------------------
 // Pack Battles — pick a rival, pick a product, both sides rip, best total wins.
 // Tournaments: single-elimination brackets with escalating rounds.
 // ---------------------------------------------------------------------------
 
-export function PackBattlesView({ initialTab }: { initialTab?: 'versus' | 'tournament' | 'tcg' | 'tcg-tournament' } = {}) {
+export function PackBattlesView({ initialTab }: { initialTab?: 'versus' | 'tournament' } = {}) {
   const { toast, refreshState, openCard, state } = useStore()
-  const [tab, setTab] = useState<'versus' | 'tournament' | 'tcg' | 'tcg-tournament'>(initialTab ?? 'versus')
+  const [tab, setTab] = useState<'versus' | 'tournament'>(initialTab ?? 'versus')
   const [rivals, setRivals] = useState<BattleRival[]>([])
   const [record, setRecord] = useState<BattleRecord | null>(null)
   const [reloading, setReloading] = useState(false)
@@ -73,16 +71,9 @@ export function PackBattlesView({ initialTab }: { initialTab?: 'versus' | 'tourn
   useEffect(() => { load() }, [])
   useEffect(() => { if (initialTab) setTab(initialTab) }, [initialTab])
 
-  const pickTab = (next: 'versus' | 'tournament' | 'tcg' | 'tcg-tournament') => {
+  const pickTab = (next: 'versus' | 'tournament') => {
     setTab(next)
-    const hash =
-      next === 'tcg'
-        ? '#/battles/tcg'
-        : next === 'tcg-tournament'
-          ? '#/battles/tcg-tournament'
-          : next === 'tournament'
-            ? '#/battles/tournament'
-            : '#/battles'
+    const hash = next === 'tournament' ? '#/battles/tournament' : '#/battles'
     if (window.location.hash !== hash) window.location.hash = hash
   }
 
@@ -171,7 +162,7 @@ export function PackBattlesView({ initialTab }: { initialTab?: 'versus' | 'tourn
           <span className="ph-mark" aria-hidden>⚔️</span>
           <div style={{ minWidth: 0 }}>
             <h1>Pack Battles</h1>
-            <div className="sub">Both sides rip the same sealed product — best total pull value takes the pot. Everyone keeps their pulls. Or build a deck and play a card battle in TCG Battle, ranked or in a TCG Tournament.</div>
+            <div className="sub">Both sides rip the same sealed product — best total pull value takes the pot. Everyone keeps their pulls. Card battles live in the TCG screen.</div>
           </div>
         </div>
       </div>
@@ -185,21 +176,9 @@ export function PackBattlesView({ initialTab }: { initialTab?: 'versus' | 'tourn
           title="Single-elimination bracket — escalating rounds" onClick={() => pickTab('tournament')}>
           🏆 Tournament
         </button>
-        <button role="tab" aria-selected={tab === 'tcg'} className={`seg-item${tab === 'tcg' ? ' on' : ''}`}
-          title="Build a deck from your binder and battle the Rival Trainer" onClick={() => pickTab('tcg')}>
-          🃏 TCG Battle
-        </button>
-        <button role="tab" aria-selected={tab === 'tcg-tournament'} className={`seg-item${tab === 'tcg-tournament' ? ' on' : ''}`}
-          title="Single-elimination TCG bracket with a locked deck and round timer" onClick={() => pickTab('tcg-tournament')}>
-          🏆 TCG Tournament
-        </button>
       </div>
 
-      {tab === 'tcg' ? (
-        <TcgBattleTab />
-      ) : tab === 'tcg-tournament' ? (
-        <TcgTournamentTab />
-      ) : tab === 'tournament' ? (
+      {tab === 'tournament' ? (
         <TournamentTab onOpenCard={openCard} />
       ) : (
         <>

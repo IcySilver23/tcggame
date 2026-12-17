@@ -408,9 +408,9 @@ const STEPS: Record<string, Step[]> = {
       id: 'tcg',
       kind: 'act',
       label: 'Play one TCG battle',
-      route: 'battles/tcg',
-      where: 'Pack Battles → TCG Battle',
-      how: 'Open Pack Battles, pick the TCG Battle tab, choose a legal saved deck and finish one battle against the Rival Trainer or an AI tier in ranked.',
+      route: 'tcg',
+      where: 'TCG → Battle',
+      how: 'Open TCG, choose a legal saved deck and finish one battle against the Rival Trainer or an AI tier in ranked.',
       check: (since) => sawActivity(['tcg_battle'], since),
     },
     {

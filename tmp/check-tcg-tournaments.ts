@@ -58,9 +58,16 @@ function playOut(
   while (!battle.finished && steps++ < 800) {
     let action: TcgBattleAction = { type: 'pass' }
     if (mode === 'win') {
+      if (battle.player.bench.length < 5) {
+        const basicIndex = battle.player.hand.findIndex((id) => {
+          const c = battle.cards[id]
+          return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
+        })
+        if (basicIndex >= 0) action = { type: 'play-basic', handIndex: basicIndex }
+      }
       const active = battle.player.active
       const card = active ? battle.cards[active.cardId] : null
-      if (active && card) {
+      if (action.type === 'pass' && active && card) {
         if (!battle.flags.attached) {
           const index = battle.player.hand.findIndex((id) => {
             const c = battle.cards[id]
@@ -146,7 +153,7 @@ async function main() {
     .prepare(`SELECT message, amount, href FROM activity_log WHERE kind = 'tcg_tournament' ORDER BY id DESC LIMIT 1`)
     .get() as { message: string; amount: number | null; href: string | null } | undefined
   check(Boolean(entryActivity && entryActivity.message.includes('Entered the TCG Night') && entryActivity.amount === -10), 'the activity feed records the entry fee')
-  check(entryActivity?.href === '#/battles/tcg-tournament', 'the entry activity row links to the TCG Tournament tab')
+  check(entryActivity?.href === '#/tcg/tournament', 'the entry activity row links to the TCG Tournament tab')
 
   const active = tournaments.tournamentStatus()
   check(active.active && active.size === 4 && active.rounds.length === 2 && active.bracket.length === 2, 'the 4-player bracket has two rounds')
@@ -199,7 +206,7 @@ async function main() {
     .prepare(`SELECT message, href FROM activity_log WHERE kind = 'tcg_tournament' ORDER BY id DESC LIMIT 1`)
     .get() as { message: string; href: string | null } | undefined
   check(Boolean(championActivity && championActivity.message.includes('champion') && championActivity.message.includes(bundleProduct?.name ?? '')), 'the activity feed records the championship and prize')
-  check(championActivity?.href === '#/battles/tcg-tournament', 'the championship activity row links to the TCG Tournament tab')
+  check(championActivity?.href === '#/tcg/tournament', 'the championship activity row links to the TCG Tournament tab')
 
   const achievement = achievements.DEFS.find((entry) => entry.id === 'tcg_tournament_win')
   check(Boolean(achievement), 'the Bracket Breaker achievement exists')

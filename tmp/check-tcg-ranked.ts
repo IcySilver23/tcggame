@@ -112,7 +112,14 @@ async function main() {
     const active = battle.player.active
     const card = active ? battle.cards[active.cardId] : null
     let action: import('../src/api').TcgBattleAction = { type: 'pass' }
-    if (active && card) {
+    if (battle.player.bench.length < 5) {
+      const basicIndex = battle.player.hand.findIndex((id) => {
+        const c = battle.cards[id]
+        return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
+      })
+      if (basicIndex >= 0) action = { type: 'play-basic', handIndex: basicIndex }
+    }
+    if (action.type === 'pass' && active && card) {
       if (!battle.flags.attached) {
         const index = battle.player.hand.findIndex((id) => {
           const c = battle.cards[id]
@@ -146,7 +153,7 @@ async function main() {
     .prepare(`SELECT message, href FROM activity_log WHERE kind = 'tcg_battle' ORDER BY id DESC LIMIT 1`)
     .get() as { message: string; href: string | null } | undefined
   check(Boolean(activity && activity.message.includes('Ranked TCG Battle') && activity.message.includes('1000 → 1025 (+25)')), 'the activity feed records the ranked change')
-  check(activity?.href === '#/battles/tcg', 'the ranked activity row links back to TCG Battle')
+  check(activity?.href === '#/tcg', 'the ranked activity row links back to the TCG screen')
 
   // Claim the first-win cash reward.
   const claimCash = ranked.claimRankedReward('wins_1')

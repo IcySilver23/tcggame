@@ -268,7 +268,7 @@ function expireIfNeeded(row: TcgTournamentRow): TcgTournamentRow {
     'tcg_tournament',
     `TCG Tournament — round timer expired in ${roundLabelFor(row.size, row.round)}; eliminated.`,
     0,
-    '#/battles/tcg-tournament',
+    '#/tcg/tournament',
   )
   return { ...row, status: 'eliminated', round_deadline: null, finished_at: stamp }
 }
@@ -402,7 +402,7 @@ export function joinTournament(size: number, deckId: number): JoinTcgTournamentR
       'tcg_tournament',
       `Entered the ${format.title} — paid $${format.entry.toFixed(2)}. Deck locked: ${deck.name}.`,
       -format.entry,
-      '#/battles/tcg-tournament',
+      '#/tcg/tournament',
     )
   })()
   return { ok: true, title: format.title, size: format.size, entry: format.entry, prizeName: productName(format.prizeProductId) }
@@ -519,6 +519,6 @@ export function abandonTournament(): { ok: true } | { ok: false; error: string }
     nowIso(),
     row.id,
   )
-  logActivity('tcg_tournament', `Withdrew from the ${titleFor(row.size)}. Entry forfeited.`, 0, '#/battles/tcg-tournament')
+  logActivity('tcg_tournament', `Withdrew from the ${titleFor(row.size)}. Entry forfeited.`, 0, '#/tcg/tournament')
   return { ok: true }
 }

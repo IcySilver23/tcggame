@@ -27,6 +27,8 @@ type TcgdexAttack = {
 
 type TcgdexWeakness = { type?: string; value?: string }
 
+type TcgdexAbility = { type?: string; name?: string; effect?: string }
+
 type TcgdexCard = {
   id: string
   category?: string
@@ -34,6 +36,7 @@ type TcgdexCard = {
   evolveFrom?: string
   hp?: number
   types?: string[]
+  abilities?: TcgdexAbility[]
   attacks?: TcgdexAttack[]
   weaknesses?: TcgdexWeakness[]
   resistances?: TcgdexWeakness[]
@@ -77,6 +80,7 @@ type CombatCheckRow = {
   resistances: string | null
   retreat: number | null
   attacks: string | null
+  abilities: string | null
   effect: string | null
   legalStandard: number | null
   legalExpanded: number | null
@@ -87,7 +91,7 @@ const COMBAT_CHECK_SELECT = `SELECT c.id AS cardId, c.name AS name, c.number AS 
        cc.source_url AS sourceUrl, cc.fetched_at AS fetchedAt,
        cc.stage AS stage, cc.evolves_from AS evolvesFrom, cc.hp AS hp,
        cc.types AS types, cc.weaknesses AS weaknesses, cc.resistances AS resistances,
-       cc.retreat AS retreat, cc.attacks AS attacks, cc.effect AS effect,
+       cc.retreat AS retreat, cc.attacks AS attacks, cc.abilities AS abilities, cc.effect AS effect,
        cc.legal_standard AS legalStandard, cc.legal_expanded AS legalExpanded
 FROM cards c
 LEFT JOIN card_combat cc ON cc.card_id = c.id`
@@ -255,11 +259,11 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
   const upsert = db.prepare(
     `INSERT INTO card_combat (
        card_id, source, source_id, source_url, fetched_at, stage, evolves_from,
-       hp, types, weaknesses, resistances, retreat, attacks, effect,
+       hp, types, weaknesses, resistances, retreat, attacks, abilities, effect,
        legal_standard, legal_expanded
      ) VALUES (
        @cardId, 'tcgdex', @sourceId, @sourceUrl, @fetchedAt, @stage, @evolvesFrom,
-       @hp, @types, @weaknesses, @resistances, @retreat, @attacks, @effect,
+       @hp, @types, @weaknesses, @resistances, @retreat, @attacks, @abilities, @effect,
        @legalStandard, @legalExpanded
      )
      ON CONFLICT(card_id) DO UPDATE SET
@@ -275,6 +279,7 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
        resistances = excluded.resistances,
        retreat = excluded.retreat,
        attacks = excluded.attacks,
+       abilities = excluded.abilities,
        effect = excluded.effect,
        legal_standard = excluded.legal_standard,
        legal_expanded = excluded.legal_expanded`,
@@ -307,6 +312,13 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
         resistances: JSON.stringify(detail.resistances ?? []),
         retreat: detail.retreat ?? null,
         attacks: JSON.stringify(detail.attacks ?? []),
+        abilities: JSON.stringify(
+          (detail.abilities ?? []).map((ability) => ({
+            type: ability.type ?? 'Ability',
+            name: ability.name ?? '',
+            effect: ability.effect ?? '',
+          })),
+        ),
         effect: detail.effect ?? null,
         legalStandard: detail.legal?.standard == null ? null : detail.legal.standard ? 1 : 0,
         legalExpanded: detail.legal?.expanded == null ? null : detail.legal.expanded ? 1 : 0,

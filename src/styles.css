@@ -3992,3 +3992,113 @@ to{opacity:1;transform:none}
 .tcg-bracket-line:last-child{border-bottom:0}
 .tcg-bracket-line.won{font-weight:800;color:var(--green)}
 .tcg-bracket-line.out{opacity:.45}
+
+/* ---------------------------------------------------------------------------
+   TCG screen and TCG Live-style battlefield
+   --------------------------------------------------------------------------- */
+.tcg-screen{display:flex;flex-direction:column;gap:12px}
+.tcg-live-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:12px;align-items:start}
+.tcg-arena{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:2px solid var(--border);border-radius:16px;background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:0 3px 0 var(--edge);overflow:hidden}
+.tcg-turn-banner{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:2px 0}
+.tcg-turn-banner .badge.on{background:var(--yellow);color:#1b1608;border-color:transparent}
+.tcg-half{position:relative;border:1px solid var(--border-soft);border-radius:12px;padding:10px 8px 8px;background:var(--panel);transition:box-shadow .2s ease}
+.tcg-half.opponent{background:linear-gradient(180deg,rgba(60,90,160,.10),var(--panel) 55%)}
+.tcg-half.player{background:linear-gradient(180deg,rgba(232,183,58,.08),var(--panel) 55%)}
+.tcg-half.turn-active{box-shadow:0 0 0 2px var(--yellow),0 0 24px rgba(232,183,58,.18)}
+.tcg-half-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px}
+.tcg-trainer-avatar{font-size:18px;line-height:1}
+.tcg-field-grid{display:grid;grid-template-columns:104px minmax(0,1fr) 104px;gap:8px;align-items:center}
+.tcg-piles{display:flex;flex-direction:column;align-items:center;gap:6px}
+.tcg-pile{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--text);padding:2px;font:inherit;font-size:11px;min-width:64px}
+.tcg-pile.clickable{cursor:pointer}
+.tcg-pile.clickable:hover .tcg-pile-back{border-color:var(--yellow)}
+.tcg-pile b{font-size:12px;font-variant-numeric:tabular-nums}
+.tcg-pile-label{font-size:8.5px;letter-spacing:.6px;text-transform:uppercase;font-weight:800;color:var(--text-faint)}
+.tcg-pile-back{position:relative;width:52px;height:72px;border-radius:7px;border:2px solid rgba(255,255,255,.22);background:linear-gradient(135deg,#1d2a52,#3a4f8f 45%,#16203d);box-shadow:0 2px 0 var(--edge)}
+.tcg-pile-back::after{content:'';position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid rgba(255,255,255,.6);background:rgba(255,255,255,.08)}
+.tcg-pile-back.prize{width:38px;height:52px;background:linear-gradient(135deg,#4b3a1d,#8a6c2f 45%,#2c2110)}
+.tcg-pile-back.discard{background:repeating-linear-gradient(45deg,var(--panel2),var(--panel2) 6px,var(--panel3) 6px,var(--panel3) 12px);border-style:dashed;border-color:var(--border-soft)}
+.tcg-pile-back.discard::after{display:none}
+.tcg-prize-row{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:82px}
+.tcg-prize-pip{width:8px;height:12px;border-radius:2px;border:1px solid var(--border)}
+.tcg-prize-pip.on{background:var(--gold,#e8b73a)}
+.tcg-prize-pip.off{opacity:.22}
+.tcg-field-center{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tcg-bench-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:stretch}
+.tcg-active-row{display:flex;gap:10px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.tcg-slot{position:relative;border:1.5px dashed var(--border-soft);border-radius:10px;background:var(--panel2);min-height:68px;padding:4px;min-width:0;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+.tcg-slot.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--text-faint);font-size:9px;text-align:center;line-height:1.2;padding:4px 2px}
+.tcg-slot-empty-hint{font-size:8.5px;font-weight:750;color:var(--yellow)}
+.tcg-slot.has-mon{border-style:solid;background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.tcg-slot.active{width:136px;flex:none;padding:5px}
+.tcg-slot .card-img-wrap{width:100%;border-radius:7px}
+.tcg-slot-tag{position:absolute;top:-8px;left:8px;z-index:2;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:var(--panel3);border:1px solid var(--border-soft);color:var(--text-dim)}
+.tcg-slot.active .tcg-slot-tag{background:var(--gold,#e8b73a);color:#1b1608;border-color:transparent}
+.tcg-slot.targetable{cursor:pointer;border-color:var(--yellow);box-shadow:0 0 0 2px rgba(232,183,58,.35);animation:tcgPulse 1.3s ease-in-out infinite}
+.tcg-slot.empty.targetable{background:rgba(232,183,58,.12);border-style:solid}
+.tcg-slot.empty.clickable{cursor:pointer}
+.tcg-mon-img{position:relative}
+.tcg-damage-badge{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:999px;background:rgba(200,40,40,.94);color:#fff;font-size:12px;font-weight:850;line-height:1.3;border:1px solid rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.tcg-evo-badge{position:absolute;left:4px;top:4px;padding:1px 5px;border-radius:999px;background:rgba(18,18,28,.86);color:#fff;font-size:9.5px;font-weight:800;border:1px solid rgba(255,255,255,.35)}
+.tcg-mon-meta{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tcg-mon-name{font-size:10.5px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcg-mon-hp{font-size:10px;font-weight:700;color:var(--text-dim)}
+.tcg-mon-hp span{font-size:8px;letter-spacing:.4px;color:var(--text-faint)}
+.tcg-status-row{display:flex;flex-wrap:wrap;gap:2px}
+.tcg-status-badge{font-size:8px;font-weight:800;line-height:1.3;padding:1px 4px;border-radius:4px;background:rgba(120,60,160,.18);border:1px solid var(--border-soft)}
+.tcg-slot .tcg-energy{margin-top:1px;gap:2px}
+.tcg-slot .tcg-energy-chip{font-size:8px;padding:1px 4px;gap:2px}
+.tcg-tools{font-size:8px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcg-abilities{display:flex;flex-direction:column;gap:2px;margin-top:2px}
+.tcg-ability-btn{width:100%;padding:2px 4px;font-size:8.5px;line-height:1.2;white-space:normal;text-align:left}
+.tcg-slot-details summary{cursor:pointer;font-size:8px;padding:1px 0}
+.tcg-slot-stats{display:flex;flex-direction:column;gap:1px;margin-top:2px;font-size:8px;line-height:1.25;color:var(--text-dim)}
+.tcg-active-controls{flex:1;min-width:210px;max-width:470px;border:1px solid var(--border-soft);border-radius:10px;background:var(--panel2);padding:8px}
+.tcg-active-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.tcg-active-controls .tcg-attacks{gap:4px;margin-top:6px}
+.tcg-active-controls .tcg-attack{padding:4px 6px;background:var(--panel)}
+.tcg-active-controls .tcg-attack button{flex:none}
+.tcg-stadium-strip{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;min-height:34px;padding:4px 10px;border:1px dashed var(--border-soft);border-radius:999px;background:var(--panel2);font-size:12px}
+.tcg-stadium-label{font-size:8px;letter-spacing:.8px;font-weight:850;color:var(--text-faint)}
+.tcg-hand-area{margin-top:8px;border-top:1px solid var(--border-soft);padding-top:6px}
+.tcg-hand-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.tcg-hand-fan{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding:6px 2px 8px}
+.tcg-hand-card{flex:0 0 88px;display:flex;flex-direction:column;gap:3px;padding:4px;border:1.5px solid var(--border-soft);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit;text-align:center;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+.tcg-hand-card:hover:not(:disabled){transform:translateY(-4px);box-shadow:0 6px 14px rgba(0,0,0,.25)}
+.tcg-hand-card.on{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(232,183,58,.4);transform:translateY(-6px)}
+.tcg-hand-card:disabled{cursor:default;opacity:.8}
+.tcg-hand-card .card-img-wrap{width:100%;border-radius:5px}
+.tcg-hand-name{font-size:9px;font-weight:750;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcg-hand-backs{display:flex;align-items:center;gap:2px;margin-left:auto}
+.tcg-card-back{display:inline-block;width:26px;height:36px;border-radius:4px;border:1px solid rgba(255,255,255,.25);background:linear-gradient(135deg,#1d2a52,#3a4f8f 45%,#16203d);box-shadow:0 1px 0 var(--edge)}
+.tcg-card-back.mini{width:16px;height:22px}
+.tcg-live-side{display:flex;flex-direction:column;gap:10px;position:sticky;top:12px;max-height:calc(100vh - 140px);overflow:auto}
+.tcg-side-section{border-bottom:1px solid var(--border-soft);padding-bottom:8px}
+.tcg-side-section:last-child{border-bottom:0;padding-bottom:0}
+.tcg-selected{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.tcg-selected-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.tcg-flag-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}
+.tcg-flag-grid span{padding:3px 6px;border:1px solid var(--border-soft);border-radius:6px;color:var(--text-faint);font-size:10.5px}
+.tcg-flag-grid span.on{color:var(--text);border-color:var(--yellow);background:rgba(232,183,58,.12)}
+.tcg-live-side .tcg-log{max-height:260px}
+.tcg-log-line.side-opponent{border-left-color:var(--border)}
+.tcg-pile-popup{position:relative;margin-top:10px;max-height:300px;overflow:auto}
+.tcg-pile-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px;margin-top:8px}
+.tcg-pile-card{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font-size:9.5px}
+.tcg-pile-card .card-img-wrap{width:78px}
+@keyframes tcgPulse{50%{box-shadow:0 0 0 5px rgba(232,183,58,.14)}}
+@media (prefers-reduced-motion:reduce){.tcg-slot.targetable{animation:none}}
+@media (max-width:1100px){
+  .tcg-live-layout{grid-template-columns:1fr}
+  .tcg-live-side{position:static;max-height:none}
+}
+@media (max-width:720px){
+  .tcg-field-grid{grid-template-columns:62px minmax(0,1fr) 62px;gap:5px}
+  .tcg-pile-back{width:38px;height:54px}
+  .tcg-pile-back::after{width:16px;height:16px}
+  .tcg-pile-back.prize{width:30px;height:42px}
+  .tcg-slot.active{width:128px}
+  .tcg-bench-row{gap:4px}
+  .tcg-hand-card{flex-basis:78px}
+  .tcg-active-controls{min-width:180px}
+}

@@ -1,5 +1,4 @@
-// Slice 1 check — the battle-lite engine is deterministic and uses real combat
-// data for attack costs, damage, Weakness, Resistance and Retreat.
+// TCG battle check — full rules engine on real sv1 combat data.
 //
 //   npm run check:battle
 //
@@ -8,7 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { copySave } from './save-copy.mjs'
-import type { BattleState } from '../server/services/tcgbattle'
+import type { BattleState, BattlePokemon, BattleStatus } from '../server/services/tcgbattle'
 
 const HOME = path.resolve('tmp/tcg-battle-home')
 fs.rmSync(HOME, { recursive: true, force: true })
@@ -28,33 +27,100 @@ function deck(entries: [string, number][]): string[] {
   return out
 }
 
+function emptyStatus(): BattleStatus {
+  return { poisoned: false, poisonCounters: 1, burned: false, asleep: false, paralyzed: false, confused: false }
+}
+
+function pokemonFor(state: BattleState, engine: typeof import('../server/services/tcgbattle'), cardId: string, energy: string[] = []): BattlePokemon {
+  if (!state.cards[cardId]) {
+    const loaded = engine.loadBattleCard(cardId)
+    if (loaded) state.cards[cardId] = loaded
+  }
+  const card = state.cards[cardId]
+  if (!card) throw new Error(`missing card ${cardId}`)
+  return {
+    instanceId: `test-${cardId}`,
+    cardId,
+    hp: card.hp ?? 100,
+    maxHp: card.hp ?? 100,
+    energy: [...energy],
+    tools: [],
+    under: [],
+    status: emptyStatus(),
+    playedTurn: 0,
+    evolvedTurn: null,
+    reduceNext: 0,
+    preventAllNext: false,
+    preventBasicNext: false,
+    retreatLockNext: false,
+    attackFlinchNext: false,
+    attackPenaltyNext: 0,
+    noAttackTurn: null,
+    lockedAttackName: null,
+    lockedAttackTurn: null,
+  }
+}
+
+function prepare(state: BattleState) {
+  state.turn = 3
+  state.current = 'player'
+  state.finished = false
+  state.winner = null
+  state.flags = { attached: false, retreated: false, attacked: false, supporterUsed: false, stadiumPlayed: false, stadiumUsed: false, abilityUsed: [] }
+  for (const side of ['player', 'opponent'] as const) {
+    const p = state.players[side]
+    p.turnsStarted = 2
+    p.bench = []
+    p.hand = []
+    p.discard = []
+    p.prizes = Array(6).fill('sv1-258')
+    p.itemLockTurn = null
+  }
+}
+
 async function main() {
   const { db } = await import('../server/lib/db')
   const engine = await import('../server/services/tcgbattle')
 
   const playerDeck = deck([
-    ['sv1-63', 4],
-    ['sv1-66', 4],
-    ['sv1-78', 4],
-    ['sv1-257', 48],
+    ['sv1-115', 4],
+    ['sv1-116', 4],
+    ['sv1-117', 2],
+    ['sv1-125', 2],
+    ['sv1-180', 4],
+    ['sv1-196', 2],
+    ['sv1-181', 2],
+    ['sv1-191', 2],
+    ['sv1-188', 2],
+    ['sv1-194', 2],
+    ['sv1-166', 2],
+    ['sv1-258', 32],
   ])
   const opponentDeck = deck([
     ['sv1-119', 4],
     ['sv1-112', 4],
     ['sv1-115', 4],
-    ['sv1-258', 48],
+    ['sv1-121', 4],
+    ['sv1-125', 2],
+    ['sv1-124', 2],
+    ['sv1-258', 40],
   ])
   check(playerDeck.length === 60 && opponentDeck.length === 60, 'both test decks have 60 cards')
-  check(engine.validateBattleDeck(playerDeck).ok, 'Lightning deck is legal for battle-lite')
-  check(engine.validateBattleDeck(opponentDeck).ok, 'Fighting deck is legal for battle-lite')
-  const withTrainer = [...playerDeck.slice(0, 59), 'sv1-196']
-  check(!engine.validateBattleDeck(withTrainer).ok, 'a Trainer card is refused in battle-lite')
-  const withStage1 = [...playerDeck.slice(0, 59), 'sv1-4']
-  check(!engine.validateBattleDeck(withStage1).ok, 'a Stage 1 Pokémon is refused in battle-lite')
+  check(engine.validateBattleDeck(playerDeck).ok, 'the Fighting evolution deck is legal')
+  check(engine.validateBattleDeck(opponentDeck).ok, 'the opponent deck is legal')
+  check(engine.validateBattleDeck([...playerDeck.slice(0, 59), 'sv1-191']).ok, 'a Trainer card is legal in a deck')
+  check(engine.validateBattleDeck([...playerDeck.slice(0, 59), 'sv1-117']).ok, 'a Stage 2 Pokémon is legal in a deck')
+  const fiveCopies = deck([['sv1-115', 5], ['sv1-258', 55]])
+  const fiveCheck = engine.validateBattleDeck(fiveCopies)
+  check(!fiveCheck.ok && fiveCheck.reasons.some((reason) => reason.includes('at most 4')), 'more than four copies with the same name is refused')
+  const noBasic = deck([['sv1-116', 4], ['sv1-258', 56]])
+  check(!engine.validateBattleDeck(noBasic).ok, 'a deck with no Basic Pokémon is refused')
+  check(engine.validateBattleDeck(deck([['sv1-121', 4], ['sv1-258', 56]])).ok, 'Basic Energy is not limited to four copies')
 
-  const damageState = engine.createBattle({ seed: 'slice1-damage', playerDeck, opponentDeck })
-  const magnemite = damageState.cards['sv1-63']
-  const wattrel = damageState.cards['sv1-78']
+  const damageState = engine.createBattle({ seed: 'full-damage', playerDeck, opponentDeck })
+  damageState.cards['sv1-257'] = engine.loadBattleCard('sv1-257')!
+  const magnemite = engine.loadBattleCard('sv1-63')
+  const wattrel = engine.loadBattleCard('sv1-78')
   check(Boolean(magnemite && wattrel), 'combat data loads for the damage checks')
   const weak = engine.calculateDamage(30, 'Fighting', magnemite!)
   check(
@@ -73,92 +139,64 @@ async function main() {
   check(engine.canPayCost(['sv1-257'], ['Lightning'], damageState.cards), 'one Lightning Energy pays one Lightning cost')
   check(engine.canPayCost(['sv1-257'], ['Colorless'], damageState.cards), 'one Energy pays one Colorless cost')
   check(!engine.canPayCost(['sv1-257'], ['Fighting'], damageState.cards), 'Lightning Energy cannot pay a Fighting cost')
+  check(engine.canPayCost(['sv1-257', 'sv1-258'], ['Lightning', 'Colorless'], damageState.cards), 'Lightning plus Fighting pays Lightning plus Colorless')
+
+  const mawile = engine.loadBattleCard('sv1-107')
   check(
-    !engine.canPayCost(['sv1-257'], ['Lightning', 'Colorless'], damageState.cards),
-    'one Energy cannot pay a two-Energy attack',
-  )
-  check(
-    engine.canPayCost(['sv1-257', 'sv1-258'], ['Lightning', 'Colorless'], damageState.cards),
-    'Lightning plus Fighting pays Lightning plus Colorless',
+    Boolean(mawile?.attacks[0]?.effect && mawile.attacks[0].supported),
+    'attack effects are supported, not refused',
   )
 
-  const effectDeck = deck([
-    ['sv1-107', 20],
-    ['sv1-258', 40],
-  ])
-  const effectCard = engine.loadBattleCard('sv1-107')
-  check(
-    Boolean(effectCard?.attacks[0]?.effect && !effectCard.attacks[0].supported),
-    'an attack with effect text is marked unsupported',
-  )
-  let effectState: BattleState | undefined
-  let effectEnergyIndex = -1
-  for (let attempt = 0; attempt < 50 && !effectState; attempt++) {
-    const state = engine.createBattle({ seed: `slice1-effect-${attempt}`, playerDeck: effectDeck, opponentDeck: effectDeck })
-    const index = state.players.player.hand.findIndex((id) => state.cards[id]?.supertype === 'Energy')
-    if (index >= 0) {
-      effectState = state
-      effectEnergyIndex = index
-    }
+  // Full deterministic battles across several seeds: Trainers, evolutions,
+  // attacks, knockouts, prizes and bench promotion all occur.
+  const allTypes = new Set<string>()
+  let deterministic = true
+  for (let i = 0; i < 6; i++) {
+    const seed = `full-rules-${i}`
+    const first = engine.autoBattle({ seed, playerDeck, opponentDeck, maxTurns: 160 })
+    const second = engine.autoBattle({ seed, playerDeck, opponentDeck, maxTurns: 160 })
+    if (JSON.stringify(first.result) !== JSON.stringify(second.result)) deterministic = false
+    for (const entry of first.result.log) allTypes.add(entry.type)
   }
-  check(Boolean(effectState), 'found a battle state with an effect attack ready')
-  if (effectState) {
-    engine.applyAction(effectState, { type: 'attach', handIndex: effectEnergyIndex })
-    let refused = false
-    try {
-      engine.applyAction(effectState, { type: 'attack', attackIndex: 0 })
-    } catch (error) {
-      refused = error instanceof Error && /attack effect/.test(error.message)
-    }
-    check(refused, 'the engine refuses to use an attack with effect text')
-  }
+  check(deterministic, 'the same seed and decks produce the same result')
+  check(allTypes.has('attack') && allTypes.has('knockout') && allTypes.has('prize'), 'full battles record attacks, knockouts and prizes')
+  check(allTypes.has('trainer') && allTypes.has('evolve'), 'full battles record Trainer cards and evolutions')
 
-  const replaySeed = 'slice1-replay-2026-12-17'
-  const first = engine.autoBattle({ seed: replaySeed, playerDeck, opponentDeck })
-  const second = engine.autoBattle({ seed: replaySeed, playerDeck, opponentDeck })
-  check(JSON.stringify(first.result) === JSON.stringify(second.result), 'the same seed and decks produce the same result')
-  check(first.state.finished && first.result.winner !== null, 'the battle finishes with a winner')
-  check(first.result.log.some((entry) => entry.type === 'attack'), 'the battle log records real attacks')
-  check(first.result.log.some((entry) => entry.type === 'knockout'), 'the battle finishes by a knockout, not deck-out')
-  check(first.result.rulesVersion === engine.RULES_VERSION, 'the result records the rules version')
-  check(/^[0-9a-f]{16}$/.test(first.result.cardDataVersion), 'the result records a card data version')
-  const firstAttack = first.result.log.find((entry) => entry.type === 'attack')
+  const baseBattle = engine.autoBattle({ seed: 'full-rules-base', playerDeck, opponentDeck, maxTurns: 160 })
+  check(baseBattle.state.finished && baseBattle.result.winner !== null, 'the battle finishes with a winner')
+  check(baseBattle.result.rulesVersion === engine.RULES_VERSION, 'the result records the rules version')
+  check(/^[0-9a-f]{16}$/.test(baseBattle.result.cardDataVersion), 'the result records a card data version')
+  const firstAttack = baseBattle.result.log.find((entry) => entry.type === 'attack')
   check(
     typeof firstAttack?.baseDamage === 'number' && typeof firstAttack?.damage === 'number',
     'attack log keeps printed base damage and applied damage',
   )
+  check(!baseBattle.result.log.some((entry) => entry.type === 'ai-skip'), 'the AI turn runner completes without skipped actions')
 
-  const battleId = engine.saveBattleResult(first.result)
+  const battleId = engine.saveBattleResult(baseBattle.result)
   const row = db.prepare('SELECT * FROM tcg_battles WHERE id = ?').get(battleId) as
-    | {
-        seed: string
-        rules_version: string
-        card_data_version: string
-        winner: string
-        turns: number
-        log: string
-      }
+    | { seed: string; rules_version: string; card_data_version: string; winner: string; turns: number; log: string }
     | undefined
   check(
     Boolean(row) &&
-      row?.seed === first.result.seed &&
-      row?.rules_version === first.result.rulesVersion &&
-      row?.card_data_version === first.result.cardDataVersion &&
-      row?.winner === first.result.winner &&
-      row?.turns === first.result.turns,
+      row?.seed === baseBattle.result.seed &&
+      row?.rules_version === baseBattle.result.rulesVersion &&
+      row?.card_data_version === baseBattle.result.cardDataVersion &&
+      row?.winner === baseBattle.result.winner &&
+      row?.turns === baseBattle.result.turns,
     'the battle result row stores seed, rules version, card data version and winner',
   )
-  check(Boolean(row) && JSON.parse(row!.log).length === first.result.log.length, 'the battle result row keeps the full log')
+  check(Boolean(row) && JSON.parse(row!.log).length === baseBattle.result.log.length, 'the battle result row keeps the full log')
 
-  const hiddenState = engine.createBattle({ seed: 'slice1-hidden-info', playerDeck, opponentDeck })
+  const hiddenState = engine.createBattle({ seed: 'full-hidden-info', playerDeck, opponentDeck })
   const view = engine.aiView(hiddenState, 'opponent')
   check(
-    Object.keys(view.opponent).join(',') === 'active' && !('hand' in view.opponent) && !('deck' in view.opponent),
-    'AI view has only the opponent Active Pokémon',
+    !('hand' in view.opponent) && !('deck' in view.opponent) && Array.isArray(view.opponent.bench),
+    'AI view exposes the opponent board but not hand or deck order',
   )
   check(!('log' in view) && !('rngState' in view), 'AI view has no log or RNG state')
   const hiddenClone = structuredClone(hiddenState)
-  hiddenClone.players.player.hand = hiddenClone.players.player.hand.map(() => 'sv1-63')
+  hiddenClone.players.player.hand = hiddenClone.players.player.hand.map(() => 'sv1-115')
   hiddenClone.players.player.deck.reverse()
   const viewAfter = engine.aiView(hiddenClone, 'opponent')
   check(JSON.stringify(view) === JSON.stringify(viewAfter), 'AI view ignores the opponent hand and deck order')
@@ -167,50 +205,170 @@ async function main() {
     'AI action does not change when hidden information changes',
   )
 
-  const retreatDeck = deck([
-    ['sv1-63', 5],
-    ['sv1-66', 5],
-    ['sv1-112', 5],
-    ['sv1-78', 5],
-    ['sv1-257', 20],
-    ['sv1-258', 20],
-  ])
-  let retreatState: BattleState | undefined
-  for (let attempt = 0; attempt < 200 && !retreatState; attempt++) {
-    const state = engine.createBattle({ seed: `slice1-retreat-${attempt}`, playerDeck: retreatDeck, opponentDeck: retreatDeck })
-    const player = state.players.player
-    if (!player.active || player.active.energy.length > 0) continue
-    const activeCard = state.cards[player.active.cardId]
-    if (!activeCard || activeCard.retreat == null || activeCard.retreat > 1) continue
-    const energyIndex = player.hand.findIndex((id) => state.cards[id]?.supertype === 'Energy')
-    const basicIndex = player.hand.findIndex((id) => {
-      const card = state.cards[id]
-      return Boolean(card && card.supertype === 'Pokémon' && card.stage === 'Basic')
-    })
-    if (energyIndex >= 0 && basicIndex >= 0) retreatState = state
+  // Rule spot-checks with controlled hands.
+  const setupState = engine.createBattle({ seed: 'full-setup', playerDeck, opponentDeck })
+  check(setupState.players.player.prizes.length === 6 && setupState.players.opponent.prizes.length === 6, 'both players start with six Prize cards')
+  check(Boolean(setupState.players.player.active && setupState.players.opponent.active), 'both players start with an Active Pokémon')
+
+  {
+    const state = engine.createBattle({ seed: 'rule-bench', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.hand = ['sv1-115', 'sv1-115']
+    engine.applyAction(state, { type: 'play-basic', handIndex: 0 })
+    engine.applyAction(state, { type: 'play-basic', handIndex: 0 })
+    check(state.players.player.bench.length === 2, 'Basic Pokémon can be played onto the Bench')
+    while (state.players.player.bench.length < 5) state.players.player.bench.push(pokemonFor(state, engine, 'sv1-115'))
+    state.players.player.hand = ['sv1-115']
+    let full = false
+    try { engine.applyAction(state, { type: 'play-basic', handIndex: 0 }) } catch (error) { full = error instanceof Error && /Bench is full/.test(error.message) }
+    check(full, 'a full Bench refuses another Basic Pokémon')
   }
-  check(Boolean(retreatState), 'found a battle state ready to retreat')
-  if (retreatState) {
-    const player = retreatState.players.player
-    const oldActive = player.active!.cardId
-    const retreatCost = retreatState.cards[oldActive]!.retreat
-    const energyIndex = player.hand.findIndex((id) => retreatState!.cards[id]?.supertype === 'Energy')
-    const energyCard = player!.hand[energyIndex]
-    engine.applyAction(retreatState, { type: 'attach', handIndex: energyIndex })
-    const nextIndex = player!.hand.findIndex((id) => {
-      const card = retreatState!.cards[id]
-      return Boolean(card && card.supertype === 'Pokémon' && card.stage === 'Basic')
-    })
-    engine.applyAction(retreatState, { type: 'retreat', handIndex: nextIndex })
-    const retreatLog = retreatState.log.find((entry) => entry.type === 'retreat')
-    check(player!.active?.cardId !== oldActive, 'Retreat swaps in a Basic Pokémon from hand')
-    check(player!.hand.includes(oldActive), 'Retreat returns the old Active to hand')
-    check(player!.discard.includes(energyCard), 'Retreat discards Energy equal to the Retreat Cost')
-    check(retreatLog?.retreatCost === retreatCost, 'Retreat log records the printed Retreat Cost')
+
+  {
+    const state = engine.createBattle({ seed: 'rule-evolve', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.hand = ['sv1-116']
+    engine.applyAction(state, { type: 'evolve', handIndex: 0, target: { zone: 'active' } })
+    const active = state.players.player.active!
+    check(active.cardId === 'sv1-116' && active.under.includes('sv1-115'), 'a Stage 1 evolves the Basic Pokémon in play')
+    state.players.player.hand = ['sv1-117']
+    let twice = false
+    try { engine.applyAction(state, { type: 'evolve', handIndex: 0, target: { zone: 'active' } }) } catch (error) { twice = error instanceof Error && /already evolved/.test(error.message) }
+    check(twice, 'the same Pokémon cannot evolve twice in one turn')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-rare-candy', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.hand = ['sv1-191', 'sv1-117']
+    engine.applyAction(state, { type: 'play-trainer', handIndex: 0, target: { zone: 'active' } })
+    const active = state.players.player.active!
+    const log = state.log.find((entry) => entry.type === 'evolve')
+    check(active.cardId === 'sv1-117' && active.under.includes('sv1-115') && log?.rareCandy === true, 'Rare Candy jumps a Basic straight to Stage 2')
+    check(state.players.player.discard.includes('sv1-191'), 'Rare Candy goes to the discard pile after use')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-rare-first', playerDeck, opponentDeck })
+    prepare(state)
+    state.turn = 1
+    state.players.player.turnsStarted = 1
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.hand = ['sv1-191', 'sv1-117']
+    let refused = false
+    try { engine.applyAction(state, { type: 'play-trainer', handIndex: 0, target: { zone: 'active' } }) } catch (error) { refused = error instanceof Error && /first turn/.test(error.message) }
+    check(refused, 'Rare Candy cannot be used on the first turn')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-nemona', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.deck = ['sv1-258', 'sv1-258', 'sv1-258', 'sv1-258', ...state.players.player.deck]
+    state.players.player.hand = ['sv1-180', 'sv1-258', 'sv1-258', 'sv1-258']
+    engine.applyAction(state, { type: 'play-trainer', handIndex: 0 })
+    check(state.players.player.hand.length === 6 && state.flags.supporterUsed, 'Nemona draws three cards and uses the Supporter slot')
+    state.players.player.hand.unshift('sv1-180')
+    let second = false
+    try { engine.applyAction(state, { type: 'play-trainer', handIndex: 0 }) } catch (error) { second = error instanceof Error && /one Supporter/.test(error.message) }
+    check(second, 'only one Supporter can be played per turn')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-supporter-first', playerDeck, opponentDeck })
+    prepare(state)
+    state.turn = 1
+    state.players.player.turnsStarted = 1
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.hand = ['sv1-180']
+    let refused = false
+    try { engine.applyAction(state, { type: 'play-trainer', handIndex: 0 }) } catch (error) { refused = error instanceof Error && /first turn/.test(error.message) }
+    check(refused, 'a Supporter cannot be played on the first turn')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-ultra-ball', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.deck = ['sv1-115', ...state.players.player.deck]
+    state.players.player.hand = ['sv1-196', 'sv1-258', 'sv1-258', 'sv1-258']
+    engine.applyAction(state, { type: 'play-trainer', handIndex: 0 })
     check(
-      retreatLog?.energyDiscarded === retreatCost && retreatLog?.energyReturned === 0,
-      'Retreat log records paid Energy and returned Energy',
+      state.players.player.discard.includes('sv1-196') &&
+        state.players.player.discard.filter((id) => id === 'sv1-258').length === 2 &&
+        state.players.player.hand.includes('sv1-115'),
+      'Ultra Ball discards two cards and searches a Pokémon',
     )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-dino-cry', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125')
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
+    state.players.player.discard = ['sv1-258', 'sv1-258']
+    engine.applyAction(state, { type: 'use-ability', target: { zone: 'active' }, abilityIndex: 0 })
+    check(
+      state.players.player.active!.energy.length === 2 &&
+        state.current === 'opponent' &&
+        state.log.some((entry) => entry.type === 'turn-end-by-ability'),
+      'Koraidon ex Dino Cry attaches two Fighting Energy and ends the turn',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-knockout', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125', ['sv1-258', 'sv1-258', 'sv1-258'])
+    state.players.player.hand = ['sv1-258']
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
+    state.players.opponent.active.hp = 10
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    engine.applyAction(state, { type: 'attack', attackIndex: 0 })
+    check(
+      state.players.player.prizes.length === 5 &&
+        state.players.player.hand.length === 2 &&
+        state.players.opponent.active?.cardId === 'sv1-112' &&
+        state.players.opponent.discard.includes('sv1-119'),
+      'a knockout takes a Prize card and promotes a Benched Pokémon',
+    )
+    check(
+      state.log.some((entry) => entry.type === 'knockout') &&
+        state.log.some((entry) => entry.type === 'prize') &&
+        state.log.some((entry) => entry.type === 'promote'),
+      'the battle log records knockout, prize and promotion',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-retreat', playerDeck, opponentDeck })
+    prepare(state)
+    const retreatCost = state.cards['sv1-115']?.retreat ?? 0
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115', Array(retreatCost).fill('sv1-258'))
+    state.players.player.bench = [pokemonFor(state, engine, 'sv1-112')]
+    engine.applyAction(state, { type: 'retreat', benchIndex: 0 })
+    check(
+      state.players.player.active?.cardId === 'sv1-112' &&
+        state.players.player.bench[0]?.cardId === 'sv1-115' &&
+        state.players.player.discard.filter((id) => id === 'sv1-258').length === retreatCost &&
+        state.flags.retreated,
+      'Retreat discards Energy equal to the Retreat Cost and swaps with the Bench',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-poison', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-140', ['sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
+    state.players.opponent.active.hp = 80
+    engine.applyAction(state, { type: 'attack', attackIndex: 0 })
+    const foe = state.players.opponent.active!
+    check(foe.status.poisoned, 'Poison Gas applies Poisoned to the opponent Active')
+    check(foe.hp === 70, 'Poison puts one damage counter on the Active at Pokémon Checkup')
   }
 
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)

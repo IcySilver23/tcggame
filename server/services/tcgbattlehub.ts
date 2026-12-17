@@ -19,12 +19,14 @@ import {
   createBattle,
   loadBattleCard,
   saveBattleResult,
-  type ActivePokemon,
   type BattleAction,
   type BattleCard,
   type BattleLogEntry,
+  type BattlePokemon,
   type BattleSide,
   type BattleState,
+  type BattleStadium,
+  type BattleTarget,
   type TurnFlags,
 } from './tcgbattle'
 
@@ -47,11 +49,13 @@ export type PublicBattleCard = BattleCard & {
 }
 
 export type PublicBattleSide = {
-  active: ActivePokemon | null
+  active: BattlePokemon | null
+  bench: BattlePokemon[]
   hand: string[]
   handCount: number
   deckCount: number
   discard: string[]
+  prizesRemaining: number
 }
 
 export type PublicBattleView = {
@@ -59,6 +63,7 @@ export type PublicBattleView = {
   turn: number
   current: BattleSide
   flags: TurnFlags
+  stadium: BattleStadium | null
   player: PublicBattleSide
   opponent: PublicBattleSide
   cards: Record<string, PublicBattleCard>
@@ -129,9 +134,19 @@ function cardMeta(cardId: string): { imageSmall: string | null; rarity: string |
 
 function publicLog(state: BattleState): BattleLogEntry[] {
   return state.log.map((entry) => {
-    if (entry.side !== 'opponent') return entry
+    if (entry.side !== 'opponent') {
+      if (entry.type === 'draw-many' && Array.isArray(entry.cardIds)) {
+        const { cardIds: _cardIds, ...rest } = entry
+        return { ...rest, hidden: true }
+      }
+      return entry
+    }
     if (entry.type === 'draw') {
       const { cardId: _cardId, ...rest } = entry
+      return { ...rest, hidden: true }
+    }
+    if (entry.type === 'draw-many' || entry.type === 'search' || entry.type === 'prize' || entry.type === 'mulligan-bonus' || entry.type === 'reveal-hand') {
+      const { cardId: _cardId, cardIds: _cardIds, ...rest } = entry
       return { ...rest, hidden: true }
     }
     if (entry.type === 'setup') {
@@ -147,15 +162,21 @@ function visibleCardIds(state: BattleState, log: BattleLogEntry[]): Set<string> 
   const add = (value: unknown) => {
     if (typeof value === 'string' && value) ids.add(value)
   }
+  const addPokemon = (pokemon: BattlePokemon | null) => {
+    if (!pokemon) return
+    add(pokemon.cardId)
+    for (const energy of pokemon.energy) add(energy)
+    for (const tool of pokemon.tools) add(tool)
+    for (const under of pokemon.under) add(under)
+  }
   for (const side of ['player', 'opponent'] as const) {
     const player = state.players[side]
-    if (player.active) {
-      add(player.active.cardId)
-      for (const energy of player.active.energy) add(energy)
-    }
+    addPokemon(player.active)
+    for (const pokemon of player.bench) addPokemon(pokemon)
     if (side === 'player') for (const id of player.hand) add(id)
     for (const id of player.discard) add(id)
   }
+  if (state.stadium) add(state.stadium.cardId)
   for (const entry of log) {
     add(entry.cardId)
     add(entry.attackerId)
@@ -165,6 +186,8 @@ function visibleCardIds(state: BattleState, log: BattleLogEntry[]): Set<string> 
     add(entry.toCardId)
     add(entry.target)
     add(entry.active)
+    add(entry.energyId)
+    add(entry.supporter)
   }
   return ids
 }
@@ -179,19 +202,29 @@ function publicView(battle: ActiveBattle): PublicBattleView {
   }
   const sideView = (side: BattleSide): PublicBattleSide => {
     const player = state.players[side]
+    const copy = (pokemon: BattlePokemon): BattlePokemon => ({
+      ...pokemon,
+      energy: [...pokemon.energy],
+      tools: [...pokemon.tools],
+      under: [...pokemon.under],
+      status: { ...pokemon.status },
+    })
     return {
-      active: player.active ? { ...player.active, energy: [...player.active.energy] } : null,
+      active: player.active ? copy(player.active) : null,
+      bench: player.bench.map(copy),
       hand: side === 'player' ? [...player.hand] : [],
       handCount: player.hand.length,
       deckCount: player.deck.length,
       discard: [...player.discard],
+      prizesRemaining: player.prizes.length,
     }
   }
   return {
     sessionId: battle.sessionId,
     turn: state.turn,
     current: state.current,
-    flags: { ...state.flags },
+    flags: { ...state.flags, abilityUsed: [...state.flags.abilityUsed] },
+    stadium: state.stadium ? { ...state.stadium } : null,
     player: sideView('player'),
     opponent: sideView('opponent'),
     cards,
@@ -244,7 +277,7 @@ function finishBattle(battle: ActiveBattle): void {
       'tcg_battle',
       `Ranked TCG Battle — ${won ? 'you won' : 'you lost'} with ${battle.deckName} vs ${battle.opponentName} in ${turns}. Rating ${change}.${division}`,
       0,
-      '#/battles/tcg',
+      '#/tcg',
     )
   } else if (battle.mode === 'tournament' && battle.tournamentId != null && battle.tournamentRound != null) {
     const outcome = recordTournamentResult(battle.tournamentId, battle.tournamentRound, won)
@@ -261,21 +294,21 @@ function finishBattle(battle: ActiveBattle): void {
           'tcg_tournament',
           `TCG Tournament — champion of the ${outcome.title}! Prize: 1× ${outcome.prizeName} added to sealed stock.`,
           0,
-          '#/battles/tcg-tournament',
+          '#/tcg/tournament',
         )
       } else if (outcome.eliminated) {
         logActivity(
           'tcg_tournament',
           `TCG Tournament — knocked out in the ${outcome.roundLabel} vs ${outcome.opponentName}${outcome.expired ? ' (round timer expired)' : ''}.`,
           0,
-          '#/battles/tcg-tournament',
+          '#/tcg/tournament',
         )
       } else {
         logActivity(
           'tcg_tournament',
           `TCG Tournament — won the ${outcome.roundLabel} vs ${outcome.opponentName}. Next: ${outcome.nextRoundLabel ?? 'Final'}.`,
           0,
-          '#/battles/tcg-tournament',
+          '#/tcg/tournament',
         )
       }
     } else {
@@ -283,7 +316,7 @@ function finishBattle(battle: ActiveBattle): void {
         'tcg_tournament',
         `TCG Tournament — result could not be recorded: ${outcome.error}`,
         0,
-        '#/battles/tcg-tournament',
+        '#/tcg/tournament',
       )
     }
   } else {
@@ -292,7 +325,7 @@ function finishBattle(battle: ActiveBattle): void {
       'tcg_battle',
       `TCG Battle — ${won ? 'you won' : 'you lost'} with ${battle.deckName} vs ${battle.opponentName} in ${turns}.`,
       0,
-      '#/battles/tcg',
+      '#/tcg',
     )
   }
   try {
@@ -314,7 +347,7 @@ export function clearActiveBattle(): { ok: true } {
         'tcg_tournament',
         `TCG Tournament — conceded the ${outcome.roundLabel} vs ${outcome.opponentName}.`,
         0,
-        '#/battles/tcg-tournament',
+        '#/tcg/tournament',
       )
     }
   }
@@ -398,15 +431,43 @@ export function startTournamentBattle(): { ok: true; battle: PublicBattleView } 
   }
 }
 
+function isTarget(value: unknown): value is BattleTarget {
+  if (!value || typeof value !== 'object') return false
+  const target = value as Record<string, unknown>
+  if (target.zone === 'active') return true
+  if (target.zone === 'bench') {
+    return typeof target.index === 'number' && Number.isInteger(target.index) && target.index >= 0 && target.index < 5
+  }
+  return false
+}
+
+function isHandIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
 function isBattleAction(value: unknown): value is BattleAction {
   if (!value || typeof value !== 'object') return false
   const action = value as Record<string, unknown>
-  if (action.type === 'pass') return true
-  if (action.type === 'attach' || action.type === 'retreat') {
-    return typeof action.handIndex === 'number' && Number.isInteger(action.handIndex) && action.handIndex >= 0
+  if (action.type === 'pass' || action.type === 'use-stadium') return true
+  if (action.type === 'attach') {
+    return isHandIndex(action.handIndex) && (action.target === undefined || isTarget(action.target))
+  }
+  if (action.type === 'play-basic') return isHandIndex(action.handIndex)
+  if (action.type === 'evolve') return isHandIndex(action.handIndex) && isTarget(action.target)
+  if (action.type === 'retreat') {
+    return typeof action.benchIndex === 'number' && Number.isInteger(action.benchIndex) && action.benchIndex >= 0
+  }
+  if (action.type === 'play-trainer') {
+    return isHandIndex(action.handIndex) && (action.target === undefined || isTarget(action.target)) &&
+      (action.choice === undefined || typeof action.choice === 'string')
+  }
+  if (action.type === 'use-ability') {
+    return isTarget(action.target) && (action.abilityIndex === undefined || isHandIndex(action.abilityIndex))
   }
   if (action.type === 'attack') {
-    return typeof action.attackIndex === 'number' && Number.isInteger(action.attackIndex) && action.attackIndex >= 0
+    return typeof action.attackIndex === 'number' && Number.isInteger(action.attackIndex) && action.attackIndex >= 0 &&
+      (action.target === undefined || isTarget(action.target)) &&
+      (action.choice === undefined || typeof action.choice === 'string')
   }
   return false
 }
@@ -421,7 +482,17 @@ export function act(action: unknown): { ok: true; battle: PublicBattleView } | {
     let guard = 0
     while (!active.state.finished && (active.state.current as BattleSide) === 'opponent') {
       if (++guard > 1000) throw new Error('opponent turn did not finish')
-      applyAction(active.state, chooseAiAction(aiView(active.state, 'opponent')))
+      try {
+        applyAction(active.state, chooseAiAction(aiView(active.state, 'opponent')))
+      } catch (error) {
+        active.state.log.push({
+          turn: active.state.turn,
+          side: 'opponent',
+          type: 'ai-skip',
+          reason: error instanceof Error ? error.message : String(error),
+        })
+        applyAction(active.state, { type: 'pass' })
+      }
     }
     if (active.state.finished) finishBattle(active)
     return { ok: true, battle: publicView(active) }

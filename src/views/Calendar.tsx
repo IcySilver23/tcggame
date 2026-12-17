@@ -29,7 +29,7 @@ const KIND_META: Record<
   // every link the server writes, but new links shouldn't rely on that.
   convention: { icon: '🎪', color: 'var(--accent, #ff7a18)', go: '#/events/conventions', goLabel: 'Open floor →', label: 'Conventions' },
   tournament: { icon: '⚔️', color: 'var(--gold, #e8b73a)', go: '#/battles', goLabel: 'To the bracket →', label: 'Tournament nights' },
-  'tcg-tournament': { icon: '🏆', color: 'var(--gold, #e8b73a)', go: '#/battles/tcg-tournament', goLabel: 'Enter TCG bracket →', label: 'TCG tournaments' },
+  'tcg-tournament': { icon: '🏆', color: 'var(--gold, #e8b73a)', go: '#/tcg/tournament', goLabel: 'Enter TCG bracket →', label: 'TCG tournaments' },
   sponsor: { icon: '📩', color: 'var(--green)', go: '#/stream', goLabel: 'Check offers →', label: 'Sponsor drops' },
   'hosted-show': { icon: '🏟', color: 'var(--green, var(--green))', go: '#/events/shows', goLabel: 'Run your show →', label: 'Your shows' },
   'live-shopping': { icon: '📺', color: 'var(--red, #e0644d)', go: '#/live', goLabel: 'Camp the stream →', label: 'Live rips' },
@@ -202,7 +202,7 @@ export function CalendarView() {
           <b className="small">⚔️ TCG Battle</b>
           <div className="home-mini">Build a deck from your binder and battle the Rival Trainer or climb the ranked ladder between events.</div>
         </div>
-        <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg' }}>Open TCG Battle →</button>
+        <button className="small primary" onClick={() => { window.location.hash = '#/tcg' }}>Open TCG Battle →</button>
       </div>
       <div className="cal-layout mt14">
       <div className="panel cal-month">

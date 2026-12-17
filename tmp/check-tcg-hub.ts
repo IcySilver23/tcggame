@@ -83,7 +83,14 @@ async function main() {
     const active = battle.player.active
     const card = active ? battle.cards[active.cardId] : null
     let action: import('../src/api').TcgBattleAction = { type: 'pass' }
-    if (active && card) {
+    if (battle.player.bench.length < 5) {
+      const basicIndex = battle.player.hand.findIndex((id) => {
+        const c = battle.cards[id]
+        return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
+      })
+      if (basicIndex >= 0) action = { type: 'play-basic', handIndex: basicIndex }
+    }
+    if (action.type === 'pass' && active && card) {
       if (!battle.flags.attached) {
         const index = battle.player.hand.findIndex((id) => {
           const c = battle.cards[id]
@@ -118,7 +125,7 @@ async function main() {
     .prepare(`SELECT message, href FROM activity_log WHERE kind = 'tcg_battle' ORDER BY id DESC LIMIT 1`)
     .get() as { message: string; href: string | null } | undefined
   check(Boolean(activity && activity.message.includes('TCG Battle')), 'the result appears in the activity feed')
-  check(activity?.href === '#/battles/tcg', 'the activity row links back to TCG Battle')
+  check(activity?.href === '#/tcg', 'the activity row links back to the TCG screen')
 
   const unlocked = new Set(
     (db.prepare(`SELECT id FROM achievements WHERE id IN ('first_battle', 'first_win')`).all() as { id: string }[]).map((row) => row.id),

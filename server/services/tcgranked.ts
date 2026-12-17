@@ -388,7 +388,7 @@ export function claimRankedReward(rewardId: string, now: Date = new Date()): Cla
       if (reward.kind === 'cash') {
         const amount = reward.amount ?? 0
         db.prepare('UPDATE game_state SET cash = cash + ? WHERE id = 1').run(round2(amount))
-        logActivity('tcg_battle', `Ranked reward — $${amount} cash added for ${reward.label}.`, amount, '#/battles/tcg')
+        logActivity('tcg_battle', `Ranked reward — $${amount} cash added for ${reward.label}.`, amount, '#/tcg')
       } else {
         const product = db
           .prepare('SELECT id, name FROM pack_products WHERE id = ?')
@@ -398,7 +398,7 @@ export function claimRankedReward(rewardId: string, now: Date = new Date()): Cla
           `INSERT INTO sealed_inventory (product_id, quantity, cost, condition, acquired_at)
            VALUES (?, 1, 0, 'fresh', ?)`,
         ).run(product.id, stamp)
-        logActivity('tcg_battle', `Ranked reward — 1× ${product.name} added to sealed stock.`, 0, '#/battles/tcg')
+        logActivity('tcg_battle', `Ranked reward — 1× ${product.name} added to sealed stock.`, 0, '#/tcg')
       }
       const nextClaimed = [...claimed, reward.id]
       db.prepare('UPDATE tcg_ranked_seasons SET rewards_claimed = ?, updated_at = ? WHERE season_key = ?').run(

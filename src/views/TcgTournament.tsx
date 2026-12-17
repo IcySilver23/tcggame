@@ -14,7 +14,7 @@ import { useStore } from '../store'
 import { BattleBoard } from './TcgBattle'
 
 // ---------------------------------------------------------------------------
-// TCG Tournament — the Slice 5 card-battle bracket tab inside Pack Battles.
+// TCG Tournament — the card-battle bracket tab inside the TCG screen.
 //
 // Separate from the pack-rip tournament tab: this bracket locks a saved deck,
 // runs single-elimination rounds against AI opponents, enforces a 30-minute
@@ -185,8 +185,8 @@ function TournamentLobby({
           <EmptyState
             icon="🗂"
             text="No legal saved deck"
-            sub="Build a legal 60-card deck in TCG Battle before you enter a tournament."
-            action={{ label: 'Open TCG Battle', onClick: () => { window.location.hash = '#/battles/tcg' } }}
+            sub="Build a legal 60-card deck on the TCG Battle tab before you enter a tournament."
+            action={{ label: 'Open TCG Battle', onClick: () => { window.location.hash = '#/tcg' } }}
           />
         ) : (
           <div className="stack" style={{ marginTop: 6 }}>
@@ -441,7 +441,7 @@ export function TcgTournamentTab() {
             Finish or clear your current {battle.mode} TCG battle before you enter a tournament.
           </div>
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
-            <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg' }}>
+            <button className="small primary" onClick={() => { window.location.hash = '#/tcg' }}>
               Open TCG Battle →
             </button>
           </div>

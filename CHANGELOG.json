@@ -1,13 +1,33 @@
 {
  "entries": [
   {
+   "version": "0.105.0",
+   "date": "2026-12-17",
+   "title": "TCG steps out of Pack Battles",
+   "highlights": [
+    "TCG is now its own top-level screen with Battle and Tournament tabs. Pack Battles keeps Versus and Tournament, and old TCG links open the new screen.",
+    "The battle board now follows Pokémon TCG Live: Active Spot, five Bench slots, six Prize cards, deck and discard piles, a shared Stadium, a hand fan and a yellow turn highlight.",
+    "Cards now follow the printed rules: evolution and Rare Candy, SV1 Trainer cards, abilities, Tools, Stadiums, Special Conditions, Weakness, Resistance, Retreat, knockouts, Prizes and deck-out.",
+    "Tap a hand card to attach Energy, play a Basic, evolve or play a Trainer, and click a highlighted Pokémon to choose its target. Attacks and abilities sit on the board beside the Active Pokémon.",
+    "All 258 Scarlet & Violet base set cards with sourced combat data are playable. Other sets do not have combat data yet and stay out of decks."
+   ],
+   "features": [
+    "TCG is its own top-level sidebar screen under PLAY, ahead of Pack Battles. The TCG screen has two tabs: Battle and Tournament. Pack Battles keeps only Versus and Tournament. The old #/battles/tcg and #/battles/tcg-tournament hashes redirect to #/tcg and #/tcg/tournament; Home, Calendar, Events, Academy, activity rows and tournament links point at the new screen.",
+    "The battle board is rebuilt in a Pokémon TCG Live style. The opponent sits above the shared Stadium and the player sits below it, each with an Active Spot, five Bench slots, six Prize card markers, a deck pile and a clickable discard pile. Opponent hand backs show the hand count. Your hand is a fan of cards; selecting one shows its actions in the side panel and highlights valid targets on your Pokémon in play.",
+    "The engine now plays the paper game instead of battle-lite. Setup places an Active Pokémon, handles mulligans and prizes, and play follows one Energy attachment, one Supporter, one Stadium, one retreat and one attack per turn, plus first-turn attack and evolution rules. Evolution keeps damage and attached cards and clears Special Conditions, except Poison under Poison Sacs. Rare Candy skips Stage 1, cannot be used on turn one or on a Pokémon played that turn.",
+    "All 33 unique SV1 Trainer names resolve their printed text, including Arven, Beach Court, Crushing Hammer, Defiance Band, Electric Generator, Energy Retrieval, Energy Search, Energy Switch, Exp. Share, Jacq, Judge, Katy, Mesagoza, Miriam, Nemona, Nest Ball, Pal Pad, Penny, Picnic Basket, Poké Ball, Pokégear 3.0, Pokémon Catcher, Potion, Professor's Research, Rare Candy, Rock Chestplate, Rocky Helmet, Switch, Team Star Grunt, Ultra Ball, Vitality Band and Youngster. All 23 SV1 ability texts are implemented: Flying Entry, Exoskeleton, Dino Cry, Poison Sacs, Leadership, Intimidating Howl, Rumbling Engine, Busybody Nurse, Nest Stash, Trap Territory, Fire Off, Electricity Pouches, Electrogenesis, Tandem Unit, Psychic Embrace, Enriching Oil, Strange Behavior, Counterattack Quills, Energy Carnival, Adaptive Evolution, Blooming Garden, Mischievous Lock and Well-Baked Body.",
+    "Attack effects resolve printed damage, Weakness, Resistance, coin flips, Bench and spread damage, self-damage, healing, energy discard and acceleration, searching, drawing, milling, switching, status conditions, next-turn protection and attack locks. Knockouts take one Prize each, promote a Benched Pokémon and end the game at six Prizes, no Pokémon or deck-out. Pokémon Checkup applies Poison and Burn and handles Sleep, Paralysis and Burn recovery.",
+    "The deck builder enforces 60 cards, four copies per card name with unlimited Basic Energy, at least one Basic Pokémon, owned copies, sourced combat data and the chosen format. The TCG hub, ranked ladder and tournaments keep their saved decks, history, activity links and rewards; route checks now expect #/tcg and #/tcg/tournament.",
+    "Combat data exists only for the 258-card Scarlet & Violet base set (sv1). The engine reads sourced card_combat rows, so cards from other sets cannot enter a deck until combat rows are imported for them.",
+    "npm run check:battle is rewritten for the full engine: it checks deck limits, Weakness, Resistance, energy costs, deterministic battles, Trainers, evolution, Rare Candy, abilities, Bench limits, knockouts, Prizes, promotion, Retreat and Poison. The hub, ranked, tournament and deck checks run against the same engine."
+   ]
+  },
+  {
    "version": "0.104.1",
    "date": "2026-12-17",
    "title": "Black & White wrappers keep their quotes",
    "highlights": [
-    "Black & White and Next Destinies booster packs now sell at their TCGplayer quotes instead of modelled estimates.",
-    "The wrapper-quote screen accepts a real quote down to 1/3.5 of a modelled box per pack, because the box model can be off by 3.2x; the upper bound stays 3.",
-    "Promo products are no longer treated as sealed packs by pull-table repair or the sealed audit, so promo sets cannot trigger a foreign-key failure at boot."
+    "Black & White and Next Destinies packs sell at their TCGplayer quotes, promo products stay out of sealed pull tables, and wrapper quotes are accepted down to 1/3.5 of a modelled box."
    ],
    "features": [
     "Black & White's $187.99 TCGplayer wrapper quote and Next Destinies' $383.04 quote now price their packs, instead of the modelled $11.10 and $21.18 estimates. No card price, quote, odds table or pull table changed; the two quotes were already recorded and are now accepted by the wrapper screen.",

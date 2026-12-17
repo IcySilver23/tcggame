@@ -2652,35 +2652,72 @@ export type TcgBattleAttack = {
   supported: boolean
 }
 
+export type TcgBattleAbility = {
+  type: string
+  name: string
+  effect: string
+}
+
 export type TcgBattleCard = {
   id: string
   name: string
   supertype: string | null
+  subtypes: string[]
   stage: string | null
+  evolvesFrom: string | null
   hp: number | null
   types: string[]
   weaknesses: TcgBattleModifier[]
   resistances: TcgBattleModifier[]
   retreat: number | null
   attacks: TcgBattleAttack[]
+  abilities: TcgBattleAbility[]
   effect: string | null
   imageSmall: string | null
   rarity: string | null
 }
 
-export type TcgActivePokemon = {
+export type TcgBattleStatus = {
+  poisoned: boolean
+  poisonCounters: number
+  burned: boolean
+  asleep: boolean
+  paralyzed: boolean
+  confused: boolean
+}
+
+export type TcgBattlePokemon = {
+  instanceId: string
   cardId: string
   hp: number
   maxHp: number
   energy: string[]
+  tools: string[]
+  under: string[]
+  status: TcgBattleStatus
+  playedTurn: number
+  evolvedTurn: number | null
+  reduceNext: number
+  preventAllNext: boolean
+  preventBasicNext: boolean
+  retreatLockNext: boolean
+  attackFlinchNext: boolean
+  attackPenaltyNext: number
+  noAttackTurn: number | null
+  lockedAttackName: string | null
+  lockedAttackTurn: number | null
 }
 
+export type TcgBattleTarget = { zone: 'active' } | { zone: 'bench'; index: number }
+
 export type TcgBattleSide = {
-  active: TcgActivePokemon | null
+  active: TcgBattlePokemon | null
+  bench: TcgBattlePokemon[]
   hand: string[]
   handCount: number
   deckCount: number
   discard: string[]
+  prizesRemaining: number
 }
 
 export type TcgBattleLogEntry = {
@@ -2696,7 +2733,8 @@ export type TcgBattleView = {
   sessionId: string
   turn: number
   current: 'player' | 'opponent'
-  flags: { attached: boolean; retreated: boolean; attacked: boolean }
+  flags: { attached: boolean; retreated: boolean; attacked: boolean; supporterUsed: boolean; stadiumPlayed: boolean; stadiumUsed: boolean; abilityUsed: string[] }
+  stadium: { cardId: string; side: 'player' | 'opponent' } | null
   player: TcgBattleSide
   opponent: TcgBattleSide
   cards: Record<string, TcgBattleCard>
@@ -2737,9 +2775,14 @@ export type TcgBattleHistoryRow = {
 }
 
 export type TcgBattleAction =
-  | { type: 'attach'; handIndex: number }
-  | { type: 'attack'; attackIndex: number }
-  | { type: 'retreat'; handIndex: number }
+  | { type: 'attach'; handIndex: number; target?: TcgBattleTarget }
+  | { type: 'play-basic'; handIndex: number }
+  | { type: 'evolve'; handIndex: number; target: TcgBattleTarget }
+  | { type: 'retreat'; benchIndex: number; energyIndices?: number[] }
+  | { type: 'play-trainer'; handIndex: number; target?: TcgBattleTarget; choice?: string }
+  | { type: 'use-ability'; target: TcgBattleTarget; abilityIndex?: number }
+  | { type: 'use-stadium' }
+  | { type: 'attack'; attackIndex: number; target?: TcgBattleTarget; choice?: string }
   | { type: 'pass' }
 
 export type TcgRankedDivision = {

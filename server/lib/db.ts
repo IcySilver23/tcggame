@@ -145,6 +145,9 @@ try { db.exec('ALTER TABLE tcg_battles ADD COLUMN rating_delta INTEGER') } catch
 try { db.exec('ALTER TABLE tcg_battles ADD COLUMN opponent_name TEXT') } catch { /* exists */ }
 try { db.exec('ALTER TABLE tcg_battles ADD COLUMN tournament_id INTEGER') } catch { /* exists */ }
 try { db.exec('ALTER TABLE tcg_battles ADD COLUMN tournament_round INTEGER') } catch { /* exists */ }
+// Full TCG rules (tcg-battle-lite-1 -> tcg-live-1): Pokémon abilities are sourced
+// from the same TCGdex import as attacks and stored beside them.
+try { db.exec('ALTER TABLE card_combat ADD COLUMN abilities TEXT') } catch { /* exists */ }
 // stream_breaks on old saves may carry a NOT NULL stream_id — rebuild it NULLable.
 // NOTE: plain `ALTER TABLE ... RENAME TO` rewrites REFERENCES clauses in *other*
 // tables, which repointed the spots/pulls foreign keys at the dropped _old table

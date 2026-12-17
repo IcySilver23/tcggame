@@ -404,8 +404,8 @@ export function HomePage() {
           <div className="grow small">
             Pick a legal 60-card deck you own and battle the Rival Trainer, climb the ranked ladder or enter a TCG tournament. Cards are never consumed.
           </div>
-          <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg' }}>Open TCG Battle →</button>
-          <button className="small" onClick={() => { window.location.hash = '#/battles/tcg-tournament' }}>TCG Tournament →</button>
+          <button className="small primary" onClick={() => { window.location.hash = '#/tcg' }}>Open TCG Battle →</button>
+          <button className="small" onClick={() => { window.location.hash = '#/tcg/tournament' }}>TCG Tournament →</button>
         </div>
       </div>
 

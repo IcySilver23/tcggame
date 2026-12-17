@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS card_combat (
   resistances TEXT,                   -- JSON array of { type, value }
   retreat INTEGER,
   attacks TEXT,                       -- JSON array of { name, cost, damage, effect }
+  abilities TEXT,                     -- JSON array of { type, name, effect }
   effect TEXT,                        -- Trainer / Energy rules text
   legal_standard INTEGER,
   legal_expanded INTEGER
