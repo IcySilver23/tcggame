@@ -105,7 +105,7 @@ async function main() {
   // Scratch save: enough cash for several entries and a legal player deck.
   db.prepare('UPDATE game_state SET cash = 1000 WHERE id = 1').run()
   const playerDeck = deck([
-    ['sv1-121', 4],
+    ['me3-47', 4],
     ['sv1-258', 56],
   ])
   const stamp = '2026-12-17T00:00:00.000Z'
@@ -113,7 +113,7 @@ async function main() {
     `INSERT INTO inventory (card_id, quantity, status, acquired_via, acquired_at)
      VALUES (?, ?, 'collection', 'pack', ?)`,
   )
-  insert.run('sv1-121', 4, stamp)
+  insert.run('me3-47', 4, stamp)
   insert.run('sv1-258', 56, stamp)
   const inventoryBefore = JSON.stringify(
     db.prepare('SELECT id, card_id, quantity, status FROM inventory ORDER BY id').all(),

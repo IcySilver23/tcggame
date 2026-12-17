@@ -1,14 +1,27 @@
 {
  "entries": [
   {
+   "version": "0.110.0",
+   "date": "2026-12-17",
+   "title": "Limitless tournament decks and a smarter battle AI",
+   "highlights": [
+    "Casual opponents now include real Limitless TCG tournament decks from limitlesstcg.com/decks, each with its list link, player, event and placement.",
+    "Gold and higher ranked battles use a rotating Limitless deck; the casual picker adds a deck selector and keeps the three starter rivals first.",
+    "The battle AI now plans attacks, Energy, abilities and Trainer targets across more cards, so it can pilot legal decks without a card-specific script.",
+    "Mega Rayquaza is left out because its local DLR cards lack complete combat data; imported lists record every card-print substitution."
+   ],
+   "features": [
+    "scripts/limitless-decks.ts and npm run import:limitless build server/catalog/limitless-decks.json from the current top archetypes at https://limitlesstcg.com/decks. Every kept list is a 60-card Standard deck validated against local card data, with source URL, player, event and placement recorded; MEE basic Energy maps to same-type SVE prints and rotated SVI Pokégear 3.0 maps to zsv10pt5-84, with each substitution stored on the deck.",
+    "server/services/tcglimitless.ts loads the library and offers a deterministic rotation helper. The casual opponent picker adds every imported Limitless list after Rival Trainer, League Veteran and Champion Rival, showing the archetype, placement, event and player plus links to Limitless and the selected list. Gold and higher ranked tiers pilot the rotating Limitless deck while Bronze and Silver keep Rookie AI; tournaments and events keep their existing decks.",
+    "The battle engine and AI add support for common Limitless Trainer and Ability effects, state-aware automatic choice scoring, attack previews with Weakness, Resistance and Knock Out checks, smarter Energy attachment, ability and evolution ordering, retreat and target selection, and skipping of unsupported Trainer cards. Imported lists with incomplete local combat data, such as Mega Rayquaza lists using DLR cards, are skipped and recorded with a reason."
+   ]
+  },
+  {
    "version": "0.109.0",
    "date": "2026-12-17",
    "title": "Weekly TCG events and selectable casual rivals",
    "highlights": [
-    "TCG Battle now has a casual opponent picker: face Rival Trainer, League Veteran or Champion Rival with any legal saved deck.",
-    "A new Events tab holds three free weekly duels — Rookie Rush, Veteran Trial and Champion's Challenge — with a reset countdown and deck picker.",
-    "Each event pays once per UTC week: $10 cash, an existing Scarlet & Violet Booster Pack or Booster Bundle added to sealed stock; no exclusive cards.",
-    "Event battles use the shared table, record results in history and the activity feed, and clearing one unlocks the Event Contender achievement."
+    "TCG Battle now has a casual opponent picker and a new Events tab with three free weekly duels — Rookie Rush, Veteran Trial and Champion's Challenge — each with a once-per-week reward."
    ],
    "features": [
     "The TCG Battle deck list now has a Casual duel opponent picker with three choices built from the existing AI decks: Rival Trainer (the old default), League Veteran and Champion Rival. The Casual button on each legal saved deck starts against the selected opponent; Ranked still picks the opponent from your rank.",

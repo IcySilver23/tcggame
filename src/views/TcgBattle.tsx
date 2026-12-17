@@ -1600,7 +1600,7 @@ export function TcgBattleTab() {
                 <div className="tcg-casual-pick">
                   <b className="small">⚔️ Casual duel opponent</b>
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                    {data.casualOpponents.map((opponent) => (
+                    {data.casualOpponents.filter((opponent) => !opponent.source).map((opponent) => (
                       <button
                         key={opponent.id}
                         className={`small${casualOpponentId === opponent.id ? ' primary' : ''}`}
@@ -1612,6 +1612,36 @@ export function TcgBattleTab() {
                       </button>
                     ))}
                   </div>
+                  {data.casualOpponents.some((opponent) => opponent.source === 'limitless') && (
+                    <div style={{ marginTop: 8 }}>
+                      <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span>🤖 Limitless TCG deck</span>
+                        <select
+                          aria-label="Limitless TCG deck opponent"
+                          value={data.casualOpponents.some((opponent) => opponent.id === casualOpponentId && opponent.source === 'limitless') ? casualOpponentId ?? '' : ''}
+                          onChange={(event) => { if (event.target.value) setCasualOpponentId(event.target.value) }}
+                        >
+                          <option value="">Pick a tournament deck…</option>
+                          {data.casualOpponents.filter((opponent) => opponent.source === 'limitless').map((opponent) => (
+                            <option key={opponent.id} value={opponent.id}>
+                              {opponent.name}{opponent.deckNote ? ` — ${opponent.deckNote}` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="faint small" style={{ marginTop: 4 }}>
+                        Decks from{' '}
+                        <a href="https://limitlesstcg.com/decks" target="_blank" rel="noreferrer">limitlesstcg.com/decks</a>.
+                        {data.casualOpponents.find((opponent) => opponent.id === casualOpponentId)?.sourceUrl && (
+                          <>
+                            {' '}Selected: <a href={data.casualOpponents.find((opponent) => opponent.id === casualOpponentId)?.sourceUrl} target="_blank" rel="noreferrer">
+                              {data.casualOpponents.find((opponent) => opponent.id === casualOpponentId)?.deckNote || 'deck list'}
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
               {data.decks.length === 0 ? (

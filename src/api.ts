@@ -2643,6 +2643,9 @@ export type TcgCasualOpponent = {
   id: string
   name: string
   avatar: string
+  source?: 'limitless'
+  sourceUrl?: string
+  deckNote?: string
 }
 
 export type TcgDecksResponse = {

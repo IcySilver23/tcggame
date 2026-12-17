@@ -12,6 +12,7 @@ import { RANKED_AI_TIERS, applyRankedResult, currentRankedMatch } from './tcgran
 import { createBattleFromDeck, getDeck, validateDeck } from './tcgdecks'
 import { getTournamentBattleSetup, recordTournamentResult } from './tcgtournaments'
 import { completeEvent, eventBattleSetup } from './tcgevents'
+import { LIMITLESS_DECKS, LIMITLESS_SOURCE_URL, limitlessDeckForRotation } from './tcglimitless'
 import {
   aiView,
   applyAction,
@@ -43,10 +44,18 @@ const CASUAL_OPPONENT_DECK = [
   ...Array(48).fill('sv1-258'),
 ]
 
-export type CasualOpponentInfo = { id: string; name: string; avatar: string }
+export type CasualOpponentInfo = {
+  id: string
+  name: string
+  avatar: string
+  source?: 'limitless'
+  sourceUrl?: string
+  deckNote?: string
+}
 
-// Selectable casual opponents reuse the existing AI decks. Rival Trainer stays
-// the default so old saves and checks keep the same first match.
+// Selectable casual opponents reuse the existing AI decks plus the static
+// Limitless TCG tournament library. Rival Trainer stays the default so old
+// saves and checks keep the same first match.
 export const CASUAL_OPPONENTS: (CasualOpponentInfo & { deck: string[] })[] = [
   { id: 'rival', name: OPPONENT_NAME, avatar: OPPONENT_AVATAR, deck: CASUAL_OPPONENT_DECK },
   {
@@ -61,10 +70,23 @@ export const CASUAL_OPPONENTS: (CasualOpponentInfo & { deck: string[] })[] = [
     avatar: '👑',
     deck: RANKED_AI_TIERS.find((tier) => tier.id === 'champion')?.deck ?? CASUAL_OPPONENT_DECK,
   },
+  ...LIMITLESS_DECKS.map((deck) => ({
+    id: deck.id,
+    name: deck.name,
+    avatar: deck.avatar,
+    deck: deck.deck,
+    source: deck.source,
+    sourceUrl: deck.sourceUrl,
+    deckNote: deck.deckNote,
+  })),
 ]
 
 export function casualOpponents(): CasualOpponentInfo[] {
-  return CASUAL_OPPONENTS.map(({ id, name, avatar }) => ({ id, name, avatar }))
+  return CASUAL_OPPONENTS.map(({ deck: _deck, ...info }) => info)
+}
+
+export function limitlessSourceUrl(): string {
+  return LIMITLESS_SOURCE_URL
 }
 
 export type BattleMode = 'casual' | 'ranked' | 'tournament' | 'event'
@@ -467,7 +489,12 @@ export function startBattle(
       ? CASUAL_OPPONENTS.find((opponent) => opponent.id === opponentId) ?? CASUAL_OPPONENTS[0]
       : null
     const opponent = ranked ? ranked.tier : casual
-    const opponentDeck = opponent ? opponent.deck : CASUAL_OPPONENT_DECK
+    // Gold+ ranked tiers pilot a rotating real Limitless TCG tournament deck;
+    // Bronze/Silver keep the fixed Rookie deck for onboarding.
+    const rankedDeck = ranked && ranked.tier.id !== 'rookie'
+      ? limitlessDeckForRotation(`${ranked.season.key}:${ranked.tier.id}`)?.deck
+      : null
+    const opponentDeck = rankedDeck ?? (opponent ? opponent.deck : CASUAL_OPPONENT_DECK)
     const state = createBattleFromDeck(deckId, opponentDeck, randomUUID())
     active = {
       sessionId: randomUUID(),

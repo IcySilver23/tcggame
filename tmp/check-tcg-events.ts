@@ -154,8 +154,18 @@ async function main() {
 
   // Casual opponent picker uses existing AI decks and keeps Rival Trainer as default.
   const opponents = hub.casualOpponents()
-  check(opponents.length === 3 && opponents.every((o) => o.id && o.name && o.avatar), 'casual opponents list three named choices')
+  check(opponents.length >= 3 && opponents.every((o) => o.id && o.name && o.avatar), 'casual opponents list the named starter choices plus Limitless decks')
+  check(opponents.slice(0, 3).map((o) => o.id).join(',') === 'rival,veteran,champion', 'the three starter casual opponents stay first for old checks')
   check(opponents.every((o) => !('deck' in o)), 'the public casual opponent list hides the AI deck')
+  const limitlessOpponents = opponents.filter((o) => o.source === 'limitless' && o.sourceUrl?.startsWith('https://limitlesstcg.com/decks/list/'))
+  check(limitlessOpponents.length >= 20, 'the casual picker includes real Limitless TCG tournament decks with source links')
+  const firstLimitless = limitlessOpponents[0]
+  const limitlessCasual = firstLimitless ? hub.startBattle(saved.deck.id, 'casual', firstLimitless.id) : null
+  check(Boolean(limitlessCasual?.ok), 'a casual battle starts against a Limitless TCG deck')
+  if (limitlessCasual?.ok) {
+    check(limitlessCasual.battle.opponentName === firstLimitless.name && limitlessCasual.battle.opponentTier === firstLimitless.id, 'the Limitless casual battle records its opponent')
+    hub.clearActiveBattle()
+  }
   const veteranCasual = hub.startBattle(saved.deck.id, 'casual', 'veteran')
   check(veteranCasual.ok, 'a casual battle starts against the selected opponent')
   if (!veteranCasual.ok) return

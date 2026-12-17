@@ -1,0 +1,3045 @@
+{
+ "source": "Limitless TCG",
+ "sourceUrl": "https://limitlesstcg.com/decks",
+ "format": "TEF-DLR",
+ "fetchedAt": "2026-12-17T22:25:03.459Z",
+ "note": "Deck lists copied from Limitless TCG tournament results and mapped to local card ids by set code and collector number. Basic Energy prints missing from the catalogue (MEE) use the same basic Energy type from SVE; every substitution is recorded per deck.",
+ "decks": [
+  {
+   "id": "limitless-30015",
+   "archetype": "Dragapult",
+   "archetypeUrl": "https://limitlesstcg.com/decks/284",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/30015",
+   "listId": 30015,
+   "title": "Dragapult",
+   "player": "Rafael Masuko",
+   "event": "Regional Recife",
+   "placement": "17th Place",
+   "playerUrl": "https://limitlesstcg.com/players/10884",
+   "eventUrl": "https://limitlesstcg.com/tournaments/580",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv6-128",
+     "count": 4
+    },
+    {
+     "id": "sv6-129",
+     "count": 4
+    },
+    {
+     "id": "sv6-130",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-16",
+     "count": 2
+    },
+    {
+     "id": "sv6-95",
+     "count": 2
+    },
+    {
+     "id": "sv5-128",
+     "count": 1
+    },
+    {
+     "id": "sv5-129",
+     "count": 1
+    },
+    {
+     "id": "sv9-121",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "sv7-133",
+     "count": 2
+    },
+    {
+     "id": "me3-84",
+     "count": 1
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "sv5-144",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "me3-71",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "sv6-165",
+     "count": 1
+    },
+    {
+     "id": "me1-127",
+     "count": 2
+    },
+    {
+     "id": "sve-5",
+     "count": 3
+    },
+    {
+     "id": "sve-2",
+     "count": 3
+    },
+    {
+     "id": "sve-7",
+     "count": 3
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 3
+    },
+    {
+     "from": "MEE 10 Fire Energy",
+     "to": "sve-2",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 3
+    },
+    {
+     "from": "MEE 15 Darkness Energy",
+     "to": "sve-7",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "id": "limitless-32026",
+   "archetype": "Basic Box",
+   "archetypeUrl": "https://limitlesstcg.com/decks/339",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32026",
+   "listId": 32026,
+   "title": "Basic Box",
+   "player": "Evan Kirkpatrick",
+   "event": "Regional Las Vegas, NV",
+   "placement": "1st Place",
+   "playerUrl": "https://limitlesstcg.com/players/8475",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me1-104",
+     "count": 4
+    },
+    {
+     "id": "me3-62",
+     "count": 3
+    },
+    {
+     "id": "sv9-56",
+     "count": 2
+    },
+    {
+     "id": "sv8-76",
+     "count": 2
+    },
+    {
+     "id": "sv6-25",
+     "count": 2
+    },
+    {
+     "id": "sv5-25",
+     "count": 1
+    },
+    {
+     "id": "sv8-111",
+     "count": 1
+    },
+    {
+     "id": "sv8-56",
+     "count": 1
+    },
+    {
+     "id": "sv6-64",
+     "count": 1
+    },
+    {
+     "id": "sv5-123",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me6-88",
+     "count": 1
+    },
+    {
+     "id": "sv7-133",
+     "count": 4
+    },
+    {
+     "id": "sv8-170",
+     "count": 2
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "sv5-145",
+     "count": 1
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me1-115",
+     "count": 4
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "sv7-135",
+     "count": 1
+    },
+    {
+     "id": "sv6-165",
+     "count": 1
+    },
+    {
+     "id": "sv9-151",
+     "count": 1
+    },
+    {
+     "id": "sv7-131",
+     "count": 3
+    },
+    {
+     "id": "sve-1",
+     "count": 6
+    },
+    {
+     "id": "sve-5",
+     "count": 3
+    },
+    {
+     "id": "sve-6",
+     "count": 2
+    },
+    {
+     "id": "sve-4",
+     "count": 2
+    },
+    {
+     "id": "sve-3",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 9 Grass Energy",
+     "to": "sve-1",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 6
+    },
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 3
+    },
+    {
+     "from": "MEE 14 Fighting Energy",
+     "to": "sve-6",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    },
+    {
+     "from": "MEE 12 Lightning Energy",
+     "to": "sve-4",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    },
+    {
+     "from": "MEE 11 Water Energy",
+     "to": "sve-3",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "limitless-32031",
+   "archetype": "Slowking",
+   "archetypeUrl": "https://limitlesstcg.com/decks/322",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32031",
+   "listId": 32031,
+   "title": "Slowking",
+   "player": "Richard Anderson",
+   "event": "Regional Las Vegas, NV",
+   "placement": "6th Place",
+   "playerUrl": "https://limitlesstcg.com/players/16735",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv7-57",
+     "count": 3
+    },
+    {
+     "id": "sv7-58",
+     "count": 3
+    },
+    {
+     "id": "me1-104",
+     "count": 3
+    },
+    {
+     "id": "sv8-76",
+     "count": 2
+    },
+    {
+     "id": "sv6pt5-47",
+     "count": 2
+    },
+    {
+     "id": "me4-61",
+     "count": 1
+    },
+    {
+     "id": "me5-41",
+     "count": 1
+    },
+    {
+     "id": "me3-52",
+     "count": 1
+    },
+    {
+     "id": "sv6-95",
+     "count": 1
+    },
+    {
+     "id": "sv9-56",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "sv10-78",
+     "count": 1
+    },
+    {
+     "id": "me55-66",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "sv5-145",
+     "count": 3
+    },
+    {
+     "id": "sv7-133",
+     "count": 1
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 3
+    },
+    {
+     "id": "me2-94",
+     "count": 3
+    },
+    {
+     "id": "me1-130",
+     "count": 1
+    },
+    {
+     "id": "sv6-163",
+     "count": 1
+    },
+    {
+     "id": "sv6pt5-63",
+     "count": 1
+    },
+    {
+     "id": "sv6pt5-54",
+     "count": 4
+    },
+    {
+     "id": "me3-88",
+     "count": 4
+    },
+    {
+     "id": "sve-5",
+     "count": 3
+    },
+    {
+     "id": "sve-7",
+     "count": 2
+    },
+    {
+     "id": "sv6-166",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 3
+    },
+    {
+     "from": "MEE 15 Darkness Energy",
+     "to": "sve-7",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "limitless-32027",
+   "archetype": "N's Zoroark",
+   "archetypeUrl": "https://limitlesstcg.com/decks/320",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32027",
+   "listId": 32027,
+   "title": "N's Zoroark",
+   "player": "Kurt Raymond",
+   "event": "Regional Las Vegas, NV",
+   "placement": "2nd Place",
+   "playerUrl": "https://limitlesstcg.com/players/9736",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv9-97",
+     "count": 4
+    },
+    {
+     "id": "sv9-98",
+     "count": 4
+    },
+    {
+     "id": "sv6-95",
+     "count": 2
+    },
+    {
+     "id": "sv6pt5-39",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-155",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-16",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "sv8pt5-112",
+     "count": 1
+    },
+    {
+     "id": "sv9-143",
+     "count": 1
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "sv8-170",
+     "count": 1
+    },
+    {
+     "id": "sv9-153",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "sv5-144",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "sv6-163",
+     "count": 1
+    },
+    {
+     "id": "me4-82",
+     "count": 1
+    },
+    {
+     "id": "sv8pt5-95",
+     "count": 2
+    },
+    {
+     "id": "sv10-180",
+     "count": 2
+    },
+    {
+     "id": "sv9-152",
+     "count": 1
+    },
+    {
+     "id": "sv8-177",
+     "count": 1
+    },
+    {
+     "id": "sve-7",
+     "count": 8
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 15 Darkness Energy",
+     "to": "sve-7",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 8
+    }
+   ]
+  },
+  {
+   "id": "limitless-32030",
+   "archetype": "Mega Excadrill",
+   "archetypeUrl": "https://limitlesstcg.com/decks/376",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32030",
+   "listId": 32030,
+   "title": "Mega Excadrill",
+   "player": "Shashi Naraine",
+   "event": "Regional Las Vegas, NV",
+   "placement": "5th Place",
+   "playerUrl": "https://limitlesstcg.com/players/3614",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv5-113",
+     "count": 4
+    },
+    {
+     "id": "sv5-114",
+     "count": 4
+    },
+    {
+     "id": "me4-61",
+     "count": 2
+    },
+    {
+     "id": "me5-46",
+     "count": 2
+    },
+    {
+     "id": "me5-65",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 2
+    },
+    {
+     "id": "zsv10pt5-67",
+     "count": 2
+    },
+    {
+     "id": "sv10-10",
+     "count": 1
+    },
+    {
+     "id": "sv10-176",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "sv9-146",
+     "count": 2
+    },
+    {
+     "id": "sv10-178",
+     "count": 4
+    },
+    {
+     "id": "me4-82",
+     "count": 3
+    },
+    {
+     "id": "zsv10pt5-84",
+     "count": 2
+    },
+    {
+     "id": "sv5-144",
+     "count": 1
+    },
+    {
+     "id": "sv8-185",
+     "count": 1
+    },
+    {
+     "id": "sv10-164",
+     "count": 1
+    },
+    {
+     "id": "sv10-180",
+     "count": 2
+    },
+    {
+     "id": "sv6-153",
+     "count": 1
+    },
+    {
+     "id": "sv8-177",
+     "count": 1
+    },
+    {
+     "id": "sve-8",
+     "count": 16
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "SVI 186 Pokégear 3.0",
+     "to": "zsv10pt5-84",
+     "reason": "The listed print is not marked Standard in this catalogue; the same card name from a Standard-legal print is used.",
+     "count": 2
+    },
+    {
+     "from": "MEE 16 Metal Energy",
+     "to": "sve-8",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 16
+    }
+   ]
+  },
+  {
+   "id": "limitless-32034",
+   "archetype": "Hydrapple",
+   "archetypeUrl": "https://limitlesstcg.com/decks/352",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32034",
+   "listId": 32034,
+   "title": "Hydrapple",
+   "player": "Sebastian Lashmet",
+   "event": "Regional Las Vegas, NV",
+   "placement": "16th Place",
+   "playerUrl": "https://limitlesstcg.com/players/5198",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv6-25",
+     "count": 4
+    },
+    {
+     "id": "sv6-17",
+     "count": 2
+    },
+    {
+     "id": "sv6-18",
+     "count": 2
+    },
+    {
+     "id": "sv7-14",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-8",
+     "count": 2
+    },
+    {
+     "id": "me1-9",
+     "count": 2
+    },
+    {
+     "id": "me1-10",
+     "count": 2
+    },
+    {
+     "id": "me1-12",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "sv9-149",
+     "count": 1
+    },
+    {
+     "id": "sv6-143",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 3
+    },
+    {
+     "id": "sv8-189",
+     "count": 1
+    },
+    {
+     "id": "sv6-165",
+     "count": 1
+    },
+    {
+     "id": "me1-117",
+     "count": 3
+    },
+    {
+     "id": "sve-1",
+     "count": 16
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 9 Grass Energy",
+     "to": "sve-1",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 16
+    }
+   ]
+  },
+  {
+   "id": "limitless-32082",
+   "archetype": "Crustle",
+   "archetypeUrl": "https://limitlesstcg.com/decks/341",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32082",
+   "listId": 32082,
+   "title": "Crustle",
+   "player": "Malachi Ryder",
+   "event": "Regional Las Vegas, NV",
+   "placement": "87th Place",
+   "playerUrl": "https://limitlesstcg.com/players/6616",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me1-104",
+     "count": 4
+    },
+    {
+     "id": "sv10-11",
+     "count": 3
+    },
+    {
+     "id": "sv10-12",
+     "count": 3
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "sv10-176",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 4
+    },
+    {
+     "id": "rsv10pt5-84",
+     "count": 3
+    },
+    {
+     "id": "sv5-146",
+     "count": 2
+    },
+    {
+     "id": "sv6pt5-64",
+     "count": 1
+    },
+    {
+     "id": "me2-91",
+     "count": 4
+    },
+    {
+     "id": "me3-71",
+     "count": 4
+    },
+    {
+     "id": "zsv10pt5-84",
+     "count": 3
+    },
+    {
+     "id": "me1-130",
+     "count": 1
+    },
+    {
+     "id": "sv5-144",
+     "count": 1
+    },
+    {
+     "id": "me1-131",
+     "count": 1
+    },
+    {
+     "id": "sv7-137",
+     "count": 2
+    },
+    {
+     "id": "sv5-152",
+     "count": 1
+    },
+    {
+     "id": "me3-77",
+     "count": 1
+    },
+    {
+     "id": "sv6-149",
+     "count": 1
+    },
+    {
+     "id": "me4-80",
+     "count": 1
+    },
+    {
+     "id": "me3-86",
+     "count": 4
+    },
+    {
+     "id": "sv9-159",
+     "count": 4
+    },
+    {
+     "id": "sv5-161",
+     "count": 4
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "SVI 186 Pokégear 3.0",
+     "to": "zsv10pt5-84",
+     "reason": "The listed print is not marked Standard in this catalogue; the same card name from a Standard-legal print is used.",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "id": "limitless-29493",
+   "archetype": "Alakazam",
+   "archetypeUrl": "https://limitlesstcg.com/decks/350",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/29493",
+   "listId": 29493,
+   "title": "Alakazam Dusknoir",
+   "player": "Tomasz Chałupka",
+   "event": "Regional Frankfurt",
+   "placement": "1st Place",
+   "playerUrl": "https://limitlesstcg.com/players/7366",
+   "eventUrl": "https://limitlesstcg.com/tournaments/579",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv8pt5-35",
+     "count": 4
+    },
+    {
+     "id": "sv8pt5-36",
+     "count": 2
+    },
+    {
+     "id": "sv8pt5-37",
+     "count": 2
+    },
+    {
+     "id": "me1-54",
+     "count": 3
+    },
+    {
+     "id": "sv6-80",
+     "count": 1
+    },
+    {
+     "id": "me1-55",
+     "count": 4
+    },
+    {
+     "id": "me1-56",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-16",
+     "count": 2
+    },
+    {
+     "id": "sv10-10",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "rsv10pt5-84",
+     "count": 4
+    },
+    {
+     "id": "me2-87",
+     "count": 4
+    },
+    {
+     "id": "me5-78",
+     "count": 3
+    },
+    {
+     "id": "me1-114",
+     "count": 1
+    },
+    {
+     "id": "me1-125",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "sv5-144",
+     "count": 3
+    },
+    {
+     "id": "me1-128",
+     "count": 3
+    },
+    {
+     "id": "me4-82",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "sv10-168",
+     "count": 1
+    },
+    {
+     "id": "sv5-157",
+     "count": 1
+    },
+    {
+     "id": "me3-88",
+     "count": 4
+    },
+    {
+     "id": "sve-5",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "limitless-32058",
+   "archetype": "Festival Lead",
+   "archetypeUrl": "https://limitlesstcg.com/decks/336",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32058",
+   "listId": 32058,
+   "title": "Festival Lead",
+   "player": "Jacob Lee",
+   "event": "Regional Las Vegas, NV",
+   "placement": "52nd Place",
+   "playerUrl": "https://limitlesstcg.com/players/6773",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv6-17",
+     "count": 2
+    },
+    {
+     "id": "sv6-126",
+     "count": 2
+    },
+    {
+     "id": "sv6-18",
+     "count": 3
+    },
+    {
+     "id": "sv6-14",
+     "count": 3
+    },
+    {
+     "id": "sv6-15",
+     "count": 4
+    },
+    {
+     "id": "sv6-44",
+     "count": 2
+    },
+    {
+     "id": "sv8pt5-21",
+     "count": 1
+    },
+    {
+     "id": "sv5-23",
+     "count": 1
+    },
+    {
+     "id": "sv5-24",
+     "count": 1
+    },
+    {
+     "id": "sv10-10",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "me5-77",
+     "count": 2
+    },
+    {
+     "id": "sv6-154",
+     "count": 1
+    },
+    {
+     "id": "sv6-155",
+     "count": 1
+    },
+    {
+     "id": "sv5-144",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "me1-130",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-212",
+     "count": 1
+    },
+    {
+     "id": "sv6-163",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-181",
+     "count": 2
+    },
+    {
+     "id": "rsv10pt5-80",
+     "count": 2
+    },
+    {
+     "id": "sv6-149",
+     "count": 4
+    },
+    {
+     "id": "me1-117",
+     "count": 1
+    },
+    {
+     "id": "me3-86",
+     "count": 3
+    },
+    {
+     "id": "sve-1",
+     "count": 2
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 9 Grass Energy",
+     "to": "sve-1",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "limitless-32054",
+   "archetype": "Mega Lucario",
+   "archetypeUrl": "https://limitlesstcg.com/decks/345",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32054",
+   "listId": 32054,
+   "title": "Lucario Hariyama",
+   "player": "Joseph Bjerg",
+   "event": "Regional Las Vegas, NV",
+   "placement": "46th Place",
+   "playerUrl": "https://limitlesstcg.com/players/10514",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me1-76",
+     "count": 3
+    },
+    {
+     "id": "me1-77",
+     "count": 3
+    },
+    {
+     "id": "me1-72",
+     "count": 2
+    },
+    {
+     "id": "me1-73",
+     "count": 2
+    },
+    {
+     "id": "me1-75",
+     "count": 2
+    },
+    {
+     "id": "me1-74",
+     "count": 2
+    },
+    {
+     "id": "sv6pt5-40",
+     "count": 1
+    },
+    {
+     "id": "sv10-10",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me3-76",
+     "count": 2
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "me1-132",
+     "count": 1
+    },
+    {
+     "id": "me1-116",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me1-124",
+     "count": 4
+    },
+    {
+     "id": "me1-130",
+     "count": 1
+    },
+    {
+     "id": "sv6-163",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-181",
+     "count": 3
+    },
+    {
+     "id": "sv8-177",
+     "count": 2
+    },
+    {
+     "id": "sve-6",
+     "count": 11
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 14 Fighting Energy",
+     "to": "sve-6",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 11
+    }
+   ]
+  },
+  {
+   "id": "limitless-32045",
+   "archetype": "Dhelmise",
+   "archetypeUrl": "https://limitlesstcg.com/decks/374",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32045",
+   "listId": 32045,
+   "title": "Dhelmise",
+   "player": "Benjamin Ruan",
+   "event": "Regional Las Vegas, NV",
+   "placement": "35th Place",
+   "playerUrl": "https://limitlesstcg.com/players/16740",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me5-5",
+     "count": 4
+    },
+    {
+     "id": "me5-6",
+     "count": 2
+    },
+    {
+     "id": "me5-39",
+     "count": 4
+    },
+    {
+     "id": "me5-33",
+     "count": 3
+    },
+    {
+     "id": "me5-34",
+     "count": 3
+    },
+    {
+     "id": "sv9-120",
+     "count": 2
+    },
+    {
+     "id": "sv5-129",
+     "count": 2
+    },
+    {
+     "id": "sv9-121",
+     "count": 1
+    },
+    {
+     "id": "sv9-56",
+     "count": 2
+    },
+    {
+     "id": "sv8-76",
+     "count": 1
+    },
+    {
+     "id": "sv6-141",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "sv5-147",
+     "count": 3
+    },
+    {
+     "id": "me5-78",
+     "count": 3
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 3
+    },
+    {
+     "id": "zsv10pt5-84",
+     "count": 1
+    },
+    {
+     "id": "me4-80",
+     "count": 3
+    },
+    {
+     "id": "me3-88",
+     "count": 4
+    },
+    {
+     "id": "sve-5",
+     "count": 2
+    },
+    {
+     "id": "sv6-167",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "SVI 186 Pokégear 3.0",
+     "to": "zsv10pt5-84",
+     "reason": "The listed print is not marked Standard in this catalogue; the same card name from a Standard-legal print is used.",
+     "count": 1
+    },
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "limitless-27485",
+   "archetype": "Rocket's Honchkrow",
+   "archetypeUrl": "https://limitlesstcg.com/decks/356",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/27485",
+   "listId": 27485,
+   "title": "Rocket's Honchkrow",
+   "player": "Joshua Smart",
+   "event": "Regional Melbourne",
+   "placement": "68th Place",
+   "playerUrl": "https://limitlesstcg.com/players/9504",
+   "eventUrl": "https://limitlesstcg.com/tournaments/550",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv10-127",
+     "count": 4
+    },
+    {
+     "id": "me2pt5-127",
+     "count": 3
+    },
+    {
+     "id": "sv10-153",
+     "count": 2
+    },
+    {
+     "id": "sv10-154",
+     "count": 1
+    },
+    {
+     "id": "sv10-51",
+     "count": 2
+    },
+    {
+     "id": "sv10-170",
+     "count": 4
+    },
+    {
+     "id": "sv10-171",
+     "count": 4
+    },
+    {
+     "id": "sv10-176",
+     "count": 4
+    },
+    {
+     "id": "sv10-177",
+     "count": 4
+    },
+    {
+     "id": "sv10-174",
+     "count": 4
+    },
+    {
+     "id": "sv10-178",
+     "count": 4
+    },
+    {
+     "id": "sv8pt5-127",
+     "count": 4
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 3
+    },
+    {
+     "id": "me3-81",
+     "count": 3
+    },
+    {
+     "id": "me1-131",
+     "count": 1
+    },
+    {
+     "id": "sv8-183",
+     "count": 1
+    },
+    {
+     "id": "rsv10pt5-80",
+     "count": 1
+    },
+    {
+     "id": "sv10-173",
+     "count": 3
+    },
+    {
+     "id": "sv10-182",
+     "count": 4
+    },
+    {
+     "id": "rsv10pt5-86",
+     "count": 4
+    }
+   ],
+   "substitutes": []
+  },
+  {
+   "id": "limitless-30235",
+   "archetype": "Mega Sharpedo",
+   "archetypeUrl": "https://limitlesstcg.com/decks/354",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/30235",
+   "listId": 30235,
+   "title": "Sharpedo Toxtricity",
+   "player": "Justin Stites",
+   "event": "Regional Louisville, KY",
+   "placement": "136th Place",
+   "playerUrl": "https://limitlesstcg.com/players/4411",
+   "eventUrl": "https://limitlesstcg.com/tournaments/581",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me2-60",
+     "count": 3
+    },
+    {
+     "id": "me2-61",
+     "count": 4
+    },
+    {
+     "id": "sv6pt5-39",
+     "count": 3
+    },
+    {
+     "id": "me2-67",
+     "count": 2
+    },
+    {
+     "id": "me2-68",
+     "count": 2
+    },
+    {
+     "id": "sv6-95",
+     "count": 2
+    },
+    {
+     "id": "sv6-131",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 4
+    },
+    {
+     "id": "me3-76",
+     "count": 3
+    },
+    {
+     "id": "sv10-176",
+     "count": 1
+    },
+    {
+     "id": "sv5-144",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "sv6-165",
+     "count": 1
+    },
+    {
+     "id": "sv8pt5-95",
+     "count": 3
+    },
+    {
+     "id": "sv10-180",
+     "count": 4
+    },
+    {
+     "id": "sve-7",
+     "count": 9
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 15 Darkness Energy",
+     "to": "sve-7",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 9
+    }
+   ]
+  },
+  {
+   "id": "limitless-32055",
+   "archetype": "Mega Lopunny",
+   "archetypeUrl": "https://limitlesstcg.com/decks/353",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32055",
+   "listId": 32055,
+   "title": "Lopunny Dusknoir",
+   "player": "Chris Gray",
+   "event": "Regional Las Vegas, NV",
+   "placement": "47th Place",
+   "playerUrl": "https://limitlesstcg.com/players/16742",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv8pt5-35",
+     "count": 3
+    },
+    {
+     "id": "sv8pt5-36",
+     "count": 2
+    },
+    {
+     "id": "sv8pt5-37",
+     "count": 3
+    },
+    {
+     "id": "sv5-68",
+     "count": 2
+    },
+    {
+     "id": "sv5-69",
+     "count": 2
+    },
+    {
+     "id": "me2-83",
+     "count": 2
+    },
+    {
+     "id": "me2-84",
+     "count": 2
+    },
+    {
+     "id": "me1-104",
+     "count": 2
+    },
+    {
+     "id": "sv8-76",
+     "count": 2
+    },
+    {
+     "id": "sv6-141",
+     "count": 1
+    },
+    {
+     "id": "me55-66",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "rsv10pt5-84",
+     "count": 4
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "sv5-160",
+     "count": 1
+    },
+    {
+     "id": "me1-132",
+     "count": 1
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "me1-130",
+     "count": 4
+    },
+    {
+     "id": "me1-125",
+     "count": 3
+    },
+    {
+     "id": "me4-82",
+     "count": 1
+    },
+    {
+     "id": "sv6-153",
+     "count": 2
+    },
+    {
+     "id": "me3-88",
+     "count": 4
+    },
+    {
+     "id": "sv8-191",
+     "count": 1
+    },
+    {
+     "id": "sve-5",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "limitless-32077",
+   "archetype": "Talonflame Dusknoir",
+   "archetypeUrl": "https://limitlesstcg.com/decks/382",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32077",
+   "listId": 32077,
+   "title": "Talonflame Dusknoir",
+   "player": "Avi Wilhovsky",
+   "event": "Regional Las Vegas, NV",
+   "placement": "81st Place",
+   "playerUrl": "https://limitlesstcg.com/players/16745",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv8pt5-35",
+     "count": 4
+    },
+    {
+     "id": "sv8pt5-36",
+     "count": 3
+    },
+    {
+     "id": "sv8pt5-37",
+     "count": 3
+    },
+    {
+     "id": "me1-104",
+     "count": 4
+    },
+    {
+     "id": "me6-88",
+     "count": 3
+    },
+    {
+     "id": "sv8-76",
+     "count": 3
+    },
+    {
+     "id": "me3-62",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "sv6-141",
+     "count": 1
+    },
+    {
+     "id": "rsv10pt5-84",
+     "count": 3
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "me1-119",
+     "count": 1
+    },
+    {
+     "id": "sv9-143",
+     "count": 1
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "sv8-170",
+     "count": 1
+    },
+    {
+     "id": "me2-87",
+     "count": 1
+    },
+    {
+     "id": "sv5-145",
+     "count": 1
+    },
+    {
+     "id": "sv8-175",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me1-125",
+     "count": 4
+    },
+    {
+     "id": "sv5-144",
+     "count": 2
+    },
+    {
+     "id": "me4-82",
+     "count": 2
+    },
+    {
+     "id": "sv5-157",
+     "count": 1
+    },
+    {
+     "id": "me2-91",
+     "count": 1
+    },
+    {
+     "id": "me1-130",
+     "count": 1
+    },
+    {
+     "id": "sv6-153",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-197",
+     "count": 1
+    },
+    {
+     "id": "rsv10pt5-86",
+     "count": 4
+    }
+   ],
+   "substitutes": []
+  },
+  {
+   "id": "limitless-32037",
+   "archetype": "Cynthia's Garchomp",
+   "archetypeUrl": "https://limitlesstcg.com/decks/332",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32037",
+   "listId": 32037,
+   "title": "Cynthia's Garchomp",
+   "player": "Andrew Girdwood",
+   "event": "Regional Las Vegas, NV",
+   "placement": "20th Place",
+   "playerUrl": "https://limitlesstcg.com/players/14625",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv10-102",
+     "count": 4
+    },
+    {
+     "id": "sv10-103",
+     "count": 4
+    },
+    {
+     "id": "sv10-104",
+     "count": 3
+    },
+    {
+     "id": "sv10-7",
+     "count": 2
+    },
+    {
+     "id": "sv10-8",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-16",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-39",
+     "count": 1
+    },
+    {
+     "id": "sv10-129",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 3
+    },
+    {
+     "id": "me3-76",
+     "count": 3
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "sv10-176",
+     "count": 3
+    },
+    {
+     "id": "rsv10pt5-84",
+     "count": 2
+    },
+    {
+     "id": "sv5-144",
+     "count": 3
+    },
+    {
+     "id": "me3-81",
+     "count": 3
+    },
+    {
+     "id": "me1-116",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "me1-124",
+     "count": 2
+    },
+    {
+     "id": "me1-130",
+     "count": 1
+    },
+    {
+     "id": "me1-125",
+     "count": 1
+    },
+    {
+     "id": "sv10-162",
+     "count": 3
+    },
+    {
+     "id": "me2-85",
+     "count": 2
+    },
+    {
+     "id": "sve-6",
+     "count": 4
+    },
+    {
+     "id": "me3-87",
+     "count": 3
+    },
+    {
+     "id": "sv5-162",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 14 Fighting Energy",
+     "to": "sve-6",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "id": "limitless-32060",
+   "archetype": "Ethan's Typhlosion",
+   "archetypeUrl": "https://limitlesstcg.com/decks/333",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32060",
+   "listId": 32060,
+   "title": "Ethan's Typhlosion",
+   "player": "Maddox Corcoran",
+   "event": "Regional Las Vegas, NV",
+   "placement": "54th Place",
+   "playerUrl": "https://limitlesstcg.com/players/4219",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv10-32",
+     "count": 4
+    },
+    {
+     "id": "sv10-33",
+     "count": 4
+    },
+    {
+     "id": "sv10-34",
+     "count": 3
+    },
+    {
+     "id": "sv6-128",
+     "count": 2
+    },
+    {
+     "id": "sv6-129",
+     "count": 2
+    },
+    {
+     "id": "sv8-21",
+     "count": 2
+    },
+    {
+     "id": "sv10-10",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "sv10-165",
+     "count": 4
+    },
+    {
+     "id": "me1-119",
+     "count": 3
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "sv6-155",
+     "count": 1
+    },
+    {
+     "id": "sv6-154",
+     "count": 1
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "sv5-144",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "me1-125",
+     "count": 2
+    },
+    {
+     "id": "sv9-156",
+     "count": 1
+    },
+    {
+     "id": "me4-82",
+     "count": 1
+    },
+    {
+     "id": "sv6-163",
+     "count": 1
+    },
+    {
+     "id": "sv10-168",
+     "count": 1
+    },
+    {
+     "id": "rsv10pt5-80",
+     "count": 2
+    },
+    {
+     "id": "me2-85",
+     "count": 2
+    },
+    {
+     "id": "sv10-180",
+     "count": 1
+    },
+    {
+     "id": "sv8-177",
+     "count": 1
+    },
+    {
+     "id": "sve-2",
+     "count": 5
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 10 Fire Energy",
+     "to": "sve-2",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "limitless-32125",
+   "archetype": "Greninja",
+   "archetypeUrl": "https://limitlesstcg.com/decks/287",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32125",
+   "listId": 32125,
+   "title": "Greninja",
+   "player": "Joshua Giacomi",
+   "event": "Regional Las Vegas, NV",
+   "placement": "157th Place",
+   "playerUrl": "https://limitlesstcg.com/players/16758",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me4-20",
+     "count": 3
+    },
+    {
+     "id": "me4-21",
+     "count": 2
+    },
+    {
+     "id": "sv6-106",
+     "count": 2
+    },
+    {
+     "id": "sv8pt5-35",
+     "count": 2
+    },
+    {
+     "id": "sv8pt5-36",
+     "count": 2
+    },
+    {
+     "id": "sv8pt5-37",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-46",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-47",
+     "count": 2
+    },
+    {
+     "id": "me3-62",
+     "count": 2
+    },
+    {
+     "id": "me3-20",
+     "count": 1
+    },
+    {
+     "id": "me3-21",
+     "count": 1
+    },
+    {
+     "id": "sv8-76",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 3
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "rsv10pt5-84",
+     "count": 2
+    },
+    {
+     "id": "me4-76",
+     "count": 1
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "sv10-176",
+     "count": 1
+    },
+    {
+     "id": "sv6pt5-57",
+     "count": 1
+    },
+    {
+     "id": "sv5-160",
+     "count": 1
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 3
+    },
+    {
+     "id": "sv5-144",
+     "count": 3
+    },
+    {
+     "id": "me1-125",
+     "count": 2
+    },
+    {
+     "id": "me4-82",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 1
+    },
+    {
+     "id": "me1-130",
+     "count": 1
+    },
+    {
+     "id": "sv8-177",
+     "count": 1
+    },
+    {
+     "id": "sv7-136",
+     "count": 1
+    },
+    {
+     "id": "sve-3",
+     "count": 4
+    },
+    {
+     "id": "rsv10pt5-86",
+     "count": 3
+    },
+    {
+     "id": "me4-84",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 11 Water Energy",
+     "to": "sve-3",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "id": "limitless-32035",
+   "archetype": "Mega Venusaur",
+   "archetypeUrl": "https://limitlesstcg.com/decks/346",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32035",
+   "listId": 32035,
+   "title": "Mega Venusaur",
+   "player": "Grant Manley",
+   "event": "Regional Las Vegas, NV",
+   "placement": "17th Place",
+   "playerUrl": "https://limitlesstcg.com/players/322",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv6-25",
+     "count": 4
+    },
+    {
+     "id": "me1-1",
+     "count": 2
+    },
+    {
+     "id": "me1-2",
+     "count": 2
+    },
+    {
+     "id": "me1-3",
+     "count": 2
+    },
+    {
+     "id": "me1-12",
+     "count": 1
+    },
+    {
+     "id": "sv6pt5-6",
+     "count": 1
+    },
+    {
+     "id": "sv8pt5-86",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "me2-87",
+     "count": 1
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "sv6-143",
+     "count": 4
+    },
+    {
+     "id": "sv8-189",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "sv6-162",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-181",
+     "count": 2
+    },
+    {
+     "id": "me1-117",
+     "count": 3
+    },
+    {
+     "id": "sve-1",
+     "count": 18
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 9 Grass Energy",
+     "to": "sve-1",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 18
+    }
+   ]
+  },
+  {
+   "id": "limitless-32185",
+   "archetype": "Marnie's Grimmsnarl",
+   "archetypeUrl": "https://limitlesstcg.com/decks/329",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32185",
+   "listId": 32185,
+   "title": "Grimmsnarl Froslass",
+   "player": "Jackson Moore",
+   "event": "Regional Las Vegas, NV",
+   "placement": "252nd Place",
+   "playerUrl": "https://limitlesstcg.com/players/15249",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv6-95",
+     "count": 4
+    },
+    {
+     "id": "sv10-134",
+     "count": 3
+    },
+    {
+     "id": "sv10-135",
+     "count": 3
+    },
+    {
+     "id": "sv10-136",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-46",
+     "count": 3
+    },
+    {
+     "id": "sv6-53",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-16",
+     "count": 2
+    },
+    {
+     "id": "sv10-10",
+     "count": 1
+    },
+    {
+     "id": "me1-88",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "sv10-176",
+     "count": 3
+    },
+    {
+     "id": "me5-78",
+     "count": 2
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "sv5-144",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "me1-125",
+     "count": 1
+    },
+    {
+     "id": "sv6-163",
+     "count": 1
+    },
+    {
+     "id": "me4-82",
+     "count": 1
+    },
+    {
+     "id": "me1-115",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-181",
+     "count": 1
+    },
+    {
+     "id": "sv10-169",
+     "count": 3
+    },
+    {
+     "id": "sve-7",
+     "count": 9
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 15 Darkness Energy",
+     "to": "sve-7",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 9
+    }
+   ]
+  },
+  {
+   "id": "limitless-32205",
+   "archetype": "Raging Bolt",
+   "archetypeUrl": "https://limitlesstcg.com/decks/280",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32205",
+   "listId": 32205,
+   "title": "Raging Bolt Ogerpon",
+   "player": "Masashi Ohta",
+   "event": "Regional Las Vegas, NV",
+   "placement": "281st Place",
+   "playerUrl": "https://limitlesstcg.com/players/16800",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me1-104",
+     "count": 3
+    },
+    {
+     "id": "sv6-25",
+     "count": 3
+    },
+    {
+     "id": "me3-62",
+     "count": 3
+    },
+    {
+     "id": "sv9-56",
+     "count": 2
+    },
+    {
+     "id": "sv8-76",
+     "count": 2
+    },
+    {
+     "id": "sv5-123",
+     "count": 2
+    },
+    {
+     "id": "me6-88",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "sv6-64",
+     "count": 1
+    },
+    {
+     "id": "sv8-56",
+     "count": 1
+    },
+    {
+     "id": "sv6-141",
+     "count": 1
+    },
+    {
+     "id": "sv7-133",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "sv8-170",
+     "count": 2
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "me1-115",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "sv7-135",
+     "count": 1
+    },
+    {
+     "id": "sv5-157",
+     "count": 1
+    },
+    {
+     "id": "me4-82",
+     "count": 1
+    },
+    {
+     "id": "sv7-131",
+     "count": 3
+    },
+    {
+     "id": "sve-1",
+     "count": 7
+    },
+    {
+     "id": "sve-5",
+     "count": 2
+    },
+    {
+     "id": "sve-6",
+     "count": 2
+    },
+    {
+     "id": "sve-4",
+     "count": 2
+    },
+    {
+     "id": "sve-3",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 9 Grass Energy",
+     "to": "sve-1",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 7
+    },
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    },
+    {
+     "from": "MEE 14 Fighting Energy",
+     "to": "sve-6",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    },
+    {
+     "from": "MEE 12 Lightning Energy",
+     "to": "sve-4",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    },
+    {
+     "from": "MEE 11 Water Energy",
+     "to": "sve-3",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "limitless-32111",
+   "archetype": "Beedrill",
+   "archetypeUrl": "https://limitlesstcg.com/decks/371",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32111",
+   "listId": 32111,
+   "title": "Beedrill",
+   "player": "Justin Lambert",
+   "event": "Regional Las Vegas, NV",
+   "placement": "134th Place",
+   "playerUrl": "https://limitlesstcg.com/players/850",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me4-1",
+     "count": 4
+    },
+    {
+     "id": "me4-2",
+     "count": 4
+    },
+    {
+     "id": "me4-3",
+     "count": 4
+    },
+    {
+     "id": "sv9-120",
+     "count": 2
+    },
+    {
+     "id": "sv5-128",
+     "count": 2
+    },
+    {
+     "id": "sv5-129",
+     "count": 3
+    },
+    {
+     "id": "sv7-118",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-142",
+     "count": 1
+    },
+    {
+     "id": "me3-62",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 2
+    },
+    {
+     "id": "me2-87",
+     "count": 2
+    },
+    {
+     "id": "me3-76",
+     "count": 1
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "sv5-144",
+     "count": 4
+    },
+    {
+     "id": "me3-81",
+     "count": 4
+    },
+    {
+     "id": "sv6-143",
+     "count": 4
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "sv10-168",
+     "count": 1
+    },
+    {
+     "id": "sv6-165",
+     "count": 1
+    },
+    {
+     "id": "me1-117",
+     "count": 4
+    },
+    {
+     "id": "sve-1",
+     "count": 5
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 9 Grass Energy",
+     "to": "sve-1",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "limitless-32275",
+   "archetype": "Rocket's Mewtwo",
+   "archetypeUrl": "https://limitlesstcg.com/decks/337",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/32275",
+   "listId": 32275,
+   "title": "Rocket's Mewtwo",
+   "player": "Benjamin Tat",
+   "event": "Regional Las Vegas, NV",
+   "placement": "392nd Place",
+   "playerUrl": "https://limitlesstcg.com/players/16853",
+   "eventUrl": "https://limitlesstcg.com/tournaments/587",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "sv10-19",
+     "count": 4
+    },
+    {
+     "id": "sv10-20",
+     "count": 4
+    },
+    {
+     "id": "sv10-81",
+     "count": 2
+    },
+    {
+     "id": "sv10-51",
+     "count": 2
+    },
+    {
+     "id": "sv10-82",
+     "count": 1
+    },
+    {
+     "id": "sv10-87",
+     "count": 1
+    },
+    {
+     "id": "sv10-128",
+     "count": 1
+    },
+    {
+     "id": "sv9-56",
+     "count": 1
+    },
+    {
+     "id": "sv10-70",
+     "count": 1
+    },
+    {
+     "id": "sv10-10",
+     "count": 1
+    },
+    {
+     "id": "sv10-174",
+     "count": 3
+    },
+    {
+     "id": "sv10-177",
+     "count": 3
+    },
+    {
+     "id": "sv10-171",
+     "count": 3
+    },
+    {
+     "id": "sv10-170",
+     "count": 2
+    },
+    {
+     "id": "sv10-176",
+     "count": 1
+    },
+    {
+     "id": "me1-119",
+     "count": 1
+    },
+    {
+     "id": "sv10-178",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "me2pt5-196",
+     "count": 2
+    },
+    {
+     "id": "me1-115",
+     "count": 1
+    },
+    {
+     "id": "rsv10pt5-80",
+     "count": 1
+    },
+    {
+     "id": "sv5-154",
+     "count": 1
+    },
+    {
+     "id": "sv10-173",
+     "count": 3
+    },
+    {
+     "id": "sv10-180",
+     "count": 1
+    },
+    {
+     "id": "sve-1",
+     "count": 5
+    },
+    {
+     "id": "sv10-182",
+     "count": 4
+    },
+    {
+     "id": "sve-5",
+     "count": 2
+    },
+    {
+     "id": "sve-4",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "MEE 9 Grass Energy",
+     "to": "sve-1",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 5
+    },
+    {
+     "from": "MEE 13 Psychic Energy",
+     "to": "sve-5",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 2
+    },
+    {
+     "from": "MEE 12 Lightning Energy",
+     "to": "sve-4",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "limitless-31772",
+   "archetype": "Mega Starmie",
+   "archetypeUrl": "https://limitlesstcg.com/decks/362",
+   "sourceUrl": "https://limitlesstcg.com/decks/list/31772",
+   "listId": 31772,
+   "title": "Mega Starmie",
+   "player": "Elvis Caccin",
+   "event": "Regional Stuttgart",
+   "placement": "100th Place",
+   "playerUrl": "https://limitlesstcg.com/players/4714",
+   "eventUrl": "https://limitlesstcg.com/tournaments/586",
+   "format": "standard",
+   "cards": [
+    {
+     "id": "me2pt5-46",
+     "count": 3
+    },
+    {
+     "id": "me2pt5-47",
+     "count": 2
+    },
+    {
+     "id": "me3-20",
+     "count": 3
+    },
+    {
+     "id": "me3-21",
+     "count": 2
+    },
+    {
+     "id": "me55-66",
+     "count": 3
+    },
+    {
+     "id": "me3-62",
+     "count": 2
+    },
+    {
+     "id": "me2pt5-16",
+     "count": 1
+    },
+    {
+     "id": "sv5-160",
+     "count": 4
+    },
+    {
+     "id": "me1-114",
+     "count": 3
+    },
+    {
+     "id": "me1-119",
+     "count": 2
+    },
+    {
+     "id": "sv6-157",
+     "count": 2
+    },
+    {
+     "id": "me1-132",
+     "count": 2
+    },
+    {
+     "id": "rsv10pt5-84",
+     "count": 2
+    },
+    {
+     "id": "sv5-144",
+     "count": 4
+    },
+    {
+     "id": "zsv10pt5-84",
+     "count": 4
+    },
+    {
+     "id": "me1-131",
+     "count": 4
+    },
+    {
+     "id": "sv6-163",
+     "count": 1
+    },
+    {
+     "id": "me3-72",
+     "count": 1
+    },
+    {
+     "id": "me2pt5-181",
+     "count": 2
+    },
+    {
+     "id": "me2-85",
+     "count": 2
+    },
+    {
+     "id": "sve-3",
+     "count": 6
+    },
+    {
+     "id": "me4-84",
+     "count": 4
+    },
+    {
+     "id": "rsv10pt5-86",
+     "count": 1
+    }
+   ],
+   "substitutes": [
+    {
+     "from": "SVI 186 Pokégear 3.0",
+     "to": "zsv10pt5-84",
+     "reason": "The listed print is not marked Standard in this catalogue; the same card name from a Standard-legal print is used.",
+     "count": 4
+    },
+    {
+     "from": "MEE 11 Water Energy",
+     "to": "sve-3",
+     "reason": "The MEE basic Energy print is not in the catalogue; the same basic Energy type from Scarlet & Violet Energies (SVE) is used.",
+     "count": 6
+    }
+   ]
+  }
+ ],
+ "skipped": [
+  {
+   "archetype": "Mega Rayquaza",
+   "reason": "no recent 60-card list resolved in this catalogue"
+  }
+ ]
+}
