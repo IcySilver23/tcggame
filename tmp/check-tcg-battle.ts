@@ -82,6 +82,37 @@ async function main() {
     'Lightning plus Fighting pays Lightning plus Colorless',
   )
 
+  const effectDeck = deck([
+    ['sv1-107', 20],
+    ['sv1-258', 40],
+  ])
+  const effectCard = engine.loadBattleCard('sv1-107')
+  check(
+    Boolean(effectCard?.attacks[0]?.effect && !effectCard.attacks[0].supported),
+    'an attack with effect text is marked unsupported',
+  )
+  let effectState: BattleState | undefined
+  let effectEnergyIndex = -1
+  for (let attempt = 0; attempt < 50 && !effectState; attempt++) {
+    const state = engine.createBattle({ seed: `slice1-effect-${attempt}`, playerDeck: effectDeck, opponentDeck: effectDeck })
+    const index = state.players.player.hand.findIndex((id) => state.cards[id]?.supertype === 'Energy')
+    if (index >= 0) {
+      effectState = state
+      effectEnergyIndex = index
+    }
+  }
+  check(Boolean(effectState), 'found a battle state with an effect attack ready')
+  if (effectState) {
+    engine.applyAction(effectState, { type: 'attach', handIndex: effectEnergyIndex })
+    let refused = false
+    try {
+      engine.applyAction(effectState, { type: 'attack', attackIndex: 0 })
+    } catch (error) {
+      refused = error instanceof Error && /attack effect/.test(error.message)
+    }
+    check(refused, 'the engine refuses to use an attack with effect text')
+  }
+
   const replaySeed = 'slice1-replay-2026-12-17'
   const first = engine.autoBattle({ seed: replaySeed, playerDeck, opponentDeck })
   const second = engine.autoBattle({ seed: replaySeed, playerDeck, opponentDeck })
@@ -121,8 +152,11 @@ async function main() {
 
   const hiddenState = engine.createBattle({ seed: 'slice1-hidden-info', playerDeck, opponentDeck })
   const view = engine.aiView(hiddenState, 'opponent')
-  check(!('hand' in view.opponent) && typeof view.opponent.handCount === 'number', 'AI view has only the opponent hand count')
-  check(!('deck' in view.opponent) && typeof view.opponent.deckCount === 'number', 'AI view has only the opponent deck count')
+  check(
+    Object.keys(view.opponent).join(',') === 'active' && !('hand' in view.opponent) && !('deck' in view.opponent),
+    'AI view has only the opponent Active Pokémon',
+  )
+  check(!('log' in view) && !('rngState' in view), 'AI view has no log or RNG state')
   const hiddenClone = structuredClone(hiddenState)
   hiddenClone.players.player.hand = hiddenClone.players.player.hand.map(() => 'sv1-63')
   hiddenClone.players.player.deck.reverse()
@@ -171,8 +205,12 @@ async function main() {
     const retreatLog = retreatState.log.find((entry) => entry.type === 'retreat')
     check(player!.active?.cardId !== oldActive, 'Retreat swaps in a Basic Pokémon from hand')
     check(player!.hand.includes(oldActive), 'Retreat returns the old Active to hand')
-    check(player!.discard.includes(energyCard), 'Retreat discards the attached Energy')
+    check(player!.discard.includes(energyCard), 'Retreat discards Energy equal to the Retreat Cost')
     check(retreatLog?.retreatCost === retreatCost, 'Retreat log records the printed Retreat Cost')
+    check(
+      retreatLog?.energyDiscarded === retreatCost && retreatLog?.energyReturned === 0,
+      'Retreat log records paid Energy and returned Energy',
+    )
   }
 
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)

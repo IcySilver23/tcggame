@@ -3,19 +3,21 @@
 // Battle-lite has one Active Pokémon per side, real HP, real attack costs and
 // printed damage, real Weakness, Resistance and Retreat cost, and one Energy
 // attachment per turn. Trainers, evolution, status conditions, prizes and
-// deck-out are outside this slice. Attack effects are kept on the card and in
-// the log, but are not applied yet; only an attack with a fixed printed damage
-// number can be used. Variable damage is reported as unsupported, never guessed.
+// deck-out are outside this slice. Attack effects are kept on the card but are
+// not applied yet: only an attack with a fixed printed damage number and no
+// effect text is usable. Variable damage and effect attacks are reported as
+// unsupported, never approximated.
 //
 // Retreat uses the printed Retreat Cost because battle-lite has no Bench:
-// discard all attached Energy, return the Active to hand and make a Basic
-// Pokémon from hand the new Active. This is stated in the log.
+// discard that many attached Energy, return the Active and its remaining
+// attached Energy to hand, and make a Basic Pokémon from hand the new Active.
+// This is stated in the log.
 import { createHash } from 'node:crypto'
 import { db, nowIso } from '../lib/db'
 import { cardLegality, type TcgFormat } from './tcgcombat'
 
 export const RULES_VERSION = 'tcg-battle-lite-1'
-export const DEFAULT_FORMAT: TcgFormat = 'expanded'
+const DEFAULT_FORMAT: TcgFormat = 'expanded'
 
 export type BattleSide = 'player' | 'opponent'
 export type BattleModifier = { type: string; value: string }
@@ -24,7 +26,6 @@ export type BattleAttack = {
   index: number
   name: string
   cost: string[]
-  damageText: string
   baseDamage: number | null
   effect: string | null
   supported: boolean
@@ -87,7 +88,6 @@ export type BattleState = {
   log: BattleLogEntry[]
   winner: BattleSide | null
   finished: boolean
-  endReason: string | null
 }
 
 export type BattleAction =
@@ -116,20 +116,13 @@ export type BattleResult = {
 }
 
 export type AiView = {
-  turn: number
-  side: BattleSide
   flags: TurnFlags
   self: {
     active: ActivePokemon | null
     hand: string[]
-    deckCount: number
-    discard: string[]
   }
   opponent: {
     active: ActivePokemon | null
-    handCount: number
-    deckCount: number
-    discard: string[]
   }
   cards: Record<string, BattleCard>
 }
@@ -156,7 +149,6 @@ function parseAttacks(value: string | null | undefined): BattleAttack[] {
     const name = typeof attack.name === 'string' ? attack.name : ''
     const cost = Array.isArray(attack.cost) ? attack.cost.filter((x): x is string => typeof x === 'string') : []
     const damageRaw = attack.damage
-    const damageText = damageRaw == null ? '' : String(damageRaw)
     const baseDamage =
       typeof damageRaw === 'number' && Number.isFinite(damageRaw)
         ? damageRaw
@@ -164,7 +156,8 @@ function parseAttacks(value: string | null | undefined): BattleAttack[] {
           ? Number(damageRaw.trim())
           : null
     const effect = typeof attack.effect === 'string' ? attack.effect : null
-    return { index, name, cost, damageText, baseDamage, effect, supported: baseDamage !== null }
+    const supported = baseDamage !== null && (!effect || !effect.trim())
+    return { index, name, cost, baseDamage, effect, supported }
   })
 }
 
@@ -401,7 +394,6 @@ function startTurn(state: BattleState): void {
   if (!player.active) {
     state.finished = true
     state.winner = otherSide(side)
-    state.endReason = 'no active'
     return
   }
   if (player.deck.length > 0) {
@@ -456,7 +448,6 @@ export function createBattle(options: BattleOptions): BattleState {
     log: [],
     winner: null,
     finished: false,
-    endReason: null,
   }
 
   for (const side of SIDES) shuffle(state, state.players[side].deck)
@@ -498,7 +489,10 @@ function attack(state: BattleState, attackIndex: number): void {
   const chosen = attacker.attacks[attackIndex]
   if (!chosen) throw new Error('no attack at that index')
   if (!chosen.supported || chosen.baseDamage == null) {
-    throw new Error(`${chosen.name} has variable or missing damage; battle-lite uses fixed printed damage only`)
+    if (chosen.baseDamage == null) {
+      throw new Error(`${chosen.name} has variable or missing damage; battle-lite uses fixed printed damage only`)
+    }
+    throw new Error(`${chosen.name} has an attack effect; battle-lite does not apply attack effects`)
   }
   if (!canPayCost(active.energy, chosen.cost, state.cards)) throw new Error('not enough Energy for that attack')
 
@@ -518,8 +512,6 @@ function attack(state: BattleState, attackIndex: number): void {
     defenderId: defender.id,
     defender: defender.name,
     defenderHp: foeActive.hp,
-    effect: chosen.effect,
-    effectApplied: false,
   })
 
   if (foeActive.hp <= 0) {
@@ -528,7 +520,6 @@ function attack(state: BattleState, attackIndex: number): void {
     foePlayer.active = null
     state.winner = side
     state.finished = true
-    state.endReason = 'knockout'
     log(state, side, 'knockout', { knockout: foeActive.cardId, winner: side })
     return
   }
@@ -543,25 +534,29 @@ function retreat(state: BattleState, handIndex: number): void {
   const oldCard = state.cards[active.cardId]
   if (!oldCard) throw new Error('missing card data for Active Pokémon')
   if (oldCard.retreat == null) throw new Error(`${oldCard.name} has no Retreat Cost`)
-  if (active.energy.length < oldCard.retreat) throw new Error('not enough attached Energy to retreat')
+  const retreatCost = oldCard.retreat
+  if (active.energy.length < retreatCost) throw new Error('not enough attached Energy to retreat')
   const nextId = player.hand[handIndex]
   if (!nextId) throw new Error('no card in hand at that index')
   const nextCard = state.cards[nextId]
   if (!nextCard || !isBasicPokemon(nextCard)) throw new Error('retreat needs a Basic Pokémon from hand')
 
-  const energyDiscarded = active.energy.slice()
+  const discardCount = Math.max(0, Math.min(retreatCost, active.energy.length))
+  const energyDiscarded = active.energy.slice(active.energy.length - discardCount)
+  const energyReturned = active.energy.slice(0, active.energy.length - discardCount)
   player.hand.splice(handIndex, 1)
   player.discard.push(...energyDiscarded)
-  player.hand.push(active.cardId)
+  player.hand.push(active.cardId, ...energyReturned)
   const hp = nextCard.hp ?? 0
   player.active = { cardId: nextId, hp, maxHp: hp, energy: [] }
   state.flags.retreated = true
   log(state, side, 'retreat', {
     fromCardId: oldCard.id,
     toCardId: nextId,
-    retreatCost: oldCard.retreat,
+    retreatCost,
     energyDiscarded: energyDiscarded.length,
-    note: 'battle-lite has no Bench; the old Active returns to hand and all attached Energy is discarded',
+    energyReturned: energyReturned.length,
+    note: 'battle-lite has no Bench; the old Active and its remaining attached Energy return to hand',
   })
 }
 
@@ -630,9 +625,13 @@ export function saveBattleResult(result: BattleResult): number {
 
 /**
  * The AI's view of the battle. It holds its own hand, both Active Pokémon and
- * public discard piles, but only counts for the opponent's hand and both decks.
- * It never sees the opponent's hand, deck order, RNG state or full log.
+ * the card data for those visible cards. It never sees the opponent's hand, any
+ * deck order or count, discard piles, RNG state or full log.
  */
+function copyActive(active: ActivePokemon | null): ActivePokemon | null {
+  return active ? { ...active, energy: [...active.energy] } : null
+}
+
 export function aiView(state: BattleState, side: BattleSide): AiView {
   const self = state.players[side]
   const opponent = state.players[otherSide(side)]
@@ -645,29 +644,15 @@ export function aiView(state: BattleState, side: BattleSide): AiView {
   addActive(self.active)
   addActive(opponent.active)
   for (const id of self.hand) visible.add(id)
-  for (const id of self.discard) visible.add(id)
-  for (const id of opponent.discard) visible.add(id)
   const cards: Record<string, BattleCard> = {}
   for (const id of visible) {
     const card = state.cards[id]
     if (card) cards[id] = card
   }
   return {
-    turn: state.turn,
-    side,
     flags: { ...state.flags },
-    self: {
-      active: self.active,
-      hand: [...self.hand],
-      deckCount: self.deck.length,
-      discard: [...self.discard],
-    },
-    opponent: {
-      active: opponent.active,
-      handCount: opponent.hand.length,
-      deckCount: opponent.deck.length,
-      discard: [...opponent.discard],
-    },
+    self: { active: copyActive(self.active), hand: [...self.hand] },
+    opponent: { active: copyActive(opponent.active) },
     cards,
   }
 }

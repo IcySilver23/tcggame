@@ -748,9 +748,9 @@ on real card text and real HP first, ship it, then extend. The slice plan is in
 
 **Built:** `server/services/tcgbattle.ts` with deterministic seeded battles, real
 attack costs and fixed printed damage, Weakness, Resistance, Retreat, a hidden-info AI,
-and `tcg_battles` result rows. `npm run check:battle` replays one seed twice. Attack
-effects are logged but not applied yet; Retreat swaps with a Basic from hand because
-battle-lite has no Bench.
+and `tcg_battles` result rows. `npm run check:battle` replays one seed twice. Attacks
+with effect text are refused until effects are implemented; Retreat pays the printed
+Retreat Cost and swaps with a Basic from hand because battle-lite has no Bench.
 
 **5.3 The deck comes from the binder.** A legal deck is 60 cards you own; the deck
 builder refuses copies you don't own, and a battle consumes nothing (no ante, no burn).

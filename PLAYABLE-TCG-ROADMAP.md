@@ -76,8 +76,9 @@ battle can finish without a Trainers, evolution, status, prize or deck-out rule.
 `autoBattle`, `calculateDamage`, `aiView`, `chooseAiAction` and `saveBattleResult`;
 `tcg_battles` records the seed, rules version, card data version and log; `npm run
 check:battle` replays one seed twice. Battle-lite uses fixed printed damage only and
-logs attack effects without applying them. Because battle-lite has no Bench, Retreat
-discards the attached Energy and swaps the Active with a Basic Pokémon from hand.
+refuses attacks with effect text. Because battle-lite has no Bench, Retreat pays the
+printed Retreat Cost in Energy, returns the Active and its remaining Energy to hand,
+and swaps in a Basic Pokémon from hand.
 
 ### Slice 2 — Deck builder from the binder
 
