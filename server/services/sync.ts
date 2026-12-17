@@ -56,8 +56,10 @@ export function applyCatalogSeed(): SeedResult {
       db.exec('DETACH DATABASE seed')
       return { applied: false, sets: 0, cards: 0, prices: 0, fresh: false, reason: 'seed file lacks a card catalog' }
     }
-    const beforeSets = (db.prepare('SELECT COUNT(*) AS n FROM sets').get() as { n: number }).n
+        const beforeSets = (db.prepare('SELECT COUNT(*) AS n FROM sets').get() as { n: number }).n
+
     const beforeCards = (db.prepare('SELECT COUNT(*) AS n FROM cards').get() as { n: number }).n
+    const beforeCombat = (db.prepare('SELECT COUNT(*) AS n FROM card_combat').get() as { n: number }).n
 
     db.exec(`
       INSERT OR IGNORE INTO sets (id, name, series, printed_total, total, ptcgo_code, release_date, symbol_url, logo_url)
@@ -75,6 +77,24 @@ export function applyCatalogSeed(): SeedResult {
           AND p.retrieved_at >= s.retrieved_at
       );
     `)
+
+    // Combat data is catalog data too. Older seeds have no card_combat table;
+    // keep them usable and top up only when the seed carries the table.
+    const seedHasCombat =
+      (db.prepare(`SELECT COUNT(*) AS n FROM seed.sqlite_master WHERE type = 'table' AND name = 'card_combat'`).get() as { n: number }).n > 0
+    if (seedHasCombat) {
+      db.exec(`
+        INSERT OR IGNORE INTO card_combat (
+          card_id, source, source_id, source_url, fetched_at, stage, evolves_from,
+          hp, types, weaknesses, resistances, retreat, attacks, effect,
+          legal_standard, legal_expanded
+        )
+        SELECT card_id, source, source_id, source_url, fetched_at, stage, evolves_from,
+          hp, types, weaknesses, resistances, retreat, attacks, effect,
+          legal_standard, legal_expanded
+        FROM seed.card_combat;
+      `)
+    }
 
     // Refresh each seed-known set's canonical fields and stamp sets with a
     // full card count (per the API's printedTotal/total) as done — the same
@@ -109,13 +129,14 @@ export function applyCatalogSeed(): SeedResult {
 
     const afterSets = (db.prepare('SELECT COUNT(*) AS n FROM sets').get() as { n: number }).n
     const afterCards = (db.prepare('SELECT COUNT(*) AS n FROM cards').get() as { n: number }).n
+    const afterCombat = (db.prepare('SELECT COUNT(*) AS n FROM card_combat').get() as { n: number }).n
     const pricesAdded = (db.prepare(`SELECT COUNT(*) AS n FROM price_records`).get() as { n: number }).n -
       Math.max(0, 0)
     fresh = newlyDone > 0
     const result = { applied: true, sets: afterSets - beforeSets, cards: afterCards - beforeCards, prices: Math.max(0, pricesAdded), fresh }
     if (result.cards > 0 || result.sets > 0) markCatalogChanged()
     if (result.prices > 0) markPricesChanged()
-    console.log(`[sync] catalog seed applied — sets ${beforeSets}→${afterSets}, cards ${beforeCards}→${afterCards}, ${newlyDone} set(s) checkpointed${fresh ? '' : ' (catalog already current)'}`)
+    console.log(`[sync] catalog seed applied — sets ${beforeSets}→${afterSets}, cards ${beforeCards}→${afterCards}, combat ${beforeCombat}→${afterCombat}, ${newlyDone} set(s) checkpointed${fresh ? '' : ' (catalog already current)'}`)
     return result
   } finally {
     try { db.exec('DETACH DATABASE seed') } catch { /* already detached */ }
