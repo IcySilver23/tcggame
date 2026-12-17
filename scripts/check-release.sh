@@ -12,6 +12,7 @@
 #                               from itself
 #   npm run check:changelog     the ✨ What's New rules
 #   npm run check:promo-badge   the shelf's promo tag: no clipping, no price collision
+#   npm run check:moves         every card in the modern set has sourced combat data
 #   tmp/check-academy-steps.ts  every Academy step, plus the legacy-waiver edge
 #   tmp/check-generations.ts    the fifteen Generations boxes: packs, promos, art, price
 #   tmp/check-hit-ladders.ts    every set's hit ladder against the pull table it deals
@@ -46,12 +47,12 @@ mkdir -p "$TMP/reports"
 step() { echo; echo "==> $1"; }
 
 # 1. Static and instant: fail here before a single save is copied.
-step "release gate 1/13: changelog rules"
+step "release gate 1/14: changelog rules"
 npm run --silent check:changelog
 
 # 2. Also static: a three-promo shelf tag must show every name and stay clear of
 #    the price label. It reads src/styles.css and src/views/Packs.tsx.
-step "release gate 2/13: promo badge layout"
+step "release gate 2/14: promo badge layout"
 npm run --silent check:promo-badge
 
 # 3. The sealed audit resolves its own isolated home (a copy of data/tcglife.db,
@@ -61,7 +62,7 @@ npm run --silent check:promo-badge
 #    Its reports go to tmp/ as well: refreshing the tracked reports/ copies stays
 #    a deliberate act (`npm run check:sealed` by hand), so a release build never
 #    leaves the working tree dirty mid-release.
-step "release gate 3/13: sealed audit"
+step "release gate 3/14: sealed audit"
 SEALED_AUDIT_REPORT_DIR="$PWD/$TMP/reports" npm run --silent check:sealed
 
 # 4. Whatever that just resolved is what the remaining checks copy: already
@@ -81,8 +82,13 @@ echo "gate save: $SAVE"
 
 # 5. The hit-odds check on its own name, against that save. Its report goes to
 #    tmp/ so a release build never rewrites the tracked reports/ copies.
-step "release gate 4/13: hit odds"
+step "release gate 4/14: hit odds"
 TCGLIFE_HOME="$SOURCE_HOME" HIT_ODDS_REPORT_DIR="$PWD/$TMP/reports" npm run --silent check:odds
+
+# Slice 0 of the playable TCG: a card with no sourced combat row is not playable.
+# The gate save must carry the imported sv1 data, or the release check fails.
+step "release gate 5/14: combat data"
+TCGLIFE_HOME="$SOURCE_HOME" npm run --silent check:moves | tail -3
 
 # A scratch home: the save plus the schema the services expect to find beside it.
 # The save is taken by SQLite (tmp/save-copy.mjs, VACUUM INTO), never by copying the
@@ -125,7 +131,7 @@ fi
 # never opened.
 node -e 'const db=require("better-sqlite3")(process.argv[1]);const r=db.prepare("SELECT cash FROM game_state WHERE id=1").get();if(r&&r.cash<200){db.prepare("UPDATE game_state SET cash=200 WHERE id=1").run();console.log("gate: scratch cash",r.cash,"-> 200")}db.close()' "$BULK/data/tcglife.db"
 
-# 5-11. The proofs that live in tmp/ rather than in package.json.
+# 6-14. The proofs that live in tmp/ rather than in package.json.
 TSX=./node_modules/tsx/dist/cli.mjs
 
 # The shelf's own quotes. This check stated its expectations as literals with the date
@@ -134,18 +140,18 @@ TSX=./node_modules/tsx/dist/cli.mjs
 # Run by hand it caught $2,707.61 against $2,747.49 for one box, so it belongs here
 # rather than in a habit. It opens and rips products, so it gets its own scratch home.
 EVIDENCE=$(scratch evidence)
-step "release gate 5/13: sealed shelf quotes"
+step "release gate 6/14: sealed shelf quotes"
 TCGLIFE_HOME="$EVIDENCE" node "$TSX" tmp/check-sealed-evidence.ts | tail -3
 
 # The ladder is what the panels quote and the pull table is what the roller
 # deals; nothing compared them until 0.94.10 got the first one wrong.
-step "release gate 6/13: hit ladders"
+step "release gate 7/14: hit ladders"
 TCGLIFE_HOME="$SOURCE_HOME" node "$TSX" tmp/check-hit-ladders.ts | tail -3
 
-step "release gate 7/13: Academy steps"
+step "release gate 8/14: Academy steps"
 TCGLIFE_HOME="$ACADEMY" node "$TSX" tmp/check-academy-steps.ts | tail -3
 
-step "release gate 8/13: Generations boxes"
+step "release gate 9/14: Generations boxes"
 TCGLIFE_HOME="$GENERATIONS" node "$TSX" tmp/check-generations.ts | tail -3
 
 # The rare slot is priced at its era's holo rate (1 in 3 for the Wizards and EX
@@ -153,22 +159,22 @@ TCGLIFE_HOME="$GENERATIONS" node "$TSX" tmp/check-generations.ts | tail -3
 # EV, which feeds the boxes those packs sit in. A flat average would raise the
 # slot and push modelled boxes off their sold medians, so the figure is checked
 # on every build instead of being watched by hand.
-step "release gate 9/13: rare slot rate"
+step "release gate 10/14: rare slot rate"
 TCGLIFE_HOME="$SOURCE_HOME" node "$TSX" tmp/check-rare-rate.ts | tail -4
 
-step "release gate 10/13: bulk buy and rip"
+step "release gate 11/14: bulk buy and rip"
 TCGLIFE_HOME="$BULK" node "$TSX" tmp/check-bulk.ts | tail -4
 
 # This one clears each shipped line's marker and re-applies it, then registers a
 # synthetic third line for the run and takes it on the same save. That is the JP
 # case: a line this build has never seen rebuilding only its own pack table while
 # the English line does nothing.
-step "release gate 11/13: release lines"
+step "release gate 12/14: release lines"
 node "$TSX" tmp/check-release-lines.ts | tail -4
 
 # The registry every seeded row cites (roadmap 2.0, phase 0.3). Static: it reads
 # the release files, not a save.
-step "release gate 12/13: release sources"
+step "release gate 13/14: release sources"
 bash scripts/check-sources.sh
 
 # Every release file is written by a script in tmp/, and the registry lives in the
@@ -177,13 +183,13 @@ bash scripts/check-sources.sh
 # does not own. It needs a catalogue to anchor prices against, so a checkout with
 # no dev save skips it; `check:sources` above still audits the shipped file.
 if [ -f data/tcglife.db ]; then
-  step "release gate 13/13: emitter round-trip"
+  step "release gate 14/14: emitter round-trip"
   npm run --silent check:emitters | tail -4
 else
   echo
-  echo "==> release gate 13/13: emitter round-trip skipped — no data/tcglife.db to anchor prices against"
+  echo "==> release gate 14/14: emitter round-trip skipped — no data/tcglife.db to anchor prices against"
 fi
 
 
 echo
-echo "release gate passed: changelog, promo badge, sealed audit, hit odds, hit ladders, Academy steps, Generations boxes, rare slot rate, bulk rip, release lines, release sources, emitter round-trip"
+echo "release gate passed: changelog, promo badge, sealed audit, hit odds, combat data, hit ladders, Academy steps, Generations boxes, rare slot rate, bulk rip, release lines, release sources, emitter round-trip"
