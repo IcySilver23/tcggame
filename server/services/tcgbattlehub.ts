@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto'
 import { db, logActivity } from '../lib/db'
 import { achievementsTick } from './achievements'
-import { applyRankedResult, getRankedState, opponentForRating } from './tcgranked'
+import { applyRankedResult, currentRankedMatch } from './tcgranked'
 import { createBattleFromDeck, getDeck, validateDeck } from './tcgdecks'
 import {
   aiView,
@@ -268,8 +268,8 @@ export function startBattle(
   const validation = validateDeck(deck.cards, deck.format)
   if (!validation.ok) return { ok: false, error: `Deck is not legal: ${validation.reasons.join('; ')}` }
   try {
-    const ranked = mode === 'ranked' ? getRankedState() : null
-    const tier = ranked ? opponentForRating(ranked.rating) : null
+    const ranked = mode === 'ranked' ? currentRankedMatch() : null
+    const tier = ranked ? ranked.tier : null
     const opponentDeck = tier ? tier.deck : CASUAL_OPPONENT_DECK
     const state = createBattleFromDeck(deckId, opponentDeck, randomUUID())
     active = {

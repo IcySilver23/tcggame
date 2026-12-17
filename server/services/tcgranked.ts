@@ -42,9 +42,6 @@ export type RankedReward = {
   label: string
   description: string
   kind: 'cash' | 'pack'
-  amount?: number
-  productId?: string
-  productName?: string
   eligible: boolean
   claimed: boolean
 }
@@ -55,7 +52,6 @@ export type RankedSeason = {
   start: string
   end: string
   daysLeft: number
-  lengthDays: number
 }
 
 export type RankedSeasonSummary = {
@@ -68,9 +64,6 @@ export type RankedSeasonSummary = {
   division: RankedDivision
   wins: number
   losses: number
-  streak: number
-  bestStreak: number
-  rewardsClaimed: number
   current: boolean
 }
 
@@ -164,13 +157,10 @@ export const RANKED_AI_TIERS: AiTier[] = [
 ]
 
 export function opponentForRating(rating: number): AiTier {
-  if (rating < 1400) return RANKED_AI_TIERS[0]
-  if (rating < 1800) return RANKED_AI_TIERS[1]
+  const division = divisionFor(rating).id
+  if (division === 'bronze' || division === 'silver') return RANKED_AI_TIERS[0]
+  if (division === 'gold' || division === 'platinum') return RANKED_AI_TIERS[1]
   return RANKED_AI_TIERS[2]
-}
-
-export function tierById(id: string | null | undefined): AiTier | null {
-  return RANKED_AI_TIERS.find((tier) => tier.id === id) ?? null
 }
 
 type RewardDef = {
@@ -180,7 +170,6 @@ type RewardDef = {
   kind: 'cash' | 'pack'
   amount?: number
   productId?: string
-  productName?: string
   requirement: 'wins' | 'peak'
   at: number
 }
@@ -201,7 +190,6 @@ export const RANKED_REWARDS: RewardDef[] = [
     description: 'Win 3 ranked battles this season.',
     kind: 'pack',
     productId: 'sv1-booster',
-    productName: 'Scarlet & Violet Booster Pack',
     requirement: 'wins',
     at: 3,
   },
@@ -220,7 +208,6 @@ export const RANKED_REWARDS: RewardDef[] = [
     description: 'Reach Gold division (1400 rating) this season.',
     kind: 'pack',
     productId: 'sv1-bundle',
-    productName: 'Scarlet & Violet Booster Bundle',
     requirement: 'peak',
     at: 1400,
   },
@@ -239,7 +226,6 @@ export function seasonFor(now: Date = new Date()): RankedSeason {
     start: start.toISOString(),
     end: end.toISOString(),
     daysLeft: Math.max(0, Math.ceil((endMs - ms) / DAY_MS)),
-    lengthDays: RANKED_SEASON_DAYS,
   }
 }
 
@@ -272,9 +258,6 @@ function publicReward(reward: RewardDef, row: SeasonRow, claimed: string[]): Ran
     label: reward.label,
     description: reward.description,
     kind: reward.kind,
-    amount: reward.amount,
-    productId: reward.productId,
-    productName: reward.productName,
     eligible: rewardEligible(reward, row),
     claimed: claimed.includes(reward.id),
   }
@@ -296,16 +279,28 @@ function seasonSummary(row: SeasonRow, currentKey: string): RankedSeasonSummary 
     division: divisionFor(row.rating),
     wins: row.wins,
     losses: row.losses,
-    streak: row.streak,
-    bestStreak: row.best_streak,
-    rewardsClaimed: parseClaimed(row.rewards_claimed).length,
     current: row.season_key === currentKey,
   }
 }
 
-export function getRankedState(now: Date = new Date()): RankedState {
+function currentSeasonRow(now: Date = new Date()): { season: RankedSeason; row: SeasonRow } {
   const season = seasonFor(now)
-  const row = ensureSeason(season.key)
+  return { season, row: ensureSeason(season.key) }
+}
+
+/** The current season's matchmaking facts, without building the full ladder view. */
+export function currentRankedMatch(now: Date = new Date()): {
+  season: RankedSeason
+  rating: number
+  division: RankedDivision
+  tier: AiTier
+} {
+  const { season, row } = currentSeasonRow(now)
+  return { season, rating: row.rating, division: divisionFor(row.rating), tier: opponentForRating(row.rating) }
+}
+
+export function getRankedState(now: Date = new Date()): RankedState {
+  const { season, row } = currentSeasonRow(now)
   const claimed = parseClaimed(row.rewards_claimed)
   const rows = db
     .prepare('SELECT * FROM tcg_ranked_seasons ORDER BY season_key DESC')
@@ -380,8 +375,7 @@ export type ClaimRankedRewardResult =
 
 /** Claim one season reward. Cash or an existing Pack Shop product only. */
 export function claimRankedReward(rewardId: string, now: Date = new Date()): ClaimRankedRewardResult {
-  const season = seasonFor(now)
-  const row = ensureSeason(season.key)
+  const { season, row } = currentSeasonRow(now)
   const reward = RANKED_REWARDS.find((entry) => entry.id === rewardId)
   if (!reward) return { ok: false, error: 'Unknown ranked reward.' }
   const claimed = parseClaimed(row.rewards_claimed)

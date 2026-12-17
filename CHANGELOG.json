@@ -11,7 +11,7 @@
     "The TCG Battle tab shows the current season, reset rule, rewards and past seasons."
    ],
    "features": [
-    "The TCG Battle tab has a Ranked ladder panel. Each season lasts 28 days and starts every four weeks on Monday at 00:00 UTC. A new season resets rating to 1000, record, streak, season best and rewards; past seasons stay listed with their final rating, division and record.",
+    "The TCG Battle tab has a Ranked ladder panel. Each season lasts 28 days and starts every four weeks on Monday at 00:00 UTC. A new season resets rating to 1000, record, streak, season best and rewards; the six most recent past seasons stay listed with their final rating, division and record.",
     "Ranked battles use AI tiers: Rookie AI (1000 rating) for Bronze and Silver, Veteran AI (1400) for Gold and Platinum, and Champion AI (1800) for Diamond and Master. Each tier uses a legal 60-card deck built from real Scarlet & Violet cards. Live multiplayer is not in this slice.",
     "A ranked win adds 25 rating and a loss removes 15, with a floor of 800. The ladder has six divisions: Bronze, Silver at 1200, Gold at 1400, Platinum at 1600, Diamond at 1800 and Master at 2000. The panel shows rating, division progress, wins and losses, current win streak, season-best rating and best streak.",
     "Each season has four claimable rewards: $10 cash for 1 win, one Scarlet & Violet Booster Pack for 3 wins, $25 cash for 5 wins, and one Scarlet & Violet Booster Bundle for reaching Gold division. The pack and bundle are existing Pack Shop products; no reward is an exclusive card. Claimed rewards are stored per season.",

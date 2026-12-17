@@ -2752,9 +2752,6 @@ export type TcgRankedReward = {
   label: string
   description: string
   kind: 'cash' | 'pack'
-  amount?: number
-  productId?: string
-  productName?: string
   eligible: boolean
   claimed: boolean
 }
@@ -2769,9 +2766,6 @@ export type TcgRankedSeasonSummary = {
   division: TcgRankedDivision
   wins: number
   losses: number
-  streak: number
-  bestStreak: number
-  rewardsClaimed: number
   current: boolean
 }
 
@@ -2782,7 +2776,6 @@ export type TcgRankedState = {
     start: string
     end: string
     daysLeft: number
-    lengthDays: number
   }
   rating: number
   peakRating: number

@@ -444,7 +444,7 @@ function RankedPanel({
   const progress = nextAt
     ? Math.max(0, Math.min(100, ((ranked.rating - division.minRating) / (nextAt - division.minRating)) * 100))
     : 100
-  const past = seasons.filter((entry) => !entry.current)
+  const past = seasons.filter((entry) => !entry.current).slice(0, 6)
   return (
     <div className="panel tcg-ranked">
       <div className="home-sec-head">
