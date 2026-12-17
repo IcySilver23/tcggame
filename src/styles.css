@@ -2993,6 +2993,7 @@ to{opacity:1;transform:none}
 .till-gift-body{display:flex;align-items:center;gap:10px;margin-top:10px;min-width:0}
 .till-gift-art{flex:none;width:46px;display:block}
 .till-gift-art .card-img-wrap{border-radius:4px}
+.till-gift-pack{display:flex;align-items:center;justify-content:center;width:46px;height:58px;border-radius:8px;border:1.5px solid rgba(120,220,170,.45);background:linear-gradient(145deg,rgba(120,220,170,.16),rgba(120,220,170,.04));font-size:28px;line-height:1}
 .till-gift-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.35}
 .till-gift-info b{font-size:12.5px}
 .till-gift-info span{color:var(--text-dim)}

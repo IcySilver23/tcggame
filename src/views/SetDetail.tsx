@@ -97,7 +97,7 @@ export function SetsGalleryView() {
       <div className="page-head">
         <div>
           <h1>Sets</h1>
-          <div className="sub">Every real Pokémon TCG expansion. {sets.length} sets on file.</div>
+          <div className="sub">Every real Pokémon TCG expansion and the Promos setlist. {sets.length} sets on file.</div>
         </div>
       </div>
       <div className="filter-row">
@@ -162,7 +162,7 @@ export function SetsGalleryView() {
               <div className="nm">{s.name}</div>
               <div className="st">
                 {(s.language ?? 'en') !== 'en' && <span className="badge">{languageLabel(s.language)}</span>}
-                {s.series} · {s.release_date}
+                {s.series}{s.release_date ? ` · ${s.release_date}` : ''}
               </div>
               <div className={`set-progress ${done ? 'done' : ''}`}>
                 <div
@@ -248,7 +248,7 @@ export function SetDetailView({ setId }: { setId: string }) {
             {(data.set.language ?? 'en') !== 'en' && (
               <span className="badge" style={{ marginRight: 8 }}>{languageLabel(data.set.language)}</span>
             )}
-            {data.set.series} · Released {data.set.release_date} · {data.set.total} cards
+            {data.set.series}{data.set.release_date ? ` · Released ${data.set.release_date}` : ' setlist'} · {data.set.total} cards
           </div>
         </div>
       </div>

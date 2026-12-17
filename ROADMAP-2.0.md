@@ -644,18 +644,20 @@ slot per remaining hand-out route, each candidate filtered the way League Night'
 Done: `tmp/check-promoevents.ts` pins all six kinds' candidate counts and attends every
 weekly promo slot, and the event picks keep their recorded route, place and source.
 
-**3.7 The till gift for gift-with-purchase — built in 0.100.0.** The Pack Shop hands one
-recorded gift-with-purchase card for every 10 products bought in a single purchase, like
-the Premier Ball bonus: 9 products give none, 10 give one, 20 give two, and there is no
-daily limit. The pool is every plain, unconditional, sourced gift-with-purchase card with a
+**3.7 The Promos setlist and the till pack — built in 0.100.0, changed in 0.101.0.** The
+promo-only sets are grouped in one Promos setlist in the set gallery and collection filter;
+each card keeps its real set and routes. The Pack Shop hands one sealed Promos Pack for
+every 10 products bought in a single purchase, like the Premier Ball bonus: 9 products give
+none, 10 give one pack, 20 give two, and there is no daily limit. A pack deals 5 cards from
+the Promos setlist pool: plain, unconditional, sourced gift-with-purchase cards with a
 non-empty place, no recorded sold-product route, and no stocked product that already gives
-it (pack tables, promo product rows and General Mills mini-pack pools): 112 cards,
-including all 109 previously unreachable ones (96 old McDonald's collections and 13
-store-campaign gifts) plus 3 SVP cards that League Night also hands out. The counter shows
-the next card, its recorded promotion and its source; the card sheet prints the source too.
-Done: `tmp/check-tillgift.ts` pins the pool, excludes every stocked-product card, and buys
-9, 10 and 20 products in single purchases to prove the 10-product rule and the multi-gift
-count.
+them (pack tables, promo product rows and General Mills mini-pack pools). That keeps out
+event-only and other product-only promos and keeps in the old McDonald's collections and
+store-campaign gifts. The counter shows the pack, its size, the next pack's cards and how
+many unopened packs wait in Inventory → Sealed; opening uses the normal pack ceremony.
+Done: `tmp/check-tillgift.ts` pins the setlist and custom pack, excludes every
+stocked-product card, and buys 9, 10 and 20 products to prove the 10-product rule, the
+five-card deal and the multi-pack count.
 
 **3.8 Hidden promo products — the 613.** These are product promos, not hand-outs: the
 tin or box is the place the source names, and the build has no quote for 327 of the 597

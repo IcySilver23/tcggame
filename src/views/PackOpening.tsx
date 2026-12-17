@@ -532,11 +532,10 @@ export function PackOpeningView() {
       const buy = await api.buyProduct(productId, qty)
       if (!buy.ok) { toast('Purchase failed', 'bad'); return }
       const product = productsRef.current.find((p) => p.id === productId)
-      const gifts = buy.tillGifts ?? []
-      const gift = gifts.length > 0
-        ? ` Plus ${gifts.length} till gift${gifts.length === 1 ? '' : 's'}: ${gifts.map((g) => g.name).join(', ')}.`
+      const pack = buy.tillPacks && buy.tillPacks.count > 0
+        ? ` Plus ${buy.tillPacks.count}× ${buy.tillPacks.name} (${buy.tillPacks.cards} promo cards each) in sealed stock.`
         : ''
-      toast(`Added ${qty}× ${product?.name ?? 'product'} sealed — open it from Inventory → Sealed.${gift}`, 'good')
+      toast(`Added ${qty}× ${product?.name ?? 'product'} sealed — open it from Inventory → Sealed.${pack}`, 'good')
       loadSealed()
       refreshState()
     } catch (e) {

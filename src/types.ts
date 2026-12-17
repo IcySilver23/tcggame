@@ -233,7 +233,7 @@ export type DailyDealHistoryDay = {
   deals: PastDailyDeal[]
 }
 
-/** A recorded gift-with-purchase card the Pack Shop till can hand over. */
+/** A recorded gift-with-purchase card the Pack Shop till pack can deal. */
 export type TillGiftCard = {
   cardId: string
   name: string
@@ -249,12 +249,21 @@ export type TillGiftClaim = TillGiftCard & {
   claimedAt: string
 }
 
+export type TillPackGrant = {
+  name: string
+  count: number
+  cards: number
+}
+
 export type TillGiftStatus = {
-  /** The card the next 10-product purchase will hand over. */
-  next: TillGiftCard | null
+  packName: string
+  packSize: number
   poolSize: number
-  claimedCount: number
-  lastClaim: TillGiftClaim | null
+  openedCards: number
+  packsGranted: number
+  unopenedPacks: number
+  nextCards: TillGiftCard[]
+  lastPull: TillGiftClaim | null
   perPurchase: number
 }
 

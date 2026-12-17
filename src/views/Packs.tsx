@@ -459,11 +459,10 @@ export function PacksView() {
       refreshState()
       if (p.deal) load(true)
       loadTillGift()
-      const gifts = r.tillGifts ?? []
-      const gift = gifts.length > 0
-        ? ` Plus ${gifts.length} till gift${gifts.length === 1 ? '' : 's'}: ${gifts.map((g) => g.name).join(', ')}.`
+      const packs = r.tillPacks && r.tillPacks.count > 0
+        ? ` Plus ${r.tillPacks.count}× ${r.tillPacks.name} (${r.tillPacks.cards} promo cards each) in sealed stock.`
         : ''
-      toast(`Added ${qty}× ${p.name} sealed — open it from Inventory → Sealed whenever you want.${gift}`, 'good')
+      toast(`Added ${qty}× ${p.name} sealed — open it from Inventory → Sealed whenever you want.${packs}`, 'good')
     } catch (e) {
       if (p.deal) load(true)
       toast(e instanceof Error ? e.message : 'Purchase failed', 'bad')
@@ -592,7 +591,6 @@ export function PacksView() {
   // and a daily deal is one unit per game day because the server says so.
   const tillMax = selClaimed || selPrice == null || selPrice <= 0 ? 1 : Math.max(1, Math.min(36, Math.floor(cash / selPrice)))
   const tillBuy = Math.min(tillQty, tillMax)
-  const nextGift = tillGift?.next ?? null
 
   useEffect(() => { setTillQty(1) }, [sel])
 
@@ -635,30 +633,31 @@ export function PacksView() {
         <EmptyState icon="📦" text="Shop opens when sets finish syncing" sub="Products appear as soon as their set's cards are in the database." />
       ) : (
         <>
-          {tillGift && nextGift && (
+          {tillGift && tillGift.poolSize > 0 && (
             <section className="till-gift" aria-label="Till gift">
               <div className="till-gift-head">
                 <div>
                   <span className="daily-deals-kicker">GIFT WITH PURCHASE</span>
-                  <h2>Till gift</h2>
+                  <h2>{tillGift.packName}</h2>
                 </div>
                 <span className="till-gift-side">
                   <span className="till-gift-state">BUY {tillGift.perPurchase} AT ONCE</span>
-                  <span className="daily-deals-clock">1 gift per {tillGift.perPurchase} products</span>
+                  <span className="daily-deals-clock">1 pack per {tillGift.perPurchase} products</span>
                 </span>
               </div>
               <div className="till-gift-body">
-                <span className="till-gift-art">
-                  <CardImg src={nextGift.image} alt={nextGift.name} cardId={nextGift.cardId} />
-                </span>
+                <span className="till-gift-art till-gift-pack" aria-hidden>🎁</span>
                 <div className="till-gift-info">
-                  <b>{nextGift.name}</b>
-                  <span>{nextGift.routeLabel} · {nextGift.place}</span>
-                  <span className="till-gift-source">Source: {nextGift.source}</span>
+                  <b>{tillGift.packSize} promo cards per pack</b>
+                  <span>Next pack: {tillGift.nextCards.map((c) => c.name).join(', ')}</span>
+                  <span>From the Promos setlist ({tillGift.poolSize} cards). No event-only or other product-only promos.</span>
+                  {tillGift.unopenedPacks > 0 && (
+                    <span>{tillGift.unopenedPacks} unopened pack{tillGift.unopenedPacks === 1 ? '' : 's'} in Inventory → Sealed.</span>
+                  )}
                 </div>
               </div>
               <div className="till-gift-note">
-                Buy {tillGift.perPurchase} products in one Pack Shop purchase to get this card. Buy {tillGift.perPurchase * 2} at once for 2 gifts; fewer than {tillGift.perPurchase} gives none. This is a recorded gift-with-purchase card that no stocked product gives.
+                Buy {tillGift.perPurchase} products in one Pack Shop purchase to get a {tillGift.packName}. Buy {tillGift.perPurchase * 2} at once for 2 packs; fewer than {tillGift.perPurchase} gives none. Open pack{tillGift.packSize === 1 ? '' : 's'} from Inventory → Sealed.
               </div>
             </section>
           )}

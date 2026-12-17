@@ -76,6 +76,7 @@ import * as schedule from './services/schedule'
 import * as sealed from './services/sealed'
 import * as dailydeals from './services/dailydeals'
 import * as tillgift from './services/tillgift'
+import { PROMO_SET_IDS, PROMO_SET_SQL, PROMO_SETLIST_ID } from './catalog/promo-sets'
 import * as shopCatalog from './services/shop-catalog'
 import * as shopShelf from './services/shop-shelf-cache'
 import * as sealedfutures from './services/sealedfutures'
@@ -716,15 +717,76 @@ app.get('/api/sets', (c) => {
     LEFT JOIN owned o ON o.set_id = s.id
     ${language ? 'WHERE s.language = ?' : ''}
     GROUP BY s.id ORDER BY s.release_date DESC
-  `).all(...(language ? [language] : []))
-  return c.json(jsonRows(rows))
+  `).all(...(language ? [language] : [])) as (Record<string, unknown> & {
+    id: string
+    cards_synced?: number
+    owned?: number
+  })[]
+  // The promo-only sets are one setlist in the gallery and the collection
+  // filter. Their cards keep their real set ids; a direct set page still works.
+  const promoIds = new Set<string>(PROMO_SET_IDS)
+  const promoRows = rows.filter((r) => promoIds.has(r.id))
+  const base = rows.filter((r) => !promoIds.has(r.id) && r.id !== PROMO_SETLIST_ID)
+  const showPromos = !language || language === 'en'
+  if (!showPromos) return c.json(jsonRows(base))
+  const template = rows.find((r) => r.id === PROMO_SETLIST_ID) ?? {
+    id: PROMO_SETLIST_ID,
+    name: 'Promos',
+    series: 'Promo',
+    language: 'en',
+    region: 'US',
+    release_date: null,
+    ptcgo_code: null,
+    symbol_url: null,
+    logo_url: null,
+  }
+  const cards = promoRows.reduce((a, r) => a + (Number(r.cards_synced) || 0), 0)
+  const owned = promoRows.reduce((a, r) => a + (Number(r.owned) || 0), 0)
+  return c.json(jsonRows([
+    ...base,
+    {
+      ...template,
+      id: PROMO_SETLIST_ID,
+      name: 'Promos',
+      series: 'Promo',
+      cards_synced: cards,
+      owned,
+      total: cards,
+      printed_total: cards,
+      release_date: null,
+      symbol_url: null,
+      logo_url: null,
+      ptcgo_code: null,
+    },
+  ]))
 })
 
 app.get('/api/sets/:id', (c) => {
   const setId = c.req.param('id')
-  const set = db.prepare('SELECT * FROM sets WHERE id = ?').get(setId)
-  if (!set) return c.json({ error: 'Set not found' }, 404)
-  const cards = (db.prepare('SELECT * FROM cards WHERE set_id = ? ORDER BY position ASC').all(setId) as Record<string, unknown>[]).map(cardWithPrices)
+  const setRow = db.prepare('SELECT * FROM sets WHERE id = ?').get(setId) as Record<string, unknown> | undefined
+  const isPromos = setId === PROMO_SETLIST_ID
+  if (!setRow && !isPromos) return c.json({ error: 'Set not found' }, 404)
+  const rawCards = (isPromos
+    ? db.prepare(`SELECT * FROM cards WHERE set_id IN ${PROMO_SET_SQL} ORDER BY set_id ASC, position ASC`).all()
+    : db.prepare('SELECT * FROM cards WHERE set_id = ? ORDER BY position ASC').all(setId)) as Record<string, unknown>[]
+  if (isPromos) rawCards.sort((a, b) => String(a.set_id).localeCompare(String(b.set_id)) || (Number(a.position) || 0) - (Number(b.position) || 0))
+  const set = isPromos
+    ? {
+        ...(setRow ?? { id: PROMO_SETLIST_ID }),
+        id: PROMO_SETLIST_ID,
+        name: 'Promos',
+        series: 'Promo',
+        total: rawCards.length,
+        printed_total: rawCards.length,
+        release_date: null,
+        symbol_url: null,
+        logo_url: null,
+        ptcgo_code: null,
+        language: 'en',
+        region: 'US',
+      }
+    : setRow
+  const cards = rawCards.map(cardWithPrices)
   const owned = db.prepare(`SELECT card_id, SUM(quantity) AS qty, condition, variant, status FROM inventory WHERE status IN ('collection','grading') GROUP BY card_id`).all() as { card_id: string; qty: number }[]
   const ownedMap = new Map(owned.map((o) => [o.card_id, o.qty]))
   const withOwned = cards.map((card) => ({
@@ -756,7 +818,10 @@ app.get('/api/cards/search', (c) => {
   const where: string[] = []
   const params: unknown[] = []
   if (q) { where.push(`(c.name LIKE ? OR c.number = ? OR s.name LIKE ?)`); params.push(`%${q}%`, q, `%${q}%`) }
-  if (setId) { where.push('c.set_id = ?'); params.push(setId) }
+  if (setId) {
+    if (setId === PROMO_SETLIST_ID) where.push(`c.set_id IN ${PROMO_SET_SQL}`)
+    else { where.push('c.set_id = ?'); params.push(setId) }
+  }
   if (rarity) { where.push('c.rarity = ?'); params.push(rarity) }
   if (type) { where.push(`c.types LIKE ?`); params.push(`%"${type}"%`) }
   if (ownedOnly) { where.push(`EXISTS (SELECT 1 FROM inventory i WHERE i.card_id = c.id AND i.status IN ('collection','grading'))`) }
@@ -1554,6 +1619,7 @@ app.get('/api/pulls/summary', (c) => {
     // Boxes carry their pack count so the OPEN button can promise what the
     // rip delivers ("6 packs inside"). Boosters are one pack by definition.
     const packsInBox = product && product.kind !== 'booster' && product.packs ? Math.max(1, product.packs) : 1
+    const isTillPack = productId === tillgift.TILL_PACK_PRODUCT
     return {
       product_id: productId,
       name: product?.name ?? productId,
@@ -1568,9 +1634,9 @@ app.get('/api/pulls/summary', (c) => {
       basis,
       unrealized: round2(marketValue - basis),
       packs: packsInBox,
-      image_url: product?.image_url ?? null,
-      set_logo: product?.set_logo ?? null,
-      set_symbol: product?.set_symbol ?? null,
+      image_url: isTillPack ? null : (product?.image_url ?? null),
+      set_logo: isTillPack ? null : (product?.set_logo ?? null),
+      set_symbol: isTillPack ? null : (product?.set_symbol ?? null),
       freshQty: a.qty - a.wornQty,
       wornQty: a.wornQty,
       escrowed: a.escrowed,

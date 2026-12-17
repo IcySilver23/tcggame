@@ -95,7 +95,7 @@ export const api = {
   tillGift: () => req<import('./types').TillGiftStatus>('/api/shop/till-gift'),
   /** Every purchase lands sealed; opening is a separate choice in Inventory. */
   buyProduct: (productId: string, qty: number) =>
-    post<{ ok: boolean; cost: number; tillGifts?: import('./types').TillGiftClaim[] }>(`/api/shop/buy/${encodeURIComponent(productId)}`, { qty }),
+    post<{ ok: boolean; cost: number; tillPacks?: import('./types').TillPackGrant }>(`/api/shop/buy/${encodeURIComponent(productId)}`, { qty }),
   openPack: (productId: string) => post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; perPack?: { sessionId: string; totalValue: number; spent: number }[] }>('/api/packs/open', { productId }),
   /** Rip several of the same sealed product at once — one combined session. */
   openMany: (productId: string, qty: number) =>

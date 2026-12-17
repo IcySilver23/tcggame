@@ -1167,6 +1167,74 @@ function weightedPick(pool: { card_id: string; weight: number }[]): string {
 // Sealed inventory
 // ---------------------------------------------------------------------------
 
+/**
+ * Open one sealed Promos Pack from the till: deal the next five cards from the
+ * Promos custom pack pool, bank them with the till-gift route, and record the
+ * claims so the next pack starts on the following cards. No pack table is
+ * invented for the Promos setlist; the pool comes from recorded acquisition
+ * rows.
+ */
+function openTillPack(row: { id: number; product_id: string; cost: number; quantity: number }, product: { id: string; name: string }) {
+  const list = tillgift.nextPackCards()
+  if (list.length === 0) throw new Error('No promo cards are available for the till pack')
+  if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
+  else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
+
+  type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean }
+  const rarityStmt = db.prepare('SELECT rarity FROM cards WHERE id = ?')
+  const cards: OpenedCard[] = list.map((c) => {
+    const meta = rarityStmt.get(c.cardId) as { rarity: string | null } | undefined
+    return {
+      cardId: c.cardId,
+      isHit: false,
+      value: round2(Number(valueOf(c.cardId)) || 0),
+      variant: 'normal',
+      setName: 'Promos',
+      rarity: meta?.rarity ?? null,
+      image: c.image,
+    }
+  })
+
+  const ownedBefore = db.prepare('SELECT COALESCE(SUM(quantity), 0) AS n FROM inventory WHERE card_id = ?')
+  const seen = new Map<string, number>()
+  for (const c of cards) {
+    const prior = (ownedBefore.get(c.cardId) as { n: number }).n + (seen.get(c.cardId) ?? 0)
+    if (prior === 0) c.isNew = true
+    seen.set(c.cardId, (seen.get(c.cardId) ?? 0) + 1)
+  }
+
+  const keepCount = vault.makeRoomFor(cards.length, 'Pack rip')
+  const now = nowIso()
+  const addInv = db.prepare(
+    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
+     VALUES (?, ?, 'NM', 1, 'collection', 'till-gift', ?, 0, ?)`,
+  )
+  for (const c of cards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', 'till-pack', now)
+  if (keepCount < cards.length) {
+    logActivity('storage', `${product.name}: the shelf is full — ${cards.length - keepCount} of the ${cards.length} promo cards stayed in the wrapper. Rent a locker before the next pack.`, 0)
+  }
+  tillgift.recordOpenedPack(list)
+
+  const totalValue = round2(cards.reduce((a, c) => a + c.value, 0))
+  const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  logActivity('pack', `Opened ${product.name} — ${cards.length} promo cards, value ≈ $${totalValue.toFixed(2)}`, -row.cost)
+  return {
+    sessionId,
+    sessionIds: [sessionId],
+    cards,
+    totalValue,
+    spent: row.cost,
+    packsInBox: 1,
+    packsOpened: 1,
+    perPack: [{ sessionId, cards, totalValue, spent: row.cost }],
+    packName: product.name,
+    packSymbol: null,
+    packArt: null,
+    promo: null,
+    promos: [],
+  }
+}
+
 export function buySealed(productId: string, qty: number) {
   const product = db.prepare('SELECT * FROM pack_products WHERE id = ?').get(productId) as { id: string; set_id: string; msrp: number; market_price: number | null; name: string } | undefined
   if (!product) throw new Error('Unknown product')
@@ -1200,10 +1268,11 @@ export function buySealed(productId: string, qty: number) {
     db.prepare('INSERT INTO sealed_inventory (product_id, quantity, cost, condition, acquired_at) VALUES (?, ?, ?, ?, ?)')
       .run(productId, qty, unit, 'fresh', nowIso())
     logActivity('buy', `Bought ${qty}× ${product.name} for $${cost.toFixed(2)} — kept sealed${deal?.surcharge ? ` (includes $${deal.surcharge.toFixed(2)} day-pass share)` : ''}`, -cost)
-    // Every 10 products bought at once also hands over a till gift. The gifts
-    // commit with the sale; a purchase of fewer than 10 gets an empty list.
-    const tillGifts = tillgift.claimForPurchase(qty, productId)
-    return { cost, tillGifts }
+    // Every 10 products bought at once also hands over a custom Promos Pack.
+    // The pack stock and its grant row commit with the sale; fewer than 10
+    // products gives none.
+    const tillPacks = tillgift.claimForPurchase(qty, productId)
+    return { cost, tillPacks }
   })
   return purchase()
 }
@@ -1238,6 +1307,9 @@ export function openSealed(productId: string) {
   }
   const product = db.prepare('SELECT * FROM pack_products WHERE id = ?').get(row.product_id) as { id: string; set_id: string; cards_per_pack: number; name: string; kind: string; packs: number | null; release_date: string | null } | undefined
   if (!product) throw new Error('Product missing')
+
+  // The custom till pack is dealt from the Promos setlist, not a pack table.
+  if (product.id === tillgift.TILL_PACK_PRODUCT) return openTillPack(row, product)
 
   // A promo product holds no packs: opening it banks one recorded promo card
   // and nothing else. The card is granted before the stock is consumed, so a
@@ -1725,6 +1797,9 @@ export function beginBox(productId: string) {
     .prepare('SELECT id, set_id, name, kind, packs, cards_per_pack, release_date FROM pack_products WHERE id = ?')
     .get(row.product_id) as { id: string; set_id: string; name: string; kind: string; packs: number | null; cards_per_pack: number; release_date: string | null } | undefined
   if (!product) throw new Error('Product missing')
+
+  // The custom till pack opens in one ceremony and leaves no box row behind.
+  if (product.id === tillgift.TILL_PACK_PRODUCT) return openTillPack(row, product)
 
   const packsInBox = product.kind === 'booster' || !product.packs ? 1 : Math.max(1, product.packs)
   const perPackCost = round2(row.cost / packsInBox)
