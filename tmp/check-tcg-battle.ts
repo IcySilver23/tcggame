@@ -523,6 +523,67 @@ async function main() {
     check(state.players.player.active!.hp === attackerMax - 20, 'Spiky Energy puts 2 damage counters on the attacker')
   }
 
+  {
+    const state = engine.createBattle({ seed: 'rule-rocky', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['me3-87', 'sve-2']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125', ['sv1-258', 'sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-115', ['me3-87'])
+    state.players.opponent.active.maxHp = 300
+    state.players.opponent.active.hp = 300
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(state.players.opponent.active!.hp === 110, 'Rocky Fighting Energy reduces attack damage by 30')
+
+    const conditionState = engine.createBattle({ seed: 'rule-rocky-condition', playerDeck, opponentDeck })
+    prepare(conditionState)
+    conditionState.cards['me3-87'] = engine.loadBattleCard('me3-87')!
+    conditionState.cards['sve-2'] = engine.loadBattleCard('sve-2')!
+    conditionState.cards['me4-8'] = engine.loadBattleCard('me4-8')!
+    conditionState.players.player.active = pokemonFor(conditionState, engine, 'me4-8', ['sve-2'])
+    conditionState.players.opponent.active = pokemonFor(conditionState, engine, 'sv1-115', ['me3-87'])
+    conditionState.players.opponent.bench = [pokemonFor(conditionState, engine, 'sv1-112')]
+    act(conditionState, { type: 'attack', attackIndex: 0 })
+    check(conditionState.players.opponent.active!.status.burned, 'Rocky Fighting Energy does not block Special Conditions')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-mist-status', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv5-161', 'sve-5', 'me55-75']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'me55-75', ['sve-5', 'sve-5'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv5-161'])
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    const foe = state.players.opponent.active!
+    check(foe.hp === 80 && !foe.status.burned && !foe.status.confused, 'Mist Energy prevents attack Special Conditions but not damage')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-mist-energy', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv5-161', 'sv6pt5-99', 'me5-61']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'me5-61', ['sv6pt5-99', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv5-161'])
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    const foe = state.players.opponent.active!
+    check(foe.hp === 160 && foe.energy.length === 1 && foe.energy[0] === 'sv5-161', 'Mist Energy prevents attack effects on its holder')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-mist-switch', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv5-161', 'me5-44']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'me5-44', ['sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv5-161'])
+    state.players.opponent.active.maxHp = 300
+    state.players.opponent.active.hp = 300
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(state.players.opponent.active!.cardId === 'me55-15' && state.players.opponent.active!.hp === 230, 'Mist Energy prevents an attack from switching out its holder')
+  }
+
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)
   if (failed > 0) process.exit(1)
 }

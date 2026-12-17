@@ -1,15 +1,26 @@
 {
  "entries": [
   {
+   "version": "0.111.1",
+   "date": "2026-12-17",
+   "title": "Mist Energy and Rocky Fighting Energy rules fixes",
+   "highlights": [
+    "Rocky Fighting Energy now reduces attack damage by 30 on a Fighting Pokémon instead of blocking Special Conditions.",
+    "Mist Energy now prevents all effects of opponent attacks on the holder while damage still goes through.",
+    "The battle rules version is now tcg-live-3, and the battle checks cover both Special Energy rules."
+   ],
+   "features": [
+    "Rocky Fighting Energy now reduces damage from attacks done to a Fighting Pokémon holding it by 30 after Weakness and Resistance. It no longer blocks Special Conditions; Burn, Poison and other conditions can now affect the holder.",
+    "Mist Energy now prevents all effects of attacks used by the opponent on the Pokémon holding it. Damage is still applied, but Special Conditions, Energy discard or return, switching out, attack locks, damage counters and effect knockouts are prevented. The battle log records when Mist Energy prevents an attack effect.",
+    "The battle checks now cover Rocky Fighting Energy damage reduction and condition behaviour, plus Mist Energy preventing conditions, Energy discard and switching while still taking damage. The battle rules version is bumped to tcg-live-3."
+   ]
+  },
+  {
    "version": "0.111.0",
    "date": "2026-12-17",
    "title": "Accurate TCG core rules, Special Energy and a starter loaner deck",
    "highlights": [
-    "Knockouts now take 1, 2 or 3 Prize cards by Rule Box, and Legacy Energy reduces the first attack knockout by 1 once per game.",
-    "Burn now flips at Pokémon Checkup: tails places 2 damage counters and heads does nothing; Burned stays until the Pokémon leaves the Active Spot.",
-    "All 12 meta Special Energy cards can be attached with their Energy providers and effects, including Enriching draw and Spiky counters.",
-    "Switching or retreating clears Special Conditions, the starting player skips their first draw, and the battle UI flags unsupported card text.",
-    "In-progress battles survive a server restart, and every player can start a casual or ranked duel with a free Starter Loaner Deck."
+    "Knockouts now take 1, 2 or 3 Prize cards by Rule Box, Burn flips correctly, Special Energy attaches and works, and battles persist with a free loaner deck."
    ],
    "features": [
     "The battle engine now takes 1 Prize card for a normal Pokémon, 2 for a Pokémon ex or other Rule Box card, and 3 for a Mega Evolution ex. Legacy Energy reduces an attack knockout Prize by 1 and its once-per-game use is tracked on the side that owns the Energy.",

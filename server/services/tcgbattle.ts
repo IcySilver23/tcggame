@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 import { db, nowIso } from '../lib/db'
 import { cardLegality, type TcgFormat } from './tcgcombat'
 
-export const RULES_VERSION = 'tcg-live-2'
+export const RULES_VERSION = 'tcg-live-3'
 const DEFAULT_FORMAT: TcgFormat = 'unlimited'
 export const BENCH_SIZE = 5
 export const PRIZE_COUNT = 6
@@ -1521,7 +1521,6 @@ function canBeAffectedByCondition(state: BattleState, side: BattleSide, pokemon:
   const holderCard = cardOf(state, pokemon)
   if (holderCard.types.includes('Water') && hasSpecialEnergy(state, pokemon, 'Bubbly Water Energy')) return false
   if (hasSpecialEnergy(state, pokemon, 'Mist Energy')) return false
-  if (holderCard.types.includes('Fighting') && hasSpecialEnergy(state, pokemon, 'Rocky Fighting Energy')) return false
   return true
 }
 
@@ -3917,6 +3916,10 @@ function applyAttackText(
     done()
     return
   }
+  const effectsPrevented = hasSpecialEnergy(state, defender, 'Mist Energy')
+  if (effectsPrevented) {
+    log(state, side, 'attack-effect-prevented', { source: 'Mist Energy', target: defender.cardId, attack: attack.name })
+  }
   const attackerCard = cardOf(state, attacker)
   const defenderCard = cardOf(state, defender)
   const player = state.players[side]
@@ -3932,32 +3935,32 @@ function applyAttackText(
   const coinGatedStatus = /Flip a coin\. If heads,[^.]*your opponent's Active Pokémon is now/i.test(text)
   const applyStatus = !coinGatedStatus || heads === true
   if (applyStatus) {
-    if (/Your opponent's Active Pokémon is now Asleep\./.test(text)) {
+    if (!effectsPrevented && /Your opponent's Active Pokémon is now Asleep\./.test(text)) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Asleep')) applySpecialCondition(defender, 'Asleep')
     }
-    if (/Your opponent's Active Pokémon is now Poisoned\. During Pokémon Checkup, put 6 damage counters on that Pokémon instead of 1\./.test(text)) {
+    if (!effectsPrevented && /Your opponent's Active Pokémon is now Poisoned\. During Pokémon Checkup, put 6 damage counters on that Pokémon instead of 1\./.test(text)) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Poisoned')) applySpecialCondition(defender, 'Poisoned')
       defender.status.poisonCounters = 6
-    } else if (/Your opponent's Active Pokémon is now Poisoned\./.test(text)) {
+    } else if (!effectsPrevented && /Your opponent's Active Pokémon is now Poisoned\./.test(text)) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Poisoned')) applySpecialCondition(defender, 'Poisoned')
     }
-    if (/Your opponent's Active Pokémon is now Burned\./.test(text)) {
+    if (!effectsPrevented && /Your opponent's Active Pokémon is now Burned\./.test(text)) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Burned')) applySpecialCondition(defender, 'Burned')
     }
-    if (/Your opponent's Active Pokémon is now Paralyzed\./.test(text)) {
+    if (!effectsPrevented && /Your opponent's Active Pokémon is now Paralyzed\./.test(text)) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Paralyzed')) applySpecialCondition(defender, 'Paralyzed')
     }
-    if (/Your opponent's Active Pokémon is now Confused\./.test(text)) {
+    if (!effectsPrevented && /Your opponent's Active Pokémon is now Confused\./.test(text)) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Confused')) applySpecialCondition(defender, 'Confused')
     }
   }
-  if (/Flip a coin\. If heads, your opponent's Active Pokémon is now Paralyzed\./.test(text) && heads === true) {
+  if (!effectsPrevented && /Flip a coin\. If heads, your opponent's Active Pokémon is now Paralyzed\./.test(text) && heads === true) {
     if (canBeAffectedByCondition(state, foeSide, defender, 'Paralyzed')) applySpecialCondition(defender, 'Paralyzed')
   }
-  if (/Flip a coin\. If heads, your opponent's Active Pokémon is now Burned\./.test(text) && heads === true) {
+  if (!effectsPrevented && /Flip a coin\. If heads, your opponent's Active Pokémon is now Burned\./.test(text) && heads === true) {
     if (canBeAffectedByCondition(state, foeSide, defender, 'Burned')) applySpecialCondition(defender, 'Burned')
   }
-  if (/Flip a coin\. If heads, choose a Special Condition\. Your opponent's Active Pokémon is now affected by that Special Condition\./.test(text) && heads === true) {
+  if (!effectsPrevented && /Flip a coin\. If heads, choose a Special Condition\. Your opponent's Active Pokémon is now affected by that Special Condition\./.test(text) && heads === true) {
     const conditions = ['Asleep', 'Burned', 'Confused', 'Paralyzed', 'Poisoned'].filter((condition) =>
       canBeAffectedByCondition(state, foeSide, defender, condition),
     )
@@ -4108,7 +4111,7 @@ function applyAttackText(
         done()
         return
       }
-      const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0)
+      const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0 && !hasSpecialEnergy(state, p, 'Mist Energy'))
       if (targets.length === 0) {
         done()
         return
@@ -4141,7 +4144,7 @@ function applyAttackText(
   if (/Discard 3 Energy from this Pokémon\./.test(text)) discardEnergyFrom(state, side, attacker, 3)
   if (/Discard 2 Energy from this Pokémon\. If you discarded any Energy in this way, your opponent shuffles their Active Pokémon and all attached cards into their deck\./.test(text)) {
     const discarded = discardEnergyFrom(state, side, attacker, 2)
-    if (discarded > 0) {
+    if (discarded > 0 && !effectsPrevented) {
       const victim = foe.active
       if (victim) {
         foe.deck.push(victim.cardId, ...victim.under, ...victim.energy, ...victim.tools)
@@ -4153,7 +4156,7 @@ function applyAttackText(
       }
     }
   }
-  if (/You may put an Energy attached to your opponent's Active Pokémon into their hand\./.test(text)) {
+  if (!effectsPrevented && /You may put an Energy attached to your opponent's Active Pokémon into their hand\./.test(text)) {
     if (defender.energy.length > 0) {
       askChoice(state, side, attack.name, "Put an Energy attached to your opponent's Active Pokémon into their hand?", [
         { id: 'yes', label: 'Yes', kind: 'confirm' },
@@ -4169,7 +4172,7 @@ function applyAttackText(
       return
     }
   }
-  if (/Move an Energy from your opponent's Active Pokémon to 1 of their Benched Pokémon\./.test(text)) {
+  if (!effectsPrevented && /Move an Energy from your opponent's Active Pokémon to 1 of their Benched Pokémon\./.test(text)) {
     if (defender.energy.length > 0 && foe.bench.length > 0) {
       const benchEntries = opponentPokemonOptions(state, side, (p) => foe.bench.includes(p))
       const moveTo = (target: BattlePokemon | null): void => {
@@ -4441,7 +4444,7 @@ function applyAttackText(
       if (index >= 0) player.bench.splice(index, 1)
     }
   }
-  if (/Switch in 1 of your opponent's Benched Pokémon to the Active Spot\./.test(text)) {
+  if (!effectsPrevented && /Switch in 1 of your opponent's Benched Pokémon to the Active Spot\./.test(text)) {
     const benchEntries = opponentPokemonOptions(state, side, (p) => foe.bench.includes(p))
     if (benchEntries.length > 0) {
       const amount = /This attack does (\d+) damage to the new Active Pokémon/.test(text)
@@ -4468,16 +4471,16 @@ function applyAttackText(
       return
     }
   }
-  if (/Your opponent chooses 1 of their Benched Pokémon and switches it with their Active Pokémon\. The new Active Pokémon is now Asleep\./.test(text)) {
+  if (!effectsPrevented && /Your opponent chooses 1 of their Benched Pokémon and switches it with their Active Pokémon\. The new Active Pokémon is now Asleep\./.test(text)) {
     if (foe.bench.length > 0) {
       switchOpponentToBench(state, foeSide, 0, attack.name)
       if (foe.active) applySpecialCondition(foe.active, 'Asleep')
     }
   }
-  if (/Switch out your opponent's Active Pokémon to the Bench\. \(Your opponent chooses the new Active Pokémon\.\)/.test(text)) {
+  if (!effectsPrevented && /Switch out your opponent's Active Pokémon to the Bench\. \(Your opponent chooses the new Active Pokémon\.\)/.test(text)) {
     if (foe.bench.length > 0) switchOpponentToBench(state, foeSide, 0, attack.name)
   }
-  if (/Flip a coin\. If heads, switch in 1 of your opponent's Benched Pokémon to the Active Spot\./.test(text) && heads === true) {
+  if (!effectsPrevented && /Flip a coin\. If heads, switch in 1 of your opponent's Benched Pokémon to the Active Spot\./.test(text) && heads === true) {
     if (foe.bench.length > 0) switchOpponentToBench(state, foeSide, 0, attack.name)
   }
   if (/Choose 2 random cards from your opponent's hand\. Your opponent reveals those cards and shuffles them into their deck\./.test(text)) {
@@ -4535,11 +4538,14 @@ function applyAttackText(
     }
     log(state, side, 'mill', { side: foeSide, heads: coinHeads })
   }
-  if (/Flip a coin\. If heads, discard an Energy from your opponent's Active Pokémon\./.test(text) && heads === true) {
+  if (!effectsPrevented && /Flip a coin\. If heads, discard an Energy from your opponent's Active Pokémon\./.test(text) && heads === true) {
     discardEnergyFrom(state, foeSide, defender, 1)
   }
-  if (/Flip a coin until you get tails\. For each heads, discard an Energy from your opponent's Active Pokémon\./.test(text)) {
+  if (!effectsPrevented && /Flip a coin until you get tails\. For each heads, discard an Energy from your opponent's Active Pokémon\./.test(text)) {
     discardEnergyFrom(state, foeSide, defender, flipCount)
+  }
+  if (!effectsPrevented && /Discard an Energy from your opponent's Active Pokémon\./.test(text)) {
+    discardEnergyFrom(state, foeSide, defender, 1)
   }
   if (/Your opponent reveals their hand\. This attack does/.test(text)) {
     log(state, side, 'reveal-hand', { side: foeSide, cardIds: [...foe.hand] })
@@ -4557,11 +4563,11 @@ function applyAttackText(
   if (/During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Basic Pokémon\./.test(text)) {
     attacker.preventBasicNext = true
   }
-  if (/During your opponent's next turn, the Defending Pokémon can't retreat\./.test(text)) defender.retreatLockNext = true
-  if (/During your opponent's next turn, the Defending Pokémon's attacks do (\d+) less damage/.test(text)) {
+  if (!effectsPrevented && /During your opponent's next turn, the Defending Pokémon can't retreat\./.test(text)) defender.retreatLockNext = true
+  if (!effectsPrevented && /During your opponent's next turn, the Defending Pokémon's attacks do (\d+) less damage/.test(text)) {
     defender.attackPenaltyNext = Number(/attacks do (\d+) less damage/.exec(text)![1])
   }
-  if (/During your opponent's next turn, if the Defending Pokémon tries to attack, your opponent flips a coin\./.test(text)) defender.attackFlinchNext = true
+  if (!effectsPrevented && /During your opponent's next turn, if the Defending Pokémon tries to attack, your opponent flips a coin\./.test(text)) defender.attackFlinchNext = true
   if (/During your opponent's next turn, they can't play any Item cards from their hand\./.test(text)) {
     const coinGated = /Flip a coin\. If heads, during your opponent's next turn, they can't play any Item cards/.test(text)
     if (!coinGated || heads === true) state.players[foeSide].itemLockTurn = state.turn + 1
@@ -4575,7 +4581,7 @@ function applyAttackText(
   }
 
   // Copy attack and attack-name effects.
-  if (/Choose 1 of your opponent's Active Pokémon's attacks\. During your opponent's next turn, that Pokémon can't use that attack\./.test(text)) {
+  if (!effectsPrevented && /Choose 1 of your opponent's Active Pokémon's attacks\. During your opponent's next turn, that Pokémon can't use that attack\./.test(text)) {
     const options = defenderCard.attacks.map((a, index) => ({ id: `attack-${index}`, label: a.name, kind: 'option' as const }))
     if (options.length === 1) {
       defender.lockedAttackName = defenderCard.attacks[0].name
@@ -4602,7 +4608,7 @@ function applyAttackText(
       log(state, side, 'mimic-attack', { attack: foeAttack.name, damage: result.damage })
     }
   }
-  if (/Flip 2 coins\. If both of them are heads, your opponent's Active Pokémon is Knocked Out\./.test(text)) {
+  if (!effectsPrevented && /Flip 2 coins\. If both of them are heads, your opponent's Active Pokémon is Knocked Out\./.test(text)) {
     const coinEntries = [...state.log].reverse().filter((entry) => entry.type === 'coin' && entry.reason === attack.name).slice(0, 2)
     if (coinEntries.length === 2 && coinEntries.every((entry) => entry.heads === true)) defender.hp = 0
   }
@@ -4850,7 +4856,7 @@ function executeAttack(
   // Attacks that deal damage to a Benched target (spread attacks) use the raw
   // path; a target argument is also accepted for single-target attacks.
   const text = chosen.effect ?? ''
-  if (/Before doing damage, discard all Pokémon Tools from your opponent's Active Pokémon\./.test(text)) {
+  if (!hasSpecialEnergy(state, foeActive, 'Mist Energy') && /Before doing damage, discard all Pokémon Tools from your opponent's Active Pokémon\./.test(text)) {
     const foeCard = cardOf(state, foeActive)
     for (const tool of foeActive.tools) {
       const bonus = toolHpBonus(state, tool, foeCard)
@@ -4868,7 +4874,7 @@ function executeAttack(
   const attackerType = attacker.types[0] ?? null
   let totalBase = mods.skipDamage ? 0 : Math.max(0, mods.base + mods.bonus)
   if (mods.skipDamage) totalBase = 0
-  let instantKo = mods.instantKo
+  let instantKo = mods.instantKo && !hasSpecialEnergy(state, foeActive, 'Mist Energy')
   if (/Put 8 damage counters/.test(text) || /This attack does (\d+) damage to 1 of your opponent's Pokémon\./.test(text) || /This attack does (\d+) damage to 3 of your opponent's Pokémon\./.test(text) || /Linear Attack/.test(chosen.name)) {
     // These attacks do not use the normal printed damage against the Active.
     if (chosen.baseDamage == null) totalBase = 0
@@ -4993,6 +4999,7 @@ function damageForAttackReduction(
   let reduction = defender.reduceNext
   if (hasAbilityName(state, defender, 'Exoskeleton') && !abilitySuppressed(state, otherSide(attackerSide), defender)) reduction += 20
   if (hasTool(state, defender, 'sv1-192') && cardOf(state, defender).types.includes('Fighting')) reduction += 30
+  if (cardOf(state, defender).types.includes('Fighting') && hasSpecialEnergy(state, defender, 'Rocky Fighting Energy')) reduction += 30
   if (hasAbilityName(state, defender, 'Well-Baked Body') && !abilitySuppressed(state, otherSide(attackerSide), defender) && attackerType === 'Fire') reduction += 999
   void attacker
   return reduction
