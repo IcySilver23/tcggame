@@ -4523,6 +4523,10 @@ to{opacity:1;transform:none}
 .tcg-selected-bar-actions .small{padding:4px 10px;font-size:11px;border-radius:5px;background:rgba(5,28,62,.5);border-color:rgba(255,255,255,.35);color:#fff}
 .tcg-selected-bar-actions .small.primary{background:#ffd23f;border-color:#ffd23f;color:#1b1608;font-weight:800}
 .tcg-selected-hint{flex-basis:100%;text-align:center;font-size:10px;color:rgba(255,255,255,.92)}
+.tcg-card-rules{flex-basis:100%;display:flex;flex-direction:column;gap:2px;font-size:10px;line-height:1.3;text-align:center;white-space:pre-line}
+.tcg-card-rules b{font-weight:800;color:#fff6c2}
+.tcg-inspect-rules{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:0 0 8px 8px;background:rgba(5,12,27,.92);color:#f2f6ff;font-size:11px;line-height:1.35;white-space:pre-line;border-top:1px solid rgba(92,232,255,.7)}
+.tcg-inspect-rules b{color:#fff6c2;font-size:10px}
 
 /* Hover / selected zoom card, inspect modal, log, menu, discard popup, result */
 .tcg-hover-preview{position:fixed;left:2vw;top:22vh;width:clamp(170px,18vw,260px);z-index:76;pointer-events:none;transform:rotate(-2deg);filter:drop-shadow(0 16px 24px rgba(0,0,0,.55))}

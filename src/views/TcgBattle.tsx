@@ -981,6 +981,12 @@ export function BattleBoard({
                 <b>{selectedCard.name}</b>
                 <span>{selectedCard.supertype}{selectedCard.stage ? ` · ${selectedCard.stage}` : ''}</span>
               </div>
+              {(selectedCard.effect?.trim() || selectedCard.rulesNote) && (
+                <div className="tcg-card-rules">
+                  {selectedCard.rulesNote && <b>{selectedCard.rulesNote}</b>}
+                  {selectedCard.effect?.trim() && <span>{selectedCard.effect}</span>}
+                </div>
+              )}
               <div className="tcg-selected-bar-actions">
                 {energySelected && (
                   <button className="small primary" disabled={busy || !playerTurn || battle.flags.attached} onClick={() => send({ type: 'attach', handIndex: selectedHand })}>
@@ -1075,6 +1081,12 @@ export function BattleBoard({
         <div className="tcg-inspect-overlay" role="dialog" aria-modal="true" aria-label={inspectCard.name} onClick={() => setInspectCard(null)}>
           <div className="tcg-inspect-card" onClick={(event) => event.stopPropagation()}>
             <CardImg src={inspectCard.imageSmall} alt={inspectCard.name} cardId={inspectCard.id} rarity={inspectCard.rarity} noZoom />
+            {(inspectCard.effect?.trim() || inspectCard.rulesNote) && (
+              <div className="tcg-inspect-rules">
+                {inspectCard.rulesNote && <b>{inspectCard.rulesNote}</b>}
+                {inspectCard.effect?.trim() && <span>{inspectCard.effect}</span>}
+              </div>
+            )}
             <button className="tcg-inspect-close" onClick={() => setInspectCard(null)} title="Close card preview">✕</button>
           </div>
         </div>

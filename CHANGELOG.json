@@ -1,13 +1,26 @@
 {
  "entries": [
   {
+   "version": "0.111.2",
+   "date": "2026-12-17",
+   "title": "Show Rocky Fighting Energy rule text and close Mist Energy gaps",
+   "highlights": [
+    "Rocky Fighting Energy now shows a 30 damage reduction rule note in battle, matching its rule instead of the printed effect prevention wording.",
+    "Mist Energy now also prevents Asleep on a Mist holder switched in by an attack, and the log only records prevention when an effect is blocked.",
+    "Battle checks now cover the Rocky rule text, forced-switch Asleep, tool discard, Knocked Out effects and prevention log accuracy."
+   ],
+   "features": [
+    "Rocky Fighting Energy's effective card text now reads as 30 less attack damage for the Fighting Pokémon holding it. A local rule override feeds the battle loader and the TCGdex combat importer, and the battle UI shows the rule note and text when the card is selected or inspected because the printed scan still shows the old wording.",
+    "Mist Energy prevention in server/services/tcgbattle.ts now uses one helper for attack effects. It also prevents Asleep on a Mist Energy holder that is switched in as the new Active Pokémon by an attack. The attack-effect-prevented log now records only real prevented effects, including pre-damage Tool discard and effect knockouts, and no longer records attacks that only affect the attacker.",
+    "The battle checks now cover Rocky Fighting Energy's displayed rule text, Mist Energy on an incoming forced-switch Active, Tool discard prevention, two-heads Knocked Out prevention, and log accuracy for attacks that only affect the attacker."
+   ]
+  },
+  {
    "version": "0.111.1",
    "date": "2026-12-17",
    "title": "Mist Energy and Rocky Fighting Energy rules fixes",
    "highlights": [
-    "Rocky Fighting Energy now reduces attack damage by 30 on a Fighting Pokémon instead of blocking Special Conditions.",
-    "Mist Energy now prevents all effects of opponent attacks on the holder while damage still goes through.",
-    "The battle rules version is now tcg-live-3, and the battle checks cover both Special Energy rules."
+    "Rocky Fighting Energy now reduces attack damage by 30 on a Fighting Pokémon instead of blocking Special Conditions; Mist Energy now prevents attack effects on its holder."
    ],
    "features": [
     "Rocky Fighting Energy now reduces damage from attacks done to a Fighting Pokémon holding it by 30 after Weakness and Resistance. It no longer blocks Special Conditions; Burn, Poison and other conditions can now affect the holder.",

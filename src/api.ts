@@ -2688,6 +2688,7 @@ export type TcgBattleCard = {
   attacks: TcgBattleAttack[]
   abilities: TcgBattleAbility[]
   effect: string | null
+  rulesNote?: string | null
   supported?: boolean
   imageSmall: string | null
   rarity: string | null

@@ -9,6 +9,25 @@ import { TCGDEX_SET_MAP } from './tcgdex-set-map'
 
 export { TCGDEX_SET_MAP }
 
+// Local rule errata for cards whose TCGdex text differs from the rule this
+// build plays. The importer and the battle loader read the effective text from
+// here so an import cannot put the old wording back into play.
+export const CARD_RULE_OVERRIDES: Record<string, { effect: string; note: string }> = {
+  'me3-87': {
+    effect:
+      'As long as this card is attached to a Pokémon, it provides {F} Energy.\nThe {F} Pokémon this card is attached to takes 30 less damage from attacks (after applying Weakness and Resistance).',
+    note: 'Battle rule: the Fighting Pokémon this card is attached to takes 30 less attack damage. The printed card text does not match this build.',
+  },
+}
+
+export function effectiveCardEffect(cardId: string, effect: string | null): string | null {
+  return CARD_RULE_OVERRIDES[cardId]?.effect ?? effect
+}
+
+export function cardRulesNote(cardId: string): string | null {
+  return CARD_RULE_OVERRIDES[cardId]?.note ?? null
+}
+
 const TCGDEX_BASE = 'https://api.tcgdex.net/v2/en'
 
 type LocalCard = {
@@ -422,7 +441,7 @@ export async function importTcgdexSet(setId = 'sv1'): Promise<CombatImportResult
             effect: ability.effect ?? '',
           })),
         ),
-        effect: detail.effect ?? null,
+        effect: effectiveCardEffect(target.local.id, detail.effect ?? null),
         legalStandard: detail.legal?.standard == null ? null : detail.legal.standard ? 1 : 0,
         legalExpanded: detail.legal?.expanded == null ? null : detail.legal.expanded ? 1 : 0,
       })
