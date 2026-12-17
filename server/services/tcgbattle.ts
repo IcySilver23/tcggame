@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 import { db, nowIso } from '../lib/db'
 import { cardLegality, type TcgFormat } from './tcgcombat'
 
-export const RULES_VERSION = 'tcg-live-1'
+export const RULES_VERSION = 'tcg-live-2'
 const DEFAULT_FORMAT: TcgFormat = 'unlimited'
 export const BENCH_SIZE = 5
 export const PRIZE_COUNT = 6
@@ -31,6 +31,7 @@ export type BattleAbility = {
   type: string
   name: string
   effect: string
+  supported?: boolean
 }
 
 export type BattleCard = {
@@ -48,6 +49,7 @@ export type BattleCard = {
   attacks: BattleAttack[]
   abilities: BattleAbility[]
   effect: string | null
+  supported: boolean
 }
 
 export type BattleStatus = {
@@ -98,6 +100,7 @@ export type BattlePlayerState = {
   prizes: string[]
   turnsStarted: number
   itemLockTurn: number | null
+  legacyEnergyUsed: boolean
 }
 
 export type TurnFlags = {
@@ -298,7 +301,7 @@ export function loadBattleCard(cardId: string): BattleCard | null {
       }
     | undefined
   if (!row) return null
-  return {
+  const card: BattleCard = {
     id: row.id,
     name: row.name,
     supertype: row.supertype,
@@ -315,9 +318,14 @@ export function loadBattleCard(cardId: string): BattleCard | null {
       type: ability.type ?? 'Ability',
       name: ability.name ?? '',
       effect: ability.effect ?? '',
+      supported: SUPPORTED_ABILITY_NAMES.has(ability.name ?? ''),
     })),
     effect: row.effect,
+    supported: true,
   }
+  if (card.supertype === 'Energy') card.supported = isSupportedEnergyCard(card)
+  else if (card.supertype === 'Trainer') card.supported = SUPPORTED_TRAINER_NAMES.has(card.name)
+  return card
 }
 
 function isBasicPokemon(card: BattleCard): boolean {
@@ -348,6 +356,139 @@ function isBasicEnergyType(card: BattleCard, type: string): boolean {
 
 function isBasicEnergy(card: BattleCard): boolean {
   return card.supertype === 'Energy' && (!card.effect || !card.effect.trim()) && card.types.length === 1
+}
+
+function isSpecialEnergy(card: BattleCard): boolean {
+  return card.supertype === 'Energy' && !isBasicEnergy(card)
+}
+
+const ALL_ENERGY_TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal', 'Dragon', 'Fairy', 'Colorless']
+
+const SUPPORTED_SPECIAL_ENERGY = new Set([
+  'Telepathic Psychic Energy',
+  'Boomerang Energy',
+  'Growing Grass Energy',
+  'Spiky Energy',
+  'Mist Energy',
+  'Legacy Energy',
+  "Team Rocket's Energy",
+  'Ignition Energy',
+  'Enriching Energy',
+  'Rocky Fighting Energy',
+  'Neo Upper Energy',
+  'Bubbly Water Energy',
+])
+
+export function isSupportedEnergyCard(card: BattleCard): boolean {
+  return isBasicEnergy(card) || (isSpecialEnergy(card) && SUPPORTED_SPECIAL_ENERGY.has(card.name))
+}
+
+const SUPPORTED_ABILITY_NAMES = new Set([
+  'Fire Off', 'Strange Behavior', 'Energy Carnival', 'Electrogenesis', 'Genius',
+  'Tandem Unit', 'Psychic Embrace', 'Dino Cry', 'Intimidating Howl', 'Rumbling Engine',
+  'Busybody Nurse', 'Nest Stash', 'Run Errand', 'Teal Dance', 'Flip the Script',
+  'Adrena-Brain', 'Recon Directive', 'Last-Ditch Catch', 'Trade', 'Ripening Charge',
+  'Solar Transfer', 'Charging Up', "Champion's Call", 'Bonded by the Journey',
+  'Counterattack Quills', 'Adaptive Evolution', 'Trap Territory', 'Enriching Oil',
+  'Electricity Pouches', 'Blooming Garden', 'Mischievous Lock', 'Well-Baked Body',
+  'Flying Entry', 'Exoskeleton', 'Poison Sacs', 'Leadership', 'Skyliner',
+  'Psychic Draw', 'Punk Up',
+])
+
+const SUPPORTED_TRAINER_NAMES = new Set<string>([
+  'Arven', 'Energy Switch', 'Energy Retrieval', 'Energy Search', 'Crushing Hammer',
+  'Electric Generator', 'Judge', 'Jacq', 'Katy', 'Miriam', 'Nemona', 'Nest Ball',
+  'Penny', 'Pal Pad', 'Picnic Basket', 'Poké Ball', 'Pokémon Catcher', 'Potion',
+  'Pokégear 3.0', 'Rare Candy', 'Switch', 'Team Star Grunt', 'Ultra Ball', 'Youngster',
+  "Professor's Research", "Professor's Research (Professor Sada)", "Professor's Research (Professor Turo)",
+  "Lillie's Determination", "Boss's Orders", 'Poké Pad', 'Buddy-Buddy Poffin',
+  'Night Stretcher', 'Crispin', "Team Rocket's Petrel", 'Hilda', 'Special Red Card',
+  "Team Rocket's Transceiver", 'Bug Catching Set', 'Cyrano', 'Dawn', 'Gwynn',
+  'Fighting Gong', "Team Rocket's Ariana", "Team Rocket's Proton", "Team Rocket's Giovanni",
+  'Unfair Stamp', "Team Rocket's Archer", "Ciphermaniac's Codebreaking", 'Secret Box',
+  "Wally's Compassion", 'Jumbo Ice Cream', "N's PP Up", "Rosa's Encouragement", 'Glass Trumpet',
+  // Pokémon Tools with implemented effects
+  'Exp. Share', 'Rocky Helmet', 'Rock Chestplate', 'Defiance Band', 'Vitality Band',
+  'Air Balloon', 'Gravity Gemstone', 'Brave Bangle', 'Maximum Belt', 'Binding Mochi',
+  "Hero's Cape", "Cynthia's Power Weight",
+  // Stadiums with implemented effects
+  'Mesagoza', 'Beach Court', 'Jamming Tower',
+])
+
+export function isSupportedTrainerCard(card: BattleCard): boolean {
+  return SUPPORTED_TRAINER_NAMES.has(card.name)
+}
+
+export function isSupportedAbilityName(name: string): boolean {
+  return SUPPORTED_ABILITY_NAMES.has(name)
+}
+
+function hasSpecialEnergy(state: BattleState, pokemon: BattlePokemon, name: string): boolean {
+  return pokemon.energy.some((id) => state.cards[id]?.name === name)
+}
+
+function isEvolutionCard(card: BattleCard): boolean {
+  const stage = stageOf(card)
+  return stage === 'Stage1' || stage === 'Stage2'
+}
+
+/** Energy units provided by one attached Energy card. Each unit lists the types it can pay. */
+function energyUnitsFor(card: BattleCard | undefined, holder?: BattleCard): string[][] {
+  if (!card || card.supertype !== 'Energy') return []
+  if (isBasicEnergy(card)) return [[card.types[0] ?? 'Colorless']]
+  switch (card.name) {
+    case 'Telepathic Psychic Energy':
+      return [['Psychic']]
+    case 'Boomerang Energy':
+    case 'Spiky Energy':
+    case 'Mist Energy':
+    case 'Enriching Energy':
+      return [['Colorless']]
+    case 'Growing Grass Energy':
+      return [['Grass']]
+    case 'Legacy Energy':
+      return [ALL_ENERGY_TYPES]
+    case "Team Rocket's Energy":
+      return [['Psychic', 'Darkness'], ['Psychic', 'Darkness']]
+    case 'Ignition Energy':
+      return holder && isEvolutionCard(holder)
+        ? [['Colorless'], ['Colorless'], ['Colorless']]
+        : [['Colorless']]
+    case 'Rocky Fighting Energy':
+      return [['Fighting']]
+    case 'Neo Upper Energy':
+      return holder && stageOf(holder) === 'Stage2' ? [ALL_ENERGY_TYPES, ALL_ENERGY_TYPES] : [['Colorless']]
+    case 'Bubbly Water Energy':
+      return [['Water']]
+    default:
+      return [[card.types[0] ?? 'Colorless']]
+  }
+}
+
+function canPayWithUnits(units: string[][], cost: string[]): boolean {
+  if (cost.length === 0) return true
+  if (units.length < cost.length) return false
+  const needs = [...cost].sort((a, b) => (a === 'Colorless' ? 1 : 0) - (b === 'Colorless' ? 1 : 0))
+  const used = new Array(units.length).fill(false)
+  const match = (needIndex: number): boolean => {
+    if (needIndex >= needs.length) return true
+    const need = needs[needIndex]
+    for (let i = 0; i < units.length; i++) {
+      if (used[i]) continue
+      const unit = units[i]
+      if (need !== 'Colorless' && !unit.includes('ANY') && !unit.includes(need)) continue
+      used[i] = true
+      if (match(needIndex + 1)) return true
+      used[i] = false
+    }
+    return false
+  }
+  return match(0)
+}
+
+function energyUnitsForPokemon(state: BattleState, pokemon: BattlePokemon): string[][] {
+  const holder = cardOf(state, pokemon)
+  return pokemon.energy.flatMap((id) => energyUnitsFor(state.cards[id], holder))
 }
 
 function isTrainer(card: BattleCard): boolean {
@@ -423,25 +564,10 @@ export function canPayCost(
   energyCardIds: string[],
   cost: string[],
   cards: Record<string, BattleCard>,
+  holderCard?: BattleCard,
 ): boolean {
-  const available = new Map<string, number>()
-  for (const id of energyCardIds) {
-    const type = cards[id]?.types[0]
-    if (type) available.set(type, (available.get(type) ?? 0) + 1)
-  }
-  let colorless = 0
-  for (const need of cost) {
-    if (need === 'Colorless') {
-      colorless++
-      continue
-    }
-    const count = available.get(need) ?? 0
-    if (count <= 0) return false
-    available.set(need, count - 1)
-  }
-  let leftover = 0
-  for (const count of available.values()) leftover += count
-  return leftover >= colorless
+  const units = energyCardIds.flatMap((id) => energyUnitsFor(cards[id], holderCard))
+  return canPayWithUnits(units, cost)
 }
 
 function applyWeakness(damage: number, value: string): number {
@@ -533,6 +659,7 @@ function newPlayer(side: BattleSide, deck: string[]): BattlePlayerState {
     prizes: [],
     turnsStarted: 0,
     itemLockTurn: null,
+    legacyEnergyUsed: false,
   }
 }
 
@@ -1131,8 +1258,30 @@ function activeAbility(state: BattleState, side: BattleSide, name: string): Batt
   return null
 }
 
+function toolsSuppressed(state: BattleState): boolean {
+  return state.stadium != null && state.cards[state.stadium.cardId]?.name === 'Jamming Tower'
+}
+
 function hasTool(state: BattleState, pokemon: BattlePokemon, cardId: string): boolean {
-  return pokemon.tools.includes(cardId)
+  return !toolsSuppressed(state) && pokemon.tools.includes(cardId)
+}
+
+function hasToolNamed(state: BattleState, pokemon: BattlePokemon, name: string): boolean {
+  if (toolsSuppressed(state)) return false
+  return pokemon.tools.some((id) => state.cards[id]?.name === name)
+}
+
+function toolHpBonus(state: BattleState, toolId: string, holderCard: BattleCard): number {
+  if (toolsSuppressed(state)) return 0
+  const tool = state.cards[toolId]
+  if (!tool) return 0
+  if (tool.name === "Hero's Cape") return 100
+  if (tool.name === "Cynthia's Power Weight" && holderCard.name.startsWith("Cynthia's")) return 70
+  return 0
+}
+
+function attachedToolHpBonus(state: BattleState, pokemon: BattlePokemon, holderCard: BattleCard): number {
+  return pokemon.tools.reduce((sum, toolId) => sum + toolHpBonus(state, toolId, holderCard), 0)
 }
 
 function effectiveRetreatCost(state: BattleState, side: BattleSide, pokemon: BattlePokemon): number {
@@ -1142,6 +1291,9 @@ function effectiveRetreatCost(state: BattleState, side: BattleSide, pokemon: Bat
   if (state.stadium?.cardId === 'sv1-167' && isBasicPokemon(card)) cost = Math.max(0, cost - 1)
   const foe = state.players[otherSide(side)]
   if (foe.active && hasAbilityName(state, foe.active, 'Trap Territory')) cost += 1
+  if (hasToolNamed(state, pokemon, 'Air Balloon')) cost = Math.max(0, cost - 2)
+  if (hasToolNamed(state, pokemon, 'Gravity Gemstone')) cost += 1
+  if (foe.active && foe.active !== pokemon && hasToolNamed(state, foe.active, 'Gravity Gemstone')) cost += 1
   return cost
 }
 
@@ -1286,6 +1438,27 @@ function attachFromDiscard(state: BattleState, side: BattleSide, target: BattleP
   return attached
 }
 
+function removeAttachedEnergy(
+  state: BattleState,
+  side: BattleSide,
+  pokemon: BattlePokemon,
+  index: number,
+  destination: 'discard' | 'hand' | 'deck' = 'discard',
+): string | null {
+  const id = pokemon.energy[index]
+  if (!id) return null
+  const card = state.cards[id]
+  const holder = cardOf(state, pokemon)
+  pokemon.energy.splice(index, 1)
+  if (card?.name === 'Growing Grass Energy' && holder.types.includes('Grass')) {
+    pokemon.maxHp = Math.max(0, pokemon.maxHp - 20)
+    pokemon.hp = Math.max(0, pokemon.hp - 20)
+    log(state, side, 'energy-hp', { pokemon: pokemon.cardId, delta: -20 })
+  }
+  if (destination === 'discard') state.players[side].discard.push(id)
+  return id
+}
+
 function discardEnergyFrom(
   state: BattleState,
   side: BattleSide,
@@ -1299,8 +1472,7 @@ function discardEnergyFrom(
     const id = pokemon.energy[i]
     const card = state.cards[id]
     if (!card || (type && card.types[0] !== type)) continue
-    pokemon.energy.splice(i, 1)
-    player.discard.push(id)
+    removeAttachedEnergy(state, side, pokemon, i, 'discard')
     discarded++
   }
   if (discarded > 0) log(state, side, 'discard-energy', { pokemon: pokemon.cardId, count: discarded, type: type ?? null })
@@ -1322,6 +1494,7 @@ function switchActiveWithBench(state: BattleState, side: BattleSide, benchIndex:
   if (!incoming) return false
   player.bench.splice(benchIndex, 1)
   const outgoing = player.active
+  clearActiveConditions(state, side, outgoing, reason)
   player.active = incoming
   player.bench.push(outgoing)
   log(state, side, 'switch', { from: outgoing.cardId, to: incoming.cardId, reason })
@@ -1345,7 +1518,18 @@ function applySpecialCondition(pokemon: BattlePokemon, condition: string): void 
 function canBeAffectedByCondition(state: BattleState, side: BattleSide, pokemon: BattlePokemon, condition: string): boolean {
   if (condition === 'Burned' && hasAbilityName(state, pokemon, 'Well-Baked Body') && !abilitySuppressed(state, side, pokemon)) return false
   if (condition === 'Paralyzed' && hasAbilityName(state, pokemon, 'Electricity Pouches') && !abilitySuppressed(state, side, pokemon)) return false
+  const holderCard = cardOf(state, pokemon)
+  if (holderCard.types.includes('Water') && hasSpecialEnergy(state, pokemon, 'Bubbly Water Energy')) return false
+  if (hasSpecialEnergy(state, pokemon, 'Mist Energy')) return false
+  if (holderCard.types.includes('Fighting') && hasSpecialEnergy(state, pokemon, 'Rocky Fighting Energy')) return false
   return true
+}
+
+function clearActiveConditions(state: BattleState, side: BattleSide, pokemon: BattlePokemon, reason: string): void {
+  const status = pokemon.status
+  if (!status.poisoned && !status.burned && !status.asleep && !status.paralyzed && !status.confused) return
+  pokemon.status = emptyStatus()
+  log(state, side, 'condition-cure', { pokemon: pokemon.cardId, condition: 'All', reason })
 }
 
 function triggerOnBenchAbility(state: BattleState, side: BattleSide, pokemon: BattlePokemon): void {
@@ -1438,11 +1622,18 @@ function resolveKnockouts(state: BattleState, byAttack = false): void {
         const knockedCard = cardOf(state, knocked)
         const foeSide = otherSide(side)
         const foe = state.players[foeSide]
+        let prizeCount = hasRuleBox(knockedCard) ? (isMegaEvolutionEx(knockedCard) ? 3 : 2) : 1
+        if (byAttack && hasSpecialEnergy(state, knocked, 'Legacy Energy') && !player.legacyEnergyUsed) {
+          prizeCount = Math.max(0, prizeCount - 1)
+          player.legacyEnergyUsed = true
+          log(state, side, 'legacy-energy', { pokemon: knocked.cardId, prizeCount })
+        }
         log(state, side, 'knockout', {
           knockout: knocked.cardId,
           name: knockedCard.name,
           winner: foeSide,
           byAttack,
+          prizeCount,
           prizesRemaining: foe.prizes.length,
         })
         // Exp. Share: move a Basic Energy from the KO'd Active to a Bench holder.
@@ -1462,11 +1653,11 @@ function resolveKnockouts(state: BattleState, byAttack = false): void {
           for (const type of knockedCard.types) state.lastTurnKo.types.push(type)
           state.lastTurnKo.names.push(knockedCard.name)
         }
-        // Take a Prize card.
-        if (foe.prizes.length > 0) {
+        // Take one Prize card per Rule Box value (normal 1, ex/V 2, Mega ex 3).
+        for (let i = 0; i < prizeCount && foe.prizes.length > 0; i++) {
           const prize = foe.prizes.shift() as string
           foe.hand.push(prize)
-          log(state, foeSide, 'prize', { cardId: prize, remaining: foe.prizes.length })
+          log(state, foeSide, 'prize', { cardId: prize, remaining: foe.prizes.length, value: prizeCount })
         }
         if (foe.prizes.length === 0) {
           finishBattle(state, foeSide, 'prizes')
@@ -1513,11 +1704,10 @@ function pokemonCheckup(state: BattleState): void {
       placeDamageCountersOn(state, side, active, active.status.poisonCounters, 'poison')
     }
     if (active.status.burned) {
-      placeDamageCountersOn(state, side, active, 2, 'burn')
-      if (coinFlip(state, side, 'burn-recovery')) {
-        active.status.burned = false
-        log(state, side, 'condition-cure', { pokemon: active.cardId, condition: 'Burned' })
-      }
+      // Burned stays until it leaves the Active Spot or evolves. Flip a coin:
+      // tails puts 2 damage counters on the Burned Pokémon; heads does nothing.
+      const heads = coinFlip(state, side, 'burn')
+      if (!heads) placeDamageCountersOn(state, side, active, 2, 'burn')
     }
     if (active.status.asleep) {
       if (coinFlip(state, side, 'sleep-recovery')) {
@@ -1594,6 +1784,11 @@ function startTurn(state: BattleState): void {
     finishBattle(state, otherSide(side), 'no-pokemon')
     return
   }
+  // The player who goes first does not draw a card on their first turn.
+  if (side === 'player' && state.turn === 1) {
+    log(state, side, 'first-turn-draw-skip')
+    return
+  }
   if (player.deck.length === 0) {
     log(state, side, 'deckout')
     finishBattle(state, otherSide(side), 'deck-out')
@@ -1608,6 +1803,16 @@ function endTurn(state: BattleState): void {
   if (state.finished) return
   pokemonCheckup(state)
   if (state.finished) return
+  // Ignition Energy is discarded at the end of its owner's turn.
+  const ending = state.players[state.current]
+  for (const pokemon of allPokemon(ending)) {
+    for (let i = pokemon.energy.length - 1; i >= 0; i--) {
+      if (state.cards[pokemon.energy[i]]?.name === 'Ignition Energy') {
+        removeAttachedEnergy(state, state.current, pokemon, i, 'discard')
+        log(state, state.current, 'discard-energy', { pokemon: pokemon.cardId, energy: 'Ignition Energy', reason: 'end-of-turn' })
+      }
+    }
+  }
   // Expire things that only applied during the turn that just ended.
   const ended = state.players[state.current]
   ended.itemLockTurn = null
@@ -1696,16 +1901,64 @@ function attachEnergyAction(state: BattleState, side: BattleSide, handIndex: num
   const cardId = player.hand[handIndex]
   if (!cardId) throw new Error('no card in hand at that index')
   const card = state.cards[cardId]
-  if (!card || !isBasicEnergy(card)) throw new Error('that card is not a Basic Energy')
+  if (!card || card.supertype !== 'Energy') throw new Error('that card is not an Energy card')
+  if (!isSupportedEnergyCard(card)) throw new Error(`${card.name} is not supported in this build`)
+  const targetCard = cardOf(state, targetPokemon)
+  if (card.name === "Team Rocket's Energy" && !targetCard.name.includes("Team Rocket's")) {
+    throw new Error("Team Rocket's Energy can only be attached to a Team Rocket's Pokémon")
+  }
   player.hand.splice(handIndex, 1)
   targetPokemon.energy.push(cardId)
   state.flags.attached = true
   log(state, side, 'attach', {
     cardId,
-    energyType: card.types[0],
+    energyName: card.name,
+    energyType: card.types[0] ?? null,
     target: targetPokemon.cardId,
     targetInstance: targetPokemon.instanceId,
   })
+  if (card.name === 'Enriching Energy') {
+    drawCards(state, side, 4)
+    log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, drawn: 4 })
+  }
+  if (card.name === 'Growing Grass Energy' && targetCard.types.includes('Grass')) {
+    targetPokemon.maxHp += 20
+    targetPokemon.hp += 20
+    log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, hp: 20 })
+  }
+  if (card.name === 'Bubbly Water Energy' && targetCard.types.includes('Water')) {
+    clearActiveConditions(state, side, targetPokemon, card.name)
+    log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, cured: true })
+  }
+  if (
+    card.name === 'Telepathic Psychic Energy' &&
+    targetCard.types.includes('Psychic') &&
+    player.bench.length < BENCH_SIZE &&
+    player.deck.some((id) => {
+      const c = state.cards[id]
+      return Boolean(c && isBasicPokemon(c) && c.types.includes('Psychic'))
+    })
+  ) {
+    collectDeckCards(
+      state,
+      side,
+      card.name,
+      'Telepathic Psychic Energy: choose up to 2 Basic Psychic Pokémon from your deck to put on your Bench',
+      (c) => isBasicPokemon(c) && c.types.includes('Psychic'),
+      Math.min(2, BENCH_SIZE - player.bench.length),
+      true,
+      (ids) => {
+        for (const id of ids) {
+          if (player.bench.length >= BENCH_SIZE) break
+          const benched = makePokemon(state, side, id)
+          player.bench.push(benched)
+          triggerOnBenchAbility(state, side, benched)
+        }
+        if (ids.length > 0) shuffle(state, player.deck)
+        log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, benched: ids })
+      },
+    )
+  }
   resolveKnockouts(state, false)
 }
 
@@ -1764,10 +2017,11 @@ function evolvePokemon(
     if (!check.ok) throw new Error(check.reason ?? 'cannot evolve')
   }
   const oldCard = cardOf(state, pokemon)
-  const damage = oldCard.hp != null ? Math.max(0, (oldCard.hp ?? 0) - pokemon.hp) : 0
+  const damage = Math.max(0, pokemon.maxHp - pokemon.hp)
   pokemon.under.push(pokemon.cardId)
   pokemon.cardId = evolutionCardId
-  pokemon.maxHp = evolution.hp ?? 0
+  const grassBonus = evolution.types.includes('Grass') && pokemon.energy.some((id) => state.cards[id]?.name === 'Growing Grass Energy') ? 20 : 0
+  pokemon.maxHp = (evolution.hp ?? 0) + grassBonus + attachedToolHpBonus(state, pokemon, evolution)
   pokemon.hp = Math.max(0, pokemon.maxHp - damage)
   pokemon.evolvedTurn = state.turn
   // Evolving clears Special Conditions, except Poison when the opposing side
@@ -1820,6 +2074,7 @@ function retreatAction(state: BattleState, side: BattleSide, benchIndex: number,
     }
   }
   const finishRetreat = (energyDiscarded: number): void => {
+    clearActiveConditions(state, side, active, 'retreat')
     const incoming = player.bench[benchIndex]
     player.bench[benchIndex] = active
     player.active = incoming
@@ -1840,9 +2095,7 @@ function retreatAction(state: BattleState, side: BattleSide, benchIndex: number,
         .map((cardId, index) => ({ cardId, index, card: state.cards[cardId] }))
         .filter((entry) => Boolean(entry.card))
       if (energies.length <= discardCount) {
-        const remaining = [...active.energy]
-        active.energy = []
-        player.discard.push(...remaining)
+        for (let i = active.energy.length - 1; i >= 0; i--) removeAttachedEnergy(state, side, active, i, 'discard')
         finishRetreat(discardCount)
         return
       }
@@ -1855,8 +2108,7 @@ function retreatAction(state: BattleState, side: BattleSide, benchIndex: number,
       askChoice(state, side, 'Retreat', `Retreat: choose ${discardCount} Energy to discard (${energies.length} left to choose from)`, options, (optionId) => {
         const index = Number(optionId.replace(/^energy-/, ''))
         if (Number.isInteger(index) && active.energy[index] && energies.length > discardCount) {
-          const [energyId] = active.energy.splice(index, 1)
-          player.discard.push(energyId)
+          removeAttachedEnergy(state, side, active, index, 'discard')
           step()
         }
       })
@@ -1867,8 +2119,7 @@ function retreatAction(state: BattleState, side: BattleSide, benchIndex: number,
   const chosen = new Set(energyIndices ?? [])
   const indices = chosen.size > 0 ? [...chosen].sort((a, b) => b - a) : Array.from({ length: discardCount }, (_, i) => active.energy.length - 1 - i)
   for (const index of indices) {
-    const [energy] = active.energy.splice(index, 1)
-    player.discard.push(energy)
+    removeAttachedEnergy(state, side, active, index, 'discard')
   }
   finishRetreat(discardCount)
 }
@@ -1892,6 +2143,7 @@ function useAbilityAction(state: BattleState, side: BattleSide, target: BattleTa
   if (abilitySuppressed(state, side, pokemon)) throw new Error(`${card.name}'s Ability is suppressed`)
   const ability = abilityIndex == null ? card.abilities[0] : card.abilities[abilityIndex]
   if (!ability) throw new Error('that Pokémon has no Ability at that index')
+  if (!SUPPORTED_ABILITY_NAMES.has(ability.name)) throw new Error(`${ability.name} is not supported in this build`)
   if (abilityUsedThisTurn(state, pokemon, ability) && !isRepeatableAbility(ability.name)) {
     throw new Error(`${ability.name} has already been used this turn`)
   }
@@ -2352,6 +2604,7 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
     throw new Error('Item cards cannot be played this turn')
   }
   const name = card.name
+  if (!SUPPORTED_TRAINER_NAMES.has(name)) throw new Error(`${name} is not supported in this build`)
   const kind = trainerKind(card)
   if (kind === 'Supporter' && state.flags.supporterUsed) throw new Error('one Supporter may be played per turn')
   // The player who goes first cannot play a Supporter on their first turn;
@@ -2384,7 +2637,13 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       if (!targetPokemon) throw new Error('no Pokémon can hold this Tool')
       if (targetPokemon.tools.length >= 1) throw new Error('that Pokémon already has a Pokémon Tool attached')
       targetPokemon.tools.push(cardId)
-      log(state, side, 'tool', { cardId, name, target: targetPokemon.cardId })
+      const toolCard = state.cards[cardId]
+      const hpBonus = toolCard ? toolHpBonus(state, cardId, cardOf(state, targetPokemon)) : 0
+      if (hpBonus > 0) {
+        targetPokemon.maxHp += hpBonus
+        targetPokemon.hp += hpBonus
+      }
+      log(state, side, 'tool', { cardId, name, target: targetPokemon.cardId, hpBonus })
       resolveKnockouts(state, false)
     }
     if (target) attachTool(ownTarget(state, side, target))
@@ -3626,10 +3885,15 @@ function damageForAttack(
     if (kingambitInPlay) bonus += 30
   }
   for (const toolId of attacker.tools) {
-    if (toolId === 'sv1-197') bonus += 10 // Vitality Band
-    if (toolId === 'sv1-169') {
-      if (state.players[side].prizes.length > state.players[otherSide(side)].prizes.length) bonus += 30 // Defiance Band
+    if (!hasTool(state, attacker, toolId)) continue
+    const toolName = state.cards[toolId]?.name
+    if (toolId === 'sv1-197' || toolName === 'Vitality Band') bonus += 10
+    if (toolId === 'sv1-169' || toolName === 'Defiance Band') {
+      if (state.players[side].prizes.length > state.players[otherSide(side)].prizes.length) bonus += 30
     }
+    if (toolName === 'Brave Bangle' && !hasRuleBox(attackerCard)) bonus += 30
+    if (toolName === 'Maximum Belt' && hasRuleBox(defenderCard)) bonus += 50
+    if (toolName === 'Binding Mochi' && attacker.status.poisoned) bonus += 40
   }
   if (attacker.attackPenaltyNext > 0) {
     base = Math.max(0, base - attacker.attackPenaltyNext)
@@ -4558,7 +4822,7 @@ function executeAttack(
   if (active.lockedAttackName && active.lockedAttackTurn === state.turn && chosen.name === active.lockedAttackName) {
     throw new Error(`${chosen.name} cannot be used this turn`)
   }
-  if (!canPayCost(active.energy, chosen.cost, state.cards)) throw new Error('not enough Energy for that attack')
+  if (!canPayCost(active.energy, chosen.cost, state.cards, attacker)) throw new Error('not enough Energy for that attack')
   if (active.attackFlinchNext) {
     const heads = coinFlip(state, side, `${attacker.name} attack check`)
     active.attackFlinchNext = false
@@ -4587,7 +4851,16 @@ function executeAttack(
   // path; a target argument is also accepted for single-target attacks.
   const text = chosen.effect ?? ''
   if (/Before doing damage, discard all Pokémon Tools from your opponent's Active Pokémon\./.test(text)) {
-    for (const tool of foeActive.tools) state.players[foeSide].discard.push(tool)
+    const foeCard = cardOf(state, foeActive)
+    for (const tool of foeActive.tools) {
+      const bonus = toolHpBonus(state, tool, foeCard)
+      if (bonus > 0) {
+        const damage = Math.max(0, foeActive.maxHp - foeActive.hp)
+        foeActive.maxHp = Math.max(10, foeActive.maxHp - bonus)
+        foeActive.hp = Math.max(0, foeActive.maxHp - damage)
+      }
+      state.players[foeSide].discard.push(tool)
+    }
     foeActive.tools = []
     log(state, side, 'discard-tools', { target: foeActive.cardId })
   }
@@ -4678,16 +4951,29 @@ function executeAttack(
     active.hp = Math.max(0, active.hp - mods.selfDamage)
     log(state, side, 'self-damage', { pokemon: active.cardId, damage: mods.selfDamage })
   }
+  const boomerangIds = active.energy.filter((id) => state.cards[id]?.name === 'Boomerang Energy')
   // Attack effects that trigger only if damage was dealt are still printed
   // effects on the attack; apply them after the hit.
   applyAttackText(state, side, active, foeActive, chosen, () => {
-    // Defender retaliation tools/abilities (even if knocked out).
+    // Defender retaliation abilities, tools and Energy (even if knocked out).
     if (finalDamage > 0 || instantKo) {
       if (hasAbilityName(state, foeActive, 'Counterattack Quills') && !abilitySuppressed(state, foeSide, foeActive)) {
         placeDamageCountersOn(state, foeSide, active, 3, 'Counterattack Quills')
       }
       if (hasTool(state, foeActive, 'sv1-193')) {
         placeDamageCountersOn(state, foeSide, active, 2, 'Rocky Helmet')
+      }
+      if (hasSpecialEnergy(state, foeActive, 'Spiky Energy')) {
+        placeDamageCountersOn(state, foeSide, active, 2, 'Spiky Energy')
+      }
+    }
+    // Boomerang Energy returns after being discarded by this Pokémon's attack.
+    for (const id of boomerangIds) {
+      const discardIndex = state.players[side].discard.indexOf(id)
+      if (discardIndex >= 0) {
+        state.players[side].discard.splice(discardIndex, 1)
+        active.energy.push(id)
+        log(state, side, 'energy-return', { pokemon: active.cardId, energyId: id, name: 'Boomerang Energy' })
       }
     }
     if (instantKo) foeActive.hp = 0
@@ -4888,9 +5174,7 @@ const AI_TRAINER_NAMES = new Set<string>([
 ])
 
 function aiSupportedTrainer(card: BattleCard): boolean {
-  if (AI_TRAINER_NAMES.has(card.name)) return true
-  const kind = trainerKind(card)
-  return kind === 'Stadium' || kind === 'Pokémon Tool'
+  return SUPPORTED_TRAINER_NAMES.has(card.name)
 }
 
 function basicNameForStage2(stage2: BattleCard): string | null {
@@ -4940,7 +5224,7 @@ function aiBestAttack(
   let best: { index: number; score: number; damage: number } | null = null
   for (const attack of attackerCard.attacks) {
     if (lockedAttackName && attack.name === lockedAttackName) continue
-    if (!canPayCost(energy, attack.cost, view.cards)) continue
+    if (!canPayCost(energy, attack.cost, view.cards, attackerCard)) continue
     const damage = aiPreviewDamage(view, attackerCard, attack, defender)
     let score = damage
     if (damage >= defender.hp) score += 1000 + (defenderCard && hasRuleBox(defenderCard) ? aiPrizeValue(view, defender) * 30 : 0)
@@ -5417,11 +5701,12 @@ export function chooseAiAction(view: AiView): BattleAction {
     let bestAttach: { handIndex: number; target: BattleTarget; score: number } | null = null
     for (const [handIndex, id] of view.self.hand.entries()) {
       const energyCard = view.cards[id]
-      if (!energyCard || !isBasicEnergy(energyCard)) continue
+      if (!energyCard || energyCard.supertype !== 'Energy' || !isSupportedEnergyCard(energyCard)) continue
       const energyType = energyCard.types[0] ?? ''
       for (const target of targets) {
         const targetCard = view.cards[target.pokemon.cardId]
         if (!targetCard) continue
+        if (energyCard.name === "Team Rocket's Energy" && !targetCard.name.includes("Team Rocket's")) continue
         const beforeEnergy = target.pokemon.energy
         const afterEnergy = [...beforeEnergy, id]
         const beforeBest = aiBestAttack(view, targetCard, beforeEnergy, foeActive)

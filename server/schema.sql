@@ -105,6 +105,14 @@ CREATE TABLE IF NOT EXISTS tcg_battles (
 );
 CREATE INDEX IF NOT EXISTS idx_tcg_battles_created ON tcg_battles (created_at DESC);
 
+-- In-progress TCG battle snapshot so a server restart does not lose the match.
+CREATE TABLE IF NOT EXISTS tcg_active_battles (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  session_id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 -- Saved TCG decks (PLAYABLE-TCG-ROADMAP.md, Slice 2). A deck is a named list
 -- of 60 owned card ids; it never removes cards from inventory.
 CREATE TABLE IF NOT EXISTS tcg_decks (

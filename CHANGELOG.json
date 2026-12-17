@@ -1,14 +1,31 @@
 {
  "entries": [
   {
+   "version": "0.111.0",
+   "date": "2026-12-17",
+   "title": "Accurate TCG core rules, Special Energy and a starter loaner deck",
+   "highlights": [
+    "Knockouts now take 1, 2 or 3 Prize cards by Rule Box, and Legacy Energy reduces the first attack knockout by 1 once per game.",
+    "Burn now flips at Pokémon Checkup: tails places 2 damage counters and heads does nothing; Burned stays until the Pokémon leaves the Active Spot.",
+    "All 12 meta Special Energy cards can be attached with their Energy providers and effects, including Enriching draw and Spiky counters.",
+    "Switching or retreating clears Special Conditions, the starting player skips their first draw, and the battle UI flags unsupported card text.",
+    "In-progress battles survive a server restart, and every player can start a casual or ranked duel with a free Starter Loaner Deck."
+   ],
+   "features": [
+    "The battle engine now takes 1 Prize card for a normal Pokémon, 2 for a Pokémon ex or other Rule Box card, and 3 for a Mega Evolution ex. Legacy Energy reduces an attack knockout Prize by 1 and its once-per-game use is tracked on the side that owns the Energy.",
+    "Burn is checked correctly at Pokémon Checkup: flip a coin, place 2 damage counters on tails, do nothing on heads, and keep the Burned condition. Both switching with a Trainer and retreating clear Special Conditions on the outgoing Active Pokémon. The starting player skips their first-turn draw.",
+    "Special Energy is now a supported card class in the battle engine. Twelve meta Special Energy cards (Telepathic Psychic, Boomerang, Growing Grass, Spiky, Mist, Legacy, Team Rocket's, Ignition, Enriching, Rocky Fighting, Neo Upper and Bubbly Water) provide their printed Energy and implement attach restrictions and effects, including Enriching Energy draw 4, Telepathic Psychic Bench search, Growing Grass +20 HP, Bubbly Water condition cure, Spiky Energy counters, Boomerang Energy return, Ignition Energy end-of-turn discard and Team Rocket's target restriction. The battle AI can attach supported Special Energy and consider its Energy in attack planning, and the hand UI can select it.",
+    "Implemented more Pokémon Tool effects with HP and damage handling: Air Balloon, Gravity Gemstone, Brave Bangle, Maximum Belt, Binding Mochi, Hero's Cape and Cynthia's Power Weight, plus Jamming Tower suppression. Unsupported Trainers and Abilities are now rejected with a clear message instead of being discarded or logged as a no-op, and the battle view marks unsupported Energy, Trainers and Abilities so the UI disables or flags them instead of pretending they work.",
+    "Active battles are saved to the new tcg_active_battles table between actions and restored after a server restart; clearing or finishing the battle removes the snapshot. A free 60-card Starter Loaner Deck built from real cards can start casual or ranked battles without touching inventory, and the TCG screen offers it beside saved decks.",
+    "The TCG battle regression check now covers first-turn draw, ex and Mega ex Prize values, Legacy Energy, Burn, retreat condition clearing, Special Energy attachment and providers, Team Rocket's restriction, Growing Grass HP, Bubbly Water cure and Spiky Energy. The hub check covers the loaner deck and persisted battle snapshot. RULES_VERSION is bumped to tcg-live-2."
+   ]
+  },
+  {
    "version": "0.110.0",
    "date": "2026-12-17",
    "title": "Limitless tournament decks and a smarter battle AI",
    "highlights": [
-    "Casual opponents now include real Limitless TCG tournament decks from limitlesstcg.com/decks, each with its list link, player, event and placement.",
-    "Gold and higher ranked battles use a rotating Limitless deck; the casual picker adds a deck selector and keeps the three starter rivals first.",
-    "The battle AI now plans attacks, Energy, abilities and Trainer targets across more cards, so it can pilot legal decks without a card-specific script.",
-    "Mega Rayquaza is left out because its local DLR cards lack complete combat data; imported lists record every card-print substitution."
+    "Casual opponents now include real Limitless TCG decks with source links, Gold+ ranked uses a rotating Limitless deck, and the battle AI plans more cards."
    ],
    "features": [
     "scripts/limitless-decks.ts and npm run import:limitless build server/catalog/limitless-decks.json from the current top archetypes at https://limitlesstcg.com/decks. Every kept list is a 60-card Standard deck validated against local card data, with source URL, player, event and placement recorded; MEE basic Energy maps to same-type SVE prints and rotated SVI Pokégear 3.0 maps to zsv10pt5-84, with each substitution stored on the deck.",

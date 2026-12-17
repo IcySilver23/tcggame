@@ -39,9 +39,10 @@ export function TcgView({ initialTab }: { initialTab?: TcgTab } = {}) {
           <div style={{ minWidth: 0 }}>
             <h1>TCG</h1>
             <div className="sub">
-              Build a 60-card deck from the cards you own and play the full Trading Card Game — Active Spot,
-              Bench, Prizes, evolution, Trainers, abilities and Special Conditions. Casual, ranked, weekly
-              events and tournament play all live here.
+              Build a 60-card deck from the cards you own or use the free Starter Loaner Deck and play the Trading
+              Card Game — Active Spot, Bench, Prizes, evolution, Trainers, abilities, Special Energy and Special
+              Conditions. Cards whose effects are not yet handled by the battle engine are marked as not supported.
+              Casual, ranked, weekly events and tournament play all live here.
             </div>
           </div>
         </div>

@@ -142,6 +142,21 @@ async function main() {
   check(hub.getActiveBattle() === null, 'clearing the active battle returns to the deck hub')
   check(hub.battleHistory().length >= 1, 'battle history stays after clearing the active battle')
 
+  // A fresh player can battle with the free starter loaner deck and the active
+  // battle is persisted between requests/restarts.
+  const starterStart = hub.startBattle(0, 'casual')
+  check(starterStart.ok && starterStart.battle.deckName === 'Starter Loaner Deck', 'the free starter loaner deck starts a battle')
+  const snapshot = db.prepare('SELECT data FROM tcg_active_battles WHERE id = 1').get() as { data: string } | undefined
+  const parsedSnapshot = snapshot ? JSON.parse(snapshot.data) as { state?: { players?: { player?: { active?: unknown } } } } : null
+  check(Boolean(parsedSnapshot?.state?.players?.player?.active), 'the active battle is persisted to the database')
+  const inventoryAfterStarter = JSON.stringify(
+    db.prepare('SELECT id, card_id, quantity, status FROM inventory ORDER BY id').all(),
+  )
+  check(inventoryAfterStarter === inventoryBefore, 'the starter loaner deck does not change inventory quantities')
+  hub.clearActiveBattle()
+  const clearedSnapshot = db.prepare('SELECT data FROM tcg_active_battles WHERE id = 1').get()
+  check(!clearedSnapshot, 'clearing the battle removes the persisted snapshot')
+
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)
   if (failed > 0) process.exit(1)
 }

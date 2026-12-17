@@ -34,7 +34,7 @@ const TIER_NAMES: Record<string, string> = {
   veteran: 'Veteran AI',
   champion: 'Champion AI',
 }
-const REPEATABLE_ABILITIES = ['Fire Off', 'Strange Behavior', 'Psychic Embrace']
+const REPEATABLE_ABILITIES = ['Fire Off', 'Strange Behavior', 'Psychic Embrace', 'Solar Transfer', 'Adrena-Brain']
 const TARGET_TRAINERS = ['Switch', 'Potion', 'Penny', 'Rare Candy', 'Energy Switch']
 
 function tierName(id: string | null): string {
@@ -71,6 +71,61 @@ function isBasicEnergy(card: TcgBattleCard): boolean {
   return card.supertype === 'Energy' && (!card.effect || !card.effect.trim()) && card.types.length === 1
 }
 
+function isEnergy(card: TcgBattleCard): boolean {
+  return card.supertype === 'Energy'
+}
+
+const ALL_ENERGY_TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal', 'Dragon', 'Fairy', 'Colorless']
+
+function isEvolutionCard(card: TcgBattleCard | null): boolean {
+  return Boolean(card && (card.stage === 'Stage1' || card.stage === 'Stage2'))
+}
+
+function energyUnits(card: TcgBattleCard | undefined, holder: TcgBattleCard | null): string[][] {
+  if (!card || card.supertype !== 'Energy') return []
+  if (isBasicEnergy(card)) return [[card.types[0] ?? 'Colorless']]
+  switch (card.name) {
+    case 'Telepathic Psychic Energy': return [['Psychic']]
+    case 'Boomerang Energy':
+    case 'Spiky Energy':
+    case 'Mist Energy':
+    case 'Enriching Energy': return [['Colorless']]
+    case 'Growing Grass Energy': return [['Grass']]
+    case 'Legacy Energy': return [ALL_ENERGY_TYPES]
+    case "Team Rocket's Energy": return [['Psychic', 'Darkness'], ['Psychic', 'Darkness']]
+    case 'Ignition Energy': return isEvolutionCard(holder) ? [['Colorless'], ['Colorless'], ['Colorless']] : [['Colorless']]
+    case 'Rocky Fighting Energy': return [['Fighting']]
+    case 'Neo Upper Energy': return holder?.stage === 'Stage2' ? [ALL_ENERGY_TYPES, ALL_ENERGY_TYPES] : [['Colorless']]
+    case 'Bubbly Water Energy': return [['Water']]
+    default: return [[card.types[0] ?? 'Colorless']]
+  }
+}
+
+function canPayUnits(cost: string[], units: string[][]): boolean {
+  if (cost.length === 0) return true
+  if (units.length < cost.length) return false
+  const needs = [...cost].sort((a, b) => (a === 'Colorless' ? 1 : 0) - (b === 'Colorless' ? 1 : 0))
+  const used = new Array(units.length).fill(false)
+  const match = (needIndex: number): boolean => {
+    if (needIndex >= needs.length) return true
+    const need = needs[needIndex]
+    for (let i = 0; i < units.length; i++) {
+      if (used[i] || !units[i].includes(need)) continue
+      used[i] = true
+      if (match(needIndex + 1)) return true
+      used[i] = false
+    }
+    return false
+  }
+  return match(0)
+}
+
+function canPay(active: TcgBattleView['player']['active'], activeCard: TcgBattleCard | null, cost: string[], cards: Record<string, TcgBattleCard>): boolean {
+  if (!active) return false
+  const units = active.energy.flatMap((id) => energyUnits(cards[id], activeCard))
+  return canPayUnits(cost, units)
+}
+
 function isTrainer(card: TcgBattleCard): boolean {
   return card.supertype === 'Trainer'
 }
@@ -88,27 +143,6 @@ function needsOwnTarget(card: TcgBattleCard): boolean {
   return trainerKind(card) === 'Pokémon Tool' || TARGET_TRAINERS.includes(card.name)
 }
 
-function canPay(active: TcgBattleView['player']['active'], cost: string[], cards: Record<string, TcgBattleCard>): boolean {
-  if (!active) return false
-  const available = new Map<string, number>()
-  for (const id of active.energy) {
-    const type = cards[id]?.types[0]
-    if (type) available.set(type, (available.get(type) ?? 0) + 1)
-  }
-  let colorless = 0
-  for (const need of cost) {
-    if (need === 'Colorless') {
-      colorless++
-      continue
-    }
-    const count = available.get(need) ?? 0
-    if (count <= 0) return false
-    available.set(need, count - 1)
-  }
-  let left = 0
-  for (const count of available.values()) left += count
-  return left >= colorless
-}
 
 function cardName(cards: Record<string, TcgBattleCard>, value: unknown): string {
   return typeof value === 'string' ? cards[value]?.name ?? value : '?'
@@ -431,7 +465,7 @@ export function BattleBoard({
   }, [battle.log.length])
 
   const selectedCard = selectedHand != null ? cards[player.hand[selectedHand]] ?? null : null
-  const energySelected = Boolean(selectedCard && isBasicEnergy(selectedCard))
+  const energySelected = Boolean(selectedCard && isEnergy(selectedCard) && selectedCard.supported !== false)
   const basicSelected = Boolean(selectedCard && isBasicPokemon(selectedCard))
   const evoSelected = Boolean(selectedCard && (selectedCard.stage === 'Stage1' || selectedCard.stage === 'Stage2'))
   const trainerSelected = Boolean(selectedCard && isTrainer(selectedCard))
@@ -520,7 +554,7 @@ export function BattleBoard({
   const abilityDisabled = (pokemon: TcgBattlePokemon, card: TcgBattleCard, index: number): boolean => {
     if (!playerTurn || busy) return true
     const ability = card.abilities[index]
-    if (!ability) return true
+    if (!ability || ability.supported === false) return true
     const key = `${pokemon.instanceId}:${ability.name}`
     if (battle.flags.abilityUsed.includes(key) && !REPEATABLE_ABILITIES.includes(ability.name)) return true
     return false
@@ -553,7 +587,8 @@ export function BattleBoard({
   }
 
   const selectedTrainerKind = selectedCard ? trainerKind(selectedCard) : ''
-  const selectedSupporterBlocked = selectedTrainerKind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1)
+  const selectedUnsupported = Boolean(selectedCard && isTrainer(selectedCard) && selectedCard.supported === false)
+  const selectedSupporterBlocked = selectedUnsupported || (selectedTrainerKind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1))
   const selectedStadiumBlocked = selectedTrainerKind === 'Stadium' && battle.flags.stadiumPlayed
   const playerDiscardCards = pileView?.side === 'player' ? player.discard : pileView?.side === 'opponent' ? opponent.discard : []
 
@@ -795,7 +830,7 @@ export function BattleBoard({
                         <div className="tcg-attacks">
                           {playerActiveCard.attacks.length === 0 && <span className="faint small">No attacks.</span>}
                           {playerActiveCard.attacks.map((attack) => {
-                            const payable = canPay(playerActive, attack.cost, cards)
+                            const payable = canPay(playerActive, playerActiveCard, attack.cost, cards)
                             const blocked = cannotAttackReason()
                             const locked = playerActive.lockedAttackName === attack.name && playerActive.lockedAttackTurn === battle.turn
                             const disabled = busy || Boolean(blocked) || locked || !payable
@@ -855,7 +890,7 @@ export function BattleBoard({
                                 key={`${pokemon.instanceId}-${abilityIndex}`}
                                 className="small tcg-action-ability"
                                 disabled={abilityDisabled(pokemon, card, abilityIndex)}
-                                title={`${ability.name}: ${ability.effect}`}
+                                title={`${ability.name}: ${ability.effect}${ability.supported === false ? ' (not supported in this build)' : ''}`}
                                 onClick={() => useAbility(target, abilityIndex)}
                               >
                                 ✨ {ability.name}{label === 'Active' ? '' : ` · ${label}`}
@@ -947,7 +982,7 @@ export function BattleBoard({
                 <span>{selectedCard.supertype}{selectedCard.stage ? ` · ${selectedCard.stage}` : ''}</span>
               </div>
               <div className="tcg-selected-bar-actions">
-                {isBasicEnergy(selectedCard) && (
+                {energySelected && (
                   <button className="small primary" disabled={busy || !playerTurn || battle.flags.attached} onClick={() => send({ type: 'attach', handIndex: selectedHand })}>
                     Attach to Active
                   </button>
@@ -972,7 +1007,9 @@ export function BattleBoard({
                     className="small primary"
                     disabled={busy || !playerTurn || selectedSupporterBlocked || selectedStadiumBlocked}
                     title={
-                      selectedSupporterBlocked
+                      selectedUnsupported
+                        ? 'This card text is not supported in the battle engine yet.'
+                        : selectedSupporterBlocked
                         ? battle.flags.supporterUsed ? 'One Supporter per turn.' : 'A Supporter cannot be played on your first turn.'
                         : selectedStadiumBlocked
                           ? 'A Stadium is already in play or was played this turn.'
@@ -980,7 +1017,7 @@ export function BattleBoard({
                     }
                     onClick={() => send({ type: 'play-trainer', handIndex: selectedHand })}
                   >
-                    {selectedStadiumBlocked ? 'Stadium unavailable' : selectedSupporterBlocked ? 'Supporter unavailable' : `Play ${selectedTrainerKind === 'Stadium' ? 'Stadium' : selectedTrainerKind === 'Supporter' ? 'Supporter' : 'Trainer'}`}
+                    {selectedUnsupported ? 'Not supported' : selectedStadiumBlocked ? 'Stadium unavailable' : selectedSupporterBlocked ? 'Supporter unavailable' : `Play ${selectedTrainerKind === 'Stadium' ? 'Stadium' : selectedTrainerKind === 'Supporter' ? 'Supporter' : 'Trainer'}`}
                   </button>
                 )}
                 <button className="small ghost" onClick={() => setSelectedHand(null)}>Close</button>
@@ -1644,11 +1681,37 @@ export function TcgBattleTab() {
                   )}
                 </div>
               )}
+              {data.starterDeck && (
+                <div className="panel" style={{ marginBottom: 10 }}>
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div className="grow" style={{ minWidth: 180 }}>
+                      <b className="small">🎁 {data.starterDeck.name}</b>
+                      <div className="faint small">{data.starterDeck.description}</div>
+                    </div>
+                    <button
+                      className="small primary"
+                      disabled={busy}
+                      title="Start a casual duel with the free loaner deck."
+                      onClick={() => startBattle(0, 'casual', casualOpponentId ?? undefined)}
+                    >
+                      Casual with loaner
+                    </button>
+                    <button
+                      className="small"
+                      disabled={busy}
+                      title="Start a ranked battle with the free loaner deck."
+                      onClick={() => startBattle(0, 'ranked')}
+                    >
+                      Ranked with loaner
+                    </button>
+                  </div>
+                </div>
+              )}
               {data.decks.length === 0 ? (
                 <EmptyState
                   icon="🗂"
                   text="No saved decks yet"
-                  sub="Build a 60-card deck from cards you own. The builder shows why a deck is illegal."
+                  sub="Build a 60-card deck from cards you own, or start a casual duel with the free Starter Loaner Deck above."
                   action={{ label: 'Build a deck', onClick: newDeck }}
                 />
               ) : (

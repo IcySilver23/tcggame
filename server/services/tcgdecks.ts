@@ -11,6 +11,16 @@ import { createBattle, validateBattleDeck, type BattleState } from './tcgbattle'
 export const DECK_SIZE = 60
 const DEFAULT_FORMAT: TcgFormat = 'unlimited'
 
+// Free loaner deck for new players. It uses real cards and never touches the
+// collection, so a fresh account can start battling before opening packs.
+export const STARTER_DECK_NAME = 'Starter Loaner Deck'
+export const STARTER_DECK_CARDS: string[] = [
+  ...Array(4).fill('sv1-119'),
+  ...Array(4).fill('sv1-112'),
+  ...Array(4).fill('sv1-115'),
+  ...Array(48).fill('sv1-258'),
+]
+
 export type OwnedCard = {
   cardId: string
   name: string
@@ -120,6 +130,15 @@ export function validateDeck(cards: string[], format: TcgFormat = DEFAULT_FORMAT
 
   for (const reason of validateBattleDeck(cards, format).reasons) reasons.add(reason)
   return { ok: reasons.size === 0, reasons: [...reasons], count: cards.length, format }
+}
+
+export function starterDeckInfo(): { name: string; format: TcgFormat; cards: string[]; description: string } {
+  return {
+    name: STARTER_DECK_NAME,
+    format: 'unlimited',
+    cards: [...STARTER_DECK_CARDS],
+    description: 'Free loaner deck with real cards. It does not use or change your collection.',
+  }
 }
 
 export function listDecks(): SavedDeck[] {

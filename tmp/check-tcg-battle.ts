@@ -410,6 +410,119 @@ async function main() {
     check(foe.hp === 70, 'Poison puts one damage counter on the Active at Pokémon Checkup')
   }
 
+  {
+    const state = engine.createBattle({ seed: 'rule-first-turn', playerDeck, opponentDeck })
+    check(state.log.some((entry) => entry.type === 'first-turn-draw-skip'), 'the starting player skips their first-turn draw')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-prize-ex', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125', ['sv1-258', 'sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.active.hp = 10
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(state.players.player.prizes.length === 4, 'knocking out a Pokémon ex takes 2 Prize cards')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-prize-mega', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125', ['sv1-258', 'sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me5-27')
+    state.players.opponent.active.hp = 10
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(state.players.player.prizes.length === 3, 'knocking out a Mega Evolution ex takes 3 Prize cards')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-legacy', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125', ['sv1-258', 'sv1-258', 'sv1-258'])
+    state.cards['sv6-167'] = engine.loadBattleCard('sv6-167')!
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv6-167'])
+    state.players.opponent.active.hp = 10
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(state.players.player.prizes.length === 5 && state.players.opponent.legacyEnergyUsed, 'Legacy Energy reduces a knockout Prize by 1 once')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-burn', playerDeck, opponentDeck })
+    prepare(state)
+    state.cards['sve-2'] = engine.loadBattleCard('sve-2')!
+    state.cards['me4-8'] = engine.loadBattleCard('me4-8')!
+    state.players.player.active = pokemonFor(state, engine, 'me4-8', ['sve-2'])
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-125')
+    state.players.opponent.active.hp = 230
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    const burned = state.players.opponent.active!
+    const loss = burned.maxHp - burned.hp
+    check(burned.status.burned && (loss === 0 || loss === 20), 'Burn stays after the checkup flip and deals 2 counters only on tails')
+    check(!state.log.some((entry) => entry.type === 'condition-cure' && entry.condition === 'Burned'), 'a heads Burn flip does not cure Burn')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-condition-clear', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115', Array(state.cards['sv1-115']?.retreat ?? 1).fill('sv1-258'))
+    state.players.player.active.status.poisoned = true
+    state.players.player.active.status.burned = true
+    state.players.player.bench = [pokemonFor(state, engine, 'sv1-112')]
+    engine.applyAction(state, { type: 'retreat', benchIndex: 0 })
+    const moved = state.players.player.bench[0]!
+    check(!moved.status.poisoned && !moved.status.burned, 'retreating clears Special Conditions on the outgoing Active')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-special-energy', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv8-191', 'me3-86', 'me4-84', 'me2pt5-217', 'sv6-167', 'me2-124', 'sv9-159']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125')
+    state.players.player.bench = [pokemonFor(state, engine, 'me2-1'), pokemonFor(state, engine, 'me55-16')]
+    state.players.player.hand = ['sv8-191']
+    state.players.player.deck = Array(10).fill('sv1-258')
+    const handBefore = state.players.player.hand.length
+    act(state, { type: 'attach', handIndex: 0, target: { zone: 'active' } })
+    check(state.players.player.active!.energy.includes('sv8-191') && state.players.player.hand.length === handBefore - 1 + 4, 'Special Energy can be attached and Enriching Energy draws 4')
+    check(engine.canPayCost(['sv6-167'], ['Colorless'], state.cards), 'Legacy Energy pays one Colorless cost')
+    check(!engine.canPayCost(['sv6-167'], ['Colorless', 'Colorless'], state.cards), 'Legacy Energy provides only 1 Energy at a time')
+    check(engine.canPayCost(['me2pt5-217'], ['Darkness', 'Darkness'], state.cards), "Team Rocket's Energy provides two Darkness units")
+    check(engine.canPayCost(['me2-124'], ['Colorless', 'Colorless', 'Colorless'], state.cards, engine.loadBattleCard('sv1-117')!), 'Ignition Energy provides 3 Colorless on an Evolution')
+    check(!engine.canPayCost(['me2-124'], ['Colorless', 'Colorless'], state.cards, engine.loadBattleCard('sv1-115')!), 'Ignition Energy provides only 1 Colorless on a Basic')
+    // Growing Grass Energy and Bubbly Water Energy attach effects.
+    state.flags.attached = false
+    state.players.player.hand = ['me3-86']
+    const grassBefore = state.players.player.bench[0]!.maxHp
+    act(state, { type: 'attach', handIndex: 0, target: { zone: 'bench', index: 0 } })
+    check(state.players.player.bench[0]!.maxHp === grassBefore + 20, 'Growing Grass Energy gives a Grass Pokémon +20 HP')
+    state.flags.attached = false
+    state.players.player.bench[1]!.status.burned = true
+    state.players.player.hand = ['me4-84']
+    act(state, { type: 'attach', handIndex: 0, target: { zone: 'bench', index: 1 } })
+    check(!state.players.player.bench[1]!.status.burned, 'Bubbly Water Energy cures Special Conditions on a Water Pokémon')
+    state.flags.attached = false
+    state.players.player.hand = ['me2pt5-217']
+    let blocked = false
+    try { engine.applyAction(state, { type: 'attach', handIndex: 0, target: { zone: 'active' } }) } catch { blocked = true }
+    check(blocked, "Team Rocket's Energy is refused on a non-Team Rocket Pokémon")
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-spiky', playerDeck, opponentDeck })
+    prepare(state)
+    state.cards['sv9-159'] = engine.loadBattleCard('sv9-159')!
+    state.players.player.active = pokemonFor(state, engine, 'sv1-125', ['sv1-258', 'sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-115', ['sv9-159'])
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    const attackerMax = state.players.player.active!.maxHp
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(state.players.player.active!.hp === attackerMax - 20, 'Spiky Energy puts 2 damage counters on the attacker')
+  }
+
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)
   if (failed > 0) process.exit(1)
 }

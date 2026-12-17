@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { db, logActivity } from '../lib/db'
 import { achievementsTick } from './achievements'
 import { RANKED_AI_TIERS, applyRankedResult, currentRankedMatch } from './tcgranked'
-import { createBattleFromDeck, getDeck, validateDeck } from './tcgdecks'
+import { STARTER_DECK_CARDS, STARTER_DECK_NAME, createBattleFromDeck, getDeck, validateDeck } from './tcgdecks'
 import { getTournamentBattleSetup, recordTournamentResult } from './tcgtournaments'
 import { completeEvent, eventBattleSetup } from './tcgevents'
 import { LIMITLESS_DECKS, LIMITLESS_SOURCE_URL, limitlessDeckForRotation } from './tcglimitless'
@@ -182,6 +182,56 @@ type ActiveBattle = {
 }
 
 let active: ActiveBattle | null = null
+let activeLoaded = false
+
+function ensureActiveTable(): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS tcg_active_battles (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    session_id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`)
+}
+
+function ensureActiveLoaded(): void {
+  if (activeLoaded) return
+  activeLoaded = true
+  try {
+    ensureActiveTable()
+    const row = db.prepare('SELECT data FROM tcg_active_battles WHERE id = 1').get() as { data: string } | undefined
+    if (!row) return
+    const parsed = JSON.parse(row.data) as ActiveBattle
+    if (!parsed?.state || parsed.state.finished) {
+      db.prepare('DELETE FROM tcg_active_battles WHERE id = 1').run()
+      return
+    }
+    // A pending choice holds a resolver closure that cannot be serialized;
+    // snapshots are only written between choices, so a restored battle has none.
+    parsed.state.pending = null
+    active = parsed
+  } catch (error) {
+    console.log('[tcg] active battle restore failed:', error instanceof Error ? error.message : error)
+  }
+}
+
+function persistActive(): void {
+  try {
+    ensureActiveTable()
+    if (!active) {
+      db.prepare('DELETE FROM tcg_active_battles WHERE id = 1').run()
+      return
+    }
+    // Do not overwrite a clean snapshot with a state that is waiting for a
+    // choice; the earlier snapshot still has the card in hand.
+    if (active.state.pending) return
+    db.prepare(
+      `INSERT INTO tcg_active_battles (id, session_id, data, updated_at) VALUES (1, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET session_id = excluded.session_id, data = excluded.data, updated_at = excluded.updated_at`,
+    ).run(active.sessionId, JSON.stringify(active), new Date().toISOString())
+  } catch (error) {
+    console.log('[tcg] active battle save failed:', error instanceof Error ? error.message : error)
+  }
+}
 
 function cardMeta(cardId: string): { imageSmall: string | null; rarity: string | null } {
   const row = db.prepare('SELECT image_small AS imageSmall, rarity FROM cards WHERE id = ?').get(cardId) as
@@ -454,10 +504,12 @@ function finishBattle(battle: ActiveBattle): void {
 }
 
 export function getActiveBattle(): PublicBattleView | null {
+  ensureActiveLoaded()
   return active ? publicView(active) : null
 }
 
 export function clearActiveBattle(): { ok: true } {
+  ensureActiveLoaded()
   if (active && active.mode === 'tournament' && !active.state.finished && active.tournamentId != null && active.tournamentRound != null) {
     const outcome = recordTournamentResult(active.tournamentId, active.tournamentRound, false)
     if (outcome.ok) {
@@ -470,6 +522,7 @@ export function clearActiveBattle(): { ok: true } {
     }
   }
   active = null
+  persistActive()
   return { ok: true }
 }
 
@@ -478,10 +531,12 @@ export function startBattle(
   mode: 'casual' | 'ranked' = 'casual',
   opponentId?: string | null,
 ): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  ensureActiveLoaded()
   if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
-  const deck = getDeck(deckId)
-  if (!deck) return { ok: false, error: 'Deck not found.' }
-  const validation = validateDeck(deck.cards, deck.format)
+  const starter = deckId === 0
+  const deck = starter ? null : getDeck(deckId)
+  if (!starter && !deck) return { ok: false, error: 'Deck not found.' }
+  const validation = deck ? validateDeck(deck.cards, deck.format) : { ok: true, reasons: [], count: 60, format: 'unlimited' as const }
   if (!validation.ok) return { ok: false, error: `Deck is not legal: ${validation.reasons.join('; ')}` }
   try {
     const ranked = mode === 'ranked' ? currentRankedMatch() : null
@@ -495,12 +550,14 @@ export function startBattle(
       ? limitlessDeckForRotation(`${ranked.season.key}:${ranked.tier.id}`)?.deck
       : null
     const opponentDeck = rankedDeck ?? (opponent ? opponent.deck : CASUAL_OPPONENT_DECK)
-    const state = createBattleFromDeck(deckId, opponentDeck, randomUUID())
+    const state = starter
+      ? createBattle({ seed: randomUUID(), playerDeck: STARTER_DECK_CARDS, opponentDeck, format: 'unlimited' })
+      : createBattleFromDeck(deckId, opponentDeck, randomUUID())
     active = {
       sessionId: randomUUID(),
       state,
-      deckId: deck.id,
-      deckName: deck.name,
+      deckId: starter ? 0 : (deck?.id ?? deckId),
+      deckName: starter ? STARTER_DECK_NAME : (deck?.name ?? 'Deck'),
       savedBattleId: null,
       mode,
       opponentName: opponent ? opponent.name : OPPONENT_NAME,
@@ -520,6 +577,7 @@ export function startBattle(
       eventRewardLabel: null,
       eventRewardGranted: false,
     }
+    persistActive()
     return { ok: true, battle: publicView(active) }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not start the battle.' }
@@ -531,6 +589,7 @@ export function startEventBattle(
   deckId: number,
   eventId: string,
 ): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  ensureActiveLoaded()
   if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
   const deck = getDeck(deckId)
   if (!deck) return { ok: false, error: 'Deck not found.' }
@@ -564,6 +623,7 @@ export function startEventBattle(
       eventRewardLabel: setup.reward.label,
       eventRewardGranted: false,
     }
+    persistActive()
     return { ok: true, battle: publicView(active) }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not start the event battle.' }
@@ -572,6 +632,7 @@ export function startEventBattle(
 
 /** Start the player's next TCG tournament round with the locked deck snapshot. */
 export function startTournamentBattle(): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  ensureActiveLoaded()
   if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
   const setup = getTournamentBattleSetup()
   if (!setup.ok) return setup
@@ -606,6 +667,7 @@ export function startTournamentBattle(): { ok: true; battle: PublicBattleView } 
       eventRewardLabel: null,
       eventRewardGranted: false,
     }
+    persistActive()
     return { ok: true, battle: publicView(active) }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not start the tournament battle.' }
@@ -655,6 +717,7 @@ function isBattleAction(value: unknown): value is BattleAction {
 }
 
 export function act(action: unknown): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  ensureActiveLoaded()
   if (!active) return { ok: false, error: 'No active battle.' }
   if (active.state.finished) return { ok: false, error: 'This battle is already finished.' }
   if (active.state.current !== 'player') return { ok: false, error: 'It is not your turn.' }
@@ -677,6 +740,7 @@ export function act(action: unknown): { ok: true; battle: PublicBattleView } | {
       }
     }
     if (active.state.finished) finishBattle(active)
+    persistActive()
     return { ok: true, battle: publicView(active) }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Battle action failed.' }

@@ -2652,6 +2652,7 @@ export type TcgDecksResponse = {
   decks: TcgSavedDeck[]
   owned: TcgOwnedCard[]
   casualOpponents: TcgCasualOpponent[]
+  starterDeck?: { name: string; format: TcgFormat; cards: string[]; description: string }
 }
 
 export type TcgBattleModifier = { type: string; value: string }
@@ -2669,6 +2670,7 @@ export type TcgBattleAbility = {
   type: string
   name: string
   effect: string
+  supported?: boolean
 }
 
 export type TcgBattleCard = {
@@ -2686,6 +2688,7 @@ export type TcgBattleCard = {
   attacks: TcgBattleAttack[]
   abilities: TcgBattleAbility[]
   effect: string | null
+  supported?: boolean
   imageSmall: string | null
   rarity: string | null
 }

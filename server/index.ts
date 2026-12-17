@@ -2544,7 +2544,7 @@ app.get('/api/tcg/decks', (c) => {
     ...deck,
     validation: tcgdecks.validateDeck(deck.cards, deck.format),
   }))
-  return c.json({ decks, owned: tcgdecks.ownedCards(), casualOpponents: tcgbattlehub.casualOpponents() })
+  return c.json({ decks, owned: tcgdecks.ownedCards(), casualOpponents: tcgbattlehub.casualOpponents(), starterDeck: tcgdecks.starterDeckInfo() })
 })
 
 app.post('/api/tcg/decks/validate', async (c) => {
