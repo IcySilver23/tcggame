@@ -572,13 +572,16 @@ function displayQuote(setId: string, packs: number | null, market: number): numb
  *
  * Measured on boxes a marketplace actually quotes against their own loose packs,
  * a box costs 0.82x to 2.74x the wrapper per pack — halves and dealer discounts
- * included. Outside a factor of three either way, one of the two numbers is not
- * the product it claims to be: the Black & White wrapper rows read $188 against a
- * $656 box ($18.23 a pack) and Plasma Storm read $720.90 against a $1,297 box,
- * which is a box price in a pack row. Such a quote is refused rather than allowed
- * to price a wrapper or anchor a display band; the set keeps its model.
+ * included. A box with no quote is only modelled, and the model can be off by
+ * 3.2x, so a real quote can sit past three times its modelled box per pack:
+ * Black & White and Next Destinies read 3.12x and 3.34x. The lower bound is
+ * therefore 1/3.5 while the upper stays 3. Outside the band, one of the two numbers
+ * is not the product it claims to be: the Black & White wrapper rows read $188
+ * against a $656 box ($18.23 a pack) and Plasma Storm read $720.90 against a
+ * $1,297 box, which is a box price in a pack row. Such a quote is refused rather
+ * than allowed to price a wrapper or anchor a display band; the set keeps its model.
  */
-export const WRAPPER_BOX_BAND = { min: 1 / 3, max: 3 } as const
+export const WRAPPER_BOX_BAND = { min: 1 / 3.5, max: 3 } as const
 
 /**
  * The box a set actually sells.

@@ -307,6 +307,7 @@ function buildMissingPullTables() {
   const missing = db.prepare(`
     SELECT DISTINCT pp.set_id AS setId FROM pack_products pp
     WHERE EXISTS (SELECT 1 FROM cards c WHERE c.set_id = pp.set_id)
+      AND EXISTS (SELECT 1 FROM pack_products b WHERE b.id = pp.set_id || '-booster')
       AND NOT EXISTS (SELECT 1 FROM pack_product_cards pc WHERE pc.pack_product_id = pp.set_id || '-booster')
   `).all() as { setId: string }[]
   for (const { setId } of missing) {

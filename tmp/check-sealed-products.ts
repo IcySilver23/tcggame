@@ -17,7 +17,9 @@
 // the shop filter does not offer them. A set is hidden when it only ever came
 // inside another set's packs, or when it never had a randomised booster of its
 // own (decks, promos, fixed binders, one-card toys). Mini packs roll their own
-// composition and are reported as exceptions.
+// composition and are reported as exceptions. Promo products hold no packs at
+// all: opening one hands over a recorded promo card, so they have no pull table
+// to check and are reported as their own exception.
 //
 // Writes reports/sealed-products.{json,md} (or SEALED_AUDIT_REPORT_DIR). Run on
 // a copy of the save:
@@ -110,6 +112,7 @@ type Row = {
   ratio: number | null
   hidden: boolean
   mini: boolean
+  promo: boolean
   source: string
   year: number
   issues: string[]
@@ -119,10 +122,11 @@ const rows: Row[] = []
 const failures: Row[] = []
 for (const p of products) {
   const mini = !!miniPackFor(p.id)
+  const promo = p.kind === 'promo'
   const hidden = !sellsProduct(p.id, p.set_id)
   const shape = shapeOf(p.set_id)
   const issues: string[] = []
-  if (!mini) {
+  if (!mini && !promo) {
     if (hidden) issues.push('hidden')
     else {
       if (shape.pool === 0) issues.push('no-table')
@@ -167,6 +171,7 @@ for (const p of products) {
     ratio,
     hidden,
     mini,
+    promo,
     source: detail.source,
     year: Number((p.release_date ?? '').slice(0, 4)) || 0,
     issues,
@@ -175,9 +180,10 @@ for (const p of products) {
   if (issues.some((i) => i !== 'hidden')) failures.push(row)
 }
 
-const sold = rows.filter((r) => !r.hidden && !r.mini)
-const hiddenRows = rows.filter((r) => r.hidden)
+const sold = rows.filter((r) => !r.hidden && !r.mini && !r.promo)
+const hiddenRows = rows.filter((r) => r.hidden && !r.promo)
 const miniRows = rows.filter((r) => r.mini)
+const promoRows = rows.filter((r) => r.promo)
 const ripPositive = sold
   .filter((r) => r.ratio != null && r.ratio > 1.25)
   .sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0))
@@ -263,7 +269,7 @@ const md: string[] = []
 md.push('# Sealed products, every product')
 md.push('')
 md.push(
-  `Swept ${rows.length} sealed products across ${new Set(rows.map((r) => r.set)).size} sets; ${sold.length} offered for sale, ${hiddenRows.length} hidden (pull-table hosts), ${miniRows.length} mini packs with their own composition. Each set is dealt ${N} packs.`,
+  `Swept ${rows.length} sealed products across ${new Set(rows.map((r) => r.set)).size} sets; ${sold.length} offered for sale, ${hiddenRows.length} hidden (pull-table hosts), ${miniRows.length} mini packs with their own composition, ${promoRows.length} promo products with fixed promo contents. Each set is dealt ${N} packs.`,
 )
 md.push('')
 md.push('## Summary')
@@ -273,6 +279,7 @@ md.push('|---|---:|')
 md.push(`| Offered for sale | ${sold.length} |`)
 md.push(`| Hidden (hosts and held-back sets) | ${hiddenRows.length} |`)
 md.push(`| Mini packs (own composition) | ${miniRows.length} |`)
+md.push(`| Promo products (fixed promo contents) | ${promoRows.length} |`)
 md.push(`| Failures | ${failures.length} |`)
 md.push('')
 md.push('## Failures')
@@ -319,6 +326,17 @@ else {
   for (const r of miniRows) md.push(`| ${r.id} | ${r.set_name} | ${r.cards_per_pack} |`)
 }
 md.push('')
+md.push('## Promo products')
+md.push('')
+if (promoRows.length === 0) md.push('None.')
+else {
+  md.push('These hold no packs: opening one hands over a recorded promo card. They have no pull table to check, so their price is not compared to a pack EV.')
+  md.push('')
+  md.push('| Product | Set | Offered |')
+  md.push('|---|---|---|')
+  for (const r of promoRows) md.push(`| ${r.id} | ${r.set_name} | ${r.hidden ? 'No quote — hidden' : 'Yes'} |`)
+}
+md.push('')
 md.push('## Method')
 md.push('')
 md.push(
@@ -337,7 +355,7 @@ writeFileSync(
   JSON.stringify(
     {
       n: N,
-      summary: { products: rows.length, sold: sold.length, hidden: hiddenRows.length, mini: miniRows.length, failures: failures.length },
+      summary: { products: rows.length, sold: sold.length, hidden: hiddenRows.length, mini: miniRows.length, promo: promoRows.length, failures: failures.length },
       failures,
       ripPositive,
       hidden: hiddenRows.map((r) => ({ id: r.id, set: r.set, kind: r.kind })),
@@ -349,7 +367,7 @@ writeFileSync(
 )
 writeFileSync(`${REPORT_DIR}/sealed-products.md`, md.join('\n') + '\n')
 
-console.log(`products ${rows.length} | sold ${sold.length} | hidden ${hiddenRows.length} | mini ${miniRows.length} | failures ${failures.length}`)
+console.log(`products ${rows.length} | sold ${sold.length} | hidden ${hiddenRows.length} | mini ${miniRows.length} | promo ${promoRows.length} | failures ${failures.length}`)
 for (const r of failures.slice(0, 40)) console.log(`  FAIL ${r.id} (${r.kind}) declared ${r.cards_per_pack} plan ${r.plan} dealt ${r.dealt}: ${r.issues.join(', ')}`)
 for (const r of ripPositive.slice(0, 10)) console.log(`  RIP-POSITIVE ${r.id}: EV $${r.ev.toFixed(2)} vs $${r.market.toFixed(2)} (${(r.ratio ?? 0).toFixed(2)}×)`)
 console.log(`report: ${REPORT_DIR}/sealed-products.{json,md}`)

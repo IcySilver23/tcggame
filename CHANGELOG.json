@@ -1,14 +1,26 @@
 {
  "entries": [
   {
+   "version": "0.104.1",
+   "date": "2026-12-17",
+   "title": "Black & White wrappers keep their quotes",
+   "highlights": [
+    "Black & White and Next Destinies booster packs now sell at their TCGplayer quotes instead of modelled estimates.",
+    "The wrapper-quote screen accepts a real quote down to 1/3.5 of a modelled box per pack, because the box model can be off by 3.2x; the upper bound stays 3.",
+    "Promo products are no longer treated as sealed packs by pull-table repair or the sealed audit, so promo sets cannot trigger a foreign-key failure at boot."
+   ],
+   "features": [
+    "Black & White's $187.99 TCGplayer wrapper quote and Next Destinies' $383.04 quote now price their packs, instead of the modelled $11.10 and $21.18 estimates. No card price, quote, odds table or pull table changed; the two quotes were already recorded and are now accepted by the wrapper screen.",
+    "A wrapper quote is still screened against its own box before it can price anything. The lower bound of WRAPPER_BOX_BAND is now 1/3.5 because a box without a published quote is only modelled and that model can be off by 3.2x, while the upper bound stays 3. Plasma Storm, Surging Sparks, Evolving Skies and Phantom Forces keep their quotes, and a wrapper 10% past the upper bound is still refused.",
+    "Promo products hold a recorded promo card and no packs. Boot repair and the audit preparation now build a set's booster pull table only when the set actually has that booster row, so a promo-only set cannot create a table that points at a missing product; the sealed audit reports promo products as their own exception without pack shape or EV checks."
+   ]
+  },
+  {
    "version": "0.104.0",
    "date": "2026-12-17",
    "title": "TCG Night brackets",
    "highlights": [
-    "TCG Battle now has a TCG Tournament tab with 4-player TCG Night and 8-player TCG Championship brackets.",
-    "Entry costs cash, locks your saved deck for the whole bracket and starts a 30-minute round timer.",
-    "Win the bracket to receive an existing Scarlet & Violet bundle or Elite Trainer Box in sealed stock; no exclusive cards.",
-    "TCG nights appear on the Calendar beside pack-rip windows, with separate records, activity, history and a Bracket Breaker achievement."
+    "TCG Battle now has a TCG Tournament tab with 4-player TCG Night and 8-player TCG Championship brackets."
    ],
    "features": [
     "Pack Battles now has a TCG Tournament tab beside Versus, Tournament and TCG Battle. It lists legal saved decks, the two bracket formats and the current window. The pack-rip Tournament tab and the tournaments table are unchanged; TCG brackets live in their own tcg_tournaments table.",
