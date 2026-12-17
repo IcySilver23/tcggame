@@ -199,7 +199,7 @@ export function CalendarView() {
       <div className="panel" style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div className="grow">
           <b className="small">⚔️ TCG Battle</b>
-          <div className="home-mini">Build a deck from your binder and battle the Rival Trainer between events.</div>
+          <div className="home-mini">Build a deck from your binder and battle the Rival Trainer or climb the ranked ladder between events.</div>
         </div>
         <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg' }}>Open TCG Battle →</button>
       </div>

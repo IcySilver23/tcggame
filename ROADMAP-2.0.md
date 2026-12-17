@@ -768,6 +768,13 @@ the activity row and unlocks First Duel and First Victory. Home, Calendar and
 Events link to the tab; the Academy Showbiz chapter has a TCG Battle step.
 `npm run check:tcg` proves the flow.
 
+**Built (Slice 4):** the ranked ladder in `server/services/tcgranked.ts` and the
+TCG Battle tab: 28-day Monday seasons, rating, six divisions, three AI tiers,
+record, streak, season best, past seasons and four season rewards in cash or
+existing Scarlet & Violet Pack Shop products. `tcg_ranked_seasons` stores each
+season; `tcg_battles` records mode, tier and rating change. `npm run
+check:tcg-ranked` proves the flow.
+
 **5.4 Pacing and reward.** Turn timer, one AI opponent per tier, stakes in in-game cash
 only, and a first-win reward that is a promo or a pack — never a card that can't be
 obtained otherwise, or the game invents its own exclusives.

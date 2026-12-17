@@ -65,6 +65,7 @@ import { collectorStats } from './services/collector-stats'
 import * as packbattles from './services/packbattles'
 import * as tcgdecks from './services/tcgdecks'
 import * as tcgbattlehub from './services/tcgbattlehub'
+import * as tcgranked from './services/tcgranked'
 import * as tournaments from './services/tournaments'
 import * as streaming from './services/streaming'
 import * as stacks from './services/stacks'
@@ -2565,12 +2566,21 @@ app.delete('/api/tcg/decks/:id', (c) => {
 
 app.get('/api/tcg/battles/active', (c) => c.json({ battle: tcgbattlehub.getActiveBattle() }))
 app.get('/api/tcg/battles/history', (c) => c.json(tcgbattlehub.battleHistory()))
+app.get('/api/tcg/ranked', (c) => c.json(tcgranked.getRankedState()))
+
+app.post('/api/tcg/ranked/claim', async (c) => {
+  const body = await c.req.json<{ rewardId?: unknown }>().catch(() => ({}) as { rewardId?: unknown })
+  return c.json(tcgranked.claimRankedReward(String(body.rewardId ?? '')))
+})
 
 app.post('/api/tcg/battles/start', async (c) => {
-  const body = await c.req.json<{ deckId?: unknown }>().catch(() => ({}) as { deckId?: unknown })
+  const body = await c.req
+    .json<{ deckId?: unknown; mode?: unknown }>()
+    .catch(() => ({}) as { deckId?: unknown; mode?: unknown })
   const deckId = Number(body.deckId)
   if (!Number.isInteger(deckId)) return c.json({ ok: false, error: 'Choose a saved deck.' })
-  return c.json(tcgbattlehub.startBattle(deckId))
+  const mode = body.mode === 'ranked' ? 'ranked' : 'casual'
+  return c.json(tcgbattlehub.startBattle(deckId, mode))
 })
 
 app.post('/api/tcg/battles/action', async (c) => {

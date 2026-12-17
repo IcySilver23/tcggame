@@ -132,6 +132,14 @@ try { db.exec('ALTER TABLE shop_employees ADD COLUMN poach TEXT') } catch { /* e
 try { db.exec('ALTER TABLE shop_employees ADD COLUMN huff TEXT') } catch { /* exists */ }
 // The chain (three locations): store column on satellite rows + per-satellite ledger keys.
 try { db.exec("ALTER TABLE franchise_shelf_cards ADD COLUMN store INTEGER NOT NULL DEFAULT 1") } catch { /* exists */ }
+// TCG ranked ladder (PLAYABLE-TCG-ROADMAP.md, Slice 4): battle rows carry mode
+// and the rating change for ranked results.
+try { db.exec("ALTER TABLE tcg_battles ADD COLUMN mode TEXT NOT NULL DEFAULT 'casual'") } catch { /* exists */ }
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN opponent_tier TEXT') } catch { /* exists */ }
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN season_key TEXT') } catch { /* exists */ }
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN rating_before INTEGER') } catch { /* exists */ }
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN rating_after INTEGER') } catch { /* exists */ }
+try { db.exec('ALTER TABLE tcg_battles ADD COLUMN rating_delta INTEGER') } catch { /* exists */ }
 // stream_breaks on old saves may carry a NOT NULL stream_id — rebuild it NULLable.
 // NOTE: plain `ALTER TABLE ... RENAME TO` rewrites REFERENCES clauses in *other*
 // tables, which repointed the spots/pulls foreign keys at the dropped _old table

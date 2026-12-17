@@ -233,6 +233,7 @@ export const DEFS: AchievementDef[] = [
   // TCG Battle
   { id: 'first_battle', icon: '⚔️', title: 'First Duel', desc: 'Finish your first TCG battle.', group: 'battle', progress: () => ({ pct: one(`SELECT COUNT(*) AS n FROM tcg_battles`) >= 1 ? 1 : 0 }) },
   { id: 'first_win', icon: '🏆', title: 'First Victory', desc: 'Win your first TCG battle.', group: 'battle', progress: () => ({ pct: one(`SELECT COUNT(*) AS n FROM tcg_battles WHERE winner = 'player'`) >= 1 ? 1 : 0 }) },
+  { id: 'ranked_gold', icon: '🥇', title: 'Gold Rank', desc: 'Reach Gold division in a ranked TCG season.', group: 'battle', progress: () => { const peak = one(`SELECT COALESCE(MAX(peak_rating), 0) AS n FROM tcg_ranked_seasons`); return { pct: Math.min(1, peak / 1400), label: `${peak} / 1400` } } },
 ]
 
 function whaleSet(): number {

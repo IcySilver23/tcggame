@@ -135,6 +135,16 @@ flow.
 **Done when:** ranked battles change rating, a season can be viewed, and rewards
 come from existing obtainable items.
 
+**Built:** `server/services/tcgranked.ts` adds 28-day seasons that start on Monday
+at 00:00 UTC, rating from 1000 with a floor of 800, six divisions (Bronze, Silver,
+Gold, Platinum, Diamond, Master), three legal AI tiers (Rookie, Veteran, Champion),
+record, streak, season best and four season rewards. Rewards are cash or existing
+Scarlet & Violet Pack Shop products; no reward is an exclusive card. `tcg_ranked_seasons`
+stores one row per season, and `tcg_battles` records mode, opponent tier and rating
+change. The TCG Battle tab shows the current season, reset rule, rewards and past
+seasons. `npm run check:tcg-ranked` proves the season clock, AI decks, rating change,
+season view, reward claims and unchanged card inventory.
+
 ### Slice 5 — TCG tournaments
 
 **Size:** L

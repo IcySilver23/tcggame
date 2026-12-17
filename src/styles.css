@@ -3951,3 +3951,21 @@ to{opacity:1;transform:none}
 .tcg-deck-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 10px;border:1.5px solid var(--border-soft);border-radius:10px;background:var(--panel2);cursor:pointer}
 .tcg-deck-row:hover{background:var(--panel3)}
 .tcg-deck-row.on{border-color:var(--gold);box-shadow:inset 3px 0 0 var(--yellow)}
+.tcg-ranked{margin:0}
+.tcg-ranked-top{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-top:8px}
+.tcg-ranked-rating{display:flex;flex-direction:column;gap:2px;min-width:120px}
+.tcg-ranked-rating b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.tcg-ranked-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1;min-width:220px}
+.tcg-ranked-meta div{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border:1px solid var(--border-soft);border-radius:8px;background:var(--panel2);min-width:0}
+.tcg-ranked-meta b{font-size:13px;font-variant-numeric:tabular-nums}
+.tcg-ranked-progress{margin-top:10px}
+.tcg-ranked-next{margin-top:10px;padding:7px 9px;border:1px solid var(--border-soft);border-radius:8px;background:var(--panel2)}
+.tcg-ranked-rule{margin-top:6px;line-height:1.4}
+.tcg-ranked-rewards{margin-top:10px}
+.tcg-ranked-reward-list{display:grid;gap:6px;margin-top:6px}
+@media (min-width:700px){.tcg-ranked-reward-list{grid-template-columns:1fr 1fr}}
+.tcg-ranked-reward{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1.5px solid var(--border-soft);border-radius:9px;background:var(--panel2);min-width:0}
+.tcg-ranked-reward.ready{border-color:var(--yellow)}
+.tcg-ranked-reward.claimed{opacity:.72}
+.tcg-ranked-past{margin-top:10px}
+.tcg-ranked-result{margin-top:6px;font-weight:700}

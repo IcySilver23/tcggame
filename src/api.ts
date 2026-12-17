@@ -335,8 +335,11 @@ export const api = {
   tcgDeleteDeck: (id: number) => del<{ ok: boolean }>(`/api/tcg/decks/${id}`),
   tcgActiveBattle: () => req<{ battle: TcgBattleView | null }>('/api/tcg/battles/active'),
   tcgBattleHistory: () => req<TcgBattleHistoryRow[]>('/api/tcg/battles/history'),
-  tcgStartBattle: (deckId: number) =>
-    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId }),
+  tcgRanked: () => req<TcgRankedState>('/api/tcg/ranked'),
+  tcgClaimRankedReward: (rewardId: string) =>
+    post<TcgRankedClaimResult>('/api/tcg/ranked/claim', { rewardId }),
+  tcgStartBattle: (deckId: number, mode: TcgBattleMode = 'casual') =>
+    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode }),
   tcgBattleAction: (action: TcgBattleAction) =>
     post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/action', { action }),
   tcgClearBattle: () => post<{ ok: boolean }>('/api/tcg/battles/clear'),
@@ -2682,6 +2685,8 @@ export type TcgBattleLogEntry = {
   [key: string]: unknown
 }
 
+export type TcgBattleMode = 'casual' | 'ranked'
+
 export type TcgBattleView = {
   sessionId: string
   turn: number
@@ -2698,6 +2703,14 @@ export type TcgBattleView = {
   deckName: string
   opponentName: string
   opponentAvatar: string
+  mode: TcgBattleMode
+  opponentTier: string | null
+  seasonKey: string | null
+  ratingBefore: number | null
+  ratingAfter: number | null
+  ratingDelta: number | null
+  divisionBefore: string | null
+  divisionAfter: string | null
 }
 
 export type TcgBattleHistoryRow = {
@@ -2706,6 +2719,11 @@ export type TcgBattleHistoryRow = {
   turns: number
   format: string
   createdAt: string
+  mode: TcgBattleMode
+  opponentTier: string | null
+  seasonKey: string | null
+  ratingDelta: number | null
+  ratingAfter: number | null
 }
 
 export type TcgBattleAction =
@@ -2713,6 +2731,75 @@ export type TcgBattleAction =
   | { type: 'attack'; attackIndex: number }
   | { type: 'retreat'; handIndex: number }
   | { type: 'pass' }
+
+export type TcgRankedDivision = {
+  id: string
+  name: string
+  icon: string
+  minRating: number
+  nextAt: number | null
+}
+
+export type TcgRankedOpponent = {
+  id: string
+  name: string
+  avatar: string
+  rating: number
+}
+
+export type TcgRankedReward = {
+  id: string
+  label: string
+  description: string
+  kind: 'cash' | 'pack'
+  amount?: number
+  productId?: string
+  productName?: string
+  eligible: boolean
+  claimed: boolean
+}
+
+export type TcgRankedSeasonSummary = {
+  key: string
+  number: number
+  start: string
+  end: string
+  rating: number
+  peakRating: number
+  division: TcgRankedDivision
+  wins: number
+  losses: number
+  streak: number
+  bestStreak: number
+  rewardsClaimed: number
+  current: boolean
+}
+
+export type TcgRankedState = {
+  season: {
+    key: string
+    number: number
+    start: string
+    end: string
+    daysLeft: number
+    lengthDays: number
+  }
+  rating: number
+  peakRating: number
+  division: TcgRankedDivision
+  wins: number
+  losses: number
+  streak: number
+  bestStreak: number
+  opponent: TcgRankedOpponent
+  rewards: TcgRankedReward[]
+  seasons: TcgRankedSeasonSummary[]
+  resetRule: string
+}
+
+export type TcgRankedClaimResult =
+  | { ok: true; state: TcgRankedState }
+  | { ok: false; error: string }
 
 // ------------------------------------------------------------- tournaments
 

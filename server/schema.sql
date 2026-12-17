@@ -91,6 +91,12 @@ CREATE TABLE IF NOT EXISTS tcg_battles (
   winner TEXT NOT NULL,               -- player / opponent
   turns INTEGER NOT NULL,
   log TEXT NOT NULL,                  -- JSON array of battle events
+  mode TEXT NOT NULL DEFAULT 'casual', -- casual / ranked
+  opponent_tier TEXT,                 -- rookie / veteran / champion for ranked
+  season_key TEXT,                    -- ranked season start date (YYYY-MM-DD)
+  rating_before INTEGER,
+  rating_after INTEGER,
+  rating_delta INTEGER,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tcg_battles_created ON tcg_battles (created_at DESC);
@@ -102,6 +108,21 @@ CREATE TABLE IF NOT EXISTS tcg_decks (
   name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   format TEXT NOT NULL DEFAULT 'expanded',
   cards TEXT NOT NULL,                -- JSON array of 60 card ids
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Ranked TCG ladder (PLAYABLE-TCG-ROADMAP.md, Slice 4). One row per 28-day
+-- season: rating, record, streak, season best and claimed reward ids.
+CREATE TABLE IF NOT EXISTS tcg_ranked_seasons (
+  season_key TEXT PRIMARY KEY,        -- season start date (YYYY-MM-DD)
+  rating INTEGER NOT NULL DEFAULT 1000,
+  peak_rating INTEGER NOT NULL DEFAULT 1000,
+  wins INTEGER NOT NULL DEFAULT 0,
+  losses INTEGER NOT NULL DEFAULT 0,
+  streak INTEGER NOT NULL DEFAULT 0,
+  best_streak INTEGER NOT NULL DEFAULT 0,
+  rewards_claimed TEXT NOT NULL DEFAULT '[]', -- JSON array of reward ids
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

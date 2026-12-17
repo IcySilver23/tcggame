@@ -115,6 +115,15 @@ export type BattleResult = {
   log: BattleLogEntry[]
 }
 
+export type BattleSaveMeta = {
+  mode?: 'casual' | 'ranked'
+  opponentTier?: string | null
+  seasonKey?: string | null
+  ratingBefore?: number | null
+  ratingAfter?: number | null
+  ratingDelta?: number | null
+}
+
 export type AiView = {
   flags: TurnFlags
   self: {
@@ -600,13 +609,14 @@ export function battleResult(state: BattleState): BattleResult {
 }
 
 /** Save one finished battle result with its seed, rules version and card data version. */
-export function saveBattleResult(result: BattleResult): number {
+export function saveBattleResult(result: BattleResult, meta: BattleSaveMeta = {}): number {
   const info = db
     .prepare(
       `INSERT INTO tcg_battles (
          seed, rules_version, card_data_version, format, player_deck, opponent_deck,
-         winner, turns, log, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         winner, turns, log, mode, opponent_tier, season_key, rating_before, rating_after,
+         rating_delta, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       result.seed,
@@ -618,6 +628,12 @@ export function saveBattleResult(result: BattleResult): number {
       result.winner,
       result.turns,
       JSON.stringify(result.log),
+      meta.mode ?? 'casual',
+      meta.opponentTier ?? null,
+      meta.seasonKey ?? null,
+      meta.ratingBefore ?? null,
+      meta.ratingAfter ?? null,
+      meta.ratingDelta ?? null,
       nowIso(),
     )
   return Number(info.lastInsertRowid)

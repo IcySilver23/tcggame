@@ -1,14 +1,30 @@
 {
  "entries": [
   {
+   "version": "0.103.0",
+   "date": "2026-12-17",
+   "title": "Climb the ranked ladder",
+   "highlights": [
+    "TCG Battle now has a ranked ladder with rating, six divisions, 28-day seasons and AI opponents for each tier.",
+    "Ranked wins and losses change your rating, record, streak and season best; a new season resets rating to 1000.",
+    "Claim season rewards in cash or existing Scarlet & Violet packs and bundles; no exclusive cards.",
+    "The TCG Battle tab shows the current season, reset rule, rewards and past seasons."
+   ],
+   "features": [
+    "The TCG Battle tab has a Ranked ladder panel. Each season lasts 28 days and starts every four weeks on Monday at 00:00 UTC. A new season resets rating to 1000, record, streak, season best and rewards; past seasons stay listed with their final rating, division and record.",
+    "Ranked battles use AI tiers: Rookie AI (1000 rating) for Bronze and Silver, Veteran AI (1400) for Gold and Platinum, and Champion AI (1800) for Diamond and Master. Each tier uses a legal 60-card deck built from real Scarlet & Violet cards. Live multiplayer is not in this slice.",
+    "A ranked win adds 25 rating and a loss removes 15, with a floor of 800. The ladder has six divisions: Bronze, Silver at 1200, Gold at 1400, Platinum at 1600, Diamond at 1800 and Master at 2000. The panel shows rating, division progress, wins and losses, current win streak, season-best rating and best streak.",
+    "Each season has four claimable rewards: $10 cash for 1 win, one Scarlet & Violet Booster Pack for 3 wins, $25 cash for 5 wins, and one Scarlet & Violet Booster Bundle for reaching Gold division. The pack and bundle are existing Pack Shop products; no reward is an exclusive card. Claimed rewards are stored per season.",
+    "Ranked results save to battle history with the opponent tier and rating change, and write a ranked line to the activity feed. Reaching Gold division unlocks the Gold Rank achievement. The Academy Showbiz TCG step accepts a ranked battle.",
+    "A new check, npm run check:tcg-ranked, proves the season clock, AI tier decks, rating change, season view, reward claims from existing cash and Pack Shop stock, and unchanged card inventory."
+   ]
+  },
+  {
    "version": "0.102.0",
    "date": "2026-12-17",
    "title": "TCG Battle opens",
    "highlights": [
-    "Pack Battles has a new TCG Battle tab beside Versus and Tournament.",
-    "Build and save a 60-card deck from cards you own; illegal decks show every reason.",
-    "Battle the Rival Trainer with real HP, Energy, Weakness, Resistance, Retreat and a battle log.",
-    "Finished battles save to battle history and the activity feed, with first-battle and first-win achievements."
+    "Pack Battles has a new TCG Battle tab beside Versus and Tournament."
    ],
    "features": [
     "Pack Battles now has a TCG Battle tab. The tab lists saved decks with their legality, lets you build a deck from owned collection cards, and starts a battle against the Rival Trainer.",

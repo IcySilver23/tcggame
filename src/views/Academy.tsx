@@ -178,7 +178,7 @@ const PROSE: Record<string, Prose> = {
     lede: 'The last layer is the audience — and the fact that not every card in circulation is real.',
     points: [
       'Stream earns followers by putting your rips and your stock on camera. The channel grows from what you actually do, and stream revenue is its own line in the books.',
-      'Pack Battles put your box against a rival’s: both sides open, the better pull wins the record, and a grudge rematch is always available. The TCG Battle tab builds a 60-card deck from cards you own and plays a real card battle against the Rival Trainer.',
+      'Pack Battles put your box against a rival’s: both sides open, the better pull wins the record, and a grudge rematch is always available. The TCG Battle tab builds a 60-card deck from cards you own and plays a real card battle against the Rival Trainer or an AI tier in the ranked ladder.',
       'Live Shopping is the deal venue that behaves like a live room: six formats, $1 sudden deaths, rip-it-or-ship-it, and a clock that does not wait for you to decide.',
       'Authentication matters because counterfeits are in the world. Buying tools and surveying a copy is cheaper than being wrong: submit a suspect for authentication and the verdict, and the haircut a flagged copy takes, are both real. An unflagged fake in your collection is priced like the real thing until someone proves otherwise.',
       'Community is the forum — the room where the hobby talks, and where a rumour about a set moves a price.',

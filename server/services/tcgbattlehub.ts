@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto'
 import { db, logActivity } from '../lib/db'
 import { achievementsTick } from './achievements'
+import { applyRankedResult, getRankedState, opponentForRating } from './tcgranked'
 import { createBattleFromDeck, getDeck, validateDeck } from './tcgdecks'
 import {
   aiView,
@@ -29,12 +30,14 @@ export const OPPONENT_NAME = 'Rival Trainer'
 export const OPPONENT_AVATAR = '🧢'
 
 // A fixed, legal battle-lite opponent deck built from real sv1 cards.
-const OPPONENT_DECK = [
+const CASUAL_OPPONENT_DECK = [
   ...Array(4).fill('sv1-119'),
   ...Array(4).fill('sv1-112'),
   ...Array(4).fill('sv1-115'),
   ...Array(48).fill('sv1-258'),
 ]
+
+export type BattleMode = 'casual' | 'ranked'
 
 export type PublicBattleCard = BattleCard & {
   imageSmall: string | null
@@ -65,6 +68,14 @@ export type PublicBattleView = {
   deckName: string
   opponentName: string
   opponentAvatar: string
+  mode: BattleMode
+  opponentTier: string | null
+  seasonKey: string | null
+  ratingBefore: number | null
+  ratingAfter: number | null
+  ratingDelta: number | null
+  divisionBefore: string | null
+  divisionAfter: string | null
 }
 
 export type BattleHistoryRow = {
@@ -73,6 +84,11 @@ export type BattleHistoryRow = {
   turns: number
   format: string
   createdAt: string
+  mode: BattleMode
+  opponentTier: string | null
+  seasonKey: string | null
+  ratingDelta: number | null
+  ratingAfter: number | null
 }
 
 type ActiveBattle = {
@@ -81,6 +97,16 @@ type ActiveBattle = {
   deckId: number
   deckName: string
   savedBattleId: number | null
+  mode: BattleMode
+  opponentName: string
+  opponentAvatar: string
+  opponentTier: string | null
+  seasonKey: string | null
+  ratingBefore: number | null
+  ratingAfter: number | null
+  ratingDelta: number | null
+  divisionBefore: string | null
+  divisionAfter: string | null
 }
 
 let active: ActiveBattle | null = null
@@ -166,23 +192,57 @@ function publicView(battle: ActiveBattle): PublicBattleView {
     savedBattleId: battle.savedBattleId,
     deckId: battle.deckId,
     deckName: battle.deckName,
-    opponentName: OPPONENT_NAME,
-    opponentAvatar: OPPONENT_AVATAR,
+    opponentName: battle.opponentName,
+    opponentAvatar: battle.opponentAvatar,
+    mode: battle.mode,
+    opponentTier: battle.opponentTier,
+    seasonKey: battle.seasonKey,
+    ratingBefore: battle.ratingBefore,
+    ratingAfter: battle.ratingAfter,
+    ratingDelta: battle.ratingDelta,
+    divisionBefore: battle.divisionBefore,
+    divisionAfter: battle.divisionAfter,
   }
 }
 
 function finishBattle(battle: ActiveBattle): void {
   if (battle.savedBattleId != null) return
   const result = battleResult(battle.state)
-  battle.savedBattleId = saveBattleResult(result)
   const won = result.winner === 'player'
   const turns = `${result.turns} turn${result.turns === 1 ? '' : 's'}`
-  logActivity(
-    'tcg_battle',
-    `TCG Battle — ${won ? 'you won' : 'you lost'} with ${battle.deckName} vs ${OPPONENT_NAME} in ${turns}.`,
-    0,
-    '#/battles/tcg',
-  )
+  if (battle.mode === 'ranked' && battle.seasonKey) {
+    const outcome = applyRankedResult(battle.seasonKey, won)
+    battle.ratingBefore = outcome.before
+    battle.ratingAfter = outcome.after
+    battle.ratingDelta = outcome.delta
+    battle.divisionBefore = outcome.divisionBefore.name
+    battle.divisionAfter = outcome.divisionAfter.name
+    battle.savedBattleId = saveBattleResult(result, {
+      mode: 'ranked',
+      opponentTier: battle.opponentTier,
+      seasonKey: battle.seasonKey,
+      ratingBefore: outcome.before,
+      ratingAfter: outcome.after,
+      ratingDelta: outcome.delta,
+    })
+    const change = `${outcome.before} → ${outcome.after} (${outcome.delta >= 0 ? '+' : ''}${outcome.delta})`
+    const division =
+      outcome.divisionBefore.id !== outcome.divisionAfter.id ? ` ${outcome.divisionAfter.name} division.` : ''
+    logActivity(
+      'tcg_battle',
+      `Ranked TCG Battle — ${won ? 'you won' : 'you lost'} with ${battle.deckName} vs ${battle.opponentName} in ${turns}. Rating ${change}.${division}`,
+      0,
+      '#/battles/tcg',
+    )
+  } else {
+    battle.savedBattleId = saveBattleResult(result, { mode: 'casual' })
+    logActivity(
+      'tcg_battle',
+      `TCG Battle — ${won ? 'you won' : 'you lost'} with ${battle.deckName} vs ${battle.opponentName} in ${turns}.`,
+      0,
+      '#/battles/tcg',
+    )
+  }
   try {
     achievementsTick(undefined, true)
   } catch (error) {
@@ -199,19 +259,35 @@ export function clearActiveBattle(): { ok: true } {
   return { ok: true }
 }
 
-export function startBattle(deckId: number): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+export function startBattle(
+  deckId: number,
+  mode: BattleMode = 'casual',
+): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
   const deck = getDeck(deckId)
   if (!deck) return { ok: false, error: 'Deck not found.' }
   const validation = validateDeck(deck.cards, deck.format)
   if (!validation.ok) return { ok: false, error: `Deck is not legal: ${validation.reasons.join('; ')}` }
   try {
-    const state = createBattleFromDeck(deckId, OPPONENT_DECK, randomUUID())
+    const ranked = mode === 'ranked' ? getRankedState() : null
+    const tier = ranked ? opponentForRating(ranked.rating) : null
+    const opponentDeck = tier ? tier.deck : CASUAL_OPPONENT_DECK
+    const state = createBattleFromDeck(deckId, opponentDeck, randomUUID())
     active = {
       sessionId: randomUUID(),
       state,
       deckId: deck.id,
       deckName: deck.name,
       savedBattleId: null,
+      mode,
+      opponentName: tier ? tier.name : OPPONENT_NAME,
+      opponentAvatar: tier ? tier.avatar : OPPONENT_AVATAR,
+      opponentTier: tier ? tier.id : null,
+      seasonKey: ranked ? ranked.season.key : null,
+      ratingBefore: ranked ? ranked.rating : null,
+      ratingAfter: null,
+      ratingDelta: null,
+      divisionBefore: ranked ? ranked.division.name : null,
+      divisionAfter: null,
     }
     return { ok: true, battle: publicView(active) }
   } catch (error) {
@@ -255,7 +331,9 @@ export function battleHistory(limit = 20): BattleHistoryRow[] {
   const safeLimit = Math.max(1, Math.min(100, Math.floor(limit) || 20))
   return db
     .prepare(
-      `SELECT id, winner, turns, format, created_at AS createdAt
+      `SELECT id, winner, turns, format, created_at AS createdAt,
+              COALESCE(mode, 'casual') AS mode, opponent_tier AS opponentTier,
+              season_key AS seasonKey, rating_delta AS ratingDelta, rating_after AS ratingAfter
        FROM tcg_battles
        ORDER BY id DESC
        LIMIT ?`,
