@@ -719,6 +719,9 @@ before/after pair per view touched.
 
 ## 8. Phase 5 — Battling
 
+**Mini roadmap:** see `PLAYABLE-TCG-ROADMAP.md` for the slice plan, integration map and
+open decisions. The summary below is the original Phase 5 sketch.
+
 **What exists:** `PackBattles` (both sides rip, best total wins) and `build-battle.ts`
 (which is a box product, not a fight). A real battle is new, and the catalogue is not
 ready for it: **there is no attack, ability, weakness, resistance or retreat data in the
@@ -734,8 +737,9 @@ cards that don't.
 **5.2 Rules scope, decided in writing before building.** Full TCG (energy, evolution,
 trainers, status, prizes, deck-out) is a multi-release engine. A **battle-lite** —
 active Pokémon only, type weakness, energy ramp, attacks and retreat — is a two-release
-engine that is honest, fast, and upgradeable. Recommendation: build battle-lite on real
-card text and real HP, ship it, then extend. Write the choice here.
+engine that is honest, fast, and upgradeable. **Decided 2026-12-17:** build battle-lite
+on real card text and real HP first, ship it, then extend. The slice plan is in
+`PLAYABLE-TCG-ROADMAP.md`.
 
 **5.3 The deck comes from the binder.** A legal deck is 60 cards you own; the deck
 builder refuses copies you don't own, and a battle consumes nothing (no ante, no burn).
@@ -814,7 +818,8 @@ makes every later phase cheaper to show.
 
 ## 12. Open questions to settle in writing
 
-- **Battle depth:** battle-lite first, or wait for a full engine? (Phase 5.2)
+- **Battle depth:** answered 2026-12-17 — battle-lite first; full engine later. See
+  `PLAYABLE-TCG-ROADMAP.md`.
 - **Sprites:** which repository, and what attribution goes in the app? (Phase 4.3)
 - **Hidden promo products:** which second source can quote the 327 products TCGplayer
   does not list, and is leaving them catalogue-only acceptable? (Phase 3.8)
