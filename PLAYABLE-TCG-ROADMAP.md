@@ -53,9 +53,12 @@ The engine must be upgradeable. The rules layer must not assume battle-lite fore
 **Done when:** one modern set has complete combat data, `check:moves` names every
 missing card, and a card without data cannot enter a deck.
 
-**Built:** `card_combat` table, TCGdex importer for `sv1` (TCGdex set `sv01`), and
-`npm run check:moves`. Run `npm run import:tcgdex-combat -- --set sv1` to fill a save;
-the importer stores 258/258 cards and `check:moves` names any card left without data.
+**Built:** `card_combat` table, TCGdex importer for `sv1` (TCGdex set `sv01`),
+`npm run check:moves`, and `cardLegality` / `isCardPlayable` in
+`server/services/tcgcombat.ts`. Run `npm run import:tcgdex-combat -- --set sv1` to fill
+a save; the importer stores 258/258 cards and `check:moves` names any card left without
+data. A card with no combat row, or a set not legal in the chosen format, is not
+playable.
 
 ### Slice 1 — Battle-lite engine
 

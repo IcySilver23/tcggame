@@ -53,6 +53,49 @@ export type MissingCombatCard = {
   reasons: string[]
 }
 
+export type TcgFormat = 'standard' | 'expanded'
+
+export type CardLegality = {
+  cardId: string
+  format: TcgFormat
+  playable: boolean
+  reasons: string[]
+}
+
+type CombatCheckRow = {
+  cardId: string
+  name: string
+  number: string
+  supertype: string | null
+  combatId: string | null
+  source: string | null
+  sourceId: string | null
+  sourceUrl: string | null
+  fetchedAt: string | null
+  category: string | null
+  stage: string | null
+  evolvesFrom: string | null
+  hp: number | null
+  types: string | null
+  weaknesses: string | null
+  resistances: string | null
+  retreat: number | null
+  attacks: string | null
+  effect: string | null
+  legalStandard: number | null
+  legalExpanded: number | null
+}
+
+const COMBAT_CHECK_SELECT = `SELECT c.id AS cardId, c.name AS name, c.number AS number, c.supertype AS supertype,
+       cc.card_id AS combatId, cc.source AS source, cc.source_id AS sourceId,
+       cc.source_url AS sourceUrl, cc.fetched_at AS fetchedAt, cc.category AS category,
+       cc.stage AS stage, cc.evolves_from AS evolvesFrom, cc.hp AS hp,
+       cc.types AS types, cc.weaknesses AS weaknesses, cc.resistances AS resistances,
+       cc.retreat AS retreat, cc.attacks AS attacks, cc.effect AS effect,
+       cc.legal_standard AS legalStandard, cc.legal_expanded AS legalExpanded
+FROM cards c
+LEFT JOIN card_combat cc ON cc.card_id = c.id`
+
 export type CombatImportResult = {
   setId: string
   tcgdexSetId: string
@@ -106,75 +149,68 @@ async function fetchTcgdexJson<T>(url: string, attempts = 4): Promise<T> {
   throw lastError instanceof Error ? lastError : new Error(String(lastError))
 }
 
+function combatReasons(row: CombatCheckRow): string[] {
+  const reasons: string[] = []
+  if (!row.combatId) {
+    reasons.push('no combat row')
+    return reasons
+  }
+  if (!row.source || !row.sourceId || !row.sourceUrl || !row.fetchedAt) reasons.push('missing source')
+  const expected = categoryForSupertype(row.supertype)
+  if (expected && row.category && row.category !== expected) reasons.push('category mismatch')
+  if (row.supertype === 'Pokémon') {
+    if (row.hp == null) reasons.push('missing HP')
+    const types = jsonArray(row.types)
+    if (!types || types.length === 0) reasons.push('missing types')
+    if (!row.stage) reasons.push('missing stage')
+    const attacks = jsonArray(row.attacks)
+    if (!attacks || attacks.length === 0) reasons.push('missing attacks')
+    if (!jsonArray(row.weaknesses)) reasons.push('missing weaknesses')
+    if (!jsonArray(row.resistances)) reasons.push('missing resistances')
+    if (row.retreat == null) reasons.push('missing retreat')
+    if (row.stage && row.stage !== 'Basic' && !row.evolvesFrom) reasons.push('missing evolves-from')
+  } else if (row.supertype === 'Trainer') {
+    if (!row.effect || !row.effect.trim()) reasons.push('missing effect')
+  } else if (row.supertype === 'Energy') {
+    const types = jsonArray(row.types)
+    if ((!types || types.length === 0) && (!row.effect || !row.effect.trim())) reasons.push('missing effect or types')
+  }
+  return reasons
+}
+
 /** Every card in the set that has no usable combat row, with the reason. */
 export function missingCombatCards(setId = 'sv1'): MissingCombatCard[] {
   const rows = db
-    .prepare(
-      `SELECT c.id AS cardId, c.name AS name, c.number AS number, c.supertype AS supertype,
-              cc.card_id AS combatId, cc.source AS source, cc.source_id AS sourceId,
-              cc.source_url AS sourceUrl, cc.fetched_at AS fetchedAt, cc.category AS category,
-              cc.stage AS stage, cc.evolves_from AS evolvesFrom, cc.hp AS hp,
-              cc.types AS types, cc.weaknesses AS weaknesses, cc.resistances AS resistances,
-              cc.retreat AS retreat, cc.attacks AS attacks, cc.effect AS effect
-       FROM cards c
-       LEFT JOIN card_combat cc ON cc.card_id = c.id
-       WHERE c.set_id = ?
-       ORDER BY c.position ASC, c.id ASC`,
-    )
-    .all(setId) as {
-    cardId: string
-    name: string
-    number: string
-    supertype: string | null
-    combatId: string | null
-    source: string | null
-    sourceId: string | null
-    sourceUrl: string | null
-    fetchedAt: string | null
-    category: string | null
-    stage: string | null
-    evolvesFrom: string | null
-    hp: number | null
-    types: string | null
-    weaknesses: string | null
-    resistances: string | null
-    retreat: number | null
-    attacks: string | null
-    effect: string | null
-  }[]
-
+    .prepare(`${COMBAT_CHECK_SELECT}\nWHERE c.set_id = ?\nORDER BY c.position ASC, c.id ASC`)
+    .all(setId) as CombatCheckRow[]
   const missing: MissingCombatCard[] = []
   for (const row of rows) {
-    const reasons: string[] = []
-    if (!row.combatId) {
-      reasons.push('no combat row')
-    } else {
-      if (!row.source || !row.sourceId || !row.sourceUrl || !row.fetchedAt) reasons.push('missing source')
-      const expected = categoryForSupertype(row.supertype)
-      if (expected && row.category && row.category !== expected) reasons.push('category mismatch')
-      if (row.supertype === 'Pokémon') {
-        if (row.hp == null) reasons.push('missing HP')
-        const types = jsonArray(row.types)
-        if (!types || types.length === 0) reasons.push('missing types')
-        if (!row.stage) reasons.push('missing stage')
-        const attacks = jsonArray(row.attacks)
-        if (!attacks || attacks.length === 0) reasons.push('missing attacks')
-        if (!jsonArray(row.weaknesses)) reasons.push('missing weaknesses')
-        if (!jsonArray(row.resistances)) reasons.push('missing resistances')
-        if (row.retreat == null) reasons.push('missing retreat')
-        if (row.stage && row.stage !== 'Basic' && !row.evolvesFrom) reasons.push('missing evolves-from')
-      } else if (row.supertype === 'Trainer') {
-        if (!row.effect || !row.effect.trim()) reasons.push('missing effect')
-      } else if (row.supertype === 'Energy') {
-        const types = jsonArray(row.types)
-        if ((!types || types.length === 0) && (!row.effect || !row.effect.trim())) reasons.push('missing effect or types')
-      }
-    }
+    const reasons = combatReasons(row)
     if (reasons.length > 0) {
       missing.push({ cardId: row.cardId, name: row.name, number: row.number, supertype: row.supertype, reasons })
     }
   }
   return missing
+}
+
+/**
+ * Slice 0 legality helper: a card is playable only when its combat data is
+ * present and its set is legal in the chosen format. The format flags come
+ * from the imported source, not from a guessed rotation date.
+ */
+export function cardLegality(cardId: string, format: TcgFormat): CardLegality {
+  const row = db.prepare(`${COMBAT_CHECK_SELECT}\nWHERE c.id = ?`).get(cardId) as CombatCheckRow | undefined
+  if (!row) return { cardId, format, playable: false, reasons: ['card not found'] }
+  const reasons = combatReasons(row)
+  if (reasons.length === 0) {
+    const legal = format === 'standard' ? row.legalStandard : row.legalExpanded
+    if (legal !== 1) reasons.push(`not legal in ${format}`)
+  }
+  return { cardId, format, playable: reasons.length === 0, reasons }
+}
+
+export function isCardPlayable(cardId: string, format: TcgFormat): boolean {
+  return cardLegality(cardId, format).playable
 }
 
 /**
