@@ -1,15 +1,26 @@
 {
  "entries": [
   {
+   "version": "0.108.1",
+   "date": "2026-12-17",
+   "title": "A cleaner table under the cards",
+   "highlights": [
+    "The TCG card-choice prompt no longer shows a disabled Inspect Board button; the cyan prompt bar keeps the prompt text and SELECT button.",
+    "Hidden duplicate battle panels are removed, so the full-screen table keeps the same layout, card backs, hand fan and action bar.",
+    "Battle actions, choice prompts, hover previews, card inspect, battle log, discard popup and the gear menu work as before."
+   ],
+   "features": [
+    "The card-choice prompt used to show a disabled Inspect Board button beside the prompt text. That dead button is gone, and the prompt bar now shows only the prompt text and the SELECT button. Picking an option still shows its large card preview.",
+    "The battle screen used to render a hidden title bar, a hidden side panel with a second copy of the selected card, turn flags and battle log, hidden opponent and turn strips, hidden Prize pips, a hidden hand header and hidden per-slot stats and abilities. All of that duplicate markup and the CSS overrides that hid it are removed. The visible table is unchanged: the same red and blue halves, real card backs, hand fan, HP and damage badges, action bar, choice overlay, hover preview, inspect overlay, battle log drawer, discard popup, gear menu and result panel.",
+    "No battle rules, card data, deck validation, prompts or saved state changed in this cleanup."
+   ]
+  },
+  {
    "version": "0.108.0",
    "date": "2026-12-17",
    "title": "A full-screen TCG Live table with real card backs",
    "highlights": [
-    "The TCG battle board now fills the screen like Pokémon TCG Live, with a red rival half, a blue player half, a metal-framed hex table and a large centre Poké Ball ring.",
-    "Face-down cards now use the real Pokémon card back: the opponent hand, Prize fans, deck piles and discard trays show card backs with count chips.",
-    "Your hand is a large fan clipped at the bottom edge, and cards show HP pills, damage badges and attached Energy chips.",
-    "Selecting a hand card raises it with a zoom preview and a cyan action bar, while attacks, Retreat, abilities and END TURN sit around the table edges.",
-    "Choice prompts use a staged card row with a large preview and a SELECT button, and the table adds a gear menu, battle log, click-to-inspect cards and turn banners."
+    "The TCG battle board now fills the screen like Pokémon TCG Live, with a red rival half, a blue player half, a metal-framed hex table and a large centre Poké Ball ring."
    ],
    "features": [
     "During a battle the normal app chrome hides and the table takes over the whole window. The opponent hand backs are clipped at the top center with a hand count bubble; the opponent and player Prize cards fan out as real card backs on the left with count chips; the deck shows a card back with its count; the discard tray shows the top card face-up or an empty outline. The same real card back image is used for every face-down card.",
