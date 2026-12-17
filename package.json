@@ -28,6 +28,8 @@
     "sim:empire": "tsx server/scripts/empire-sim.ts",
     "sim:hustles": "tsx server/scripts/hustle-sim.ts",
     "check:changelog": "node scripts/check-changelog.mjs",
+    "check:moves": "tsx tmp/check-moves.ts",
+    "import:tcgdex-combat": "tsx scripts/import-tcgdex-combat.ts",
     "check:release": "tsx tmp/check-release-lines.ts",
     "check:sources": "tsx tmp/check-release-sources.ts",
     "check:emitters": "tsx tmp/check-emitters.ts"

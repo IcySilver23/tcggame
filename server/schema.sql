@@ -55,6 +55,32 @@ CREATE INDEX IF NOT EXISTS idx_cards_set ON cards (set_id);
 CREATE INDEX IF NOT EXISTS idx_cards_name ON cards (name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_cards_rarity ON cards (rarity);
 
+-- Combat data for the playable TCG (PLAYABLE-TCG-ROADMAP.md, Slice 0). One row
+-- per card, imported from a named source. A card with no row is not playable;
+-- the check names it rather than guessing its moves. JSON columns hold the
+-- source's arrays: types, weaknesses, resistances and attacks.
+CREATE TABLE IF NOT EXISTS card_combat (
+  card_id TEXT PRIMARY KEY REFERENCES cards(id),
+  source TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  fetched_at TEXT NOT NULL,
+  category TEXT,                      -- Pokemon / Trainer / Energy
+  stage TEXT,                         -- Basic / Stage1 / Stage2
+  evolves_from TEXT,
+  hp INTEGER,
+  types TEXT,                         -- JSON array
+  weaknesses TEXT,                    -- JSON array of { type, value }
+  resistances TEXT,                   -- JSON array of { type, value }
+  retreat INTEGER,
+  attacks TEXT,                       -- JSON array of { name, cost, damage, effect }
+  effect TEXT,                        -- Trainer / Energy rules text
+  suffix TEXT,                        -- ex, V, VSTAR, ...
+  legal_standard INTEGER,
+  legal_expanded INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_card_combat_source ON card_combat (source);
+
 -- How a card actually reached a hand (roadmap 2.0, phase 0.4). One row per
 -- printing-and-route: 'ETB', 'movie pre-order', 'Play! Pokémon prize pack'. A row
 -- is a claim, so `source` is required and a card with no row simply has no
