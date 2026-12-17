@@ -1,18 +1,22 @@
 // The Pack Shop till gift (roadmap 2.0, phase 3.7).
 //
 // A recorded gift-with-purchase card that no stocked product already gives is
-// handed over once per game day with the first Pack Shop purchase. The pool is
-// built from the acquisition table: plain, unconditional, sourced rows on the
-// gift-with-purchase route, with no recorded sold-product route, and with the
-// card absent from every stocked product's contents (pack tables, promo product
-// rows and General Mills mini-pack pools). That keeps the old McDonald's
-// collections and store-campaign gifts reachable without inventing a pack count
-// or duplicating a card a stocked product already hands over.
+// handed over for every 10 products bought in one Pack Shop purchase, like the
+// Premier Ball bonus in the main games: 9 products give none, 10 give one, 20
+// give two. The pool is built from the acquisition table: plain, unconditional,
+// sourced rows on the gift-with-purchase route, with no recorded sold-product
+// route, and with the card absent from every stocked product's contents (pack
+// tables, promo product rows and General Mills mini-pack pools). That keeps the
+// old McDonald's collections and store-campaign gifts reachable without
+// inventing a pack count or duplicating a card a stocked product already hands
+// over.
 import { db, nowIso, logActivity } from '../lib/db'
-import { gameDayKey, gameDayEnd } from '../lib/gameday'
+import { gameDayKey } from '../lib/gameday'
 import * as acq from './acquisitions'
 import * as sealed from './sealed'
 import * as gmpacks from './gmpacks'
+
+export const TILL_GIFT_PER_PURCHASE = 10
 
 export type TillGiftCard = {
   cardId: string
@@ -30,33 +34,57 @@ export type TillGiftClaim = TillGiftCard & {
 }
 
 export type TillGiftStatus = {
-  dayKey: string
-  endsAt: string
-  claimed: boolean
-  claim: TillGiftClaim | null
-  today: TillGiftCard | null
+  /** The card the next 10-product purchase will hand over. */
+  next: TillGiftCard | null
   poolSize: number
+  claimedCount: number
+  lastClaim: TillGiftClaim | null
+  perPurchase: number
 }
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS till_gift_claims (
-    day_key TEXT PRIMARY KEY,
-    card_id TEXT NOT NULL REFERENCES cards(id),
-    route TEXT NOT NULL,
-    place TEXT,
-    source TEXT NOT NULL,
-    claimed_at TEXT NOT NULL
-  )
-`)
-
-const hashStr = (s: string): number => {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
+function ensureTable(): void {
+  const cols = db.prepare('PRAGMA table_info(till_gift_claims)').all() as { name: string }[]
+  // 0.100.0 shipped a one-per-game-day table keyed by day_key. Migrate it so a
+  // save that already claimed a gift keeps the row and can claim again by
+  // buying 10 products at once.
+  if (cols.length > 0 && !cols.some((c) => c.name === 'id')) {
+    db.exec('ALTER TABLE till_gift_claims RENAME TO till_gift_claims_legacy')
+    db.exec(`
+      CREATE TABLE till_gift_claims (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day_key TEXT NOT NULL,
+        card_id TEXT NOT NULL REFERENCES cards(id),
+        route TEXT NOT NULL,
+        place TEXT,
+        source TEXT NOT NULL,
+        claimed_at TEXT NOT NULL,
+        product_id TEXT,
+        qty INTEGER
+      )
+    `)
+    db.exec(`
+      INSERT INTO till_gift_claims (day_key, card_id, route, place, source, claimed_at)
+      SELECT day_key, card_id, route, place, source, claimed_at FROM till_gift_claims_legacy
+    `)
+    db.exec('DROP TABLE till_gift_claims_legacy')
+    return
   }
-  return Math.abs(h)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS till_gift_claims (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      day_key TEXT NOT NULL,
+      card_id TEXT NOT NULL REFERENCES cards(id),
+      route TEXT NOT NULL,
+      place TEXT,
+      source TEXT NOT NULL,
+      claimed_at TEXT NOT NULL,
+      product_id TEXT,
+      qty INTEGER
+    )
+  `)
 }
+
+ensureTable()
 
 /**
  * Every card a stocked product already hands over: the pack tables of sold
@@ -127,22 +155,15 @@ export function candidates(): TillGiftCard[] {
   return out
 }
 
-/** The card today's counter hands over: deterministic per game-day key. */
-export function tillGiftForDay(dayKey: string = gameDayKey()): TillGiftCard | null {
-  const list = candidates()
-  if (list.length === 0) return null
-  return list[hashStr(dayKey) % list.length]
-}
-
-function claimForDay(dayKey: string): TillGiftClaim | null {
+function lastClaim(): TillGiftClaim | null {
   const row = db
     .prepare(
       `SELECT t.day_key AS dayKey, t.card_id AS cardId, c.name AS name, c.image_small AS image,
               t.route AS route, t.place AS place, t.source AS source, t.claimed_at AS claimedAt
        FROM till_gift_claims t JOIN cards c ON c.id = t.card_id
-       WHERE t.day_key = ?`,
+       ORDER BY t.id DESC LIMIT 1`,
     )
-    .get(dayKey) as
+    .get() as
     | { dayKey: string; cardId: string; name: string; image: string | null; route: string; place: string | null; source: string; claimedAt: string }
     | undefined
   if (!row) return null
@@ -153,41 +174,47 @@ function claimForDay(dayKey: string): TillGiftClaim | null {
   }
 }
 
-/** What the Pack Shop counter shows: today's card, its claim and the pool size. */
+/** What the Pack Shop counter shows: the next gift, the pool and the last claim. */
 export function status(): TillGiftStatus {
-  const dayKey = gameDayKey()
   const list = candidates()
-  const claim = claimForDay(dayKey)
-  const today = claim ?? (list.length > 0 ? list[hashStr(dayKey) % list.length] : null)
+  const claimedCount = (db.prepare('SELECT COUNT(*) AS n FROM till_gift_claims').get() as { n: number }).n
+  const next = list.length > 0 ? list[claimedCount % list.length] : null
   return {
-    dayKey,
-    endsAt: gameDayEnd().toISOString(),
-    claimed: Boolean(claim),
-    claim,
-    today,
+    next,
     poolSize: list.length,
+    claimedCount,
+    lastClaim: lastClaim(),
+    perPurchase: TILL_GIFT_PER_PURCHASE,
   }
 }
 
 /**
- * Hand the day's till gift on a Pack Shop purchase. Call inside the purchase
- * transaction: the claim and the card land together, and a second purchase in
- * the same game day returns null. No candidate means no gift, not a failed sale.
+ * Hand the till gifts for one Pack Shop purchase. Call inside the purchase
+ * transaction: one gift for every 10 products bought at once (9 gives none, 20
+ * gives two), and the cards and claim rows land with the sale. No candidate
+ * means no gift, not a failed sale.
  */
-export function claimForPurchase(): TillGiftClaim | null {
+export function claimForPurchase(qty: number, productId?: string): TillGiftClaim[] {
+  const count = Math.floor(qty / TILL_GIFT_PER_PURCHASE)
+  if (count <= 0) return []
+  const list = candidates()
+  if (list.length === 0) return []
   const dayKey = gameDayKey()
-  if (claimForDay(dayKey)) return null
-  const gift = tillGiftForDay(dayKey)
-  if (!gift) return null
   const claimedAt = nowIso()
-  db.prepare(
-    `INSERT INTO till_gift_claims (day_key, card_id, route, place, source, claimed_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(dayKey, gift.cardId, gift.route, gift.place, gift.source, claimedAt)
-  db.prepare(
-    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
-     VALUES (?, 'normal', 'NM', 1, 'collection', 'till-gift', ?, 0, ?)`,
-  ).run(gift.cardId, dayKey, claimedAt)
-  logActivity('event', `Pack Shop till gift: ${gift.name} handed over (${gift.routeLabel})`, 0)
-  return { ...gift, dayKey, claimedAt }
+  const start = (db.prepare('SELECT COUNT(*) AS n FROM till_gift_claims').get() as { n: number }).n
+  const out: TillGiftClaim[] = []
+  for (let i = 0; i < count; i++) {
+    const gift = list[(start + i) % list.length]
+    db.prepare(
+      `INSERT INTO till_gift_claims (day_key, card_id, route, place, source, claimed_at, product_id, qty)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(dayKey, gift.cardId, gift.route, gift.place, gift.source, claimedAt, productId ?? null, qty)
+    db.prepare(
+      `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
+       VALUES (?, 'normal', 'NM', 1, 'collection', 'till-gift', ?, 0, ?)`,
+    ).run(gift.cardId, dayKey, claimedAt)
+    logActivity('event', `Pack Shop till gift: ${gift.name} handed over (${gift.routeLabel})`, 0)
+    out.push({ ...gift, dayKey, claimedAt })
+  }
+  return out
 }

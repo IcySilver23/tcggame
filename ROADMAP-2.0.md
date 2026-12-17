@@ -645,14 +645,17 @@ Done: `tmp/check-promoevents.ts` pins all six kinds' candidate counts and attend
 weekly promo slot, and the event picks keep their recorded route, place and source.
 
 **3.7 The till gift for gift-with-purchase — built in 0.100.0.** The Pack Shop hands one
-recorded gift-with-purchase card with the first sealed purchase of each game day. The pool
-is every plain, unconditional, sourced gift-with-purchase card with a non-empty place, no
-recorded sold-product route, and no stocked product that already gives it (pack tables,
-promo product rows and General Mills mini-pack pools): 112 cards, including all 109
-previously unreachable ones (96 old McDonald's collections and 13 store-campaign gifts)
-plus 3 SVP cards that League Night also hands out. The counter shows the card, its recorded
-promotion and its source; the card sheet prints the source too. Done: `tmp/check-tillgift.ts`
-pins the pool, excludes every stocked-product card, and proves one gift per game day.
+recorded gift-with-purchase card for every 10 products bought in a single purchase, like
+the Premier Ball bonus: 9 products give none, 10 give one, 20 give two, and there is no
+daily limit. The pool is every plain, unconditional, sourced gift-with-purchase card with a
+non-empty place, no recorded sold-product route, and no stocked product that already gives
+it (pack tables, promo product rows and General Mills mini-pack pools): 112 cards,
+including all 109 previously unreachable ones (96 old McDonald's collections and 13
+store-campaign gifts) plus 3 SVP cards that League Night also hands out. The counter shows
+the next card, its recorded promotion and its source; the card sheet prints the source too.
+Done: `tmp/check-tillgift.ts` pins the pool, excludes every stocked-product card, and buys
+9, 10 and 20 products in single purchases to prove the 10-product rule and the multi-gift
+count.
 
 **3.8 Hidden promo products — the 613.** These are product promos, not hand-outs: the
 tin or box is the place the source names, and the build has no quote for 327 of the 597

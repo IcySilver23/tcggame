@@ -250,12 +250,12 @@ export type TillGiftClaim = TillGiftCard & {
 }
 
 export type TillGiftStatus = {
-  dayKey: string
-  endsAt: string
-  claimed: boolean
-  claim: TillGiftClaim | null
-  today: TillGiftCard | null
+  /** The card the next 10-product purchase will hand over. */
+  next: TillGiftCard | null
   poolSize: number
+  claimedCount: number
+  lastClaim: TillGiftClaim | null
+  perPurchase: number
 }
 
 /** One slot in a pack, as the shelf prints it. */

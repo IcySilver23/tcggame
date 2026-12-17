@@ -378,12 +378,6 @@ export function PacksView() {
 
   useEffect(() => { loadTillGift() }, [loadTillGift])
 
-  // When the game day rolls while the shop is open, the counter resets.
-  useEffect(() => {
-    if (!tillGift?.endsAt) return
-    if (Date.parse(tillGift.endsAt) <= clock) loadTillGift()
-  }, [clock, tillGift?.endsAt, loadTillGift])
-
   // The strip holds three days of three offers, so a full history is the last
   // nine. Count the same bought flags the rows show rather than keeping a second
   // ledger that could drift from the saved claims.
@@ -465,7 +459,10 @@ export function PacksView() {
       refreshState()
       if (p.deal) load(true)
       loadTillGift()
-      const gift = r.tillGift ? ` Plus till gift: ${r.tillGift.name} (${r.tillGift.routeLabel}).` : ''
+      const gifts = r.tillGifts ?? []
+      const gift = gifts.length > 0
+        ? ` Plus ${gifts.length} till gift${gifts.length === 1 ? '' : 's'}: ${gifts.map((g) => g.name).join(', ')}.`
+        : ''
       toast(`Added ${qty}× ${p.name} sealed — open it from Inventory → Sealed whenever you want.${gift}`, 'good')
     } catch (e) {
       if (p.deal) load(true)
@@ -595,7 +592,7 @@ export function PacksView() {
   // and a daily deal is one unit per game day because the server says so.
   const tillMax = selClaimed || selPrice == null || selPrice <= 0 ? 1 : Math.max(1, Math.min(36, Math.floor(cash / selPrice)))
   const tillBuy = Math.min(tillQty, tillMax)
-  const todayGift = tillGift?.today ?? null
+  const nextGift = tillGift?.next ?? null
 
   useEffect(() => { setTillQty(1) }, [sel])
 
@@ -638,34 +635,30 @@ export function PacksView() {
         <EmptyState icon="📦" text="Shop opens when sets finish syncing" sub="Products appear as soon as their set's cards are in the database." />
       ) : (
         <>
-          {tillGift && todayGift && (
-            <section className={`till-gift${tillGift.claimed ? ' claimed' : ''}`} aria-label="Till gift">
+          {tillGift && nextGift && (
+            <section className="till-gift" aria-label="Till gift">
               <div className="till-gift-head">
                 <div>
                   <span className="daily-deals-kicker">GIFT WITH PURCHASE</span>
                   <h2>Till gift</h2>
                 </div>
                 <span className="till-gift-side">
-                  <span className="till-gift-state">{tillGift.claimed ? 'CLAIMED TODAY' : 'FREE WITH ANY PURCHASE'}</span>
-                  <span className="daily-deals-clock">
-                    {tillGift.claimed ? 'Claimed today' : <>Ends in <b>{timeLeft(tillGift.endsAt, clock)}</b></>}
-                  </span>
+                  <span className="till-gift-state">BUY {tillGift.perPurchase} AT ONCE</span>
+                  <span className="daily-deals-clock">1 gift per {tillGift.perPurchase} products</span>
                 </span>
               </div>
               <div className="till-gift-body">
                 <span className="till-gift-art">
-                  <CardImg src={todayGift.image} alt={todayGift.name} cardId={todayGift.cardId} />
+                  <CardImg src={nextGift.image} alt={nextGift.name} cardId={nextGift.cardId} />
                 </span>
                 <div className="till-gift-info">
-                  <b>{todayGift.name}</b>
-                  <span>{todayGift.routeLabel} · {todayGift.place}</span>
-                  <span className="till-gift-source">Source: {todayGift.source}</span>
+                  <b>{nextGift.name}</b>
+                  <span>{nextGift.routeLabel} · {nextGift.place}</span>
+                  <span className="till-gift-source">Source: {nextGift.source}</span>
                 </div>
               </div>
               <div className="till-gift-note">
-                {tillGift.claimed
-                  ? 'Today\'s gift is in your binder. One gift per game day; the counter resets when the day rolls.'
-                  : 'One gift per game day with any Pack Shop purchase. This is a recorded gift-with-purchase card that no stocked product gives.'}
+                Buy {tillGift.perPurchase} products in one Pack Shop purchase to get this card. Buy {tillGift.perPurchase * 2} at once for 2 gifts; fewer than {tillGift.perPurchase} gives none. This is a recorded gift-with-purchase card that no stocked product gives.
               </div>
             </section>
           )}

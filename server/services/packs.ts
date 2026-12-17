@@ -1200,10 +1200,10 @@ export function buySealed(productId: string, qty: number) {
     db.prepare('INSERT INTO sealed_inventory (product_id, quantity, cost, condition, acquired_at) VALUES (?, ?, ?, ?, ?)')
       .run(productId, qty, unit, 'fresh', nowIso())
     logActivity('buy', `Bought ${qty}× ${product.name} for $${cost.toFixed(2)} — kept sealed${deal?.surcharge ? ` (includes $${deal.surcharge.toFixed(2)} day-pass share)` : ''}`, -cost)
-    // The first Pack Shop purchase of the game day also hands over the till
-    // gift. It commits with the sale; a later purchase that day gets null.
-    const tillGift = tillgift.claimForPurchase()
-    return { cost, tillGift }
+    // Every 10 products bought at once also hands over a till gift. The gifts
+    // commit with the sale; a purchase of fewer than 10 gets an empty list.
+    const tillGifts = tillgift.claimForPurchase(qty, productId)
+    return { cost, tillGifts }
   })
   return purchase()
 }

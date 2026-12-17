@@ -5,16 +5,17 @@
    "date": "2026-12-17",
    "title": "A gift at the till",
    "highlights": [
-    "The Pack Shop now hands one recorded gift-with-purchase promo card with your first purchase each game day, at no extra cost.",
+    "The Pack Shop now hands one recorded gift-with-purchase promo card for every 10 products you buy in a single purchase.",
+    "Buy 20 at once for two gifts; buying fewer than 10 at once gives none. The counter no longer resets on a timer.",
     "The till gift pool holds only plain, sourced gift-with-purchase cards that no stocked product gives, so General Mills and the 2021–2024 McDonald's packs stay out.",
-    "The till gift counter shows the card, its recorded promotion and its source; the Calendar's promo source links now wrap instead of clipping."
+    "The till gift counter shows the next card, its recorded promotion and its source; the Calendar's promo source links now wrap instead of clipping."
    ],
    "features": [
-    "The Pack Shop has a gift-with-purchase counter. The first sealed purchase of each game day hands over one plain, sourced gift-with-purchase card and puts it in the binder, marked with the day and the till-gift route. Later purchases that day get no second gift; the counter resets when the game day rolls.",
+    "The Pack Shop has a gift-with-purchase counter. Every 10 products bought in one sealed purchase hands over one plain, sourced gift-with-purchase card and puts it in the binder, marked with the day and the till-gift route. A purchase of 20 products hands over two cards, and a purchase of fewer than 10 hands over none. The counter does not reset on a timer; the rule is the size of the single purchase.",
     "The pool is built from the acquisition table: plain, unconditional rows on the gift-with-purchase route with a non-empty place and source, no recorded sold-product route, and no stocked product that already gives the card. That includes the old McDonald's collections (2011–2019) and the store-campaign gifts, and keeps out every card a sold pack table, promo product or General Mills mini pack already hands over.",
-    "The counter shows today's card, its recorded promotion and its source before you buy, and marks it claimed after the purchase. The card sheet now also prints the source beside each recorded route.",
+    "The counter shows the next card, its recorded promotion and its source before you buy. The card sheet now also prints the source beside each recorded route.",
     "The Calendar's promo rows now wrap long source URLs instead of clipping them at the right edge of the side panel.",
-    "A new check pins the till gift pool, proves every stocked-product card is excluded, and buys sealed product on consecutive game days to confirm one gift per game day."
+    "A new check pins the till gift pool, proves every stocked-product card is excluded, and buys 9, 10 and 20 products in single purchases to confirm the 10-product rule and the multi-gift count."
    ]
   },
   {
