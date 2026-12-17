@@ -3768,6 +3768,8 @@ function damageForAttack(
     extraLog.coin = coinFlip(state, side, attack.name) ? 'heads' : 'tails'
   } else if (/Flip a coin\. If heads, switch in 1 of your opponent's Benched/.test(text)) {
     extraLog.coin = coinFlip(state, side, attack.name) ? 'heads' : 'tails'
+  } else if (/Flip a coin\. If heads, (?:put|place) (?:\d+ )?damage counters/i.test(text)) {
+    extraLog.coin = coinFlip(state, side, attack.name) ? 'heads' : 'tails'
   } else if (/Flip a coin\. If heads, discard an Energy from your opponent's Active Pokémon/.test(text)) {
     extraLog.coin = coinFlip(state, side, attack.name) ? 'heads' : 'tails'
   } else if (/Flip a coin\. If heads, discard the top card of your opponent's deck/.test(text)) {
@@ -4122,37 +4124,6 @@ function applyAttackText(
     step()
     return
   }
-  if (/Put 8 damage counters on your opponent's Pokémon in any way you like\./.test(text)) {
-    let left = 8
-    const step = (): void => {
-      if (left <= 0) {
-        done()
-        return
-      }
-      const allTargets = opponentPokemonOptions(state, side, (p) => p.hp > 0)
-      const protectedTarget = allTargets.find((entry) => preventsAttackEffects(state, entry.pokemon))
-      if (protectedTarget) blocked(protectedTarget.pokemon)
-      const targets = allTargets.filter((entry) => !preventsAttackEffects(state, entry.pokemon))
-      if (targets.length === 0) {
-        done()
-        return
-      }
-      const place = (target: BattlePokemon | null): void => {
-        if (target) {
-          placeDamageCountersOn(state, side, target, 1, attack.name)
-          left--
-          step()
-        }
-      }
-      askChoice(state, side, attack.name, `Put 8 damage counters on your opponent's Pokémon (${left} remaining): choose a Pokémon`, targets.map((entry) => entry.option), (optionId) => {
-        const found = targets.find((entry) => entry.option.id === optionId)
-        place(found?.pokemon ?? null)
-      })
-    }
-    step()
-    return
-  }
-
   // Energy discard, moving and attachment.
   const discardMatch = /Discard (\d+) \{(\w+)\} Energy from this Pokémon\./.exec(text)
   if (discardMatch) discardEnergyFrom(state, side, attacker, Number(discardMatch[1]), discardMatch[2])
@@ -4161,7 +4132,7 @@ function applyAttackText(
     const type = /Discard a \{(\w+)\} Energy/.exec(text)![1]
     discardEnergyFrom(state, side, attacker, 1, type)
   }
-  if (/Discard all Energy from this Pokémon\./.test(text)) discardEnergyFrom(state, side, attacker, 99)
+  if (/Discard all Energy from this Pokémon(?:\.| and place)/.test(text)) discardEnergyFrom(state, side, attacker, 99)
   if (/Discard 3 Energy from this Pokémon\./.test(text)) discardEnergyFrom(state, side, attacker, 3)
   if (/Discard 2 Energy from this Pokémon\. If you discarded any Energy in this way, your opponent shuffles their Active Pokémon and all attached cards into their deck\./.test(text)) {
     const discarded = discardEnergyFrom(state, side, attacker, 2)
@@ -4177,18 +4148,31 @@ function applyAttackText(
       }
     }
   }
-  if (/You may put an Energy attached to your opponent's Active Pokémon into their hand\./.test(text)) {
-    if (defender.energy.length > 0 && !blocked()) {
-      askChoice(state, side, attack.name, "Put an Energy attached to your opponent's Active Pokémon into their hand?", [
-        { id: 'yes', label: 'Yes', kind: 'confirm' },
-        { id: 'no', label: 'No', kind: 'skip' },
-      ], (optionId) => {
-        if (optionId === 'yes' && defender.energy.length > 0) {
-          const [energyId] = defender.energy.splice(0, 1)
+  const returnEnergyMatch = /(You may )?[Pp]ut (an|\d+) Energy attached to your opponent's Active Pokémon into their hand\./.exec(text)
+  if (returnEnergyMatch && defender.energy.length > 0) {
+    const optionalReturn = Boolean(returnEnergyMatch[1])
+    const requestedReturn = returnEnergyMatch[2] === 'an' ? 1 : Number(returnEnergyMatch[2])
+    if (!blocked()) {
+      const returnNow = (): void => {
+        const count = Math.min(requestedReturn, defender.energy.length)
+        for (let i = 0; i < count; i++) {
+          const energyId = defender.energy.shift()
+          if (!energyId) break
           foe.hand.push(energyId)
           log(state, side, 'return-energy', { pokemon: defender.cardId, energyId })
         }
         done()
+      }
+      if (!optionalReturn) {
+        returnNow()
+        return
+      }
+      askChoice(state, side, attack.name, `Put ${requestedReturn === 1 ? 'an' : requestedReturn} Energy attached to your opponent's Active Pokémon into their hand?`, [
+        { id: 'yes', label: 'Yes', kind: 'confirm' },
+        { id: 'no', label: 'No', kind: 'skip' },
+      ], (optionId) => {
+        if (optionId === 'yes' && defender.energy.length > 0) returnNow()
+        else done()
       })
       return
     }
@@ -4214,6 +4198,128 @@ function applyAttackText(
       return
     }
   }
+  // Attacks that put or place damage counters on the opponent's Pokémon.
+  // Skip clauses whose count or timing depends on a condition this handler
+  // does not evaluate rather than applying a partial effect.
+  const complexCounterText =
+    /instead|Then, |this attack also does|at the end of your opponent's next turn|^If .*?(?:put|place)|For each .*?(?:put|place)/i.test(text)
+  const counterCoinGate = /Flip a coin\./.test(text) && /If heads, (?:put|place)/i.test(text)
+  if ((!counterCoinGate || heads === true) && !complexCounterText) {
+    const countersSelfLock = /During your next turn, this Pokémon can't attack\./.test(text)
+    const activeCounters = /(?:Put|Place) (\d+) damage counters on your opponent's Active Pokémon\./i.exec(text)
+    if (activeCounters) {
+      const counters = Number(activeCounters[1])
+      if (counters > 0 && !blocked()) placeDamageCountersOn(state, side, defender, counters, attack.name)
+    }
+    const activePerHand = /Place (\d+) damage counters on your opponent's Active Pokémon for each card in your hand\./.exec(text)
+    if (activePerHand) {
+      const counters = Number(activePerHand[1]) * player.hand.length
+      if (counters > 0 && !blocked()) placeDamageCountersOn(state, side, defender, counters, attack.name)
+    }
+    const activePerBench = /Put (\d+) damage counters on your opponent's Active Pokémon for each of your opponent's Benched Pokémon\./.exec(text)
+    if (activePerBench) {
+      const counters = Number(activePerBench[1]) * foe.bench.length
+      if (counters > 0 && !blocked()) placeDamageCountersOn(state, side, defender, counters, attack.name)
+    }
+    const activePerPrize = /Put (\d+) damage counters on your opponent's Active Pokémon for each Prize card your opponent has taken\./.exec(text)
+    if (activePerPrize) {
+      const counters = Number(activePerPrize[1]) * Math.max(0, PRIZE_COUNT - foe.prizes.length)
+      if (counters > 0 && !blocked()) placeDamageCountersOn(state, side, defender, counters, attack.name)
+    }
+    const activeUntil = /(?:Put|Place) damage counters on your opponent's Active Pokémon until its remaining HP is (\d+)\./.exec(text)
+    if (activeUntil && !/If you placed any damage counters in this way/.test(text)) {
+      const remaining = Number(activeUntil[1])
+      const counters = Math.max(0, Math.ceil((defender.hp - remaining) / 10))
+      if (counters > 0 && !blocked()) placeDamageCountersOn(state, side, defender, counters, attack.name)
+    }
+
+    const chosenCounters = /(?:Put|Place) (\d+) damage counters on 1 of your opponent's (Benched )?Pokémon\./i.exec(text)
+    if (chosenCounters) {
+      if (countersSelfLock) attacker.noAttackTurn = state.turn + 2
+      const counters = Number(chosenCounters[1])
+      const benchOnly = Boolean(chosenCounters[2])
+      const pool = (benchOnly ? [...foe.bench] : [foe.active, ...foe.bench]).filter((p): p is BattlePokemon => Boolean(p && p.hp > 0))
+      const protectedTarget = pool.find((p) => preventsAttackEffects(state, p))
+      if (protectedTarget) blocked(protectedTarget)
+      const targets = opponentPokemonOptions(state, side, (p) => pool.includes(p) && !preventsAttackEffects(state, p))
+      if (targets.length === 0) {
+        done()
+        return
+      }
+      const place = (target: BattlePokemon | null): void => {
+        if (target && counters > 0) placeDamageCountersOn(state, side, target, counters, attack.name)
+        done()
+      }
+      if (targets.length === 1) place(targets[0].pokemon)
+      else askChoice(state, side, attack.name, `Choose an opponent's Pokémon to place ${counters} damage counters on`, targets.map((entry) => entry.option), (optionId) => {
+        const hit = targets.find((entry) => entry.option.id === optionId)
+        place(hit?.pokemon ?? null)
+      })
+      return
+    }
+    const chosenUntil = /(?:Put|Place) damage counters on 1 of your opponent's Pokémon until its remaining HP is (\d+)\./.exec(text)
+    if (chosenUntil) {
+      const remaining = Number(chosenUntil[1])
+      const pool = [foe.active, ...foe.bench].filter((p): p is BattlePokemon => Boolean(p && p.hp > 0))
+      const protectedTarget = pool.find((p) => preventsAttackEffects(state, p))
+      if (protectedTarget) blocked(protectedTarget)
+      const targets = opponentPokemonOptions(state, side, (p) => pool.includes(p) && !preventsAttackEffects(state, p))
+      if (targets.length === 0) {
+        done()
+        return
+      }
+      const place = (target: BattlePokemon | null): void => {
+        if (target) {
+          const counters = Math.max(0, Math.ceil((target.hp - remaining) / 10))
+          if (counters > 0) placeDamageCountersOn(state, side, target, counters, attack.name)
+        }
+        done()
+      }
+      if (targets.length === 1) place(targets[0].pokemon)
+      else askChoice(state, side, attack.name, `Choose an opponent's Pokémon to put damage counters on until it has ${remaining} HP`, targets.map((entry) => entry.option), (optionId) => {
+        const hit = targets.find((entry) => entry.option.id === optionId)
+        place(hit?.pokemon ?? null)
+      })
+      return
+    }
+
+    const spreadBench = /(?:Put|Place) (\d+) damage counters on your opponent's Benched Pokémon in any way you like\./i.exec(text)
+    const spreadAll = /(?:Put|Place) (\d+) damage counters on your opponent's Pokémon in any way you like\./i.exec(text)
+    if ((spreadBench || spreadAll) && !/(?:put|place) \d+ damage counters (?:on them )?instead/i.test(text)) {
+      if (countersSelfLock) attacker.noAttackTurn = state.turn + 2
+      const benchOnly = Boolean(spreadBench)
+      const total = Number((spreadBench ?? spreadAll)![1])
+      let left = total
+      const step = (): void => {
+        if (left <= 0) {
+          done()
+          return
+        }
+        const pool = (benchOnly ? [...foe.bench] : [foe.active, ...foe.bench]).filter((p): p is BattlePokemon => Boolean(p && p.hp > 0))
+        const protectedTarget = pool.find((p) => preventsAttackEffects(state, p))
+        if (protectedTarget) blocked(protectedTarget)
+        const targets = opponentPokemonOptions(state, side, (p) => pool.includes(p) && !preventsAttackEffects(state, p))
+        if (targets.length === 0) {
+          done()
+          return
+        }
+        const place = (target: BattlePokemon | null): void => {
+          if (target) {
+            placeDamageCountersOn(state, side, target, 1, attack.name)
+            left--
+            step()
+          }
+        }
+        askChoice(state, side, attack.name, `Put ${total} damage counters on your opponent's ${benchOnly ? 'Benched ' : ''}Pokémon (${left} remaining): choose a Pokémon`, targets.map((entry) => entry.option), (optionId) => {
+          const found = targets.find((entry) => entry.option.id === optionId)
+          place(found?.pokemon ?? null)
+        })
+      }
+      step()
+      return
+    }
+  }
+
   if (/Attach up to 2 Basic Energy cards from your discard pile to your Pokémon in any way you like\./.test(text)) {
     const hasEnergy = player.discard.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicEnergy(c)) })
     if (hasEnergy) {
@@ -4637,9 +4743,7 @@ function applyAttackText(
   if (/Search your deck for a Basic \{(\w+)\} Energy card and attach it to this Pokémon/.test(text)) {
     // handled above
   }
-  if (/Put 8 damage counters on your opponent's Pokémon/.test(text)) {
-    // handled above
-  }
+
   void attackerCard
   void defenderCard
   void player

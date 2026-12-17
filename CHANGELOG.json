@@ -1,13 +1,28 @@
 {
  "entries": [
   {
+   "version": "0.111.3",
+   "date": "2026-12-17",
+   "title": "More attack clauses and Mist Energy coverage",
+   "highlights": [
+    "Unfezant's 2-Energy return and Mimikyu's 7 damage counters now work, and Mist Energy prevents their effects on its holder.",
+    "Fixed damage-counter attacks now target the Active, one Pokémon, the Bench, or spread counters across the opponent's side.",
+    "More attacks now return 1 or 2 Energy from the opponent's Active to their hand, with Mist Energy blocking the return."
+   ],
+   "features": [
+    "Attack text that returns Energy from the opponent's Active Pokémon into their hand now handles both an Energy and 2 Energy, optional or mandatory. This covers Unfezant's Opposing Winds, Slowking's Wash the Slate Clean, Meowscarada's Trick Cape, Omanyte's Tentacular Return and other cards with the same wording.",
+    "Fixed-count damage counter attacks now work for the opponent's Active Pokémon, one chosen Pokémon, one chosen Benched Pokémon, and counters spread in any way you like across the opponent's Pokémon or Bench. This covers Mimikyu's Ghost Eye (7 counters), Gengar ex's Chaotic Pain (13), Dragapult ex's Phantom Dive (6 on the Bench), Haunter's Haunt, Ting-Lu ex's Land Scoop and other cards with the same wording.",
+    "Counter clauses on the Active that scale with cards in hand, Benched Pokémon or Prize cards taken are also handled, as are Active and chosen-target clauses that place counters until the target has a set HP left. Clauses whose counter count or timing depends on another condition, such as 'instead' bonuses, delayed end-of-turn counters or extra self-damage clauses, are left unsupported rather than applied partially.",
+    "Mist Energy now prevents all of these new effects on the Pokémon holding it: Energy is not returned, damage counters are skipped for that holder, protected Bench targets are excluded from choices, and the battle log records the prevention. Printed attack damage still applies.",
+    "The battle checks now cover Mimikyu Ghost Eye, Unfezant Opposing Winds, Gengar ex Chaotic Pain and Dragapult ex Phantom Dive with Mist Energy and without it."
+   ]
+  },
+  {
    "version": "0.111.2",
    "date": "2026-12-17",
    "title": "Show Rocky Fighting Energy rule text and close Mist Energy gaps",
    "highlights": [
-    "Rocky Fighting Energy now shows a 30 damage reduction rule note in battle, matching its rule instead of the printed effect prevention wording.",
-    "Mist Energy now also prevents Asleep on a Mist holder switched in by an attack, and the log only records prevention when an effect is blocked.",
-    "Battle checks now cover the Rocky rule text, forced-switch Asleep, tool discard, Knocked Out effects and prevention log accuracy."
+    "Rocky Fighting Energy now shows a 30 damage reduction rule note in battle, matching its rule instead of the printed effect prevention wording."
    ],
    "features": [
     "Rocky Fighting Energy's effective card text now reads as 30 less attack damage for the Fighting Pokémon holding it. A local rule override feeds the battle loader and the TCGdex combat importer, and the battle UI shows the rule note and text when the card is selected or inspected because the printed scan still shows the old wording.",

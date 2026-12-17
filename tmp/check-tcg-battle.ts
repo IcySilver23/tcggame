@@ -684,6 +684,110 @@ async function main() {
     )
   }
 
+  {
+    const state = engine.createBattle({ seed: 'rule-mimikyu-mist', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv2-97', 'sv5-161', 'me55-15', 'sve-5', 'sv1-258']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv2-97', ['sve-5', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv5-161'])
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      state.players.opponent.active!.hp === 210,
+      'Mist Energy prevents Mimikyu Ghost Eye damage counters on its holder',
+    )
+    check(
+      state.log.some((entry) => entry.type === 'attack-effect-prevented' && (entry as { target?: string }).target === 'me55-15'),
+      'Mist Energy logs prevention of Mimikyu Ghost Eye',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-mimikyu-baseline', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv2-97', 'me55-15', 'sve-5', 'sv1-258']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv2-97', ['sve-5', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      state.players.opponent.active!.hp === 140 && state.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 7),
+      'Mimikyu Ghost Eye puts 7 damage counters on a holder without Mist Energy',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-unfezant-mist', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv5-135', 'sv5-161', 'me55-15', 'sv1-258', 'sve-5']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv5-135', ['sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv5-161', 'sv1-258', 'sve-5'])
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    const foe = state.players.opponent.active!
+    check(
+      foe.hp === 140 && foe.energy.length === 3 && !state.log.some((entry) => entry.type === 'return-energy'),
+      'Mist Energy prevents Unfezant Opposing Winds from returning 2 Energy',
+    )
+    check(
+      state.log.some((entry) => entry.type === 'attack-effect-prevented' && (entry as { target?: string }).target === 'me55-15'),
+      'Mist Energy logs prevention of Unfezant Opposing Winds',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-unfezant-baseline', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv5-135', 'me55-15', 'sv1-258', 'sve-5']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv5-135', ['sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv1-258', 'sve-5', 'sv1-258', 'sve-5'])
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    const foe = state.players.opponent.active!
+    check(
+      foe.hp === 140 && foe.energy.length === 2 && state.log.filter((entry) => entry.type === 'return-energy').length === 2,
+      'Unfezant Opposing Winds returns 2 Energy when the holder has no Mist Energy',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-gengar-chaotic-pain', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['me55-90', 'me55-15', 'sv1-112', 'sv5-161', 'sve-7']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'me55-90', ['sve-7', 'sve-7'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.active.maxHp = 300
+    state.players.opponent.active.hp = 300
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112', ['sv5-161'])]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      state.players.opponent.active!.hp === 170 && state.players.opponent.bench[0].hp === 70,
+      'Damage counter targets exclude a Mist Energy holder on the Bench',
+    )
+    check(
+      state.log.some((entry) => entry.type === 'attack-effect-prevented' && (entry as { target?: string }).target === 'sv1-112'),
+      'Mist Energy logs prevention when a damage counter target is excluded',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-dragapult-mist', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['me2pt5-160', 'me55-15', 'sv1-112', 'sv1-115', 'sv5-161', 'sve-2', 'sve-5']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'me2pt5-160', ['sve-2', 'sve-5'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-115', ['sv5-161']), pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 1 })
+    check(
+      state.players.opponent.active!.hp === 10 && state.players.opponent.bench[0].hp === 70 && state.players.opponent.bench[1].hp === 10,
+      'Bench damage counter placement skips the Mist Energy holder and keeps attack damage',
+    )
+    check(
+      state.log.some((entry) => entry.type === 'attack-effect-prevented' && (entry as { target?: string }).target === 'sv1-115'),
+      'Mist Energy logs prevention when bench damage counters are placed',
+    )
+  }
+
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)
   if (failed > 0) process.exit(1)
 }
