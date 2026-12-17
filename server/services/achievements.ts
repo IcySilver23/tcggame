@@ -22,7 +22,7 @@ export type AchievementDef = {
   title: string
   /** One-line description of what the badge celebrates. */
   desc: string
-  group: 'collection' | 'business' | 'grading' | 'streaks' | 'empire'
+  group: 'collection' | 'business' | 'grading' | 'streaks' | 'empire' | 'battle'
   /** 0..1 progress right now, plus an optional human "x / y" label. */
   progress: () => { pct: number; label?: string }
   /** Ladder rung, for badges that come in families (lower = earlier). */
@@ -229,6 +229,10 @@ export const DEFS: AchievementDef[] = [
   { id: 'satellite_1', icon: '🛰', title: 'Two Doors', desc: 'Open your first satellite.', group: 'empire', progress: () => ({ pct: Math.min(1, chainSize() / 1) }) },
   { id: 'dm_hired', icon: '🧭', title: 'Middle Management', desc: 'Hire a district manager.', group: 'empire', progress: () => ({ pct: hasDistrict() ? 1 : 0 }) },
   { id: 'region', icon: '🌎', title: 'The Map Is Real', desc: 'Hire a regional manager and open store #3.', group: 'empire', tier: 2, progress: () => ({ pct: hasRegional() && chainSize() >= 3 ? 1 : hasRegional() ? 0.5 : 0, label: hasRegional() && chainSize() < 3 ? 'regional hired — open store #3' : undefined }) },
+
+  // TCG Battle
+  { id: 'first_battle', icon: '⚔️', title: 'First Duel', desc: 'Finish your first TCG battle.', group: 'battle', progress: () => ({ pct: one(`SELECT COUNT(*) AS n FROM tcg_battles`) >= 1 ? 1 : 0 }) },
+  { id: 'first_win', icon: '🏆', title: 'First Victory', desc: 'Win your first TCG battle.', group: 'battle', progress: () => ({ pct: one(`SELECT COUNT(*) AS n FROM tcg_battles WHERE winner = 'player'`) >= 1 ? 1 : 0 }) },
 ]
 
 function whaleSet(): number {
@@ -314,7 +318,7 @@ export function status() {
     ok: true as const,
     unlockedCount: unlocked.size,
     total: DEFS.length,
-    groups: ['collection', 'business', 'grading', 'streaks', 'empire'],
+    groups: ['collection', 'business', 'grading', 'streaks', 'empire', 'battle'],
     rows,
     recent: rows.filter((r) => r.unlockedAt).sort((a, b) => (b.unlockedAt ?? '').localeCompare(a.unlockedAt ?? '')).slice(0, 6),
   }
@@ -323,10 +327,10 @@ export function status() {
 export type AchievementsStatus = ReturnType<typeof status>
 
 /** Once-per-game-day evaluation (12 real hours): unlock everything at 100%, announce new badges. */
-export function achievementsTick(dayKey?: string) {
+export function achievementsTick(dayKey?: string, force = false) {
   const today = dayKey ?? gameDayKey()
   const key = `achievements:${today}`
-  if (db.prepare(`SELECT value FROM meta WHERE key = ?`).get(key)) return
+  if (!force && db.prepare(`SELECT value FROM meta WHERE key = ?`).get(key)) return
   try {
     setMeta(key, '1')
     completionRowsCache = null

@@ -40,7 +40,7 @@ function feedRows(rows: ActivityRow[]): { row: ActivityRow; n: number }[] {
 const kindIcon = (kind: string) =>
   kind === 'sale' ? '💰' : kind === 'buy' ? '🛒' : kind === 'pack' ? '📦' : kind === 'listing' ? '🏷'
   : kind === 'release' ? '🆕' : kind === 'show' ? '🏟' : kind === 'digest' ? '📋' : kind === 'market' ? '📈'
-  : kind === 'live' ? '📺' : kind === 'yard' ? '🛗' : kind === 'insurance' ? '🛡' : '•'
+  : kind === 'live' ? '📺' : kind === 'yard' ? '🛗' : kind === 'insurance' ? '🛡' : kind === 'tcg_battle' ? '⚔️' : '•'
 
 /** Compact "2d 4h" / "3h 20m" / "40m" — the clock copy everywhere on this page. */
 function fmtCd(ms: number): string {
@@ -394,6 +394,19 @@ export function HomePage() {
           </div>
         </div>
       )}
+
+      <div className="panel mt14">
+        <div className="home-sec-head">
+          <b className="small">⚔️ TCG Battle</b>
+          <span className="faint small">build a deck from your binder and play a card battle</span>
+        </div>
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <div className="grow small">
+            Pick a legal 60-card deck you own and battle the Rival Trainer. Cards are never consumed.
+          </div>
+          <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg' }}>Open TCG Battle →</button>
+        </div>
+      </div>
 
       <div className="panel mt14">
         <div className="home-sec-head">

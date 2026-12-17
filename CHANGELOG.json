@@ -1,14 +1,30 @@
 {
  "entries": [
   {
+   "version": "0.102.0",
+   "date": "2026-12-17",
+   "title": "TCG Battle opens",
+   "highlights": [
+    "Pack Battles has a new TCG Battle tab beside Versus and Tournament.",
+    "Build and save a 60-card deck from cards you own; illegal decks show every reason.",
+    "Battle the Rival Trainer with real HP, Energy, Weakness, Resistance, Retreat and a battle log.",
+    "Finished battles save to battle history and the activity feed, with first-battle and first-win achievements."
+   ],
+   "features": [
+    "Pack Battles now has a TCG Battle tab. The tab lists saved decks with their legality, lets you build a deck from owned collection cards, and starts a battle against the Rival Trainer.",
+    "The deck builder shows owned copies with card art and foil, counts each card, and validates through the server. It names wrong card count, unowned copies, missing combat data, format bans and battle-lite card rules. Saving a legal deck stores it by name; saving the same name updates it.",
+    "The battle board shows both Active Pokémon with card art, HP, attached Energy, Weakness, Resistance, Retreat Cost and attacks. You can attach one Basic Energy per turn, attack with supported printed damage, retreat to a Basic Pokémon in hand, or pass. The opponent's hand and draws stay hidden.",
+    "A finished battle is saved to tcg_battles and appears in Battle history and the activity feed. The activity row links back to TCG Battle. First Duel and First Victory achievements unlock when earned.",
+    "The Academy's Showbiz chapter has a new step to finish one TCG Battle. Home, Calendar and the Events hub now link to the TCG Battle tab.",
+    "A new check, npm run check:tcg, starts a battle from a saved deck, proves the opponent hand and draws are hidden, finishes the battle, and confirms history, activity, achievements and unchanged inventory."
+   ]
+  },
+  {
    "version": "0.101.0",
    "date": "2026-12-17",
    "title": "Promos in one pack",
    "highlights": [
-    "The promo-only sets now sit in one Promos setlist in the set gallery and the collection filter.",
-    "Every 10 products bought at once now gives a sealed Promos Pack instead of a single card.",
-    "Each Promos Pack holds 5 cards from the Promos setlist, with no promos exclusive to events or other products.",
-    "Open the pack from Inventory → Sealed; the Pack Shop counter shows the next pack's cards."
+    "The promo-only sets now sit in one Promos setlist in the set gallery and the collection filter."
    ],
    "features": [
     "The Promos setlist groups every English promo-only set: the Black Star programmes, POP Series 1–9, Dragon Vault, Best of Game, the McDonald's Collections, Southern Islands and Miscellaneous Promos. The set gallery and collection filter show one Promos setlist; each card keeps its real set and its recorded routes.",

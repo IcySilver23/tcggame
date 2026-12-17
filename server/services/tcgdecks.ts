@@ -17,8 +17,10 @@ export type OwnedCard = {
   setId: string
   number: string
   supertype: string | null
+  rarity: string | null
   imageSmall: string | null
   owned: number
+  hasCombat: boolean
 }
 
 export type DeckValidation = {
@@ -72,18 +74,21 @@ function rowToDeck(row: DeckRow): SavedDeck {
 
 /** Owned collection copies, summed across rows, for the deck builder. */
 export function ownedCards(): OwnedCard[] {
-  return db
+  const rows = db
     .prepare(
       `SELECT i.card_id AS cardId, c.name AS name, c.set_id AS setId, c.number AS number,
-              c.supertype AS supertype, c.image_small AS imageSmall,
-              SUM(i.quantity) AS owned
+              c.supertype AS supertype, c.rarity AS rarity, c.image_small AS imageSmall,
+              SUM(i.quantity) AS owned,
+              CASE WHEN cc.card_id IS NOT NULL THEN 1 ELSE 0 END AS hasCombat
        FROM inventory i
        JOIN cards c ON c.id = i.card_id
+       LEFT JOIN card_combat cc ON cc.card_id = c.id
        WHERE i.status = 'collection' AND i.quantity > 0
        GROUP BY i.card_id
        ORDER BY c.name COLLATE NOCASE ASC, i.card_id ASC`,
     )
-    .all() as OwnedCard[]
+    .all() as (Omit<OwnedCard, 'hasCombat'> & { hasCombat: number })[]
+  return rows.map((row) => ({ ...row, hasCombat: row.hasCombat === 1 }))
 }
 
 function ownedCountMap(): Map<string, number> {

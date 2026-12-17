@@ -761,6 +761,13 @@ proves the 60-card owned rule, names wrong count, unowned copies, missing combat
 data and format bans, saves and loads named decks, starts a battle from a saved deck,
 and confirms inventory quantities do not change.
 
+**Built (Slice 3):** the TCG Battle tab in Pack Battles, with the deck builder,
+battle board, battle history and result panel. `server/services/tcgbattlehub.ts`
+keeps the opponent hand hidden, runs the AI turn, saves finished battles, writes
+the activity row and unlocks First Duel and First Victory. Home, Calendar and
+Events link to the tab; the Academy Showbiz chapter has a TCG Battle step.
+`npm run check:tcg` proves the flow.
+
 **5.4 Pacing and reward.** Turn timer, one AI opponent per tier, stakes in in-game cash
 only, and a first-win reward that is a promo or a pack — never a card that can't be
 obtained otherwise, or the game invents its own exclusives.

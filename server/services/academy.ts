@@ -405,6 +405,15 @@ const STEPS: Record<string, Step[]> = {
       check: (since) => sawActivity(['forum', 'stream', 'battle', 'auth'], since),
     },
     {
+      id: 'tcg',
+      kind: 'act',
+      label: 'Play one TCG battle',
+      route: 'battles/tcg',
+      where: 'Pack Battles → TCG Battle',
+      how: 'Open Pack Battles, pick the TCG Battle tab, choose a legal saved deck and finish one battle against the Rival Trainer.',
+      check: (since) => sawActivity(['tcg_battle'], since),
+    },
+    {
       id: 'q',
       kind: 'answer',
       label: 'Answer the fake question',

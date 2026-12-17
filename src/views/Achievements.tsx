@@ -22,6 +22,7 @@ const GROUP_LABEL: Record<string, string> = {
   grading: '⚖ Grading',
   streaks: '🔥 Streaks',
   empire: '🌎 Empire',
+  battle: '⚔️ TCG Battle',
 }
 
 /** Screens are narrow here; three trophies per plank keeps the names legible. */
@@ -120,7 +121,7 @@ export function AchievementsView() {
           <span className="ph-mark" aria-hidden>🏆</span>
           <div style={{ minWidth: 0 }}>
             <h1>Achievements</h1>
-            <div className="sub">Thirty trophies on five shelves. Every one you own is lit; the rest are the shape of what's missing.</div>
+            <div className="sub">{data.total} trophies on {data.groups.length} shelves. Every one you own is lit; the rest are the shape of what's missing.</div>
           </div>
         </div>
       </div>

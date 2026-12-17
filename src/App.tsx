@@ -615,7 +615,7 @@ export default function App() {
               {view === 'forum' && <ForumView />}
               {view === 'deals' && <DealsView venue={routeParam} />}
               {view === 'events' && <EventsHubView mode={routeParam} />}
-              {view === 'battles' && <PackBattlesView />}
+              {view === 'battles' && <PackBattlesView initialTab={routeParam === 'tcg' ? 'tcg' : routeParam === 'tournament' ? 'tournament' : undefined} />}
               {view === 'stream' && <StreamView />}
               {view === 'resale' && <ResaleView />}
               {view === 'shop' && <ShopView />}

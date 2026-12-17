@@ -112,6 +112,16 @@ deck can start a battle, and inventory quantities do not change.
 **Done when:** a player can start a battle from the hub, finish it, and see the
 result in activity and battle history.
 
+**Built:** `src/views/TcgBattle.tsx` adds the TCG Battle tab beside Versus and
+Tournament, with a deck builder from owned cards, saved-deck picking, the battle
+board (Active Pokémon, HP, Energy, Weakness, Resistance, Retreat, hand, attacks
+and log), battle history and a result panel. `server/services/tcgbattlehub.ts`
+keeps the hidden opponent hand and draws on the server, runs the AI turn, saves
+finished battles to `tcg_battles`, writes the activity row and checks the First
+Duel and First Victory achievements. Home, Calendar and Events link to the tab;
+the Academy Showbiz chapter has a TCG Battle step. `npm run check:tcg` proves the
+flow.
+
 ### Slice 4 — Ranked ladder
 
 **Size:** M

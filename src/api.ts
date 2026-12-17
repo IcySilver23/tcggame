@@ -327,6 +327,19 @@ export const api = {
     post<BattleResult>('/api/battles/start', { productId, opponentId }),
   battleDuck: (opponentId: string) =>
     post<{ ok: boolean; grudge?: number; message?: string; error?: string }>(`/api/battles/duck/${opponentId}`),
+  tcgDecks: () => req<TcgDecksResponse>('/api/tcg/decks'),
+  tcgValidateDeck: (cards: string[], format: TcgFormat) =>
+    post<TcgDeckValidation>('/api/tcg/decks/validate', { cards, format }),
+  tcgSaveDeck: (name: string, cards: string[], format: TcgFormat) =>
+    post<{ ok: true; deck: TcgSavedDeck } | { ok: false; reasons: string[] }>('/api/tcg/decks', { name, cards, format }),
+  tcgDeleteDeck: (id: number) => del<{ ok: boolean }>(`/api/tcg/decks/${id}`),
+  tcgActiveBattle: () => req<{ battle: TcgBattleView | null }>('/api/tcg/battles/active'),
+  tcgBattleHistory: () => req<TcgBattleHistoryRow[]>('/api/tcg/battles/history'),
+  tcgStartBattle: (deckId: number) =>
+    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId }),
+  tcgBattleAction: (action: TcgBattleAction) =>
+    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/action', { action }),
+  tcgClearBattle: () => post<{ ok: boolean }>('/api/tcg/battles/clear'),
   tournamentStatus: () => req<TournamentStatus>('/api/tournaments'),
   tournamentJoin: (size: number) => post<TournamentJoinResult>('/api/tournaments/join', { size }),
   tournamentPlay: () => post<TournamentPlayResult>('/api/tournaments/play'),
@@ -2581,6 +2594,125 @@ export type BattleRecord = {
   byRival: { opponent_id: string; wins: number; losses: number }[]
   history: BattleHistoryRow[]
 }
+
+// ------------------------------------------------------------- TCG Battle
+
+export type TcgFormat = 'expanded' | 'standard'
+
+export type TcgOwnedCard = {
+  cardId: string
+  name: string
+  setId: string
+  number: string
+  supertype: string | null
+  rarity: string | null
+  imageSmall: string | null
+  owned: number
+  hasCombat: boolean
+}
+
+export type TcgDeckValidation = {
+  ok: boolean
+  reasons: string[]
+  count: number
+  format: TcgFormat
+}
+
+export type TcgSavedDeck = {
+  id: number
+  name: string
+  format: TcgFormat
+  cards: string[]
+  createdAt: string
+  updatedAt: string
+  validation?: TcgDeckValidation
+}
+
+export type TcgDecksResponse = {
+  decks: TcgSavedDeck[]
+  owned: TcgOwnedCard[]
+}
+
+export type TcgBattleModifier = { type: string; value: string }
+
+export type TcgBattleAttack = {
+  index: number
+  name: string
+  cost: string[]
+  baseDamage: number | null
+  effect: string | null
+  supported: boolean
+}
+
+export type TcgBattleCard = {
+  id: string
+  name: string
+  supertype: string | null
+  stage: string | null
+  hp: number | null
+  types: string[]
+  weaknesses: TcgBattleModifier[]
+  resistances: TcgBattleModifier[]
+  retreat: number | null
+  attacks: TcgBattleAttack[]
+  effect: string | null
+  imageSmall: string | null
+  rarity: string | null
+}
+
+export type TcgActivePokemon = {
+  cardId: string
+  hp: number
+  maxHp: number
+  energy: string[]
+}
+
+export type TcgBattleSide = {
+  active: TcgActivePokemon | null
+  hand: string[]
+  handCount: number
+  deckCount: number
+  discard: string[]
+}
+
+export type TcgBattleLogEntry = {
+  turn: number
+  side: 'player' | 'opponent'
+  type: string
+  [key: string]: unknown
+}
+
+export type TcgBattleView = {
+  sessionId: string
+  turn: number
+  current: 'player' | 'opponent'
+  flags: { attached: boolean; retreated: boolean; attacked: boolean }
+  player: TcgBattleSide
+  opponent: TcgBattleSide
+  cards: Record<string, TcgBattleCard>
+  log: TcgBattleLogEntry[]
+  finished: boolean
+  winner: 'player' | 'opponent' | null
+  savedBattleId: number | null
+  deckId: number
+  deckName: string
+  opponentName: string
+  opponentAvatar: string
+}
+
+export type TcgBattleHistoryRow = {
+  id: number
+  winner: 'player' | 'opponent'
+  turns: number
+  format: string
+  createdAt: string
+}
+
+export type TcgBattleAction =
+  | { type: 'attach'; handIndex: number }
+  | { type: 'attack'; attackIndex: number }
+  | { type: 'retreat'; handIndex: number }
+  | { type: 'pass' }
 
 // ------------------------------------------------------------- tournaments
 

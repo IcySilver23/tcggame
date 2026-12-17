@@ -13,15 +13,16 @@ import {
 import { useStore } from '../store'
 import { byNum, CardImg, Chip, EmptyState, fmtUsd, LoadFailure, matchesQuery, SearchInput, SortSelect, TearPack, RecordMoment, glowClass } from '../components'
 import { hitStinger } from '../audio'
+import { TcgBattleTab } from './TcgBattle'
 
 // ---------------------------------------------------------------------------
 // Pack Battles — pick a rival, pick a product, both sides rip, best total wins.
 // Tournaments: single-elimination brackets with escalating rounds.
 // ---------------------------------------------------------------------------
 
-export function PackBattlesView() {
+export function PackBattlesView({ initialTab }: { initialTab?: 'versus' | 'tournament' | 'tcg' } = {}) {
   const { toast, refreshState, openCard, state } = useStore()
-  const [tab, setTab] = useState<'versus' | 'tournament'>('versus')
+  const [tab, setTab] = useState<'versus' | 'tournament' | 'tcg'>(initialTab ?? 'versus')
   const [rivals, setRivals] = useState<BattleRival[]>([])
   const [record, setRecord] = useState<BattleRecord | null>(null)
   const [reloading, setReloading] = useState(false)
@@ -69,6 +70,13 @@ export function PackBattlesView() {
     }
   }
   useEffect(() => { load() }, [])
+  useEffect(() => { if (initialTab) setTab(initialTab) }, [initialTab])
+
+  const pickTab = (next: 'versus' | 'tournament' | 'tcg') => {
+    setTab(next)
+    const hash = next === 'tcg' ? '#/battles/tcg' : next === 'tournament' ? '#/battles/tournament' : '#/battles'
+    if (window.location.hash !== hash) window.location.hash = hash
+  }
 
   const rival = rivals.find((r) => r.id === rivalId) ?? null
   const product = products.find((p) => p.id === productId) ?? null
@@ -155,23 +163,29 @@ export function PackBattlesView() {
           <span className="ph-mark" aria-hidden>⚔️</span>
           <div style={{ minWidth: 0 }}>
             <h1>Pack Battles</h1>
-            <div className="sub">Both sides rip the same sealed product — best total pull value takes the pot. Everyone keeps their pulls.</div>
+            <div className="sub">Both sides rip the same sealed product — best total pull value takes the pot. Everyone keeps their pulls. Or build a deck and play a card battle in TCG Battle.</div>
           </div>
         </div>
       </div>
 
       <div className="seg-bar" role="tablist" aria-label="Battle modes">
         <button role="tab" aria-selected={tab === 'versus'} className={`seg-item${tab === 'versus' ? ' on' : ''}`}
-          title="Pick a rival and a box, rip them head to head" onClick={() => setTab('versus')}>
+          title="Pick a rival and a box, rip them head to head" onClick={() => pickTab('versus')}>
           ⚔️ Versus
         </button>
         <button role="tab" aria-selected={tab === 'tournament'} className={`seg-item${tab === 'tournament' ? ' on' : ''}`}
-          title="Single-elimination bracket — escalating rounds" onClick={() => setTab('tournament')}>
+          title="Single-elimination bracket — escalating rounds" onClick={() => pickTab('tournament')}>
           🏆 Tournament
+        </button>
+        <button role="tab" aria-selected={tab === 'tcg'} className={`seg-item${tab === 'tcg' ? ' on' : ''}`}
+          title="Build a deck from your binder and battle the Rival Trainer" onClick={() => pickTab('tcg')}>
+          🃏 TCG Battle
         </button>
       </div>
 
-      {tab === 'tournament' ? (
+      {tab === 'tcg' ? (
+        <TcgBattleTab />
+      ) : tab === 'tournament' ? (
         <TournamentTab onOpenCard={openCard} />
       ) : (
         <>

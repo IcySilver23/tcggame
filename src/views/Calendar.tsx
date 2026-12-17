@@ -195,7 +195,15 @@ export function CalendarView() {
   }
 
   return (
-    <div className="cal-layout mt14">
+    <>
+      <div className="panel" style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div className="grow">
+          <b className="small">⚔️ TCG Battle</b>
+          <div className="home-mini">Build a deck from your binder and battle the Rival Trainer between events.</div>
+        </div>
+        <button className="small primary" onClick={() => { window.location.hash = '#/battles/tcg' }}>Open TCG Battle →</button>
+      </div>
+      <div className="cal-layout mt14">
       <div className="panel cal-month">
         <div className="cal-head">
           <h2 className="cal-month-name">
@@ -409,6 +417,7 @@ export function CalendarView() {
           })}
         </div>
       </div>
-    </div>
+      </div>
+    </>
   )
 }

@@ -63,6 +63,8 @@ import { conventionSummary, backfillAcquiredRefs } from './services/convention-s
 import { netWorthSeries, backfillNetWorthHistory, recordSnapshot } from './services/networth'
 import { collectorStats } from './services/collector-stats'
 import * as packbattles from './services/packbattles'
+import * as tcgdecks from './services/tcgdecks'
+import * as tcgbattlehub from './services/tcgbattlehub'
 import * as tournaments from './services/tournaments'
 import * as streaming from './services/streaming'
 import * as stacks from './services/stacks'
@@ -2530,6 +2532,55 @@ app.post('/api/battles/duck/:opponentId', (c) => {
 })
 
 // ---------------------------------------------------------------------------
+// TCG Battle (PLAYABLE-TCG-ROADMAP.md, Slice 3) — deck builder and battle-lite
+// ---------------------------------------------------------------------------
+
+app.get('/api/tcg/decks', (c) => {
+  const decks = tcgdecks.listDecks().map((deck) => ({
+    ...deck,
+    validation: tcgdecks.validateDeck(deck.cards, deck.format),
+  }))
+  return c.json({ decks, owned: tcgdecks.ownedCards() })
+})
+
+app.post('/api/tcg/decks/validate', async (c) => {
+  const body = await c.req.json<{ cards?: unknown; format?: unknown }>().catch(() => ({}) as { cards?: unknown; format?: unknown })
+  const cards = Array.isArray(body.cards) ? body.cards.filter((id): id is string => typeof id === 'string') : []
+  const format = body.format === 'standard' ? 'standard' : 'expanded'
+  return c.json(tcgdecks.validateDeck(cards, format))
+})
+
+app.post('/api/tcg/decks', async (c) => {
+  const body = await c.req
+    .json<{ name?: unknown; cards?: unknown; format?: unknown }>()
+    .catch(() => ({}) as { name?: unknown; cards?: unknown; format?: unknown })
+  const cards = Array.isArray(body.cards) ? body.cards.filter((id): id is string => typeof id === 'string') : []
+  const format = body.format === 'standard' ? 'standard' : 'expanded'
+  return c.json(tcgdecks.saveDeck(String(body.name ?? ''), cards, format))
+})
+
+app.delete('/api/tcg/decks/:id', (c) => {
+  return c.json({ ok: tcgdecks.deleteDeck(Number(c.req.param('id'))) })
+})
+
+app.get('/api/tcg/battles/active', (c) => c.json({ battle: tcgbattlehub.getActiveBattle() }))
+app.get('/api/tcg/battles/history', (c) => c.json(tcgbattlehub.battleHistory()))
+
+app.post('/api/tcg/battles/start', async (c) => {
+  const body = await c.req.json<{ deckId?: unknown }>().catch(() => ({}) as { deckId?: unknown })
+  const deckId = Number(body.deckId)
+  if (!Number.isInteger(deckId)) return c.json({ ok: false, error: 'Choose a saved deck.' })
+  return c.json(tcgbattlehub.startBattle(deckId))
+})
+
+app.post('/api/tcg/battles/action', async (c) => {
+  const body = await c.req.json<{ action?: unknown }>().catch(() => ({}) as { action?: unknown })
+  return c.json(tcgbattlehub.act(body.action))
+})
+
+app.post('/api/tcg/battles/clear', (c) => c.json(tcgbattlehub.clearActiveBattle()))
+
+// ---------------------------------------------------------------------------
 // Tournaments (Phase 3) — brackets with escalating rounds
 // ---------------------------------------------------------------------------
 
@@ -3115,6 +3166,7 @@ app.post('/api/debug/reset-save', (c) => {
   // endpoint 500ed with a bare FK error and the client had nothing to show.
   try {
     savereset.resetSave()
+    tcgbattlehub.clearActiveBattle()
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     console.error(`[reset-save] ${msg}`)
