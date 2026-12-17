@@ -1,14 +1,28 @@
 {
  "entries": [
   {
+   "version": "0.100.0",
+   "date": "2026-12-17",
+   "title": "A gift at the till",
+   "highlights": [
+    "The Pack Shop now hands one recorded gift-with-purchase promo card with your first purchase each game day, at no extra cost.",
+    "The till gift pool holds only plain, sourced gift-with-purchase cards that no stocked product gives, so General Mills and the 2021–2024 McDonald's packs stay out.",
+    "The till gift counter shows the card, its recorded promotion and its source; the Calendar's promo source links now wrap instead of clipping."
+   ],
+   "features": [
+    "The Pack Shop has a gift-with-purchase counter. The first sealed purchase of each game day hands over one plain, sourced gift-with-purchase card and puts it in the binder, marked with the day and the till-gift route. Later purchases that day get no second gift; the counter resets when the game day rolls.",
+    "The pool is built from the acquisition table: plain, unconditional rows on the gift-with-purchase route with a non-empty place and source, no recorded sold-product route, and no stocked product that already gives the card. That includes the old McDonald's collections (2011–2019) and the store-campaign gifts, and keeps out every card a sold pack table, promo product or General Mills mini pack already hands over.",
+    "The counter shows today's card, its recorded promotion and its source before you buy, and marks it claimed after the purchase. The card sheet now also prints the source beside each recorded route.",
+    "The Calendar's promo rows now wrap long source URLs instead of clipping them at the right edge of the side panel.",
+    "A new check pins the till gift pool, proves every stocked-product card is excluded, and buys sealed product on consecutive game days to confirm one gift per game day."
+   ]
+  },
+  {
    "version": "0.99.0",
    "date": "2026-12-17",
    "title": "Promo nights all week",
    "highlights": [
-    "The weekly calendar now has Movie Night, Newsstand, Tournament prize hand-outs and Prerelease Night, each handing over a recorded promo card while it is live.",
-    "Every promo event uses a sourced, recorded row: the card, route, place and source are shown before you attend.",
-    "Movie, magazine, tournament and prerelease promos join League Night and Local Store Promo Day; staff and participation prints stay out.",
-    "Prerelease Night uses its own candidate rule because prerelease is also a product route, so Build & Battle promos would otherwise be excluded."
+    "The weekly calendar now has Movie Night, Newsstand, Tournament prize hand-outs and Prerelease Night, each handing over a recorded promo card while it is live."
    ],
    "features": [
     "The calendar now has three new weekly windows: Movie Night (Mondays 19:00 UTC, three hours), Newsstand (Tuesdays 10:00 UTC, three hours) and Prerelease Night (Wednesdays 12:00 UTC, four hours). The existing Mini Invitational and Grand Slam tournament nights now also hand out a recorded tournament promo.",

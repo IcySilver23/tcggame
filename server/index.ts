@@ -75,6 +75,7 @@ import * as shipping from './services/shipping'
 import * as schedule from './services/schedule'
 import * as sealed from './services/sealed'
 import * as dailydeals from './services/dailydeals'
+import * as tillgift from './services/tillgift'
 import * as shopCatalog from './services/shop-catalog'
 import * as shopShelf from './services/shop-shelf-cache'
 import * as sealedfutures from './services/sealedfutures'
@@ -1364,6 +1365,10 @@ app.post('/api/shop/products/details', async (c) => {
 // A short, read-only record of the boards that have already rolled over.
 // The current board is not in here; it is the live daily-deals payload.
 app.get('/api/shop/daily-deals/history', (c) => c.json(dailydeals.historyForPlayer()))
+
+// Today's gift-with-purchase counter: the card, its recorded promotion and
+// source, and whether this game day's gift has been claimed yet.
+app.get('/api/shop/till-gift', (c) => c.json(tillgift.status()))
 
 // The sourced manifest behind one product. It is read-only and deliberately
 // separate from the shop row: a generic ETB can be purchased while its promo

@@ -532,7 +532,8 @@ export function PackOpeningView() {
       const buy = await api.buyProduct(productId, qty)
       if (!buy.ok) { toast('Purchase failed', 'bad'); return }
       const product = productsRef.current.find((p) => p.id === productId)
-      toast(`Added ${qty}× ${product?.name ?? 'product'} sealed — open it from Inventory → Sealed.`, 'good')
+      const gift = buy.tillGift ? ` Plus till gift: ${buy.tillGift.name} (${buy.tillGift.routeLabel}).` : ''
+      toast(`Added ${qty}× ${product?.name ?? 'product'} sealed — open it from Inventory → Sealed.${gift}`, 'good')
       loadSealed()
       refreshState()
     } catch (e) {

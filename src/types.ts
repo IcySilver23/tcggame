@@ -233,6 +233,31 @@ export type DailyDealHistoryDay = {
   deals: PastDailyDeal[]
 }
 
+/** A recorded gift-with-purchase card the Pack Shop till can hand over. */
+export type TillGiftCard = {
+  cardId: string
+  name: string
+  image: string | null
+  route: string
+  routeLabel: string
+  place: string | null
+  source: string
+}
+
+export type TillGiftClaim = TillGiftCard & {
+  dayKey: string
+  claimedAt: string
+}
+
+export type TillGiftStatus = {
+  dayKey: string
+  endsAt: string
+  claimed: boolean
+  claim: TillGiftClaim | null
+  today: TillGiftCard | null
+  poolSize: number
+}
+
 /** One slot in a pack, as the shelf prints it. */
 export type PackSlotInfo = {
   slot: string

@@ -4,6 +4,7 @@ import { valueOf, firstEditionValueOf, round2 } from './market'
 import * as sealed from './sealed'
 import { mixedPackSpec, sealedEvidenceFor } from '../catalog/sealed-evidence'
 import * as dailydeals from './dailydeals'
+import * as tillgift from './tillgift'
 import * as vault from './vault'
 import * as promoproducts from './promoproducts'
 import { rollMiniPack } from './gmpacks'
@@ -1199,7 +1200,10 @@ export function buySealed(productId: string, qty: number) {
     db.prepare('INSERT INTO sealed_inventory (product_id, quantity, cost, condition, acquired_at) VALUES (?, ?, ?, ?, ?)')
       .run(productId, qty, unit, 'fresh', nowIso())
     logActivity('buy', `Bought ${qty}× ${product.name} for $${cost.toFixed(2)} — kept sealed${deal?.surcharge ? ` (includes $${deal.surcharge.toFixed(2)} day-pass share)` : ''}`, -cost)
-    return { cost }
+    // The first Pack Shop purchase of the game day also hands over the till
+    // gift. It commits with the sale; a later purchase that day gets null.
+    const tillGift = tillgift.claimForPurchase()
+    return { cost, tillGift }
   })
   return purchase()
 }

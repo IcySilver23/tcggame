@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
 import { byNum, byStr, CardImg, Chip, EmptyState, fmtUsd, matchesQuery, OverflowMenu, SearchInput, SortSelect } from '../components'
-import type { DailyDealHistoryDay, ProductDetail, ProductRow } from '../types'
+import type { DailyDealHistoryDay, ProductDetail, ProductRow, TillGiftStatus } from '../types'
 
 // ---------------------------------------------------------------------------
 // 📦 Pack Shop — a shop (roadmap: one verb per venue — RIP).
@@ -361,6 +361,11 @@ export function PacksView() {
   // How many the till is about to ring up. One product at a time, so the count
   // belongs to the selection and resets when you pick something else.
   const [tillQty, setTillQty] = useState(1)
+  const [tillGift, setTillGift] = useState<TillGiftStatus | null>(null)
+
+  const loadTillGift = useCallback(() => {
+    api.tillGift().then(setTillGift).catch(() => {})
+  }, [])
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(Date.now()), 30_000)
@@ -370,6 +375,14 @@ export function PacksView() {
   useEffect(() => {
     api.dailyDealsHistory().then(setPastDeals).catch(() => {})
   }, [])
+
+  useEffect(() => { loadTillGift() }, [loadTillGift])
+
+  // When the game day rolls while the shop is open, the counter resets.
+  useEffect(() => {
+    if (!tillGift?.endsAt) return
+    if (Date.parse(tillGift.endsAt) <= clock) loadTillGift()
+  }, [clock, tillGift?.endsAt, loadTillGift])
 
   // The strip holds three days of three offers, so a full history is the last
   // nine. Count the same bought flags the rows show rather than keeping a second
@@ -448,10 +461,12 @@ export function PacksView() {
     try {
       // A purchase is always sealed. Opening is a deliberate second step in
       // Inventory → Sealed, so the shop can never rip a product on the way out.
-      await api.buyProduct(p.id, qty)
+      const r = await api.buyProduct(p.id, qty)
       refreshState()
       if (p.deal) load(true)
-      toast(`Added ${qty}× ${p.name} sealed — open it from Inventory → Sealed whenever you want.`, 'good')
+      loadTillGift()
+      const gift = r.tillGift ? ` Plus till gift: ${r.tillGift.name} (${r.tillGift.routeLabel}).` : ''
+      toast(`Added ${qty}× ${p.name} sealed — open it from Inventory → Sealed whenever you want.${gift}`, 'good')
     } catch (e) {
       if (p.deal) load(true)
       toast(e instanceof Error ? e.message : 'Purchase failed', 'bad')
@@ -580,6 +595,7 @@ export function PacksView() {
   // and a daily deal is one unit per game day because the server says so.
   const tillMax = selClaimed || selPrice == null || selPrice <= 0 ? 1 : Math.max(1, Math.min(36, Math.floor(cash / selPrice)))
   const tillBuy = Math.min(tillQty, tillMax)
+  const todayGift = tillGift?.today ?? null
 
   useEffect(() => { setTillQty(1) }, [sel])
 
@@ -622,6 +638,38 @@ export function PacksView() {
         <EmptyState icon="📦" text="Shop opens when sets finish syncing" sub="Products appear as soon as their set's cards are in the database." />
       ) : (
         <>
+          {tillGift && todayGift && (
+            <section className={`till-gift${tillGift.claimed ? ' claimed' : ''}`} aria-label="Till gift">
+              <div className="till-gift-head">
+                <div>
+                  <span className="daily-deals-kicker">GIFT WITH PURCHASE</span>
+                  <h2>Till gift</h2>
+                </div>
+                <span className="till-gift-side">
+                  <span className="till-gift-state">{tillGift.claimed ? 'CLAIMED TODAY' : 'FREE WITH ANY PURCHASE'}</span>
+                  <span className="daily-deals-clock">
+                    {tillGift.claimed ? 'Claimed today' : <>Ends in <b>{timeLeft(tillGift.endsAt, clock)}</b></>}
+                  </span>
+                </span>
+              </div>
+              <div className="till-gift-body">
+                <span className="till-gift-art">
+                  <CardImg src={todayGift.image} alt={todayGift.name} cardId={todayGift.cardId} />
+                </span>
+                <div className="till-gift-info">
+                  <b>{todayGift.name}</b>
+                  <span>{todayGift.routeLabel} · {todayGift.place}</span>
+                  <span className="till-gift-source">Source: {todayGift.source}</span>
+                </div>
+              </div>
+              <div className="till-gift-note">
+                {tillGift.claimed
+                  ? 'Today\'s gift is in your binder. One gift per game day; the counter resets when the day rolls.'
+                  : 'One gift per game day with any Pack Shop purchase. This is a recorded gift-with-purchase card that no stocked product gives.'}
+              </div>
+            </section>
+          )}
+
           {dailyDeals.length > 0 && (
             <section className="daily-deals" aria-label="Daily deals">
               <div className="daily-deals-head">

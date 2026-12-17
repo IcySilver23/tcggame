@@ -344,7 +344,7 @@ export function CalendarView() {
                         Promo hand-out: <strong>{ev.promo.handout.name}</strong> · {ev.promo.handout.routeLabel}
                         {ev.promo.attended && ' · already collected'}
                         <div style={{ marginTop: 2 }}>{ev.promo.handout.place}</div>
-                        <div style={{ marginTop: 2, opacity: 0.8 }}>Source: {ev.promo.handout.source}</div>
+                        <div className="cal-item-source">Source: {ev.promo.handout.source}</div>
                       </>
                     ) : (
                       'No sourced promo card is recorded for this event.'

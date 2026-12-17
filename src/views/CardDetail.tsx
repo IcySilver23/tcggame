@@ -207,6 +207,7 @@ export function CardDetailModal() {
                       : 'no date stated'}
                     {a.country ? ` · ${a.country}` : ''}
                   </div>
+                  {a.source && <div className="faint small" style={{ overflowWrap: 'anywhere' }}>Source: {a.source}</div>}
                 </div>
               ))}
               <div className="faint small" style={{ marginTop: 8, opacity: 0.8 }}>
