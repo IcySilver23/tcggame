@@ -87,15 +87,7 @@ export function ownedCards(): OwnedCard[] {
 }
 
 function ownedCountMap(): Map<string, number> {
-  const rows = db
-    .prepare(
-      `SELECT card_id AS cardId, SUM(quantity) AS owned
-       FROM inventory
-       WHERE status = 'collection' AND quantity > 0
-       GROUP BY card_id`,
-    )
-    .all() as { cardId: string; owned: number }[]
-  return new Map(rows.map((row) => [row.cardId, row.owned]))
+  return new Map(ownedCards().map((card) => [card.cardId, card.owned]))
 }
 
 function cardLabel(cardId: string): string {
@@ -142,11 +134,10 @@ export function saveDeck(
   format: TcgFormat = DEFAULT_FORMAT,
 ): SaveDeckResult {
   const cleanName = name.trim()
-  const reasons: string[] = []
-  if (!cleanName) reasons.push('deck name is required')
-  const validation = validateDeck(cards, format)
-  if (!validation.ok) reasons.push(...validation.reasons)
-  if (reasons.length > 0) return { ok: false, reasons: [...new Set(reasons)] }
+  const reasons = new Set<string>()
+  if (!cleanName) reasons.add('deck name is required')
+  for (const reason of validateDeck(cards, format).reasons) reasons.add(reason)
+  if (reasons.size > 0) return { ok: false, reasons: [...reasons] }
 
   const stamp = nowIso()
   const existing = db.prepare('SELECT id FROM tcg_decks WHERE name = ? COLLATE NOCASE').get(cleanName) as
