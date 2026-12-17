@@ -16,6 +16,7 @@ import {
   type TcgSavedDeck,
 } from '../api'
 import { CardImg, EmptyState, LoadFailure, SearchInput, fmtDate, matchesQuery } from '../components'
+import cardBack from '../assets/card-back.png'
 import { useStore } from '../store'
 
 // ---------------------------------------------------------------------------
@@ -231,19 +232,17 @@ function HpBar({ hp, maxHp }: { hp: number; maxHp: number }) {
 }
 
 function EnergyChips({ energy, cards }: { energy: string[]; cards: Record<string, TcgBattleCard> }) {
-  if (energy.length === 0) return <div className="faint small">No Energy attached</div>
-  const counts = new Map<string, number>()
-  for (const id of energy) {
-    const type = cards[id]?.types[0] ?? 'Colorless'
-    counts.set(type, (counts.get(type) ?? 0) + 1)
-  }
+  if (energy.length === 0) return null
   return (
     <div className="tcg-energy">
-      {[...counts.entries()].map(([type, count]) => (
-        <span className="tcg-energy-chip" key={type} title={`${count} ${type} Energy`}>
-          {TYPE_ICON[type] ?? '•'} {count}
-        </span>
-      ))}
+      {energy.map((id, index) => {
+        const type = cards[id]?.types[0] ?? 'Colorless'
+        return (
+          <span className={`tcg-energy-chip type-${type.toLowerCase()}`} key={`${id}-${index}`} title={`${type} Energy`}>
+            {TYPE_ICON[type] ?? '•'}
+          </span>
+        )
+      })}
     </div>
   )
 }
@@ -291,14 +290,24 @@ function Pile({
 }) {
   const content = (
     <>
-      {variant === 'discard' && topCard?.imageSmall ? (
+      {variant === 'prize' ? (
+        <span className="tcg-prize-fan" aria-hidden>
+          {Array.from({ length: Math.max(0, count) }).map((_, index) => (
+            <img key={index} className="tcg-back-img" src={cardBack} alt="" draggable={false} style={{ '--i': index } as React.CSSProperties} />
+          ))}
+        </span>
+      ) : variant === 'discard' && topCard?.imageSmall ? (
         <span className="tcg-pile-topcard">
           <CardImg src={topCard.imageSmall} alt={topCard.name} cardId={topCard.id} rarity={topCard.rarity} noZoom />
         </span>
+      ) : variant === 'discard' ? (
+        <span className="tcg-pile-empty" aria-hidden><span /></span>
       ) : (
-        <span className={`tcg-pile-back ${variant ?? ''}`} aria-hidden />
+        <span className={`tcg-pile-art ${variant ?? ''}`} aria-hidden>
+          <img className="tcg-back-img" src={cardBack} alt="" draggable={false} />
+        </span>
       )}
-      <b>{count}</b>
+      <b className="tcg-pile-count">{count}</b>
       <span className="tcg-pile-label">{label}</span>
     </>
   )
@@ -323,6 +332,7 @@ function PokemonSlot({
   emptyHint,
   onAbility,
   abilityDisabled,
+  onHoverCard,
 }: {
   pokemon: TcgBattlePokemon | null
   card: TcgBattleCard | null
@@ -336,6 +346,7 @@ function PokemonSlot({
   emptyHint?: string
   onAbility?: (abilityIndex: number) => void
   abilityDisabled?: (abilityIndex: number) => boolean
+  onHoverCard?: (card: TcgBattleCard | null) => void
 }) {
   const openCard = useStore((s) => s.openCard)
   if (!pokemon || !card) {
@@ -359,6 +370,8 @@ function PokemonSlot({
   return (
     <div
       className={`tcg-slot has-mon${active ? ' active' : ''}${targetable ? ' targetable' : ''}${highlight ? ' highlight' : ''}${own ? ' own' : ' opp'}`}
+      onMouseEnter={() => onHoverCard?.(card)}
+      onMouseLeave={() => onHoverCard?.(null)}
     >
       <div className="tcg-slot-tag">{active ? 'ACTIVE' : label}</div>
       <div className="tcg-mon-img">
@@ -370,6 +383,7 @@ function PokemonSlot({
           noZoom
           wrapProps={{ onClick: click }}
         />
+        <span className="tcg-hp-pill" title={`${pokemon.hp} / ${pokemon.maxHp} HP`}><b>{pokemon.hp}</b><i>{TYPE_ICON[card.types[0]] ?? '•'}</i></span>
         {damage > 0 && <span className="tcg-damage-badge" title={`${damage} damage`}>{damage}</span>}
         {pokemon.under.length > 0 && (
           <span className="tcg-evo-badge" title={`Evolved from ${pokemon.under.map((id) => cards[id]?.name ?? id).join(' → ')}`}>
@@ -377,6 +391,7 @@ function PokemonSlot({
           </span>
         )}
       </div>
+      <div className="tcg-mon-energy"><EnergyChips energy={pokemon.energy} cards={cards} /></div>
       <div className="tcg-mon-meta">
         <div className="tcg-mon-name" title={card.name}>{card.name}</div>
         <div className="tcg-mon-hp"><span>HP</span> {pokemon.hp}/{pokemon.maxHp}</div>
@@ -420,11 +435,11 @@ function PokemonSlot({
 }
 
 function HandBacks({ count }: { count: number }) {
-  const shown = Math.min(count, 6)
+  const shown = Math.min(count, 8)
   return (
     <div className="tcg-hand-backs" title={`${count} card${count === 1 ? '' : 's'} in hand`}>
-      {Array.from({ length: shown }).map((_, index) => <span key={index} className="tcg-card-back mini" />)}
-      {count > shown && <span className="faint small">+{count - shown}</span>}
+      {Array.from({ length: shown }).map((_, index) => <img key={index} className="tcg-card-back mini" src={cardBack} alt="" draggable={false} />)}
+      {count > shown && <span className="tcg-back-more">+{count - shown}</span>}
     </div>
   )
 }
@@ -453,12 +468,52 @@ export function BattleBoard({
   const [selectedHand, setSelectedHand] = useState<number | null>(null)
   const [retreatMode, setRetreatMode] = useState(false)
   const [pileView, setPileView] = useState<{ side: 'player' | 'opponent'; kind: 'discard' } | null>(null)
+  const [hoverCard, setHoverCard] = useState<TcgBattleCard | null>(null)
+  const [inspectCard, setInspectCard] = useState<TcgBattleCard | null>(null)
+  const [choicePick, setChoicePick] = useState<string | null>(null)
+  const [logOpen, setLogOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [banner, setBanner] = useState('')
+  const [fx, setFx] = useState('')
   const logRef = useRef<HTMLDivElement | null>(null)
+  const lastLogLen = useRef(battle.log.length)
+  const lastFxAt = useRef(0)
 
   useEffect(() => {
     setSelectedHand(null)
     setRetreatMode(false)
+    setHoverCard(null)
+    setChoicePick(null)
   }, [battle.turn, battle.current, battle.finished, battle.pending?.id])
+
+  useEffect(() => {
+    if (battle.finished) return
+    setBanner(battle.current === 'player' ? 'Your turn' : `${battle.opponentName}'s turn`)
+    const timer = setTimeout(() => setBanner(''), 1900)
+    return () => clearTimeout(timer)
+  }, [battle.turn, battle.current, battle.finished, battle.opponentName])
+
+  useEffect(() => {
+    if (battle.log.length <= lastLogLen.current) {
+      lastLogLen.current = battle.log.length
+      return
+    }
+    lastLogLen.current = battle.log.length
+    const entry = battle.log[battle.log.length - 1]
+    if (!entry || battle.finished) return
+    const text = describeLog(entry, cards, battle.opponentName || OPPONENT_NAME)
+    setBanner(text)
+    const now = Date.now()
+    if (now - lastFxAt.current > 250) {
+      lastFxAt.current = now
+      if (entry.type === 'attack' || entry.type === 'mimic-attack') setFx('attack')
+      else if (entry.type === 'attach') setFx('attach')
+      else if (entry.type === 'knockout' || entry.type === 'prize') setFx('prize')
+    }
+    const bannerTimer = setTimeout(() => setBanner(''), 2600)
+    const fxTimer = setTimeout(() => setFx(''), 1050)
+    return () => { clearTimeout(bannerTimer); clearTimeout(fxTimer) }
+  }, [battle.log.length])
 
   useEffect(() => {
     const el = logRef.current
@@ -491,6 +546,10 @@ export function BattleBoard({
     const clickedCard = cards[pokemon.cardId]
     if (retreatMode && target.zone === 'bench') {
       send({ type: 'retreat', benchIndex: target.index })
+      return
+    }
+    if ((selectedHand == null || !selectedCard) && !retreatMode) {
+      if (clickedCard) setInspectCard(clickedCard)
       return
     }
     if (selectedHand == null || !selectedCard || !clickedCard) return
@@ -589,6 +648,7 @@ export function BattleBoard({
   const playerDiscardCards = pileView?.side === 'player' ? player.discard : pileView?.side === 'opponent' ? opponent.discard : []
 
   const activeTarget: TcgBattleTarget = { zone: 'active' }
+  const previewCard = hoverCard ?? selectedCard
 
   return (
     <div className="tcg-board-wrap">
@@ -612,41 +672,77 @@ export function BattleBoard({
         </div>
       </div>
 
-      {battle.pending && !battle.finished && (
-        <div className="tcg-choice-overlay" role="dialog" aria-modal="true" aria-label="Card choice">
-          <div className="panel tcg-choice-panel">
-            <div className="home-sec-head">
-              <b className="small">Choose — {battle.pending.source}</b>
-              <span className="badge">Action needed</span>
+      {battle.pending && !battle.finished && (() => {
+        const picked = battle.pending.options.find((option) => option.id === choicePick) ?? null
+        const pickedCard = picked?.cardId ? cards[picked.cardId] ?? null : null
+        return (
+          <div className="tcg-choice-overlay" role="dialog" aria-modal="true" aria-label="Card choice">
+            <div className="tcg-choice-top">
+              <span className="tcg-choice-filter">Filters</span>
+              <b>CHOOSE</b>
+              <span>{battle.pending.options.length} option{battle.pending.options.length === 1 ? '' : 's'}</span>
             </div>
-            <div className="tcg-choice-prompt">{battle.pending.prompt}</div>
-            <div className="tcg-choice-options">
-              {battle.pending.options.map((option) => {
-                const optionCard = option.cardId ? cards[option.cardId] ?? null : null
-                return (
-                  <button
-                    key={option.id}
-                    className={`tcg-choice-option kind-${option.kind ?? 'option'}`}
-                    disabled={busy}
-                    onClick={() => send({ type: 'choose', optionId: option.id })}
-                  >
-                    {optionCard && (
-                      <CardImg
-                        src={optionCard.imageSmall}
-                        alt={optionCard.name}
-                        cardId={optionCard.id}
-                        rarity={optionCard.rarity}
-                        noZoom
-                      />
-                    )}
-                    <span>{option.label}</span>
-                  </button>
-                )
-              })}
+            <div className="tcg-choice-body">
+              <div className="tcg-choice-row">
+                {battle.pending.options.map((option) => {
+                  const optionCard = option.cardId ? cards[option.cardId] ?? null : null
+                  const on = choicePick === option.id
+                  return (
+                    <button
+                      key={option.id}
+                      className={`tcg-choice-option${on ? ' on' : ''}${optionCard ? ' has-card' : ''} kind-${option.kind ?? 'option'}`}
+                      disabled={busy}
+                      onClick={() => setChoicePick(option.id)}
+                    >
+                      {optionCard && (
+                        <CardImg
+                          src={optionCard.imageSmall}
+                          alt={optionCard.name}
+                          cardId={optionCard.id}
+                          rarity={optionCard.rarity}
+                          noZoom
+                        />
+                      )}
+                      <span>{option.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="tcg-choice-preview">
+                {pickedCard ? (
+                  <CardImg src={pickedCard.imageSmall} alt={pickedCard.name} cardId={pickedCard.id} rarity={pickedCard.rarity} noZoom />
+                ) : (
+                  <div className="tcg-choice-preview-empty">
+                    <b>{picked ? picked.label : 'Pick an option'}</b>
+                    <span>{picked?.detail ?? 'Select a card to inspect it here.'}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="tcg-choice-bar">
+              <button className="tcg-choice-inspect" type="button" onClick={() => setInspectCard(inspectCard ?? null)} disabled>
+                ◈ INSPECT BOARD
+              </button>
+              <div className="tcg-choice-bar-text">
+                <span>{battle.pending.source}</span>
+                <b>{battle.pending.prompt}</b>
+              </div>
+              <button
+                className="tcg-done-btn"
+                disabled={!choicePick || busy}
+                onClick={() => {
+                  if (choicePick) {
+                    setChoicePick(null)
+                    send({ type: 'choose', optionId: choicePick })
+                  }
+                }}
+              >
+                SELECT
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {battle.finished && (
         <div className={`panel tcg-result ${battle.winner === 'player' ? 'win' : 'lose'}`}>
@@ -672,8 +768,31 @@ export function BattleBoard({
         </div>
       )}
 
-      <div className="tcg-live-layout">
+      <div className={`tcg-live-layout tcg-stage${playerTurn ? ' turn-player' : ' turn-opponent'}${selectedCard ? ' has-selection' : ''}${fx ? ` fx-${fx}` : ''}`}>
         <div className="tcg-arena">
+          <div className="tcg-stage-head">
+            <span className="tcg-stage-name">{battle.deckName}</span>
+            <span className="tcg-stage-vs">vs {battle.opponentName}</span>
+          </div>
+          <button className="tcg-gear" title="Battle menu" onClick={() => setMenuOpen((v) => !v)}>⚙</button>
+          <div className="tcg-edge-buttons">
+            <button className="tcg-edge-hex" title="Battle log" onClick={() => setLogOpen(true)}>💬</button>
+          </div>
+          <div className="tcg-table-metal" aria-hidden />
+          <div className="tcg-pokeball-bg" aria-hidden />
+          <span className="tcg-turn-rail left" aria-hidden />
+          <span className="tcg-turn-rail right" aria-hidden />
+          <div className="tcg-opp-hand-wrap">
+            <HandBacks count={opponent.handCount} />
+            <span className="tcg-hand-count">{opponent.handCount}</span>
+          </div>
+          <div className="tcg-hud">
+            <div className={`tcg-hud-side opp${battle.current === 'opponent' && !battle.finished ? ' on' : ''}`}><span>PRIZES</span><b>{opponent.prizesRemaining}</b></div>
+            <div className="tcg-hud-vs">VS</div>
+            <div className={`tcg-hud-side ply${playerTurn ? ' on' : ''}`}><span>PRIZES</span><b>{player.prizesRemaining}</b></div>
+          </div>
+          <div className={`tcg-banner${banner ? ' show' : ''}`}>{banner || (!playerTurn && !battle.finished ? `${battle.opponentName}'s turn` : '')}</div>
+          <div className={`tcg-fx-layer${fx ? ` fx-${fx}` : ''}`} aria-hidden />
           <div className="tcg-turn-banner">
             <span className={`badge${playerTurn ? ' on' : ''}`}>Turn {battle.turn}</span>
             <b>{battle.finished ? 'Battle over' : playerTurn ? 'Your turn' : `${battle.opponentName}'s turn`}</b>
@@ -714,6 +833,7 @@ export function BattleBoard({
                         active={false}
                         own={false}
                         label={`Bench ${index + 1}`}
+                        onHoverCard={setHoverCard}
                       />
                     )
                   })}
@@ -726,6 +846,7 @@ export function BattleBoard({
                     active
                     own={false}
                     label="Active Spot"
+                    onHoverCard={setHoverCard}
                   />
                 </div>
               </div>
@@ -736,20 +857,28 @@ export function BattleBoard({
             </div>
           </section>
 
-          <div className="tcg-stadium-strip">
-            {battle.stadium ? (
-              <>
-                <span className="tcg-stadium-label">STADIUM</span>
-                <b>{cards[battle.stadium.cardId]?.name ?? battle.stadium.cardId}</b>
-                {battle.stadium.cardId === 'sv1-178' && playerTurn && !battle.flags.stadiumUsed && (
-                  <button className="small primary" disabled={busy} onClick={() => send({ type: 'use-stadium' })}>
-                    Use Mesagoza
-                  </button>
-                )}
-              </>
-            ) : (
-              <span className="faint small">No Stadium in play</span>
-            )}
+          <div className={`tcg-stadium-strip${battle.stadium ? '' : ' empty'}`}>
+            {battle.stadium && (() => {
+              const stadiumCard = cards[battle.stadium.cardId] ?? null
+              return (
+                <>
+                  {stadiumCard?.imageSmall && (
+                    <div className="tcg-stadium-card">
+                      <CardImg src={stadiumCard.imageSmall} alt={stadiumCard.name} cardId={stadiumCard.id} rarity={stadiumCard.rarity} noZoom />
+                    </div>
+                  )}
+                  <div className="tcg-stadium-info">
+                    <span className="tcg-stadium-label">STADIUM</span>
+                    <b>{stadiumCard?.name ?? battle.stadium.cardId}</b>
+                    {battle.stadium.cardId === 'sv1-178' && playerTurn && !battle.flags.stadiumUsed && (
+                      <button className="small primary" disabled={busy} onClick={() => send({ type: 'use-stadium' })}>
+                        Use Mesagoza
+                      </button>
+                    )}
+                  </div>
+                </>
+              )
+            })()}
           </div>
 
           <section className={`tcg-half player${playerTurn ? ' turn-active' : ''}`}>
@@ -771,6 +900,7 @@ export function BattleBoard({
                     onClick={player.active ? () => handleOwnPokemon(activeTarget, player.active!) : undefined}
                     onAbility={(abilityIndex) => useAbility(activeTarget, abilityIndex)}
                     abilityDisabled={(abilityIndex) => Boolean(playerActive && playerActiveCard && abilityDisabled(playerActive, playerActiveCard, abilityIndex))}
+                    onHoverCard={setHoverCard}
                   />
                   <div className="tcg-active-controls">
                     {playerActive && playerActiveCard ? (
@@ -830,6 +960,27 @@ export function BattleBoard({
                             {retreatMode ? 'Choose Bench…' : `Retreat (${retreatCost})`}
                           </button>
                         </div>
+                        <div className="tcg-ability-bar">
+                          {[
+                            { target: activeTarget, pokemon: player.active, label: 'Active' },
+                            ...player.bench.map((pokemon, index) => ({ target: { zone: 'bench' as const, index }, pokemon, label: `Bench ${index + 1}` })),
+                          ].flatMap(({ target, pokemon, label }) => {
+                            if (!pokemon) return []
+                            const card = cards[pokemon.cardId]
+                            if (!card) return []
+                            return card.abilities.map((ability, abilityIndex) => (
+                              <button
+                                key={`${pokemon.instanceId}-${abilityIndex}`}
+                                className="small tcg-action-ability"
+                                disabled={abilityDisabled(pokemon, card, abilityIndex)}
+                                title={`${ability.name}: ${ability.effect}`}
+                                onClick={() => useAbility(target, abilityIndex)}
+                              >
+                                ✨ {ability.name}{label === 'Active' ? '' : ` · ${label}`}
+                              </button>
+                            ))
+                          })}
+                        </div>
                       </>
                     ) : (
                       <div className="home-mini">No Active Pokémon.</div>
@@ -869,6 +1020,7 @@ export function BattleBoard({
                             ? (abilityIndex) => abilityDisabled(pokemon, cards[pokemon.cardId], abilityIndex)
                             : undefined
                         }
+                        onHoverCard={setHoverCard}
                       />
                     )
                   })}
@@ -890,7 +1042,7 @@ export function BattleBoard({
               {player.hand.length === 0 ? (
                 <div className="home-mini">Your hand is empty.</div>
               ) : (
-                <div className="tcg-hand-fan">
+                <div className={`tcg-hand-fan${player.hand.length > 9 ? ' many' : ''}`}>
                   {player.hand.map((id, index) => {
                     const card = cards[id]
                     if (!card) return null
@@ -901,6 +1053,8 @@ export function BattleBoard({
                         className={`tcg-hand-card${selected ? ' on' : ''}`}
                         disabled={!playerTurn || busy}
                         title={`${card.name}${card.stage ? ` · ${card.stage}` : ''}`}
+                        onMouseEnter={() => setHoverCard(card)}
+                        onMouseLeave={() => setHoverCard(null)}
                         onClick={() => clickHand(index)}
                       >
                         <CardImg
@@ -925,6 +1079,68 @@ export function BattleBoard({
               )}
             </div>
           </section>
+          {selectedCard && selectedHand != null && (
+            <div className="tcg-selected-bar">
+              <div className="tcg-selected-bar-head">
+                <b>{selectedCard.name}</b>
+                <span>{selectedCard.supertype}{selectedCard.stage ? ` · ${selectedCard.stage}` : ''}</span>
+              </div>
+              <div className="tcg-selected-bar-actions">
+                {isBasicEnergy(selectedCard) && (
+                  <button className="small primary" disabled={busy || !playerTurn || battle.flags.attached} onClick={() => send({ type: 'attach', handIndex: selectedHand })}>
+                    Attach to Active
+                  </button>
+                )}
+                {isBasicPokemon(selectedCard) && (
+                  <button className="small primary" disabled={busy || !playerTurn || player.bench.length >= 5} onClick={() => send({ type: 'play-basic', handIndex: selectedHand })}>
+                    {player.bench.length >= 5 ? 'Bench is full' : 'Play to Bench'}
+                  </button>
+                )}
+                {evoSelected && (
+                  <button
+                    className="small primary"
+                    disabled={busy || !playerTurn || !playerActiveCard || selectedCard.evolvesFrom !== playerActiveCard.name}
+                    title={selectedCard.evolvesFrom === playerActiveCard?.name ? `Evolve ${playerActiveCard.name}` : `Click the ${selectedCard.evolvesFrom ?? 'matching'} Pokémon in play`}
+                    onClick={() => send({ type: 'evolve', handIndex: selectedHand, target: activeTarget })}
+                  >
+                    Evolve Active
+                  </button>
+                )}
+                {trainerSelected && selectedTrainerKind !== 'Pokémon Tool' && (
+                  <button
+                    className="small primary"
+                    disabled={busy || !playerTurn || selectedSupporterBlocked || selectedStadiumBlocked}
+                    title={
+                      selectedSupporterBlocked
+                        ? battle.flags.supporterUsed ? 'One Supporter per turn.' : 'A Supporter cannot be played on your first turn.'
+                        : selectedStadiumBlocked
+                          ? 'A Stadium is already in play or was played this turn.'
+                          : `Play ${selectedCard.name}`
+                    }
+                    onClick={() => send({ type: 'play-trainer', handIndex: selectedHand })}
+                  >
+                    {selectedStadiumBlocked ? 'Stadium unavailable' : selectedSupporterBlocked ? 'Supporter unavailable' : `Play ${selectedTrainerKind === 'Stadium' ? 'Stadium' : selectedTrainerKind === 'Supporter' ? 'Supporter' : 'Trainer'}`}
+                  </button>
+                )}
+                <button className="small ghost" onClick={() => setSelectedHand(null)}>Close</button>
+              </div>
+              {(energySelected || evoSelected || trainerWantsTarget) && (
+                <span className="tcg-selected-hint">
+                  {energySelected
+                    ? 'Or click one of your Pokémon in play to attach there.'
+                    : evoSelected
+                      ? `Or click the ${selectedCard.evolvesFrom ?? 'matching'} Pokémon in play to evolve it.`
+                      : trainerKind(selectedCard) === 'Pokémon Tool'
+                        ? 'Click one of your Pokémon in play to attach this Tool.'
+                        : selectedCard.name === 'Switch'
+                          ? 'Click a Benched Pokémon to switch it into the Active Spot.'
+                          : selectedCard.name === 'Rare Candy'
+                            ? 'Click a Basic Pokémon in play to evolve it.'
+                            : 'Click a target in play, or use Play above for the automatic choice.'}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <aside className="panel tcg-live-side">
@@ -1072,6 +1288,49 @@ export function BattleBoard({
               })}
             </div>
           )}
+        </div>
+      )}
+      {previewCard && !inspectCard && !battle.pending && !menuOpen && !logOpen && (
+        <div className={`tcg-hover-preview${selectedCard && previewCard.id === selectedCard.id ? ' selected' : ''}`} aria-hidden>
+          <CardImg src={previewCard.imageSmall} alt={previewCard.name} cardId={previewCard.id} rarity={previewCard.rarity} noZoom />
+        </div>
+      )}
+      {inspectCard && (
+        <div className="tcg-inspect-overlay" role="dialog" aria-modal="true" aria-label={inspectCard.name} onClick={() => setInspectCard(null)}>
+          <div className="tcg-inspect-card" onClick={(event) => event.stopPropagation()}>
+            <CardImg src={inspectCard.imageSmall} alt={inspectCard.name} cardId={inspectCard.id} rarity={inspectCard.rarity} noZoom />
+            <button className="tcg-inspect-close" onClick={() => setInspectCard(null)} title="Close card preview">✕</button>
+          </div>
+        </div>
+      )}
+      {logOpen && (
+        <div className="tcg-drawer-backdrop" onClick={() => setLogOpen(false)}>
+          <div className="tcg-drawer tcg-log-drawer" role="dialog" aria-label="Battle log" onClick={(event) => event.stopPropagation()}>
+            <div className="tcg-drawer-head"><b>Battle log</b><button className="tcg-drawer-close" onClick={() => setLogOpen(false)}>✕</button></div>
+            <div className="tcg-log">
+              {battle.log.slice(-80).map((entry, index) => (
+                <div className={`tcg-log-line side-${entry.side}`} key={index}>{describeLog(entry, cards, battle.opponentName || OPPONENT_NAME)}</div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {menuOpen && (
+        <div className="tcg-drawer-backdrop" onClick={() => setMenuOpen(false)}>
+          <div className="tcg-menu-panel" role="dialog" aria-label="Battle menu" onClick={(event) => event.stopPropagation()}>
+            <div className="tcg-drawer-head"><b>{battle.deckName} vs {battle.opponentName}</b><button className="tcg-drawer-close" onClick={() => setMenuOpen(false)}>✕</button></div>
+            <div className="tcg-menu-meta">Turn {battle.turn} · {battle.finished ? 'Battle finished' : playerTurn ? 'Your turn' : `${battle.opponentName}'s turn`}{battle.mode === 'ranked' && battle.opponentTier ? ` · ${tierName(battle.opponentTier)}` : ''}</div>
+            <div className="tcg-menu-flags">
+              <span className={battle.flags.attached ? 'on' : ''}>Energy {battle.flags.attached ? 'attached' : 'available'}</span>
+              <span className={battle.flags.attacked ? 'on' : ''}>Attack {battle.flags.attacked ? 'used' : 'available'}</span>
+              <span className={battle.flags.supporterUsed ? 'on' : ''}>Supporter {battle.flags.supporterUsed ? 'used' : 'available'}</span>
+              <span className={battle.flags.retreated ? 'on' : ''}>Retreat {battle.flags.retreated ? 'used' : 'available'}</span>
+            </div>
+            <div className="tcg-menu-actions">
+              <button className="small ghost" onClick={() => { setMenuOpen(false); setLogOpen(true) }}>Battle log</button>
+              <button className="small" disabled={busy} onClick={() => { setMenuOpen(false); onClear() }}>{battle.finished ? finishClearLabel : 'Concede'}</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

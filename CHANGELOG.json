@@ -1,13 +1,29 @@
 {
  "entries": [
   {
+   "version": "0.108.0",
+   "date": "2026-12-17",
+   "title": "A full-screen TCG Live table with real card backs",
+   "highlights": [
+    "The TCG battle board now fills the screen like Pokémon TCG Live, with a red rival half, a blue player half, a metal-framed hex table and a large centre Poké Ball ring.",
+    "Face-down cards now use the real Pokémon card back: the opponent hand, Prize fans, deck piles and discard trays show card backs with count chips.",
+    "Your hand is a large fan clipped at the bottom edge, and cards show HP pills, damage badges and attached Energy chips.",
+    "Selecting a hand card raises it with a zoom preview and a cyan action bar, while attacks, Retreat, abilities and END TURN sit around the table edges.",
+    "Choice prompts use a staged card row with a large preview and a SELECT button, and the table adds a gear menu, battle log, click-to-inspect cards and turn banners."
+   ],
+   "features": [
+    "During a battle the normal app chrome hides and the table takes over the whole window. The opponent hand backs are clipped at the top center with a hand count bubble; the opponent and player Prize cards fan out as real card backs on the left with count chips; the deck shows a card back with its count; the discard tray shows the top card face-up or an empty outline. The same real card back image is used for every face-down card.",
+    "Opponent and player Bench trays hold five slots, with subtle empty slot outlines when a slot is open and bright dashed cyan targets when a card or ability asks for a Bench choice. Active cards sit in the center of each half. Every Pokémon card shows an HP pill with its type icon, a yellow damage badge when damaged, and circular Energy type chips attached under the card.",
+    "The player hand is a larger overlapping fan clipped at the bottom edge of the table. Hovering a card shows a zoom preview on the left; clicking a card raises it, shows the zoom preview, and replaces the bottom controls with a cyan bar holding Attach, Play, Evolve, Trainer, Close and a targeting hint. Attack, Retreat and Pokémon ability buttons stay in the cyan bottom bar, End Turn is a white hex on the right edge, and a turn rail glows on the side of the active player. A battle log drawer, gear menu with turn flags and Concede, card inspect overlay, clickable discard pile popup, result panel and banner for turn changes and log actions complete the table.",
+    "Choice prompts such as Ultra Ball now show a video-style overlay: a CHOOSE header, a horizontally scrollable row of card options, a large preview of the hovered or picked card on the right, and a cyan bottom bar with the prompt text and a SELECT button. Selection is staged before sending the existing choice action, so battle rules, card data, deck validation and prompts are unchanged. On phones the same zones flow vertically from opponent hand to player hand with compact fixed HUD, log hex, gear and End Turn controls."
+   ]
+  },
+  {
    "version": "0.107.1",
    "date": "2026-12-17",
    "title": "Battle table fits phones and keeps piles clear",
    "highlights": [
-    "The TCG battle board now works at phone width: the app sidebar becomes a compact horizontal nav strip and the board uses the full screen.",
-    "Prize markers sit under their stack, and pairs of cards, the hand fan, End Turn badge and active controls no longer overlap or clip on desktop or mobile.",
-    "Disabled Attack and Retreat controls, pile labels and empty Bench labels have stronger contrast on the red and blue halves."
+    "The TCG battle board now works at phone width: the app sidebar becomes a compact horizontal nav strip and the board uses the full screen."
    ],
    "features": [
     "At 720px wide and below, the sidebar becomes a horizontal scrolling nav strip with the brand, notification bell and nav labels, and the topbar hides duplicate crumbs so content gets full width. TCG battle controls stack below the active card, Bench slots keep their card image visible, and the arena uses smaller piles and a narrower End Turn badge.",
