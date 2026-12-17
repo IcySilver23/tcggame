@@ -108,15 +108,13 @@ function ensureTable(): void {
 /**
  * The Promos setlist is a virtual grouping in the API, not a row in `sets`:
  * the promo cards keep their real set ids and the release-line audit still sees
- * the real set count. The custom pack product is a kind 'promo' row on an
- * existing promo set so the foreign key holds: hidden from the shelf, kept by
- * the prune, and opened by the till pack path rather than the one-card promo
- * product path.
+ * the real set count. The custom pack product is a kind 'promo' row hosted on
+ * a set whose booster table already exists so the foreign key holds and the
+ * release-line audit never mistakes it for a set missing its pull table. It is
+ * hidden from the shelf, kept by the prune, and opened by the till pack path
+ * rather than the one-card promo product path.
  */
 function ensurePackArtifacts(): boolean {
-  // Host the hidden product on a set whose booster table already exists, so
-  // the release-line audit never mistakes the custom pack for a set missing
-  // its pull table. The product is hidden from the shelf either way.
   const host = db.prepare(
     `SELECT s.id FROM sets s
      WHERE EXISTS (SELECT 1 FROM pack_products p WHERE p.id = s.id || '-booster')
@@ -243,21 +241,20 @@ function unopenedPackCount(): number {
   return (db.prepare('SELECT COALESCE(SUM(quantity), 0) AS n FROM sealed_inventory WHERE product_id = ?').get(TILL_PACK_PRODUCT) as { n: number }).n
 }
 
+function dealFrom(list: TillGiftCard[], start: number): TillGiftCard[] {
+  if (list.length === 0) return []
+  return Array.from({ length: TILL_PACK_CARDS }, (_, i) => list[(start + i) % list.length])
+}
+
 /** The cards the next unopened pack will deal, in pool order. */
 export function nextPackCards(): TillGiftCard[] {
-  const list = candidates()
-  if (list.length === 0) return []
-  const start = openedCardCount()
-  return Array.from({ length: TILL_PACK_CARDS }, (_, i) => list[(start + i) % list.length])
+  return dealFrom(candidates(), openedCardCount())
 }
 
 /** What the Pack Shop counter shows: the pack, the pool and what is waiting. */
 export function status(): TillGiftStatus {
   const list = candidates()
   const opened = openedCardCount()
-  const nextCards = list.length === 0
-    ? []
-    : Array.from({ length: TILL_PACK_CARDS }, (_, i) => list[(opened + i) % list.length])
   return {
     packName: TILL_PACK_NAME,
     packSize: TILL_PACK_CARDS,
@@ -265,7 +262,7 @@ export function status(): TillGiftStatus {
     openedCards: opened,
     packsGranted: packsGrantedCount(),
     unopenedPacks: unopenedPackCount(),
-    nextCards,
+    nextCards: dealFrom(list, opened),
     lastPull: lastClaim(),
     perPurchase: TILL_GIFT_PER_PURCHASE,
   }

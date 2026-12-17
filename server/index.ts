@@ -76,7 +76,7 @@ import * as schedule from './services/schedule'
 import * as sealed from './services/sealed'
 import * as dailydeals from './services/dailydeals'
 import * as tillgift from './services/tillgift'
-import { PROMO_SET_IDS, PROMO_SET_SQL, PROMO_SETLIST_ID } from './catalog/promo-sets'
+import { PROMO_SET_SQL, PROMO_SETLIST_ID, isPromoSetId } from './catalog/promo-sets'
 import * as shopCatalog from './services/shop-catalog'
 import * as shopShelf from './services/shop-shelf-cache'
 import * as sealedfutures from './services/sealedfutures'
@@ -724,31 +724,19 @@ app.get('/api/sets', (c) => {
   })[]
   // The promo-only sets are one setlist in the gallery and the collection
   // filter. Their cards keep their real set ids; a direct set page still works.
-  const promoIds = new Set<string>(PROMO_SET_IDS)
-  const promoRows = rows.filter((r) => promoIds.has(r.id))
-  const base = rows.filter((r) => !promoIds.has(r.id) && r.id !== PROMO_SETLIST_ID)
-  const showPromos = !language || language === 'en'
-  if (!showPromos) return c.json(jsonRows(base))
-  const template = rows.find((r) => r.id === PROMO_SETLIST_ID) ?? {
-    id: PROMO_SETLIST_ID,
-    name: 'Promos',
-    series: 'Promo',
-    language: 'en',
-    region: 'US',
-    release_date: null,
-    ptcgo_code: null,
-    symbol_url: null,
-    logo_url: null,
-  }
+  const promoRows = rows.filter((r) => isPromoSetId(r.id))
+  const base = rows.filter((r) => !isPromoSetId(r.id))
+  if (language && language !== 'en') return c.json(jsonRows(base))
   const cards = promoRows.reduce((a, r) => a + (Number(r.cards_synced) || 0), 0)
   const owned = promoRows.reduce((a, r) => a + (Number(r.owned) || 0), 0)
   return c.json(jsonRows([
     ...base,
     {
-      ...template,
       id: PROMO_SETLIST_ID,
       name: 'Promos',
       series: 'Promo',
+      language: 'en',
+      region: 'US',
       cards_synced: cards,
       owned,
       total: cards,
@@ -769,10 +757,8 @@ app.get('/api/sets/:id', (c) => {
   const rawCards = (isPromos
     ? db.prepare(`SELECT * FROM cards WHERE set_id IN ${PROMO_SET_SQL} ORDER BY set_id ASC, position ASC`).all()
     : db.prepare('SELECT * FROM cards WHERE set_id = ? ORDER BY position ASC').all(setId)) as Record<string, unknown>[]
-  if (isPromos) rawCards.sort((a, b) => String(a.set_id).localeCompare(String(b.set_id)) || (Number(a.position) || 0) - (Number(b.position) || 0))
   const set = isPromos
     ? {
-        ...(setRow ?? { id: PROMO_SETLIST_ID }),
         id: PROMO_SETLIST_ID,
         name: 'Promos',
         series: 'Promo',
@@ -1637,6 +1623,7 @@ app.get('/api/pulls/summary', (c) => {
       image_url: isTillPack ? null : (product?.image_url ?? null),
       set_logo: isTillPack ? null : (product?.set_logo ?? null),
       set_symbol: isTillPack ? null : (product?.set_symbol ?? null),
+      tillGift: isTillPack,
       freshQty: a.qty - a.wornQty,
       wornQty: a.wornQty,
       escrowed: a.escrowed,

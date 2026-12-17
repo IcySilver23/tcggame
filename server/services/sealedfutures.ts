@@ -3,6 +3,7 @@ import { gameDayKey, gameDayKeyStartMs, gameDayMs, accrualStamp } from '../lib/g
 import { round2 } from './market'
 import * as sealed from './sealed'
 import * as pnl from './pnl'
+import { TILL_PACK_PRODUCT } from './tillgift'
 
 // ---------------------------------------------------------------------------
 // THE SEALED FUTURES DESK — the secondary market for sealed product. Sealed
@@ -161,9 +162,11 @@ export type StockRow = {
 }
 
 export function stock(): { rows: StockRow[]; terms: typeof TERMS; activeLoans: number; outstanding: number; collateralUnits: number; escrowedValue: number } {
+  // The free Promos Pack from the till is not a traded sealed product: it has
+  // no market price, so it stays out of the futures and loan desks.
   const rows = db
-    .prepare(`SELECT product_id, condition, SUM(quantity) AS qty, AVG(cost) AS unit_cost, MAX(CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END) AS is_escrow FROM sealed_inventory WHERE quantity > 0 GROUP BY product_id, condition, CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END`)
-    .all() as { product_id: string; condition: string; qty: number; unit_cost: number; is_escrow: number }[]
+    .prepare(`SELECT product_id, condition, SUM(quantity) AS qty, AVG(cost) AS unit_cost, MAX(CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END) AS is_escrow FROM sealed_inventory WHERE quantity > 0 AND product_id <> ? GROUP BY product_id, condition, CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END`)
+    .all(TILL_PACK_PRODUCT) as { product_id: string; condition: string; qty: number; unit_cost: number; is_escrow: number }[]
   const byId = new Map<string, StockRow>()
   for (const r of rows) {
     const cond: SealedCondition = r.condition === 'worn' ? 'worn' : 'fresh'

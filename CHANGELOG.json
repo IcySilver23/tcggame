@@ -14,7 +14,7 @@
     "The Promos setlist groups every English promo-only set: the Black Star programmes, POP Series 1–9, Dragon Vault, Best of Game, the McDonald's Collections, Southern Islands and Miscellaneous Promos. The set gallery and collection filter show one Promos setlist; each card keeps its real set and its recorded routes.",
     "The Pack Shop till gift is now a sealed custom pack. Every 10 products bought in one purchase adds one Promos Pack to sealed stock; 20 adds two, and fewer than 10 adds none. There is no daily limit.",
     "A Promos Pack deals 5 promo cards in pool order. The pool is the plain, sourced gift-with-purchase cards from the Promos setlist that no stocked product gives and that have no sold-product route, so event-only and other product-only promos stay out.",
-    "The Pack Shop counter shows the Promos Pack, its card count, the next pack's cards and how many unopened packs wait in Inventory → Sealed. Opening a pack uses the normal pack ceremony and marks each card with the till-gift route.",
+    "The Pack Shop counter shows the Promos Pack, its card count, the next pack's cards and how many unopened packs wait in Inventory → Sealed. Opening a pack uses the normal pack ceremony, marks each card with the till-gift route, and records the pulls in Pull History and the best-pull record. The free pack shows as a till gift in Inventory with no sell or loan buttons.",
     "A check pins the Promos setlist, the custom pack product, the till pack pool, the 9/10/20 purchase rule and the five-card pack deal."
    ]
   },

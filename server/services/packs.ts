@@ -1177,8 +1177,6 @@ function weightedPick(pool: { card_id: string; weight: number }[]): string {
 function openTillPack(row: { id: number; product_id: string; cost: number; quantity: number }, product: { id: string; name: string }) {
   const list = tillgift.nextPackCards()
   if (list.length === 0) throw new Error('No promo cards are available for the till pack')
-  if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
-  else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
 
   type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean }
   const rarityStmt = db.prepare('SELECT rarity FROM cards WHERE id = ?')
@@ -1203,21 +1201,31 @@ function openTillPack(row: { id: number; product_id: string; cost: number; quant
     seen.set(c.cardId, (seen.get(c.cardId) ?? 0) + 1)
   }
 
-  const keepCount = vault.makeRoomFor(cards.length, 'Pack rip')
+  const totalValue = round2(cards.reduce((a, c) => a + c.value, 0))
+  const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   const now = nowIso()
   const addInv = db.prepare(
     `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
      VALUES (?, ?, 'NM', 1, 'collection', 'till-gift', ?, 0, ?)`,
   )
-  for (const c of cards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', 'till-pack', now)
-  if (keepCount < cards.length) {
-    logActivity('storage', `${product.name}: the shelf is full — ${cards.length - keepCount} of the ${cards.length} promo cards stayed in the wrapper. Rent a locker before the next pack.`, 0)
-  }
-  tillgift.recordOpenedPack(list)
-
-  const totalValue = round2(cards.reduce((a, c) => a + c.value, 0))
-  const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-  logActivity('pack', `Opened ${product.name} — ${cards.length} promo cards, value ≈ $${totalValue.toFixed(2)}`, -row.cost)
+  const insertPull = db.prepare(
+    `INSERT INTO pull_history (session_id, pack_product_id, card_id, variant, value, rarity, is_hit, opened_at, owner)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+  db.transaction(() => {
+    if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
+    else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
+    const keepCount = vault.makeRoomFor(cards.length, 'Pack rip')
+    for (const c of cards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', 'till-pack', now)
+    if (keepCount < cards.length) {
+      logActivity('storage', `${product.name}: the shelf is full — ${cards.length - keepCount} of the ${cards.length} promo cards stayed in the wrapper. Rent a locker before the next pack.`, 0)
+    }
+    tillgift.recordOpenedPack(list)
+    for (const c of cards) {
+      insertPull.run(sessionId, tillgift.TILL_PACK_PRODUCT, c.cardId, c.variant || 'normal', c.value, c.rarity ?? null, 0, now, 'player')
+    }
+    logActivity('pack', `Opened ${product.name} — ${cards.length} promo cards, value ≈ $${totalValue.toFixed(2)}`, -row.cost)
+  })()
   return {
     sessionId,
     sessionIds: [sessionId],

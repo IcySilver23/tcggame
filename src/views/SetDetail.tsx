@@ -248,7 +248,7 @@ export function SetDetailView({ setId }: { setId: string }) {
             {(data.set.language ?? 'en') !== 'en' && (
               <span className="badge" style={{ marginRight: 8 }}>{languageLabel(data.set.language)}</span>
             )}
-            {data.set.series}{data.set.release_date ? ` · Released ${data.set.release_date}` : ' setlist'} · {data.set.total} cards
+            {data.set.series}{data.set.release_date ? ` · Released ${data.set.release_date}` : setId === 'promos' ? ' setlist' : ''} · {data.set.total} cards
           </div>
         </div>
       </div>

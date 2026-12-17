@@ -850,6 +850,8 @@ export type SealedStockRow = {
   image_url?: string | null
   set_logo?: string | null
   set_symbol?: string | null
+  /** A free Promos Pack from the Pack Shop till: not sold and not loan collateral. */
+  tillGift?: boolean
   /** Futures desk: fresh/worn unit split and escrowed (vault) count. */
   freshQty?: number
   wornQty?: number

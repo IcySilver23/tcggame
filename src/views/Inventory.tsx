@@ -1468,7 +1468,7 @@ export function InventoryView() {
                               {s.oop && <span className="badge oop" title={`Print run ended ~${s.oop_months} months ago`}>📈 OOP</span>}
                               {wornQty > 0 && <span className="badge est" title="Worn: shrink scuffed, corners dinged — trades below market">worn ×{wornQty}</span>}
                               {vaultQty > 0 && <span className="badge live" title="Posted as loan-desk collateral — in the bank's vault, untouchable until redeemed">🏦 vault ×{vaultQty}</span>}
-                              <div className="faint small">{s.source === 'pricecharting' ? 'PriceCharting' : 'est. price'} · {s.status}{f ? ` · fresh ${f.freshPremium > 0 ? '+' : ''}${f.freshPremium.toFixed(1)}%` : ''}</div>
+                              <div className="faint small">{s.tillGift ? 'Till gift · free pack' : `${s.source === 'pricecharting' ? 'PriceCharting' : 'est. price'} · ${s.status}${f ? ` · fresh ${f.freshPremium > 0 ? '+' : ''}${f.freshPremium.toFixed(1)}%` : ''}`}</div>
                             </div>
                           </div>
                         </td>
@@ -1514,14 +1514,14 @@ export function InventoryView() {
                                 </span>
                               )
                             })()}
-                            {freshQty > 0 && <button className="small primary" onClick={() => sellSealedCond(s.product_id, freshQty, 'fresh')}>SELL FRESH · {fmtUsd(freshQty * (f?.freshPrice ?? s.market_price) * 0.9)}</button>}
+                            {freshQty > 0 && !s.tillGift && <button className="small primary" onClick={() => sellSealedCond(s.product_id, freshQty, 'fresh')}>SELL FRESH · {fmtUsd(freshQty * (f?.freshPrice ?? s.market_price) * 0.9)}</button>}
                             {wornQty > 0 && f && (
                               <>
                                 <button className="small" title={`Damage dock re-wraps to fresh — fee ${fmtUsd(f.rewrapFee)}/unit`} onClick={() => rewrap(s.product_id, wornQty)}>🧵 RE-WRAP · {fmtUsd(f.rewrapFee * wornQty)}</button>
                                 <button className="small" title="The dock on-sells worn boxes at their worn price, no dealer fee" onClick={() => dumpWorn(s.product_id, wornQty)}>DUMP · {fmtUsd(wornQty * f.wornPrice)}</button>
                               </>
                             )}
-                            {f && (
+                            {f && !s.tillGift && (
                               <button
                                 className="small"
                                 title={`Loan desk: post these boxes as collateral, borrow ${(f.wornQty + f.freshQty) > 0 ? fmtUsd(Math.max(0, (f.freshQty + f.wornQty) * f.wornPrice * futures!.terms.collateralLtv)) : '$0'} at ${(futures!.terms.rateDaily * 100).toFixed(1)}%/game-day`}

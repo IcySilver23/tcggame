@@ -487,10 +487,7 @@ async function runLoop() {
 
     // Phase 2: cards for every set — shop/priority sets first, then the full backlog
     const PRIORITY = ['sv8.5', 'sv8', 'sv3pt5', 'sv4pt5', 'sv7', 'sv6', 'sv5', 'sv4', 'sv3', 'sv2', 'sv1', 'swsh12pt5', 'swsh12', 'swsh11', 'swsh10', 'swsh9', 'swsh8', 'swsh7', 'swsh6', 'swsh5']
-    // The Promos setlist is a local grouping row, not an upstream set: it has
-    // no API card list to fetch and is never marked synced.
-    const allSetsRaw = (db.prepare('SELECT id, name FROM sets ORDER BY release_date DESC').all() as { id: string; name: string }[])
-      .filter((s) => s.id !== 'promos')
+    const allSetsRaw = db.prepare('SELECT id, name FROM sets ORDER BY release_date DESC').all() as { id: string; name: string }[]
     const prioritySets = PRIORITY.map((id) => allSetsRaw.find((s) => s.id === id)).filter((s): s is { id: string; name: string } => Boolean(s))
     const rest = allSetsRaw.filter((s) => !PRIORITY.includes(s.id))
     const allSets = [...prioritySets, ...rest]

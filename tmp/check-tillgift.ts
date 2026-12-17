@@ -152,6 +152,13 @@ async function main() {
   check(firstOpen.cards.every((c, i) => c.cardId === list[i].cardId), 'the pack deals the next five cards in the pool')
   check(firstOpen.cards.every((c) => c.setName === 'Promos'), 'the pack ceremony names the Promos setlist')
   check(firstOpen.cards.every((c) => countCard(c.cardId) >= 1), 'all five cards land in the binder')
+  const pulls = db
+    .prepare('SELECT card_id, pack_product_id, owner FROM pull_history WHERE session_id = ? ORDER BY id')
+    .all(firstOpen.sessionId) as { card_id: string; pack_product_id: string; owner: string }[]
+  check(
+    pulls.length === 5 && pulls.every((p, i) => p.card_id === list[i].cardId && p.pack_product_id === tillgift.TILL_PACK_PRODUCT && p.owner === 'player'),
+    'the pack writes its five pulls to pull history',
+  )
   const inv = db
     .prepare("SELECT acquired_via, acquired_ref, status, condition, variant FROM inventory WHERE card_id = ? AND acquired_via = 'till-gift' ORDER BY id DESC LIMIT 1")
     .get(list[0].cardId) as { acquired_via: string; acquired_ref: string; status: string; condition: string; variant: string } | undefined
@@ -169,6 +176,10 @@ async function main() {
   check(two.cards.every((c, i) => c.cardId === list[5 + i].cardId), 'the two packs deal the next ten cards in order')
   check(new Set(two.cards.map((c) => c.cardId)).size === 10, 'the two packs deal ten different cards')
   check(claimCount() === 15, 'the claim ledger has 15 card rows')
+  check(
+    (db.prepare('SELECT COUNT(*) AS n FROM pull_history WHERE pack_product_id = ?').get(tillgift.TILL_PACK_PRODUCT) as { n: number }).n === 15,
+    'pull history records every card from both packs',
+  )
   const afterTwo = tillgift.status()
   check(afterTwo.nextCards[0]?.cardId === list[15].cardId, 'the next pack advances again')
   check(afterTwo.packsGranted === 3 && afterTwo.unopenedPacks === 0, 'status counts three packs granted and none left')
