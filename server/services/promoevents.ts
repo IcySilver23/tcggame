@@ -1,24 +1,34 @@
-// Promo hand-outs at the weekly League night and the local store's promo day
-// (roadmap 2.0, phase 3.5).
+// Promo hand-outs at the weekly League night, the local store's promo day, the
+// movie night, the newsstand, tournament nights and Prerelease Night
+// (roadmap 2.0, phases 3.5 and 3.6).
 //
 // An event never invents a card. The card it hands over is chosen from the
-// cards that already have a recorded route of the event's kind (league or
-// store-event) and pass the promo-event filter: at least one recorded hand-out
-// route and no recorded sold-product route. Rows with a non-plain printing or
-// a condition (a staff copy) are left out, because the inventory copy an event
-// hands over is the plain card. Every candidate carries its own source, and the
-// event says which row it read. A second attend on the same occurrence is
-// refused; each occurrence is keyed by its start instant.
+// cards that already have a recorded route of the event's kind and pass the
+// promo-event filter: at least one recorded hand-out route and no recorded
+// sold-product route. Prerelease Night is the one exception: prerelease is
+// itself classed as a sold-product route (Build & Battle boxes), so that kind
+// uses its own route filter and does not apply the no-sold-product rule. Rows
+// with a non-plain printing or a condition (a staff or participation copy) are
+// left out, because the inventory copy an event hands over is the plain card.
+// Every candidate carries its own source and place, and the event says which
+// row it read. A second attend on the same occurrence is refused; each
+// occurrence is keyed by its start instant.
 import { db, nowIso, logActivity } from '../lib/db'
 import * as schedule from './schedule'
 import * as acq from './acquisitions'
 
-export type PromoEventKind = 'league' | 'store-event'
+export type PromoEventKind = 'league' | 'store-event' | 'movie' | 'magazine' | 'tournament' | 'prerelease'
 
 export const PROMO_EVENT_ROUTES: Readonly<Record<PromoEventKind, acq.AcquisitionRoute>> = {
   league: 'league',
   'store-event': 'store-event',
+  movie: 'movie',
+  magazine: 'magazine',
+  tournament: 'tournament',
+  prerelease: 'prerelease',
 }
+
+const PROMO_EVENT_KINDS = Object.keys(PROMO_EVENT_ROUTES) as PromoEventKind[]
 
 export type PromoHandout = {
   cardId: string
@@ -70,10 +80,14 @@ type Candidate = PromoHandout
 /**
  * The cards a kind of event can hand over, in a fixed order. Every candidate
  * has a recorded route of that kind, is the plain card with no condition, has
- * no recorded sold-product route, and has a non-empty source.
+ * a non-empty source and place, and (except prerelease) has no recorded
+ * sold-product route. Prerelease is the exception because its route is itself
+ * a sold-product route, so the general promo-event filter would exclude every
+ * candidate.
  */
 export function candidates(kind: PromoEventKind): Candidate[] {
   const route = PROMO_EVENT_ROUTES[kind]
+  const eventFilter = kind === 'prerelease' ? '' : `AND ${acq.promoEventCardSql('ca.card_id')}`
   const rows = db
     .prepare(
       `SELECT c.id AS cardId, c.name AS name, c.image_small AS image, ca.route AS route,
@@ -84,8 +98,9 @@ export function candidates(kind: PromoEventKind): Candidate[] {
          AND ca.printing = 'plain'
          AND ca.condition IS NULL
          AND TRIM(ca.source) <> ''
-         AND ${acq.promoEventCardSql('ca.card_id')}
-       ORDER BY c.id`,
+         AND ca.place IS NOT NULL AND TRIM(ca.place) <> ''
+         ${eventFilter}
+       ORDER BY c.id, COALESCE(ca.window_start, '9999') ASC, ca.place ASC, ca.source ASC`,
     )
     .all(route) as { cardId: string; name: string; image: string | null; route: string; place: string | null; source: string }[]
   const seen = new Set<string>()
@@ -107,9 +122,7 @@ export function candidates(kind: PromoEventKind): Candidate[] {
 }
 
 function promoKindOf(event: schedule.CalendarEvent): PromoEventKind | null {
-  if (event.kind === 'league') return 'league'
-  if (event.kind === 'store-event') return 'store-event'
-  return null
+  return PROMO_EVENT_KINDS.includes(event.kind as PromoEventKind) ? (event.kind as PromoEventKind) : null
 }
 
 /** The card one occurrence hands over: deterministic per occurrence id. */
@@ -130,7 +143,7 @@ function attendedMap(): Map<string, { card_id: string; attended_at: string }> {
   return new Map(rows.map((r) => [r.event_id, { card_id: r.card_id, attended_at: r.attended_at }]))
 }
 
-/** This week's and next week's League and store promo events, with their hand-out. */
+/** This week's and next week's promo events, with their hand-out. */
 export function listPromoEvents(weeks = 2): PromoEventInfo[] {
   const attended = attendedMap()
   const out: PromoEventInfo[] = []
@@ -168,9 +181,9 @@ export function enrich<T extends schedule.CalendarEvent>(event: T): T & { promo?
 }
 
 /**
- * Attend a live League or store event and take its promo card. Refuses an
- * event that is not live, is not one of the two promo kinds, has no sourced
- * candidate, or was already attended.
+ * Attend a live promo event and take its promo card. Refuses an event that is
+ * not live, is not one of the promo kinds, has no sourced candidate, or was
+ * already attended.
  */
 export function attendPromoEvent(eventId: string): AttendedPromo & { name: string } {
   const event = schedule.upcoming(2).find((e) => e.id === eventId)

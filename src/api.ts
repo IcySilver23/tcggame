@@ -1540,7 +1540,7 @@ export type PromoEventHandout = {
 
 export type CalendarPromoEvent = {
   eventId: string
-  kind: 'league' | 'store-event'
+  kind: 'league' | 'store-event' | 'movie' | 'magazine' | 'tournament' | 'prerelease'
   start: string
   end: string | null
   live: boolean
@@ -1550,13 +1550,13 @@ export type CalendarPromoEvent = {
 
 export type CalendarEvent = {
   id: string
-  kind: 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event'
+  kind: 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event' | 'movie' | 'magazine' | 'prerelease'
   title: string
   blurb: string
   start: string
   end: string | null
   now: boolean
-  /** Present on League and store-event occurrences: the promo card it hands over. */
+  /** Present on promo occurrences: the card the event hands over. */
   promo?: CalendarPromoEvent
 }
 

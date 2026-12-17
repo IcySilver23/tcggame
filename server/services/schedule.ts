@@ -10,7 +10,7 @@ import * as shows from './shows'
 // spawners with scheduled windows so the world has a pulse you can plan around.
 // ---------------------------------------------------------------------------
 
-export type EventKind = 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event'
+export type EventKind = 'convention' | 'tournament' | 'sponsor' | 'hosted-show' | 'live-shopping' | 'league' | 'store-event' | 'movie' | 'magazine' | 'prerelease'
 
 export type CalendarEvent = {
   id: string
@@ -50,6 +50,9 @@ export const WEEKLY_SLOTS: WeeklySlot[] = [
   { id: 'live_sun', kind: 'live-shopping', day: 0, hour: 13, durationHours: 3, title: 'Sunday Matinee Streams', blurb: 'Weekend rip streams and grail auctions while the driveways are still open.' },
   { id: 'league_night', kind: 'league', day: 2, hour: 18, durationHours: 4, title: 'Weekly League Night', blurb: 'Play at the local League — everyone who comes in takes home one recorded League promo card.' },
   { id: 'store_day', kind: 'store-event', day: 4, hour: 16, durationHours: 4, title: 'Local Store Promo Day', blurb: 'The local card shop hands one recorded store-event promo card to everyone who visits during the window.' },
+  { id: 'movie_night', kind: 'movie', day: 1, hour: 19, durationHours: 3, title: 'Movie Night', blurb: 'The late showing hands one recorded movie promo card to everyone who comes.' },
+  { id: 'newsstand', kind: 'magazine', day: 2, hour: 10, durationHours: 3, title: 'Newsstand', blurb: "This week's issue comes with one recorded magazine promo card." },
+  { id: 'prerelease_night', kind: 'prerelease', day: 3, hour: 12, durationHours: 4, title: 'Prerelease Night', blurb: 'A prerelease window — one recorded prerelease promo card goes to everyone who comes.' },
 ]
 
 const SLOT_MS = (h: number) => h * 3600_000

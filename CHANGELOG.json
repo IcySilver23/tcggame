@@ -1,14 +1,31 @@
 {
  "entries": [
   {
+   "version": "0.99.0",
+   "date": "2026-12-17",
+   "title": "Promo nights all week",
+   "highlights": [
+    "The weekly calendar now has Movie Night, Newsstand, Tournament prize hand-outs and Prerelease Night, each handing over a recorded promo card while it is live.",
+    "Every promo event uses a sourced, recorded row: the card, route, place and source are shown before you attend.",
+    "Movie, magazine, tournament and prerelease promos join League Night and Local Store Promo Day; staff and participation prints stay out.",
+    "Prerelease Night uses its own candidate rule because prerelease is also a product route, so Build & Battle promos would otherwise be excluded."
+   ],
+   "features": [
+    "The calendar now has three new weekly windows: Movie Night (Mondays 19:00 UTC, three hours), Newsstand (Tuesdays 10:00 UTC, three hours) and Prerelease Night (Wednesdays 12:00 UTC, four hours). The existing Mini Invitational and Grand Slam tournament nights now also hand out a recorded tournament promo.",
+    "Movie and magazine cards follow the same candidate rule as League Night and Local Store Promo Day: a plain copy with no condition, a non-empty source and place, a recorded route of the event's kind, and no recorded sold-product route. Cards that also came inside a product stay out.",
+    "Tournament prize hand-outs use the 44 plain, sourced tournament promos (Best of Game, World Championships, Battle Road and other tournament prizes), and skip any card with a sold-product route or a staff condition. The event page shows the recorded place, such as a first-place prize, so the card's own history stays on it.",
+    "Prerelease Night uses its own candidate rule because prerelease is classified as a sold-product route (Build & Battle Boxes), so the general promo-event filter would have excluded all 103 plain prerelease cards. Rows whose condition is set (147 staff and 65 participation rows) stay out, and a card's recorded place is quoted.",
+    "Movie Night draws from 20 recorded movie promos, Newsstand from 9 recorded magazine promos, and Prerelease Night from 103 plain prerelease promos. Each occurrence picks the same card every time, can be attended once, and puts one plain copy into the binder marked with the event.",
+    "The calendar item shows the promo card, its route, its place and its source before you attend; the card sheet keeps the recorded route after you receive it. A second attend at the same occurrence is refused, and a future occurrence cannot be attended early.",
+    "Every event candidate is pinned by a check: seven weekly occurrences (League, store, movie, newsstand, two tournament nights and prerelease) each hand over a card from their route's recorded row and land it in the inventory."
+   ]
+  },
+  {
    "version": "0.98.3",
    "date": "2026-12-17",
    "title": "Every shelf photo is real",
    "highlights": [
-    "The last art gaps on the shop shelf are filled: both half displays, the older Build & Battle Boxes and the General Mills mini packs now show real sealed photos.",
-    "Twelve Build & Battle Boxes and the three General Mills mini packs use their exact TCGplayer listing photos.",
-    "The Steam Siege Build & Battle Box, the Surging Sparks half display and the Astral Radiance half display use local photos of the real products.",
-    "New checks pin every added photo and fail if any sold shop product lacks an image."
+    "The last art gaps on the shop shelf are filled: both half displays, the older Build & Battle Boxes and the General Mills mini packs now show real sealed photos."
    ],
    "features": [
     "The Surging Sparks Half Booster Display and the Astral Radiance Half Booster Display now show real product photos: PriceCharting's clean half-display image and Moon Whale's photo of the sealed 18-pack half box. TCGplayer still serves no photo for either half box.",

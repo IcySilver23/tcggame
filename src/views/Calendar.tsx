@@ -34,6 +34,9 @@ const KIND_META: Record<
   'live-shopping': { icon: '📺', color: 'var(--red, #e0644d)', go: '#/live', goLabel: 'Camp the stream →', label: 'Live rips' },
   league: { icon: '🎴', color: 'var(--blue, #3b82f6)', go: '#/calendar', goLabel: 'Attend →', label: 'League nights' },
   'store-event': { icon: '🏪', color: 'var(--green, #22c55e)', go: '#/calendar', goLabel: 'Attend →', label: 'Store promo days' },
+  movie: { icon: '🎬', color: 'var(--red, #e0644d)', go: '#/calendar', goLabel: 'Attend →', label: 'Movie nights' },
+  magazine: { icon: '📰', color: 'var(--purple, #a855f7)', go: '#/calendar', goLabel: 'Attend →', label: 'Newsstand' },
+  prerelease: { icon: '🎉', color: 'var(--accent, #ff7a18)', go: '#/calendar', goLabel: 'Attend →', label: 'Prerelease nights' },
 }
 
 const KINDS = Object.keys(KIND_META) as CalendarEvent['kind'][]
