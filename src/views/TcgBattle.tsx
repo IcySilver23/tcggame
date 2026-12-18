@@ -4,7 +4,6 @@ import {
   type TcgBattleAction,
   type TcgBattleCard,
   type TcgBattleHistoryRow,
-  type TcgBattleLogEntry,
   type TcgBattlePokemon,
   type TcgBattleTarget,
   type TcgBattleView,
@@ -16,6 +15,7 @@ import {
   type TcgSavedDeck,
 } from '../api'
 import { CardImg, EmptyState, LoadFailure, SearchInput, fmtDate, matchesQuery } from '../components'
+import { describeBattleLog } from '../tcg-log'
 import cardBack from '../assets/card-back.png'
 import { useStore } from '../store'
 
@@ -143,116 +143,6 @@ function needsOwnTarget(card: TcgBattleCard): boolean {
   return trainerKind(card) === 'Pokémon Tool' || TARGET_TRAINERS.includes(card.name)
 }
 
-
-function cardName(cards: Record<string, TcgBattleCard>, value: unknown): string {
-  return typeof value === 'string' ? cards[value]?.name ?? value : '?'
-}
-
-function textValue(value: unknown): string {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
-}
-
-function describeLog(entry: TcgBattleLogEntry, cards: Record<string, TcgBattleCard>, opponentName: string): string {
-  const who = entry.side === 'player' ? 'You' : opponentName
-  const field = (key: string) => entry[key]
-  switch (entry.type) {
-    case 'setup': {
-      const mulligans = Number(entry.mulligans ?? 0)
-      return `${who} set ${cardName(cards, entry.active)} as Active${mulligans > 0 ? ` after ${mulligans} mulligan${mulligans === 1 ? '' : 's'}` : ''}.`
-    }
-    case 'mulligan':
-      return `${who} took mulligan ${textValue(entry.mulligans)}.`
-    case 'mulligan-bonus': {
-      const count = Number(entry.count ?? 1)
-      return `${who} drew ${count} extra card${count === 1 ? '' : 's'} after a mulligan.`
-    }
-    case 'draw':
-      return entry.hidden ? `${who} drew a card.` : `${who} drew ${cardName(cards, entry.cardId)}.`
-    case 'draw-many': {
-      const count = Number(entry.count ?? (Array.isArray(entry.cardIds) ? entry.cardIds.length : 0))
-      return `${who} drew ${count} card${count === 1 ? '' : 's'}.`
-    }
-    case 'draw-skip':
-      return `${who} had no card to draw.`
-    case 'attach':
-      return `${who} attached ${cardName(cards, entry.cardId)} to ${cardName(cards, entry.target)}.`
-    case 'basic':
-      return `${who} put ${cardName(cards, entry.cardId)} onto the Bench.`
-    case 'evolve':
-      return `${who} evolved ${textValue(entry.from) || cardName(cards, entry.fromId)} into ${textValue(entry.to) || cardName(cards, entry.toId)}${entry.rareCandy ? ' with Rare Candy' : ''}.`
-    case 'tool':
-      return `${who} attached ${textValue(entry.name) || cardName(cards, entry.cardId)} to ${cardName(cards, entry.target)}.`
-    case 'ability':
-      if (entry.passive) return `${who}'s ${textValue(entry.name)} is active.`
-      return `${who} used ${textValue(entry.name)}${entry.target ? ` on ${cardName(cards, entry.target)}` : ''}.`
-    case 'ability-passive':
-      return `${who}'s ${textValue(entry.name)} is active.`
-    case 'trainer':
-    case 'stadium':
-      return `${who} played ${textValue(entry.name) || cardName(cards, entry.cardId)}.`
-    case 'trainer-effect':
-      return `${who} resolved ${textValue(entry.name) || cardName(cards, entry.cardId)}.`
-    case 'stadium-replaced':
-      return `${who}'s Stadium was replaced.`
-    case 'stadium-discarded':
-      return `${who} discarded the Stadium in play.`
-    case 'attack': {
-      const weakness = entry.weakness ? ' Weakness applied.' : ''
-      const resistance = entry.resistance ? ' Resistance applied.' : ''
-      const coins = entry.coins != null ? ` (${textValue(entry.coins)} heads)` : ''
-      return `${who}'s ${textValue(entry.attacker) || cardName(cards, entry.attackerId)} used ${textValue(entry.attack)} for ${textValue(entry.damage)} damage${coins}.${weakness}${resistance}`
-    }
-    case 'coin':
-      return `${who} flipped ${textValue(entry.reason) || 'a coin'}: ${entry.heads ? 'Heads' : 'Tails'}.`
-    case 'knockout':
-      return `${cardName(cards, entry.knockout)} was Knocked Out.`
-    case 'prize': {
-      const remaining = entry.remaining != null ? ` (${textValue(entry.remaining)} Prizes left)` : ''
-      if (entry.hidden || entry.cardId == null) return `${who} took a Prize card${remaining}.`
-      return `${who} took ${cardName(cards, entry.cardId)} as a Prize${remaining}.`
-    }
-    case 'promote':
-      return `${who} sent out ${textValue(entry.name) || cardName(cards, entry.cardId)}.`
-    case 'retreat':
-      return `${who} retreated ${cardName(cards, entry.fromCardId)} and sent out ${cardName(cards, entry.toCardId)}.`
-    case 'self-damage':
-      return `${cardName(cards, entry.pokemon)} did ${textValue(entry.damage)} damage to itself.`
-    case 'bench-damage':
-      return `${cardName(cards, entry.pokemon)} took ${textValue(entry.damage)} damage on the Bench.`
-    case 'confusion-hit':
-      return `${cardName(cards, entry.pokemon)} hit itself in confusion for ${textValue(entry.damage)} damage.`
-    case 'condition-cure':
-      return `${cardName(cards, entry.pokemon)} recovered from ${textValue(entry.condition) || 'its Special Condition'}.`
-    case 'recover':
-      return `${who} returned ${cardName(cards, entry.cardId)} from the discard pile.`
-    case 'discard-tools':
-      return `All Pokémon Tools on ${cardName(cards, entry.target)} were discarded.`
-    case 'mill':
-      return `${who} discarded ${entry.cardId ? cardName(cards, entry.cardId) : `${textValue(entry.heads ?? 1)} card(s)`} from the deck.`
-    case 'shuffle-into-deck':
-      return `${cardName(cards, entry.pokemon)} and all attached cards were shuffled into the deck.`
-    case 'return-energy':
-      return `${who} returned ${cardName(cards, entry.energyId)} to their hand.`
-    case 'move-energy':
-      return `${who} moved Energy from ${cardName(cards, entry.from)} to ${cardName(cards, entry.to)}.`
-    case 'exp-share':
-      return `Exp. Share moved Energy to ${cardName(cards, entry.to)}.`
-    case 'mimic-attack':
-      return `${who} copied ${textValue(entry.attack)} for ${textValue(entry.damage)} damage.`
-    case 'turn-end-by-ability':
-      return `${who}'s ${textValue(entry.ability)} ended the turn.`
-    case 'pass':
-      return `${who} passed the turn.`
-    case 'ai-skip':
-      return `${who} could not act (${textValue(entry.reason)}).`
-    case 'battle-end': {
-      const winner = entry.winner === 'player' ? 'You win' : `${opponentName} wins`
-      return `${winner}! (${textValue(entry.reason)})`
-    }
-    default:
-      return `${who}: ${entry.type}`
-  }
-}
 
 function EnergyChips({ energy, cards }: { energy: string[]; cards: Record<string, TcgBattleCard> }) {
   if (energy.length === 0) return null
@@ -450,7 +340,7 @@ export function BattleBoard({
     lastLogLen.current = battle.log.length
     const entry = battle.log[battle.log.length - 1]
     if (!entry || battle.finished) return
-    const text = describeLog(entry, cards, battle.opponentName || OPPONENT_NAME)
+    const text = describeBattleLog(entry, cards, battle.opponentName || OPPONENT_NAME)
     setBanner(text)
     const now = Date.now()
     if (now - lastFxAt.current > 250) {
@@ -1097,7 +987,7 @@ export function BattleBoard({
             <div className="tcg-drawer-head"><b>Battle log</b><button className="tcg-drawer-close" onClick={() => setLogOpen(false)}>✕</button></div>
             <div className="tcg-log">
               {battle.log.slice(-80).map((entry, index) => (
-                <div className={`tcg-log-line side-${entry.side}`} key={index}>{describeLog(entry, cards, battle.opponentName || OPPONENT_NAME)}</div>
+                <div className={`tcg-log-line side-${entry.side}`} key={index}>{describeBattleLog(entry, cards, battle.opponentName || OPPONENT_NAME)}</div>
               ))}
             </div>
           </div>

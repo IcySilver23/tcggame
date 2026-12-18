@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { copySave } from './save-copy.mjs'
 import type { BattleState, BattlePokemon, BattleStatus } from '../server/services/tcgbattle'
+import { describeBattleLog } from '../src/tcg-log'
 
 const HOME = path.resolve('tmp/tcg-battle-home')
 fs.rmSync(HOME, { recursive: true, force: true })
@@ -700,6 +701,13 @@ async function main() {
       state.log.some((entry) => entry.type === 'attack-effect-prevented' && (entry as { target?: string }).target === 'me55-15'),
       'Mist Energy logs prevention of Mimikyu Ghost Eye',
     )
+    const preventedEntry = state.log.find((entry) => entry.type === 'attack-effect-prevented')
+    const preventedLine = preventedEntry ? describeBattleLog(preventedEntry, state.cards, 'Rival Trainer') : ''
+    check(
+      Boolean(preventedEntry) &&
+        preventedLine === `Mist Energy on ${state.cards['me55-15']?.name} prevented the effect of ${String(preventedEntry?.attack)}.`,
+      'Mist prevention shows a clear player-facing log line',
+    )
   }
 
   {
@@ -713,6 +721,13 @@ async function main() {
     check(
       state.players.opponent.active!.hp === 140 && state.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 7),
       'Mimikyu Ghost Eye puts 7 damage counters on a holder without Mist Energy',
+    )
+    const counterEntry = state.log.find((entry) => entry.type === 'damage-counters')
+    const counterLine = counterEntry ? describeBattleLog(counterEntry, state.cards, 'Rival Trainer') : ''
+    check(
+      Boolean(counterEntry) &&
+        counterLine === `${state.cards['me55-15']?.name} took 7 damage counters from ${String(counterEntry?.source)}.`,
+      'damage counters show who took them and how many',
     )
   }
 
@@ -747,6 +762,15 @@ async function main() {
     check(
       foe.hp === 140 && foe.energy.length === 2 && state.log.filter((entry) => entry.type === 'return-energy').length === 2,
       'Unfezant Opposing Winds returns 2 Energy when the holder has no Mist Energy',
+    )
+    const returnedEntry = state.log.find((entry) => entry.type === 'return-energy')
+    const returnedLine = returnedEntry ? describeBattleLog(returnedEntry, state.cards, 'Rival Trainer') : ''
+    const returnedEnergy = typeof returnedEntry?.energyId === 'string' ? state.cards[returnedEntry.energyId]?.name : null
+    const returnedPokemon = typeof returnedEntry?.pokemon === 'string' ? state.cards[returnedEntry.pokemon]?.name : null
+    check(
+      Boolean(returnedEntry) &&
+        returnedLine === `You returned ${returnedEnergy} from Rival Trainer's ${returnedPokemon} to Rival Trainer's hand.`,
+      'returned Energy names the Energy, Pokémon and hand',
     )
   }
 
@@ -922,6 +946,55 @@ async function main() {
       state.players.opponent.active!.hp === 210 && state.players.opponent.bench[0].hp === 30 &&
         state.log.some((entry) => entry.type === 'damage-counters' && entry.target === 'sv1-112' && entry.counters === 4),
       'Icicle Sole places damage counters on a chosen target until it has 30 HP left',
+    )
+  }
+
+  {
+    const cards = {
+      p1: { name: 'Dreepy' },
+      e1: { name: 'Fire Energy' },
+    }
+    const opponentReturn = describeBattleLog(
+      { turn: 1, side: 'opponent', type: 'return-energy', pokemon: 'p1', energyId: 'e1' },
+      cards,
+      'Rival Trainer',
+    )
+    check(
+      opponentReturn === 'Rival Trainer returned Fire Energy from your Dreepy to your hand.',
+      'opponent returned Energy names your Pokémon and your hand',
+    )
+    const deckReturn = describeBattleLog(
+      { turn: 1, side: 'player', type: 'return-energy', pokemon: 'p1', energyId: 'e1', deck: true },
+      cards,
+      'Rival Trainer',
+    )
+    check(
+      deckReturn === "You put Fire Energy from Rival Trainer's Dreepy on top of Rival Trainer's deck.",
+      'Energy put on top of the deck names the deck destination',
+    )
+    const missingEnergy = describeBattleLog(
+      { turn: 1, side: 'player', type: 'return-energy', pokemon: 'p1', energyId: null },
+      cards,
+      'Rival Trainer',
+    )
+    check(
+      missingEnergy === "You returned an Energy from Rival Trainer's Dreepy to Rival Trainer's hand.",
+      'returned Energy with no card id still reads cleanly',
+    )
+    const poison = describeBattleLog(
+      { turn: 1, side: 'player', type: 'damage-counters', source: 'poison', target: 'p1', counters: 1 },
+      cards,
+      'Rival Trainer',
+    )
+    check(poison === 'Dreepy took 1 damage counter from poison.', 'singular damage counter text reads cleanly')
+    const prevented = describeBattleLog(
+      { turn: 1, side: 'opponent', type: 'attack-effect-prevented', source: 'Mist Energy', target: 'p1', attack: 'Ghost Eye' },
+      cards,
+      'Rival Trainer',
+    )
+    check(
+      prevented === 'Mist Energy on Dreepy prevented the effect of Ghost Eye.',
+      'Mist prevention text names the protected Pokémon and attack',
     )
   }
 

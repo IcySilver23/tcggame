@@ -1,13 +1,27 @@
 {
  "entries": [
   {
+   "version": "0.112.1",
+   "date": "2026-12-18",
+   "title": "Clearer battle log for attack effects and Mist Energy",
+   "highlights": [
+    "Damage counter attacks now say which Pokémon took how many counters and which attack or Ability placed them.",
+    "Mist Energy prevention now names the protected Pokémon and the attack whose effect was blocked.",
+    "Returned Energy now names the Energy, the Pokémon it came from, and whether it went to a hand or the top of a deck."
+   ],
+   "features": [
+    "Battle log lines and the turn banner now spell out damage counter entries as 'Dreepy took 7 damage counters from Ghost Eye.' instead of showing the raw damage-counters type. Burn and poison counters, Ability counters and attack counters all use the same clear wording.",
+    "Mist Energy prevention lines now read like 'Mist Energy on Dreepy prevented the effect of Ghost Eye.' instead of showing attack-effect-prevented. The line names the protected Pokémon and the attack.",
+    "Energy return lines now name the Energy, the Pokémon it was attached to, and the destination. A player's attack reads 'You returned Fire Energy from Rival Trainer's Dreepy to Rival Trainer's hand.' An opponent's attack names your Pokémon and your hand, and an Energy put on top of the deck says so.",
+    "The battle checks now cover the readable log lines for damage counters, Mist Energy prevention, returned Energy, an opponent's Energy return, a deck return, and a missing Energy name."
+   ]
+  },
+  {
    "version": "0.112.0",
    "date": "2026-12-18",
    "title": "Import decks and buy missing cards from the builder",
    "highlights": [
-    "Paste a Limitless TCG deck link or a deck list from Limitless, Pokémon TCG Live or another site to fill the deck builder.",
-    "Cards you do not own enough copies of show gray in the deck list; click one to open its card page and buy it.",
-    "Imported decks with missing cards can be saved, but battles still wait until every copy is owned."
+    "Paste a Limitless TCG deck link or a deck list from Limitless, Pokémon TCG Live or another site to fill the deck builder."
    ],
    "features": [
     "The TCG deck builder now has an Import a deck box. Paste a Limitless TCG deck list URL, or paste a text deck list copied from Limitless TCG, Pokémon TCG Live or another card site. The importer reads quantity, card name, set code and collector number lines, ignores section headers such as Pokémon, Trainer, Energy and Total Cards, and accepts direct local card ids.",
