@@ -788,6 +788,143 @@ async function main() {
     )
   }
 
+  {
+    const state = engine.createBattle({ seed: 'rule-meowscarada-decline', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv1-15', 'me55-15', 'sv1-258', 'sve-5']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv1-15', ['sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15', ['sv1-258', 'sve-5'])
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    let sawPrompt = false
+    act(state, { type: 'attack', attackIndex: 0 }, (pending) => {
+      sawPrompt = pending.options.some((option) => option.id === 'yes') && pending.options.some((option) => option.id === 'no')
+      return 'no'
+    })
+    const foe = state.players.opponent.active!
+    check(
+      sawPrompt && foe.hp === 170 && foe.energy.length === 2 && !state.log.some((entry) => entry.type === 'return-energy'),
+      'Optional Energy return can be declined without returning Energy',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-omanyte-mandatory', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv3pt5-138', 'sv1-112', 'sv1-258', 'sve-3', 'sve-5']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv3pt5-138', ['sve-3', 'sve-3'])
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-112', ['sv1-258', 'sve-5'])
+    state.players.opponent.active.maxHp = 300
+    state.players.opponent.active.hp = 300
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-115')]
+    let prompted = false
+    act(state, { type: 'attack', attackIndex: 0 }, () => {
+      prompted = true
+      return 'yes'
+    })
+    const foe = state.players.opponent.active!
+    check(
+      !prompted && foe.hp === 250 && foe.energy.length === 1 && state.log.filter((entry) => entry.type === 'return-energy').length === 1,
+      'Mandatory Energy return returns 1 Energy without asking',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-alakazam-scaling', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['me1-56', 'me55-15', 'sv1-112', 'sv1-258', 'sve-5']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'me1-56', ['sve-5'])
+    state.players.player.hand = ['sv1-258', 'sv1-258', 'sv1-258']
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.active.maxHp = 300
+    state.players.opponent.active.hp = 300
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      state.players.opponent.active!.hp === 240 && state.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 6),
+      'Powerful Hand places 2 damage counters for each card in hand',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-alakazam-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    for (const id of ['me1-56', 'me55-15', 'sv1-112', 'sv1-258', 'sve-5', 'sv5-161']) mistState.cards[id] = engine.loadBattleCard(id)!
+    mistState.players.player.active = pokemonFor(mistState, engine, 'me1-56', ['sve-5'])
+    mistState.players.player.hand = ['sv1-258', 'sv1-258', 'sv1-258']
+    mistState.players.opponent.active = pokemonFor(mistState, engine, 'me55-15', ['sv5-161'])
+    mistState.players.opponent.active.maxHp = 300
+    mistState.players.opponent.active.hp = 300
+    mistState.players.opponent.bench = [pokemonFor(mistState, engine, 'sv1-112')]
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      mistState.players.opponent.active!.hp === 300 &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && (entry as { target?: string }).target === 'me55-15'),
+      'Mist Energy prevents Powerful Hand scaling damage counters on its holder',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-drifblim-spread', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv1-90', 'me55-15', 'sv1-112', 'sve-5']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv1-90', ['sve-5', 'sve-5', 'sve-5'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.active.maxHp = 300
+    state.players.opponent.active.hp = 300
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    let choices = 0
+    act(state, { type: 'attack', attackIndex: 1 }, (pending) => {
+      const id = choices < 3 ? 'active' : 'bench-0'
+      choices++
+      return pending.options.some((option) => option.id === id) ? id : pending.options[0].id
+    })
+    const placed = state.log.filter((entry) => entry.type === 'damage-counters').reduce((total, entry) => total + Number(entry.counters ?? 0), 0)
+    check(
+      choices === 8 && placed === 8 && state.players.opponent.active!.hp === 270 && state.players.opponent.bench[0].hp === 20,
+      'Curse Spreading spreads 8 damage counters between the Active and Bench',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-medicham-until-hp', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv7-80', 'me55-15', 'sv1-112', 'sv1-258']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv7-80', ['sv1-258', 'sv1-258'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      state.players.opponent.active!.hp === 50 && state.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 16),
+      'Chi-Atsu places damage counters until the Active has 50 HP left',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-medicham-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    for (const id of ['sv7-80', 'me55-15', 'sv1-112', 'sv1-258', 'sv5-161']) mistState.cards[id] = engine.loadBattleCard(id)!
+    mistState.players.player.active = pokemonFor(mistState, engine, 'sv7-80', ['sv1-258', 'sv1-258'])
+    mistState.players.opponent.active = pokemonFor(mistState, engine, 'me55-15', ['sv5-161'])
+    mistState.players.opponent.bench = [pokemonFor(mistState, engine, 'sv1-112')]
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      mistState.players.opponent.active!.hp === 210 &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && (entry as { target?: string }).target === 'me55-15'),
+      'Mist Energy prevents Chi-Atsu damage counters on its holder',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-tsareena-chosen-until-hp', playerDeck, opponentDeck })
+    prepare(state)
+    for (const id of ['sv4-46', 'me55-15', 'sv1-112', 'sve-1']) state.cards[id] = engine.loadBattleCard(id)!
+    state.players.player.active = pokemonFor(state, engine, 'sv4-46', ['sve-1'])
+    state.players.opponent.active = pokemonFor(state, engine, 'me55-15')
+    state.players.opponent.bench = [pokemonFor(state, engine, 'sv1-112')]
+    act(state, { type: 'attack', attackIndex: 0 }, () => 'bench-0')
+    check(
+      state.players.opponent.active!.hp === 210 && state.players.opponent.bench[0].hp === 30 &&
+        state.log.some((entry) => entry.type === 'damage-counters' && entry.target === 'sv1-112' && entry.counters === 4),
+      'Icicle Sole places damage counters on a chosen target until it has 30 HP left',
+    )
+  }
+
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)
   if (failed > 0) process.exit(1)
 }
