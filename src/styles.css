@@ -5041,3 +5041,17 @@ to{opacity:1;transform:none}
   .tcg-stage .tcg-fx-attack,.tcg-stage .tcg-fx-ko,.tcg-stage .tcg-fx-playcard{display:none!important}
   .tcg-stage [class*="fx-"]{animation:none!important}
 }
+
+/* Clickable attacks in the card inspect panel */
+.tcg-inspect-attack{display:block;width:100%;padding:0;margin:0;font:inherit;text-align:left;color:inherit;appearance:none;-webkit-tap-highlight-color:transparent}
+.tcg-inspect-attack:disabled{cursor:default}
+.tcg-inspect-attack-head{width:100%}
+.tcg-inspect-attack-effect,.tcg-inspect-attack-hint{display:block}
+.tcg-inspect-attack.is-usable{cursor:pointer;border-color:#ffe066;animation:tcgAttackReady 1.6s ease-in-out infinite}
+.tcg-inspect-attack.is-usable .tcg-inspect-attack-head{background:linear-gradient(180deg,#8bea9b,#2f9a4f)}
+.tcg-inspect-attack.is-usable:hover,.tcg-inspect-attack.is-usable:focus-visible{transform:translateY(-1px);filter:brightness(1.08);outline:none}
+.tcg-inspect-attack.is-usable:active{transform:scale(.98)}
+.tcg-inspect-attack.is-blocked{opacity:.7}
+.tcg-inspect-attack-hint{padding:4px 9px 5px;font-size:10px;font-weight:700;color:#8a2f1e;background:#fff1ec;border-top:1px solid #f1d3ca}
+@keyframes tcgAttackReady{0%,100%{box-shadow:0 0 0 2px rgba(255,214,70,.85),0 0 12px rgba(255,196,40,.55)}50%{box-shadow:0 0 0 3px rgba(255,232,120,1),0 0 22px rgba(255,196,40,.95)}}
+@media (prefers-reduced-motion:reduce){.tcg-inspect-attack.is-usable{animation:none}}

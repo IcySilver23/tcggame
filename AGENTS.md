@@ -45,8 +45,9 @@ For each update:
    let the panel show the count itself.
 5. **Write features for the player, not the diff.** Name the screen or system,
    say what was wrong before when it helps, and give the concrete numbers or
-   behaviour they will notice. Existing entries are the house style: a full
-   sentence or three each, no file names, no commit talk.
+   behaviour they will notice. Keep entries short and simple — one plain sentence
+   is often enough, like "Fixed attacks not being selectable." Do not list every
+   small detail. No file names, no commit talk.
 6. **Say so honestly.** If part of a change is a simplification (pack odds
    scaled to the game's ten-card packs, a researched price that is a range being
    treated as a point, unknown data left alone), the entry should admit it

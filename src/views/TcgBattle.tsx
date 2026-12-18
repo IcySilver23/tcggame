@@ -445,7 +445,7 @@ export function BattleBoard({
   const [retreatMode, setRetreatMode] = useState(false)
   const [pileView, setPileView] = useState<{ side: 'player' | 'opponent'; kind: 'discard' } | null>(null)
   const [hoverCard, setHoverCard] = useState<TcgBattleCard | null>(null)
-  const [inspectCard, setInspectCard] = useState<TcgBattleCard | null>(null)
+  const [inspectCard, setInspectCard] = useState<{ card: TcgBattleCard; ownActive: boolean } | null>(null)
   const [choicePick, setChoicePick] = useState<string | null>(null)
   const [logOpen, setLogOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -808,7 +808,7 @@ export function BattleBoard({
         send({ type: 'setup-bench', handIndex: selectionIndex })
         return
       }
-      if (clickedCard) setInspectCard(clickedCard)
+      if (clickedCard) setInspectCard({ card: clickedCard, ownActive: false })
       return
     }
     if (!playerTurn) return
@@ -817,7 +817,7 @@ export function BattleBoard({
       return
     }
     if ((selectedHand == null || !selectedCard) && !retreatMode) {
-      if (clickedCard) setInspectCard(clickedCard)
+      if (clickedCard) setInspectCard({ card: clickedCard, ownActive: target.zone === 'active' })
       return
     }
     if (selectedHand == null || !selectedCard || !clickedCard) return
@@ -1128,7 +1128,7 @@ export function BattleBoard({
                         hidden={isSetup}
                         label={`Bench ${index + 1}`}
                         onHoverCard={setHoverCard}
-                        onInspect={(c) => setInspectCard(c)}
+                        onInspect={(c) => setInspectCard({ card: c, ownActive: false })}
                         fxKind={slotFx(pokemon?.instanceId)}
                       />
                     )
@@ -1144,7 +1144,7 @@ export function BattleBoard({
                     hidden={isSetup}
                     label="Active Spot"
                     onHoverCard={setHoverCard}
-                    onInspect={(c) => setInspectCard(c)}
+                    onInspect={(c) => setInspectCard({ card: c, ownActive: false })}
                     fxKind={slotFx(opponent.active?.instanceId)}
                   />
                 </div>
@@ -1525,60 +1525,79 @@ export function BattleBoard({
           </div>
         </div>
       )}
-      {inspectCard && (
-        <div className="tcg-inspect-overlay" role="dialog" aria-modal="true" aria-label={inspectCard.name} onClick={() => setInspectCard(null)}>
-          <div className={`tcg-inspect-card${inspectCard.supertype === 'Pokémon' ? ' with-attacks' : ''}`} onClick={(event) => event.stopPropagation()}>
-            <CardImg src={inspectCard.imageSmall} alt={inspectCard.name} cardId={inspectCard.id} rarity={inspectCard.rarity} noZoom />
-            {inspectCard.supertype === 'Pokémon' ? (
-              <div className="tcg-inspect-attacks">
-                {inspectCard.attacks.length === 0 && <div className="tcg-inspect-noattack">No attacks.</div>}
-                {inspectCard.attacks.map((attack) => (
-                  <div className="tcg-inspect-attack" key={attack.index}>
-                    <div className="tcg-inspect-attack-head">
-                      <AttackCost cost={attack.cost} />
-                      <b>{attack.name}</b>
-                      <span className="tcg-inspect-attack-dmg">{attack.baseDamage ?? '—'}</span>
-                    </div>
-                    {attack.effect && <div className="tcg-inspect-attack-effect">{attack.effect}</div>}
+      {inspectCard && (() => {
+        const card = inspectCard.card
+        const ownActive = inspectCard.ownActive && Boolean(playerActive && playerActiveCard && playerActiveCard.id === card.id)
+        const blocked = ownActive ? cannotAttackReason() : 'Not your Active Pokémon.'
+        return (
+          <div className="tcg-inspect-overlay" role="dialog" aria-modal="true" aria-label={card.name} onClick={() => setInspectCard(null)}>
+            <div className={`tcg-inspect-card${card.supertype === 'Pokémon' ? ' with-attacks' : ''}`} onClick={(event) => event.stopPropagation()}>
+              <CardImg src={card.imageSmall} alt={card.name} cardId={card.id} rarity={card.rarity} noZoom />
+              {card.supertype === 'Pokémon' ? (
+                <div className="tcg-inspect-attacks">
+                  {card.attacks.length === 0 && <div className="tcg-inspect-noattack">No attacks.</div>}
+                  {card.attacks.map((attack) => {
+                    const locked = Boolean(playerActive && playerActive.lockedAttackName === attack.name && playerActive.lockedAttackTurn === battle.turn)
+                    const payable = inspectCard.ownActive && canPay(playerActive, playerActiveCard, attack.cost, cards)
+                    const usable = ownActive && !busy && !blocked && !locked && payable
+                    const reason = blocked ?? (locked ? `${attack.name} cannot be used this turn.` : !payable ? 'Not enough attached Energy.' : 'Use this attack.')
+                    return (
+                      <button
+                        type="button"
+                        key={attack.index}
+                        className={`tcg-inspect-attack${usable ? ' is-usable' : inspectCard.ownActive ? ' is-blocked' : ''}`}
+                        disabled={!usable}
+                        aria-label={usable ? `Use ${attack.name}` : attack.name}
+                        onClick={() => { setInspectCard(null); send({ type: 'attack', attackIndex: attack.index }) }}
+                      >
+                        <span className="tcg-inspect-attack-head">
+                          <AttackCost cost={attack.cost} />
+                          <b>{attack.name}</b>
+                          <span className="tcg-inspect-attack-dmg">{attack.baseDamage ?? '—'}</span>
+                        </span>
+                        {attack.effect && <span className="tcg-inspect-attack-effect">{attack.effect}</span>}
+                        {inspectCard.ownActive && !usable && <span className="tcg-inspect-attack-hint">{reason}</span>}
+                      </button>
+                    )
+                  })}
+                  <div className="tcg-inspect-stats">
+                    <span>
+                      weakness{' '}
+                      {card.weaknesses.length === 0
+                        ? '—'
+                        : card.weaknesses.map((weak, index) => (
+                          <span key={index} className="tcg-stat"><EnergyIcon type={weak.type} size={13} /> {weak.value}</span>
+                        ))}
+                    </span>
+                    <span>
+                      resistance{' '}
+                      {card.resistances.length === 0
+                        ? '—'
+                        : card.resistances.map((resist, index) => (
+                          <span key={index} className="tcg-stat"><EnergyIcon type={resist.type} size={13} /> {resist.value}</span>
+                        ))}
+                    </span>
+                    <span>
+                      retreat{' '}
+                      {(card.retreat ?? 0) === 0
+                        ? '—'
+                        : <AttackCost cost={Array.from({ length: Math.max(0, card.retreat ?? 0) }, () => 'Colorless')} />}
+                    </span>
                   </div>
-                ))}
-                <div className="tcg-inspect-stats">
-                  <span>
-                    weakness{' '}
-                    {inspectCard.weaknesses.length === 0
-                      ? '—'
-                      : inspectCard.weaknesses.map((weak, index) => (
-                        <span key={index} className="tcg-stat"><EnergyIcon type={weak.type} size={13} /> {weak.value}</span>
-                      ))}
-                  </span>
-                  <span>
-                    resistance{' '}
-                    {inspectCard.resistances.length === 0
-                      ? '—'
-                      : inspectCard.resistances.map((resist, index) => (
-                        <span key={index} className="tcg-stat"><EnergyIcon type={resist.type} size={13} /> {resist.value}</span>
-                      ))}
-                  </span>
-                  <span>
-                    retreat{' '}
-                    {(inspectCard.retreat ?? 0) === 0
-                      ? '—'
-                      : <AttackCost cost={Array.from({ length: Math.max(0, inspectCard.retreat ?? 0) }, () => 'Colorless')} />}
-                  </span>
                 </div>
-              </div>
-            ) : (
-              (inspectCard.effect?.trim() || inspectCard.rulesNote) && (
-                <div className="tcg-inspect-rules">
-                  {inspectCard.rulesNote && <b>{inspectCard.rulesNote}</b>}
-                  {inspectCard.effect?.trim() && <span>{inspectCard.effect}</span>}
-                </div>
-              )
-            )}
-            <button className="tcg-inspect-close" onClick={() => setInspectCard(null)} title="Close card preview">✕</button>
+              ) : (
+                (card.effect?.trim() || card.rulesNote) && (
+                  <div className="tcg-inspect-rules">
+                    {card.rulesNote && <b>{card.rulesNote}</b>}
+                    {card.effect?.trim() && <span>{card.effect}</span>}
+                  </div>
+                )
+              )}
+              <button className="tcg-inspect-close" onClick={() => setInspectCard(null)} title="Close card preview">✕</button>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
       {logOpen && (
         <div className="tcg-drawer-backdrop" onClick={() => setLogOpen(false)}>
           <div className="tcg-drawer tcg-log-drawer" role="dialog" aria-label="Battle log" onClick={(event) => event.stopPropagation()}>

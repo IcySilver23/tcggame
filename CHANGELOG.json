@@ -1,15 +1,24 @@
 {
  "entries": [
   {
+   "version": "0.113.1",
+   "date": "2026-12-18",
+   "title": "Use attacks from the card panel",
+   "highlights": [
+    "Fixed attacks not being selectable from the card panel.",
+    "Usable attacks now glow and can be clicked to attack.",
+    "Blocked attacks look dim and show why."
+   ],
+   "features": [
+    "Fixed attacks not being selectable from the card panel. Attacks you can use now glow and can be clicked to attack. Attacks you cannot use look dim and show why."
+   ]
+  },
+  {
    "version": "0.113.0",
    "date": "2026-12-18",
    "title": "Real energy logos, attack panels and battle animations",
    "highlights": [
-    "Attached Energy, attack costs and HP pills now show each type's real energy logo instead of emoji or plain dots.",
-    "Click any Pokémon in play to open its attacks over the card, with Energy cost logos, damage, effect text, Weakness, Resistance and Retreat Cost.",
-    "Battles now animate attacks, hits, damage numbers, played cards, evolutions, Energy attachments, draws and knockouts.",
-    "Colorless attack costs are now paid by any Energy type, as in the real card game.",
-    "New battles shuffle both decks again right before dealing, so your starting hand is random every time."
+    "Real energy logos, click-to-view attack panels, battle animations, Colorless costs paid by any Energy and a fresh random starting hand every battle."
    ],
    "features": [
     "Attached Energy chips on each Pokémon, attack cost rows and the HP type icon now draw a small logo for their energy type: flame for Fire, drop for Water, leaf for Grass, bolt for Lightning, eye for Psychic, fist for Fighting, crescent for Darkness, nut for Metal, talons for Dragon, sparkle for Fairy and a star for Colorless. Special Energy chips show the Energy card name on hover.",
