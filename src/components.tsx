@@ -231,6 +231,7 @@ export function CardImg({ src, alt, className, wrapProps, cardId, rarity, varian
             src={url}
             alt={alt}
             loading="lazy"
+            draggable={false}
             onLoad={() => setState('ok')}
             onError={onImgError}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'ok' ? 1 : 0, transition: 'opacity 0.25s' }}

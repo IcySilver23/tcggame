@@ -4746,6 +4746,8 @@ to{opacity:1;transform:none}
 }
 .tcg-stage .tcg-hand-card:active{cursor:grabbing}
 .tcg-stage .tcg-hand-card.dragging{opacity:.2}
+.tcg-stage .tcg-hand-card .card-img-wrap{pointer-events:none}
+.tcg-stage .tcg-hand-card img{-webkit-user-drag:none;user-drag:none;pointer-events:none;-webkit-user-select:none;user-select:none}
 .tcg-stage .tcg-hand-card.playable .card-img-wrap{
   border-color:#63ecff;
   box-shadow:0 0 0 2px rgba(99,236,255,.72),0 -5px 16px rgba(99,236,255,.72),0 8px 16px rgba(0,0,0,.58);

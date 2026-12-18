@@ -1,13 +1,27 @@
 {
  "entries": [
   {
+   "version": "0.112.9",
+   "date": "2026-12-18",
+   "title": "Drag cards without the browser taking over",
+   "highlights": [
+    "Dragging a hand card no longer starts the browser's own image drag, so you can drop cards on the Active Spot, the Bench and your Pokémon again.",
+    "Drops reach the right target even when a fixed prompt bar sits over the Active Spot or the Bench, such as on a phone screen.",
+    "Card images across the app no longer start a browser image drag when you press and move them."
+   ],
+   "features": [
+    "Pressing a hand card in a TCG battle and moving the mouse no longer starts the browser's native image drag, which cancelled the battle's pointer drag and made the drop fail. Card images now opt out of native dragging and the hand card blocks drag start.",
+    "The battle's drag code now looks through every element under the pointer to find a drop zone, so a drop still lands on the Active Spot, a Bench spot or one of your Pokémon when a fixed prompt bar or another overlay sits over the target.",
+    "Every card image from the shared card component now opts out of native browser dragging, so card art in other screens cannot start an unintended browser drag either.",
+    "Hand card pictures and their border no longer catch pointer events. The hand card button itself receives the press and the drag, so selecting a card with a click and dragging it use the same element."
+   ]
+  },
+  {
    "version": "0.112.8",
    "date": "2026-12-18",
    "title": "Choose your replacement Active",
    "highlights": [
-    "When your Active Pokémon is Knocked Out, you now pick which Benched Pokémon becomes the new Active instead of the game sending out the highest-HP one.",
-    "The replacement choice appears as a card picker like other choices, and the step-by-step AI turn pauses until you pick and then continues.",
-    "The chosen Pokémon is announced in the battle log, and the other Benched Pokémon stay on your Bench."
+    "When your Active Pokémon is Knocked Out, you now pick which Benched Pokémon becomes the new Active instead of the game sending out the highest-HP one."
    ],
    "features": [
     "When your Active Pokémon is Knocked Out and you have Benched Pokémon, the battle now opens a Knock Out choice titled Choose your new Active Pokémon with a card option for each Benched Pokémon, showing its name and HP. Select a card and press SELECT to send it out.",

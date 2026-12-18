@@ -641,6 +641,15 @@ export function BattleBoard({
     }
   }
 
+  const dropZoneAt = (x: number, y: number): string | null => {
+    // Walk the whole stack so a fixed prompt or banner over a drop target does not swallow the drop.
+    for (const hit of document.elementsFromPoint(x, y)) {
+      const zoneEl = hit.closest('[data-drop-zone]') as HTMLElement | null
+      if (zoneEl?.dataset.dropZone) return zoneEl.dataset.dropZone
+    }
+    return null
+  }
+
   const startHandDrag = (event: React.PointerEvent<HTMLButtonElement>, index: number, card: TcgBattleCard) => {
     if (!canInteract || busy) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
@@ -658,9 +667,7 @@ export function BattleBoard({
         setHoverCard(null)
       }
       if (ev.cancelable) ev.preventDefault()
-      const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
-      const zoneEl = el?.closest('[data-drop-zone]') as HTMLElement | null
-      setDrag({ handIndex: index, cardId: card.id, x: ev.clientX, y: ev.clientY, dropZone: zoneEl?.dataset.dropZone ?? null })
+      setDrag({ handIndex: index, cardId: card.id, x: ev.clientX, y: ev.clientY, dropZone: dropZoneAt(ev.clientX, ev.clientY) })
     }
     const cleanup = () => {
       window.removeEventListener('pointermove', move)
@@ -674,9 +681,7 @@ export function BattleBoard({
       if (!moved) return
       suppressClick.current = true
       window.setTimeout(() => { suppressClick.current = false }, 60)
-      const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
-      const zoneEl = el?.closest('[data-drop-zone]') as HTMLElement | null
-      handleHandDrop(index, card, zoneEl?.dataset.dropZone ?? '')
+      handleHandDrop(index, card, dropZoneAt(ev.clientX, ev.clientY) ?? '')
     }
     window.addEventListener('pointermove', move, { passive: false })
     window.addEventListener('pointerup', up)
@@ -1206,6 +1211,7 @@ export function BattleBoard({
                         disabled={!canInteract || busy}
                         title={`${card.name}${card.stage ? ` · ${card.stage}` : ''}${playable ? ' · Playable now' : ''}`}
                         onPointerDown={(event) => startHandDrag(event, handIndex, card)}
+                        onDragStart={(event) => event.preventDefault()}
                         onMouseEnter={() => { if (!drag) setHoverCard(card) }}
                         onMouseLeave={() => setHoverCard(null)}
                         onClick={() => clickHand(handIndex)}
