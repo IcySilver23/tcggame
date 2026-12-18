@@ -1818,6 +1818,48 @@ function moveBasicEnergy(state: BattleState, side: BattleSide, from: BattlePokem
   return moved
 }
 
+// Take Prize cards. A live player picks each face-down Prize card one at a
+// time; the AI and auto-resolved battles take from the top of the pile.
+function takePrizes(state: BattleState, side: BattleSide, count: number, value: number): void {
+  const taker = state.players[side]
+  let left = Math.min(count, taker.prizes.length)
+  const finishIfDone = () => {
+    if (taker.prizes.length === 0) finishBattle(state, side, 'prizes')
+  }
+  const take = () => {
+    if (left <= 0 || taker.prizes.length === 0) {
+      finishIfDone()
+      return
+    }
+    if (side === 'player' && !state.autoResolve) {
+      const options: BattleChoiceOption[] = taker.prizes.map((_, index) => ({
+        id: `prize-${index}`,
+        label: `Prize card ${index + 1}`,
+        kind: 'card' as const,
+      }))
+      askChoice(state, 'player', 'Prize', `Choose a Prize card to take (${left} left)`, options, (optionId) => {
+        const index = Number(optionId.replace('prize-', ''))
+        if (Number.isInteger(index) && index >= 0 && index < taker.prizes.length) {
+          const prize = taker.prizes.splice(index, 1)[0]
+          taker.hand.push(prize)
+          left--
+          log(state, 'player', 'prize', { cardId: prize, remaining: taker.prizes.length, value })
+        }
+        if (left > 0 && taker.prizes.length > 0) take()
+        else finishIfDone()
+      })
+      return
+    }
+    const prize = taker.prizes.shift() as string
+    taker.hand.push(prize)
+    left--
+    log(state, side, 'prize', { cardId: prize, remaining: taker.prizes.length, value })
+    if (left > 0 && taker.prizes.length > 0) take()
+    else finishIfDone()
+  }
+  take()
+}
+
 function resolveKnockouts(state: BattleState, byAttack = false): void {
   let guard = 0
   while (!state.finished && guard++ < 20) {
@@ -1861,11 +1903,8 @@ function resolveKnockouts(state: BattleState, byAttack = false): void {
           state.lastTurnKo.names.push(knockedCard.name)
         }
         // Take one Prize card per Rule Box value (normal 1, ex/V 2, Mega ex 3).
-        for (let i = 0; i < prizeCount && foe.prizes.length > 0; i++) {
-          const prize = foe.prizes.shift() as string
-          foe.hand.push(prize)
-          log(state, foeSide, 'prize', { cardId: prize, remaining: foe.prizes.length, value: prizeCount })
-        }
+        takePrizes(state, foeSide, prizeCount, prizeCount)
+        if (state.finished) return
         if (foe.prizes.length === 0) {
           finishBattle(state, foeSide, 'prizes')
           return

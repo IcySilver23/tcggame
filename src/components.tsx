@@ -155,13 +155,15 @@ export function CardImg({ src, alt, className, wrapProps, cardId, rarity, varian
   // cardId-only thumbnail rendered "Image unavailable".
   const printed = src
   const derived = cardId ? derivedTcgUrl(cardId) : null
+  const scrydex = cardId ? `https://images.scrydex.com/pokemon/${cardId}/small` : null
   const chain = useMemo(() => {
     const arr: string[] = []
     if (printed) arr.push(printed)
     if (derived && derived !== printed) arr.push(derived)
+    if (scrydex && scrydex !== printed && scrydex !== derived) arr.push(scrydex)
     if (printed) arr.push(printed)
     return arr
-  }, [printed, derived])
+  }, [printed, derived, scrydex])
   const [stage, setStage] = useState(0)
   const url = chain[stage] ?? null
   const [state, setState] = useState<'loading' | 'ok' | 'error'>(chain.length ? 'loading' : 'error')

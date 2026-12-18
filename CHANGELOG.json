@@ -1,13 +1,46 @@
 {
  "entries": [
   {
+   "version": "0.113.4",
+   "date": "2026-12-18",
+   "title": "Promo card art is back",
+   "highlights": [
+    "Fixed 50 promo cards showing a card back instead of their art.",
+    "Fixed the McDonald's promo sets and two other promo cards.",
+    "Card art now tries a second image source if the first one fails."
+   ],
+   "features": [
+    "Fixed promo card art missing for 48 McDonald's Collection cards, Tropical Tidal Wave and SVP 102. Their old image links returned an error, so the game showed a card back. They now load real art, and card images fall back to a second image source when the first fails."
+   ]
+  },
+  {
+   "version": "0.113.3",
+   "date": "2026-12-18",
+   "title": "Pick your Prize cards",
+   "highlights": [
+    "When you knock out a Pokémon, you now pick one of your Prize cards."
+   ],
+   "features": [
+    "Fixed Prize cards being taken automatically. When you knock out an opponent Pokémon, pick one of your face-down Prize cards to add to your hand. If the knockout gives you more than one Prize card, pick again for each one."
+   ]
+  },
+  {
+   "version": "0.113.2",
+   "date": "2026-12-18",
+   "title": "Attack from the card panel only",
+   "highlights": [
+    "Removed the old attack bar under the field."
+   ],
+   "features": [
+    "Removed the old attack bar under the field. Click your Active Pokémon to attack from the card panel. Retreat and Abilities are now buttons in the card panel for your Pokémon."
+   ]
+  },
+  {
    "version": "0.113.1",
    "date": "2026-12-18",
    "title": "Use attacks from the card panel",
    "highlights": [
-    "Fixed attacks not being selectable from the card panel.",
-    "Usable attacks now glow and can be clicked to attack.",
-    "Blocked attacks look dim and show why."
+    "Fixed attacks not being selectable from the card panel."
    ],
    "features": [
     "Fixed attacks not being selectable from the card panel. Attacks you can use now glow and can be clicked to attack. Attacks you cannot use look dim and show why."

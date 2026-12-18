@@ -3314,6 +3314,7 @@ repairBlackWhiteRarities()
 // pack. Relabel it before the pack tables are built.
 repairCelebrationsSecrets()
 import { applyPromoCards } from './catalog/promo-cards'
+import { repairPromoImages } from './catalog/promo-image-repairs'
 // Every release line, each with its own file and applied marker: the English
 // line upstream has not published, and the Simplified Chinese line the English
 // catalogue never carries. Additive and idempotent.
@@ -3321,6 +3322,9 @@ applyReleaseLines()
 // Two SVP promos the upstream catalogue has not published yet: without rows the
 // Black Bolt and White Flare ETB rows cannot resolve the card that was inside.
 applyPromoCards()
+// 50 promo cards pointed at pokemontcg.io art URLs that return 404. Point them
+// at Scrydex, where every one of them has art.
+repairPromoImages()
 // A set's language and region are columns now, not a suffix inside `series`
 // (roadmap 2.0, phase 0.1). Idempotent, and it runs after the releases so the
 // rows it reads are the ones they just wrote.

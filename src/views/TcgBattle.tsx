@@ -445,7 +445,7 @@ export function BattleBoard({
   const [retreatMode, setRetreatMode] = useState(false)
   const [pileView, setPileView] = useState<{ side: 'player' | 'opponent'; kind: 'discard' } | null>(null)
   const [hoverCard, setHoverCard] = useState<TcgBattleCard | null>(null)
-  const [inspectCard, setInspectCard] = useState<{ card: TcgBattleCard; ownActive: boolean } | null>(null)
+  const [inspectCard, setInspectCard] = useState<{ card: TcgBattleCard; ownTarget: TcgBattleTarget | null } | null>(null)
   const [choicePick, setChoicePick] = useState<string | null>(null)
   const [logOpen, setLogOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -808,7 +808,7 @@ export function BattleBoard({
         send({ type: 'setup-bench', handIndex: selectionIndex })
         return
       }
-      if (clickedCard) setInspectCard({ card: clickedCard, ownActive: false })
+      if (clickedCard) setInspectCard({ card: clickedCard, ownTarget: null })
       return
     }
     if (!playerTurn) return
@@ -817,7 +817,7 @@ export function BattleBoard({
       return
     }
     if ((selectedHand == null || !selectedCard) && !retreatMode) {
-      if (clickedCard) setInspectCard({ card: clickedCard, ownActive: target.zone === 'active' })
+      if (clickedCard) setInspectCard({ card: clickedCard, ownTarget: target })
       return
     }
     if (selectedHand == null || !selectedCard || !clickedCard) return
@@ -933,7 +933,30 @@ export function BattleBoard({
 
   return (
     <div className="tcg-board-wrap">
-      {battle.pending && !battle.finished && (() => {
+      {battle.pending && !battle.finished && battle.pending.source === 'Prize' && (
+        <div className="tcg-choice-overlay tcg-prize-overlay" role="dialog" aria-modal="true" aria-label="Choose a Prize card">
+          <div className="tcg-choice-top">
+            <span className="tcg-choice-filter">Prize</span>
+            <b>CHOOSE YOUR PRIZE</b>
+            <span>{battle.pending.options.length} card{battle.pending.options.length === 1 ? '' : 's'}</span>
+          </div>
+          <div className="tcg-prize-row">
+            {battle.pending.options.map((option) => (
+              <button
+                key={option.id}
+                className="tcg-prize-card"
+                disabled={busy}
+                title="Take this Prize card"
+                onClick={() => { setChoicePick(null); send({ type: 'choose', optionId: option.id }) }}
+              >
+                <img src={cardBack} alt="Face-down Prize card" draggable={false} />
+              </button>
+            ))}
+          </div>
+          <div className="tcg-prize-prompt">{battle.pending.prompt}</div>
+        </div>
+      )}
+      {battle.pending && !battle.finished && battle.pending.source !== 'Prize' && (() => {
         const picked = battle.pending.options.find((option) => option.id === choicePick) ?? null
         const pickedCard = picked?.cardId ? cards[picked.cardId] ?? null : null
         return (
@@ -1128,7 +1151,7 @@ export function BattleBoard({
                         hidden={isSetup}
                         label={`Bench ${index + 1}`}
                         onHoverCard={setHoverCard}
-                        onInspect={(c) => setInspectCard({ card: c, ownActive: false })}
+                        onInspect={(c) => setInspectCard({ card: c, ownTarget: null })}
                         fxKind={slotFx(pokemon?.instanceId)}
                       />
                     )
@@ -1144,7 +1167,7 @@ export function BattleBoard({
                     hidden={isSetup}
                     label="Active Spot"
                     onHoverCard={setHoverCard}
-                    onInspect={(c) => setInspectCard({ card: c, ownActive: false })}
+                    onInspect={(c) => setInspectCard({ card: c, ownTarget: null })}
                     fxKind={slotFx(opponent.active?.instanceId)}
                   />
                 </div>
@@ -1207,96 +1230,6 @@ export function BattleBoard({
                     }
                     onHoverCard={setHoverCard}
                   />
-                  <div className="tcg-active-controls">
-                    {playerActive && playerActiveCard ? (
-                      <>
-                        <div className="tcg-active-title">
-                          <b>{playerActiveCard.name}</b>
-                          <span className="faint small tcg-type-row">
-                            {playerActiveCard.types.length === 0
-                              ? 'No type'
-                              : playerActiveCard.types.map((type) => (
-                                <span key={type} className="tcg-type-tag"><EnergyIcon type={type} size={13} /> {type}</span>
-                              ))}
-                          </span>
-                        </div>
-                        <div className="tcg-attacks">
-                          {playerActiveCard.attacks.length === 0 && <span className="faint small">No attacks.</span>}
-                          {playerActiveCard.attacks.map((attack) => {
-                            const payable = canPay(playerActive, playerActiveCard, attack.cost, cards)
-                            const blocked = cannotAttackReason()
-                            const locked = playerActive.lockedAttackName === attack.name && playerActive.lockedAttackTurn === battle.turn
-                            const disabled = busy || Boolean(blocked) || locked || !payable
-                            const reason = blocked
-                              ?? (locked ? `${attack.name} cannot be used this turn.` : !payable ? 'Not enough attached Energy.' : 'Use this attack.')
-                            return (
-                              <div className="tcg-attack" key={attack.index}>
-                                <div className="grow">
-                                  <div className="small tcg-attack-line">
-                                    <b>{attack.name}</b>{' '}
-                                    <AttackCost cost={attack.cost} />
-                                    <span className="faint"> · {attack.baseDamage ?? '—'} damage</span>
-                                  </div>
-                                  {attack.effect && <div className="faint small">{attack.effect}</div>}
-                                </div>
-                                <button
-                                  className="small primary"
-                                  disabled={disabled}
-                                  title={reason}
-                                  onClick={() => send({ type: 'attack', attackIndex: attack.index })}
-                                >
-                                  Attack
-                                </button>
-                              </div>
-                            )
-                          })}
-                        </div>
-                        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                          <button
-                            className={`small${retreatMode ? ' primary' : ''}`}
-                            disabled={!canRetreat || busy}
-                            title={
-                              canRetreat
-                                ? `Retreat cost ${retreatCost}. Choose a Benched Pokémon to send out.`
-                                : battle.flags.retreated
-                                  ? 'Already retreated this turn.'
-                                  : player.bench.length === 0
-                                    ? 'No Benched Pokémon to send out.'
-                                    : playerActive.retreatLockNext
-                                      ? 'This Pokémon cannot retreat this turn.'
-                                      : `Needs ${retreatCost} attached Energy to retreat.`
-                            }
-                            onClick={() => { setSelectedHand(null); setRetreatMode((cur) => !cur) }}
-                          >
-                            {retreatMode ? 'Choose Bench…' : `Retreat (${retreatCost})`}
-                          </button>
-                        </div>
-                        <div className="tcg-ability-bar">
-                          {[
-                            { target: activeTarget, pokemon: player.active, label: 'Active' },
-                            ...player.bench.map((pokemon, index) => ({ target: { zone: 'bench' as const, index }, pokemon, label: `Bench ${index + 1}` })),
-                          ].flatMap(({ target, pokemon, label }) => {
-                            if (!pokemon) return []
-                            const card = cards[pokemon.cardId]
-                            if (!card) return []
-                            return card.abilities.map((ability, abilityIndex) => (
-                              <button
-                                key={`${pokemon.instanceId}-${abilityIndex}`}
-                                className="small tcg-action-ability"
-                                disabled={abilityDisabled(pokemon, card, abilityIndex)}
-                                title={`${ability.name}: ${ability.effect}${ability.supported === false ? ' (not supported in this build)' : ''}`}
-                                onClick={() => useAbility(target, abilityIndex)}
-                              >
-                                ✨ {ability.name}{label === 'Active' ? '' : ` · ${label}`}
-                              </button>
-                            ))
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="home-mini">No Active Pokémon.</div>
-                    )}
-                  </div>
                 </div>
                 <div className="tcg-bench-row">
                   {Array.from({ length: 5 }).map((_, index) => {
@@ -1527,7 +1460,9 @@ export function BattleBoard({
       )}
       {inspectCard && (() => {
         const card = inspectCard.card
-        const ownActive = inspectCard.ownActive && Boolean(playerActive && playerActiveCard && playerActiveCard.id === card.id)
+        const ownTarget = inspectCard.ownTarget
+        const ownPokemon = ownTarget ? (ownTarget.zone === 'active' ? player.active : player.bench[ownTarget.index] ?? null) : null
+        const ownActive = Boolean(ownTarget && ownTarget.zone === 'active' && playerActive && playerActiveCard && ownPokemon && ownPokemon.instanceId === playerActive.instanceId)
         const blocked = ownActive ? cannotAttackReason() : 'Not your Active Pokémon.'
         return (
           <div className="tcg-inspect-overlay" role="dialog" aria-modal="true" aria-label={card.name} onClick={() => setInspectCard(null)}>
@@ -1538,14 +1473,14 @@ export function BattleBoard({
                   {card.attacks.length === 0 && <div className="tcg-inspect-noattack">No attacks.</div>}
                   {card.attacks.map((attack) => {
                     const locked = Boolean(playerActive && playerActive.lockedAttackName === attack.name && playerActive.lockedAttackTurn === battle.turn)
-                    const payable = inspectCard.ownActive && canPay(playerActive, playerActiveCard, attack.cost, cards)
+                    const payable = ownActive && canPay(playerActive, playerActiveCard, attack.cost, cards)
                     const usable = ownActive && !busy && !blocked && !locked && payable
                     const reason = blocked ?? (locked ? `${attack.name} cannot be used this turn.` : !payable ? 'Not enough attached Energy.' : 'Use this attack.')
                     return (
                       <button
                         type="button"
                         key={attack.index}
-                        className={`tcg-inspect-attack${usable ? ' is-usable' : inspectCard.ownActive ? ' is-blocked' : ''}`}
+                        className={`tcg-inspect-attack${usable ? ' is-usable' : ownTarget ? ' is-blocked' : ''}`}
                         disabled={!usable}
                         aria-label={usable ? `Use ${attack.name}` : attack.name}
                         onClick={() => { setInspectCard(null); send({ type: 'attack', attackIndex: attack.index }) }}
@@ -1556,7 +1491,7 @@ export function BattleBoard({
                           <span className="tcg-inspect-attack-dmg">{attack.baseDamage ?? '—'}</span>
                         </span>
                         {attack.effect && <span className="tcg-inspect-attack-effect">{attack.effect}</span>}
-                        {inspectCard.ownActive && !usable && <span className="tcg-inspect-attack-hint">{reason}</span>}
+                        {ownTarget && !usable && <span className="tcg-inspect-attack-hint">{reason}</span>}
                       </button>
                     )
                   })}
@@ -1584,6 +1519,43 @@ export function BattleBoard({
                         : <AttackCost cost={Array.from({ length: Math.max(0, card.retreat ?? 0) }, () => 'Colorless')} />}
                     </span>
                   </div>
+                  {!isSetup && ownTarget && ownPokemon && (
+                    <div className="tcg-inspect-actions">
+                      {ownActive && playerActiveCard && (
+                        <button
+                          type="button"
+                          className={`tcg-inspect-btn${retreatMode ? ' on' : ''}`}
+                          disabled={!canRetreat || busy}
+                          title={
+                            canRetreat
+                              ? `Retreat cost ${retreatCost}. Choose a Benched Pokémon to send out.`
+                              : battle.flags.retreated
+                                ? 'Already retreated this turn.'
+                                : player.bench.length === 0
+                                  ? 'No Benched Pokémon to send out.'
+                                  : playerActive?.retreatLockNext
+                                    ? 'This Pokémon cannot retreat this turn.'
+                                    : `Needs ${retreatCost} attached Energy to retreat.`
+                          }
+                          onClick={() => { setInspectCard(null); setSelectedHand(null); setRetreatMode(true) }}
+                        >
+                          {retreatMode ? 'Choose Bench…' : `Retreat (${retreatCost})`}
+                        </button>
+                      )}
+                      {card.abilities.map((ability, abilityIndex) => (
+                        <button
+                          type="button"
+                          key={abilityIndex}
+                          className="tcg-inspect-btn"
+                          disabled={abilityDisabled(ownPokemon, card, abilityIndex)}
+                          title={`${ability.name}: ${ability.effect}${ability.supported === false ? ' (not supported in this build)' : ''}`}
+                          onClick={() => { setInspectCard(null); useAbility(ownTarget, abilityIndex) }}
+                        >
+                          ✨ {ability.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 (card.effect?.trim() || card.rulesNote) && (
