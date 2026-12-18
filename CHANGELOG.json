@@ -1,13 +1,29 @@
 {
  "entries": [
   {
+   "version": "0.112.2",
+   "date": "2026-12-18",
+   "title": "Finish conditional damage-counter attacks",
+   "highlights": [
+    "Attacks that place extra damage counters for a condition, such as being Poisoned, having more Energy, or facing a damaged target, now use the correct bonus.",
+    "Delayed attacks like Glaceon's Permeating Chill and Victreebel's Slow-Acting Acid now place their damage counters at the end of the opponent's next turn.",
+    "Conditional counter attacks such as Mismagius's Assassin's Magic, Sinistcha's Matcha Spin and Sinistcha ex's Re-Brew now work, including Mist Energy prevention.",
+    "Poison and Confusion counter bonuses now apply at Pokémon Checkup and on Confusion flips, and the battle log describes delayed counters and shuffled Grass Energy."
+   ],
+   "features": [
+    "Damage-counter attacks with an 'instead' bonus now evaluate their condition. This covers targets that already have damage counters or a Poké-Power, Pokémon-ex and δ cards, React Energy and extra Energy attached to the attacker, remaining Prize counts, and Acerola's Premonition played this turn. Cards include Duskull's Silhouette, Shedinja's Extra Curse, Gengar's Shadow Room, Lickitung δ's Delta Mind, Gengar's Cursed Reaction, Registeel ★'s Final Laser, Blacephalon's Fireworks Bomb, Espeon & Deoxys-GX's Cross Division GX and Mimikyu VMAX's Ominous Numbers.",
+    "Delayed damage-counter clauses now schedule their counters and resolve at the end of the opponent's next turn. Glaceon's Permeating Chill, Victreebel's Slow-Acting Acid and older delayed clauses such as Forretress's Spiky Shell now work, keep the original target if it moves to the Bench, skip it if it leaves play, and resolve after Pokémon Checkup. The battle log records the scheduled counters and the final damage.",
+    "Condition-gated counter attacks now resolve: Mismagius's Assassin's Magic checks for a Special Condition on the opponent's Active and targets the Bench; Sinistcha's Matcha Spin counts Hide 'n' Sneak Pokémon in the discard pile and hits each opponent Pokémon; Sinistcha ex's Re-Brew places counters for each Basic Grass Energy in the discard pile and shuffles those Energy back into the deck; Claydol's Kaboom Doll adds its 120 self-damage only when counters were placed; and Dusknoir's Hard Feelings adds one counter for each Prize the opponent has taken.",
+    "Poison counter bonuses now use the printed count at Pokémon Checkup or between turns instead of always using 1. This covers Mega Dragalge ex, Ariados, Glimmora, Gligar, Gliscor, Crobat, Toxicroak ex, Dragalge's Rocket Poison with its Skrelp evolution condition, Muk & Alolan Muk-GX's extra-Energy condition, Dragalge's Poison Cultivation and Croagunk's Poison Up. Confusion bonuses from Swoobat and Lanturn now set the damage taken when Confusion hits tails to 6 or 8 counters instead of 3.",
+    "Mist Energy now prevents these conditional and delayed effects on its holder as well: protected targets are excluded from choices, spread counters skip the holder, delayed counters are not scheduled, and the battle log records the prevention. The battle checks now cover delayed counters, instead bonuses, conditional placement, Checkup Poison bonuses, Confusion bonuses, replay timing, Grass Energy shuffling, and Mist Energy prevention."
+   ]
+  },
+  {
    "version": "0.112.1",
    "date": "2026-12-18",
    "title": "Clearer battle log for attack effects and Mist Energy",
    "highlights": [
-    "Damage counter attacks now say which Pokémon took how many counters and which attack or Ability placed them.",
-    "Mist Energy prevention now names the protected Pokémon and the attack whose effect was blocked.",
-    "Returned Energy now names the Energy, the Pokémon it came from, and whether it went to a hand or the top of a deck."
+    "Damage counter attacks now say which Pokémon took how many counters and which attack or Ability placed them."
    ],
    "features": [
     "Battle log lines and the turn banner now spell out damage counter entries as 'Dreepy took 7 damage counters from Ghost Eye.' instead of showing the raw damage-counters type. Burn and poison counters, Ability counters and attack counters all use the same clear wording.",

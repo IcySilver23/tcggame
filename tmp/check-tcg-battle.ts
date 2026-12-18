@@ -101,6 +101,14 @@ async function main() {
       engine.applyAction(state, { type: 'choose', optionId })
     }
   }
+  const loadCards = (state: BattleState, ids: string[]) => {
+    for (const id of ids) {
+      if (state.cards[id]) continue
+      const card = engine.loadBattleCard(id)
+      if (!card) throw new Error(`missing card ${id}`)
+      state.cards[id] = card
+    }
+  }
 
   const playerDeck = deck([
     ['sv1-115', 4],
@@ -946,6 +954,395 @@ async function main() {
       state.players.opponent.active!.hp === 210 && state.players.opponent.bench[0].hp === 30 &&
         state.log.some((entry) => entry.type === 'damage-counters' && entry.target === 'sv1-112' && entry.counters === 4),
       'Icicle Sole places damage counters on a chosen target until it has 30 HP left',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-delayed-counters', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['sv6-54', 'sv5-161', 'sve-3', 'sv1-112'])
+    state.players.player.active = pokemonFor(state, engine, 'sv6-54', ['sve-3'])
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 400
+    foe.hp = 400
+    state.players.opponent.active = foe
+    act(state, { type: 'attack', attackIndex: 0 })
+    const scheduled = state.log.find((entry) => entry.type === 'delayed-counters')
+    check(foe.hp === 370, 'Glaceon Permeating Chill deals its printed damage now')
+    check(scheduled?.counters === 9, 'Glaceon Permeating Chill schedules 9 damage counters for the end of the opponent next turn')
+    engine.applyAction(state, { type: 'pass' })
+    check(
+      foe.hp === 280 && state.log.some((entry) => entry.type === 'damage-counters' && entry.source === 'Permeating Chill' && entry.counters === 9),
+      'Glaceon Permeating Chill puts 9 damage counters at the end of the opponent next turn',
+    )
+    const delayedLine = scheduled ? describeBattleLog(scheduled, state.cards, 'Rival Trainer') : ''
+    check(
+      delayedLine === `${state.cards['sv1-112']?.name} will take 9 damage counters from Permeating Chill at the end of Rival Trainer's next turn.`,
+      'delayed counter text names the Pokémon, count, attack and turn',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-delayed-counters-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['sv6-54', 'sv5-161', 'sve-3', 'sv1-112'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'sv6-54', ['sve-3'])
+    const mistFoe = pokemonFor(mistState, engine, 'sv1-112', ['sv5-161'])
+    mistFoe.maxHp = 400
+    mistFoe.hp = 400
+    mistState.players.opponent.active = mistFoe
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    engine.applyAction(mistState, { type: 'pass' })
+    check(
+      mistFoe.hp === 370 &&
+        !mistState.log.some((entry) => entry.type === 'delayed-counters' || entry.type === 'damage-counters') &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-112'),
+      'Mist Energy prevents delayed damage counters and logs the prevention',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-instead-base-active', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['dp7-59', 'sve-5', 'sv1-112'])
+    state.players.player.active = pokemonFor(state, engine, 'dp7-59', ['sve-5'])
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 400
+    foe.hp = 400
+    state.players.opponent.active = foe
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      foe.hp === 390 && state.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 1),
+      'Duskull Silhouette places 1 damage counter when the target has none',
+    )
+
+    const damagedState = engine.createBattle({ seed: 'rule-instead-bonus-active', playerDeck, opponentDeck })
+    prepare(damagedState)
+    loadCards(damagedState, ['dp7-59', 'sve-5', 'sv1-112'])
+    damagedState.players.player.active = pokemonFor(damagedState, engine, 'dp7-59', ['sve-5'])
+    const damagedFoe = pokemonFor(damagedState, engine, 'sv1-112')
+    damagedFoe.maxHp = 400
+    damagedFoe.hp = 390
+    damagedState.players.opponent.active = damagedFoe
+    act(damagedState, { type: 'attack', attackIndex: 0 })
+    check(
+      damagedFoe.hp === 370 && damagedState.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 2),
+      'Duskull Silhouette uses the instead bonus when the target already has damage counters',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-instead-active-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['dp7-59', 'sve-5', 'sv1-112', 'sv5-161'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'dp7-59', ['sve-5'])
+    const mistFoe = pokemonFor(mistState, engine, 'sv1-112', ['sv5-161'])
+    mistFoe.maxHp = 400
+    mistFoe.hp = 390
+    mistState.players.opponent.active = mistFoe
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      mistFoe.hp === 390 &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-112'),
+      'Mist Energy prevents an instead replacement on the Active',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-instead-prizes', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['sm12-104', 'sve-5', 'sve-1', 'sv1-112'])
+    state.players.player.active = pokemonFor(state, engine, 'sm12-104', ['sve-5', 'sve-1'])
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 400
+    foe.hp = 400
+    state.players.opponent.active = foe
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      foe.hp === 360 && state.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 4),
+      'Blacephalon Fireworks Bomb places 4 damage counters when the opponent has 6 Prizes',
+    )
+
+    const threePrizes = engine.createBattle({ seed: 'rule-instead-prizes-bonus', playerDeck, opponentDeck })
+    prepare(threePrizes)
+    loadCards(threePrizes, ['sm12-104', 'sve-5', 'sve-1', 'sv1-112'])
+    threePrizes.players.player.active = pokemonFor(threePrizes, engine, 'sm12-104', ['sve-5', 'sve-1'])
+    const bonusFoe = pokemonFor(threePrizes, engine, 'sv1-112')
+    bonusFoe.maxHp = 400
+    bonusFoe.hp = 400
+    threePrizes.players.opponent.active = bonusFoe
+    threePrizes.players.opponent.prizes = Array(3).fill('sv1-258')
+    act(threePrizes, { type: 'attack', attackIndex: 0 })
+    check(
+      bonusFoe.hp === 280 && threePrizes.log.some((entry) => entry.type === 'damage-counters' && entry.counters === 12),
+      'Blacephalon Fireworks Bomb uses the instead bonus with exactly 3 Prizes left',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-instead-prizes-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['sm12-104', 'sve-5', 'sve-1', 'sv1-112', 'sv5-161'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'sm12-104', ['sve-5', 'sve-1'])
+    const mistFoe = pokemonFor(mistState, engine, 'sv1-112', ['sv5-161'])
+    mistFoe.maxHp = 400
+    mistFoe.hp = 400
+    mistState.players.opponent.active = mistFoe
+    mistState.players.opponent.prizes = Array(3).fill('sv1-258')
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      mistFoe.hp === 400 &&
+        !mistState.log.some((entry) => entry.type === 'damage-counters') &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-112'),
+      'Mist Energy prevents an instead spread bonus',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-mismagius-condition', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['me2pt5-86', 'sve-5', 'sve-1', 'sv1-112', 'sv1-119'])
+    state.players.player.active = pokemonFor(state, engine, 'me2pt5-86', ['sve-5', 'sve-1'])
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 400
+    foe.hp = 400
+    foe.status.poisoned = true
+    state.players.opponent.active = foe
+    const benchFoe = pokemonFor(state, engine, 'sv1-119')
+    benchFoe.hp = 80
+    state.players.opponent.bench = [benchFoe]
+    act(state, { type: 'attack', attackIndex: 0 }, () => 'bench-0')
+    check(
+      benchFoe.hp === 20 && state.log.some((entry) => entry.type === 'damage-counters' && entry.target === 'sv1-119' && entry.counters === 6),
+      "Mismagius Assassin's Magic places 6 damage counters on the Bench when the Active has a Special Condition",
+    )
+
+    const noCondition = engine.createBattle({ seed: 'rule-mismagius-no-condition', playerDeck, opponentDeck })
+    prepare(noCondition)
+    loadCards(noCondition, ['me2pt5-86', 'sve-5', 'sve-1', 'sv1-112', 'sv1-119'])
+    noCondition.players.player.active = pokemonFor(noCondition, engine, 'me2pt5-86', ['sve-5', 'sve-1'])
+    noCondition.players.opponent.active = pokemonFor(noCondition, engine, 'sv1-112')
+    const safeBench = pokemonFor(noCondition, engine, 'sv1-119')
+    safeBench.hp = 80
+    noCondition.players.opponent.bench = [safeBench]
+    act(noCondition, { type: 'attack', attackIndex: 0 }, () => 'bench-0')
+    check(
+      safeBench.hp === 80 && !noCondition.log.some((entry) => entry.type === 'damage-counters'),
+      "Mismagius Assassin's Magic does nothing when the Active has no Special Condition",
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-mismagius-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['me2pt5-86', 'sve-5', 'sve-1', 'sv1-112', 'sv1-119', 'sv5-161'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'me2pt5-86', ['sve-5', 'sve-1'])
+    const activeFoe = pokemonFor(mistState, engine, 'sv1-112')
+    activeFoe.status.poisoned = true
+    mistState.players.opponent.active = activeFoe
+    const mistBench = pokemonFor(mistState, engine, 'sv1-119', ['sv5-161'])
+    mistBench.hp = 80
+    mistState.players.opponent.bench = [mistBench]
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      mistBench.hp === 80 &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-119'),
+      "Mist Energy prevents Mismagius Assassin's Magic on its Bench holder",
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-matcha-spin', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['me5-6', 'me5-5', 'sve-1', 'sv1-112', 'sv1-119'])
+    state.players.player.active = pokemonFor(state, engine, 'me5-6', ['sve-1'])
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 100
+    foe.hp = 100
+    state.players.opponent.active = foe
+    const benchFoe = pokemonFor(state, engine, 'sv1-119')
+    benchFoe.maxHp = 80
+    benchFoe.hp = 80
+    state.players.opponent.bench = [benchFoe]
+    state.players.player.discard = Array(6).fill('me5-5')
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      foe.hp === 60 && benchFoe.hp === 40 && state.log.filter((entry) => entry.type === 'damage-counters' && entry.counters === 4).length === 2,
+      "Sinistcha Matcha Spin places 4 damage counters on each opponent Pokémon with 6 Hide 'n' Sneak in the discard pile",
+    )
+
+    const tooFew = engine.createBattle({ seed: 'rule-matcha-spin-short', playerDeck, opponentDeck })
+    prepare(tooFew)
+    loadCards(tooFew, ['me5-6', 'me5-5', 'sve-1', 'sv1-112', 'sv1-119'])
+    tooFew.players.player.active = pokemonFor(tooFew, engine, 'me5-6', ['sve-1'])
+    tooFew.players.opponent.active = pokemonFor(tooFew, engine, 'sv1-112')
+    tooFew.players.opponent.bench = [pokemonFor(tooFew, engine, 'sv1-119')]
+    tooFew.players.player.discard = Array(5).fill('me5-5')
+    act(tooFew, { type: 'attack', attackIndex: 0 })
+    check(
+      !tooFew.log.some((entry) => entry.type === 'damage-counters'),
+      "Sinistcha Matcha Spin does nothing with only 5 Hide 'n' Sneak Pokémon in the discard pile",
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-matcha-spin-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['me5-6', 'me5-5', 'sve-1', 'sv1-112', 'sv1-119', 'sv5-161'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'me5-6', ['sve-1'])
+    const activeFoe = pokemonFor(mistState, engine, 'sv1-112')
+    activeFoe.maxHp = 100
+    activeFoe.hp = 100
+    mistState.players.opponent.active = activeFoe
+    const mistBench = pokemonFor(mistState, engine, 'sv1-119', ['sv5-161'])
+    mistBench.maxHp = 80
+    mistBench.hp = 80
+    mistState.players.opponent.bench = [mistBench]
+    mistState.players.player.discard = Array(6).fill('me5-5')
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      activeFoe.hp === 60 && mistBench.hp === 80 &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-119'),
+      "Mist Energy prevents Matcha Spin counters on its holder but not on other Pokémon",
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-re-brew', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['sv6-23', 'sve-1', 'sve-2', 'sv1-112', 'sv1-119'])
+    state.players.player.active = pokemonFor(state, engine, 'sv6-23', ['sve-1'])
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 400
+    foe.hp = 400
+    state.players.opponent.active = foe
+    const benchFoe = pokemonFor(state, engine, 'sv1-119')
+    benchFoe.hp = 80
+    state.players.opponent.bench = [benchFoe]
+    state.players.player.discard = ['sve-1', 'sve-1', 'sve-1', 'sve-2']
+    const grassBefore = state.players.player.deck.filter((id) => id === 'sve-1').length
+    act(state, { type: 'attack', attackIndex: 0 }, () => 'bench-0')
+    check(
+      benchFoe.hp === 20 && state.log.some((entry) => entry.type === 'damage-counters' && entry.target === 'sv1-119' && entry.counters === 6),
+      'Sinistcha ex Re-Brew places 2 damage counters for each Basic Grass Energy in the discard pile',
+    )
+    check(
+      state.players.player.discard.length === 1 && state.players.player.discard[0] === 'sve-2' &&
+        state.players.player.deck.filter((id) => id === 'sve-1').length === grassBefore + 3 &&
+        state.log.some((entry) => entry.type === 'shuffle-energy' && entry.count === 3),
+      'Sinistcha ex Re-Brew shuffles those Basic Grass Energy cards back into the deck',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-re-brew-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['sv6-23', 'sve-1', 'sv1-112', 'sv1-119', 'sv5-161'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'sv6-23', ['sve-1'])
+    const activeFoe = pokemonFor(mistState, engine, 'sv1-112')
+    activeFoe.maxHp = 400
+    activeFoe.hp = 400
+    mistState.players.opponent.active = activeFoe
+    const mistBench = pokemonFor(mistState, engine, 'sv1-119', ['sv5-161'])
+    mistBench.hp = 80
+    mistState.players.opponent.bench = [mistBench]
+    mistState.players.player.discard = ['sve-1', 'sve-1', 'sve-1']
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      activeFoe.hp === 340 && mistBench.hp === 80 &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-119') &&
+        mistState.players.player.discard.length === 0,
+      'Mist Energy excludes its Re-Brew holder from targets but the Grass Energy is still shuffled',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-kaboom-doll', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['sv3-95', 'sve-5', 'sv1-112'])
+    const attacker = pokemonFor(state, engine, 'sv3-95', ['sve-5'])
+    attacker.maxHp = 300
+    attacker.hp = 300
+    state.players.player.active = attacker
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 400
+    foe.hp = 130
+    state.players.opponent.active = foe
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      foe.hp === 10 && attacker.hp === 180 && state.log.some((entry) => entry.type === 'self-damage' && entry.damage === 120),
+      'Claydol Kaboom Doll places counters until 10 HP and then does 120 damage to itself',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-kaboom-doll-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['sv3-95', 'sve-5', 'sv1-112', 'sv5-161'])
+    const mistAttacker = pokemonFor(mistState, engine, 'sv3-95', ['sve-5'])
+    mistAttacker.maxHp = 300
+    mistAttacker.hp = 300
+    mistState.players.player.active = mistAttacker
+    const mistFoe = pokemonFor(mistState, engine, 'sv1-112', ['sv5-161'])
+    mistFoe.maxHp = 400
+    mistFoe.hp = 130
+    mistState.players.opponent.active = mistFoe
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      mistFoe.hp === 130 && mistAttacker.hp === 300 &&
+        !mistState.log.some((entry) => entry.type === 'self-damage') &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-112'),
+      'Mist Energy prevents Kaboom Doll counters and its extra self damage',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-mega-dragalge-poison', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['me4-65', 'sve-3', 'sve-7', 'sv1-112'])
+    state.players.player.active = pokemonFor(state, engine, 'me4-65', ['sve-3', 'sve-7'])
+    const foe = pokemonFor(state, engine, 'sv1-112')
+    foe.maxHp = 400
+    foe.hp = 400
+    state.players.opponent.active = foe
+    act(state, { type: 'attack', attackIndex: 1 })
+    check(
+      foe.status.poisoned && foe.status.poisonCounters === 16 && foe.hp === 240 &&
+        state.log.some((entry) => entry.type === 'damage-counters' && entry.source === 'poison' && entry.counters === 16),
+      'Mega Dragalge Pernicious Poison places 16 damage counters at Pokémon Checkup instead of 1',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-mega-dragalge-poison-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['me4-65', 'sve-3', 'sve-7', 'sv1-112', 'sv5-161'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'me4-65', ['sve-3', 'sve-7'])
+    const mistFoe = pokemonFor(mistState, engine, 'sv1-112', ['sv5-161'])
+    mistFoe.maxHp = 400
+    mistFoe.hp = 400
+    mistState.players.opponent.active = mistFoe
+    act(mistState, { type: 'attack', attackIndex: 1 })
+    check(
+      !mistFoe.status.poisoned && mistFoe.hp === 400 &&
+        !mistState.log.some((entry) => entry.type === 'damage-counters') &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'sv1-112'),
+      'Mist Energy prevents Pernicious Poison and its 16 Checkup counters',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-swoobat-confusion', playerDeck, opponentDeck })
+    prepare(state)
+    loadCards(state, ['sv4pt5-33', 'sve-5', 'me55-15'])
+    state.players.player.active = pokemonFor(state, engine, 'sv4pt5-33', ['sve-5'])
+    const foe = pokemonFor(state, engine, 'me55-15')
+    foe.maxHp = 400
+    foe.hp = 400
+    state.players.opponent.active = foe
+    act(state, { type: 'attack', attackIndex: 0 })
+    check(
+      foe.status.confused && foe.status.confusionCounters === 6 && foe.hp === 370,
+      'Swoobat Attraction Wave sets 6 Confusion counters instead of 3',
+    )
+
+    const mistState = engine.createBattle({ seed: 'rule-swoobat-confusion-mist', playerDeck, opponentDeck })
+    prepare(mistState)
+    loadCards(mistState, ['sv4pt5-33', 'sve-5', 'me55-15', 'sv5-161'])
+    mistState.players.player.active = pokemonFor(mistState, engine, 'sv4pt5-33', ['sve-5'])
+    const mistFoe = pokemonFor(mistState, engine, 'me55-15', ['sv5-161'])
+    mistFoe.maxHp = 400
+    mistFoe.hp = 400
+    mistState.players.opponent.active = mistFoe
+    act(mistState, { type: 'attack', attackIndex: 0 })
+    check(
+      !mistFoe.status.confused && mistFoe.hp === 370 &&
+        mistState.log.some((entry) => entry.type === 'attack-effect-prevented' && entry.target === 'me55-15'),
+      'Mist Energy prevents Attraction Wave Confusion and its boosted counters',
     )
   }
 

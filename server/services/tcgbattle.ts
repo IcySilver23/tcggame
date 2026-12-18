@@ -61,6 +61,8 @@ export type BattleStatus = {
   asleep: boolean
   paralyzed: boolean
   confused: boolean
+  /** Damage counters taken from Confusion when it hits tails (normally 3). */
+  confusionCounters?: number
 }
 
 export type BattlePokemon = {
@@ -113,6 +115,8 @@ export type TurnFlags = {
   stadiumPlayed: boolean
   stadiumUsed: boolean
   abilityUsed: string[]
+  /** Name of the Supporter played from hand this turn, if any. */
+  playedSupporterName?: string | null
 }
 
 export type BattleLogEntry = {
@@ -123,6 +127,18 @@ export type BattleLogEntry = {
 }
 
 export type BattleStadium = { cardId: string; side: BattleSide }
+
+export type BattleDelayedCounters = {
+  /** Side that used the attack and owns the delayed effect. */
+  side: BattleSide
+  targetSide: BattleSide
+  targetInstanceId: string
+  targetCardId: string
+  counters: number
+  source: string
+  /** End turn of the target side on this turn number. */
+  triggerTurn: number
+}
 
 export type BattleState = {
   rulesVersion: string
@@ -138,6 +154,8 @@ export type BattleState = {
   cards: Record<string, BattleCard>
   stadium: BattleStadium | null
   lastTurnKo: { side: BattleSide; types: string[]; names: string[] } | null
+  /** Delayed attack effects that resolve at the end of a later turn. */
+  delayedEffects?: BattleDelayedCounters[]
   nextInstance: number
   log: BattleLogEntry[]
   winner: BattleSide | null
@@ -648,7 +666,7 @@ function shuffle(state: BattleState, items: string[]): void {
 }
 
 function emptyStatus(): BattleStatus {
-  return { poisoned: false, poisonCounters: 1, burned: false, asleep: false, paralyzed: false, confused: false }
+  return { poisoned: false, poisonCounters: 1, burned: false, asleep: false, paralyzed: false, confused: false, confusionCounters: 3 }
 }
 
 function newPlayer(side: BattleSide, deck: string[]): BattlePlayerState {
@@ -1515,7 +1533,140 @@ function applySpecialCondition(pokemon: BattlePokemon, condition: string): void 
     pokemon.status.poisoned = true
     pokemon.status.poisonCounters = 1
   } else if (condition === 'Paralyzed') pokemon.status.paralyzed = true
-  else if (condition === 'Confused') pokemon.status.confused = true
+  else if (condition === 'Confused') {
+    pokemon.status.confused = true
+    pokemon.status.confusionCounters = 3
+  }
+}
+
+function hasAnySpecialCondition(pokemon: BattlePokemon): boolean {
+  const status = pokemon.status
+  return status.poisoned || status.burned || status.asleep || status.paralyzed || status.confused
+}
+
+function battleCardInState(state: BattleState, cardId: string): BattleCard | null {
+  return state.cards[cardId] ?? loadBattleCard(cardId)
+}
+
+function hasEnergyNamed(state: BattleState, pokemon: BattlePokemon, name: string): boolean {
+  return pokemon.energy.some((id) => battleCardInState(state, id)?.name === name)
+}
+
+function extraEnergyBeyondCost(attacker: BattlePokemon, attack: BattleAttack): number {
+  return Math.max(0, attacker.energy.length - attack.cost.length)
+}
+
+function cardHasPokePower(card: BattleCard): boolean {
+  return card.abilities.some((ability) => /pok[eé][- ]?power/i.test(ability.type) || /pok[eé][- ]?power/i.test(ability.name))
+}
+
+/**
+ * Evaluate the condition of an "instead" damage-counter clause. Returns null
+ * when the clause uses a condition this engine cannot check.
+ */
+function counterInsteadConditionMet(
+  state: BattleState,
+  side: BattleSide,
+  attacker: BattlePokemon,
+  defender: BattlePokemon,
+  target: BattlePokemon | null,
+  condition: string,
+  attack: BattleAttack,
+): boolean | null {
+  const text = condition.toLowerCase().replace(/[’]/g, "'")
+  const foe = state.players[otherSide(side)]
+  if (/defending pok[eé]mon already has any damage counters/.test(text)) return damageCounters(defender) > 0
+  if (/defending pok[eé]mon is pok[eé]mon-ex/.test(text)) {
+    const card = cardOf(state, defender)
+    return isPokemonEx(card) || card.subtypes.some((subtype) => /^ex$/i.test(subtype)) || /-ex$/i.test(card.name)
+  }
+  if (/that pok[eé]mon already has any damage counters/.test(text)) {
+    const chosen = target ?? defender
+    return damageCounters(chosen) > 0
+  }
+  if (/that pok[eé]mon has any pok[eé][- ]?powers?/.test(text)) {
+    const chosen = target ?? defender
+    return cardHasPokePower(cardOf(state, chosen))
+  }
+  if (/that pok[eé]mon has δ on its card/.test(text)) {
+    const chosen = target ?? defender
+    return cardOf(state, chosen).name.includes('δ')
+  }
+  if (/has any react energy cards attached/.test(text)) return hasEnergyNamed(state, attacker, 'React Energy')
+  if (/opponent has exactly (\d+) prize cards? remaining/.test(text)) {
+    const count = Number(/exactly (\d+) prize cards? remaining/.exec(text)![1])
+    return foe.prizes.length === count
+  }
+  if (/opponent has only 1 prize card left/.test(text)) {
+    if (foe.prizes.length !== 1) return false
+    if (/only pok[eé]mon you have in play/.test(text)) return allPokemon(state.players[side]).length === 1
+    return true
+  }
+  if (/played acerola's premonition from your hand during this turn/.test(text)) {
+    return (state.flags.playedSupporterName ?? '').replace(/[’]/g, "'") === "Acerola's Premonition"
+  }
+  if (/extra energy attached/.test(text)) {
+    const count = /at least (\d+) extra energy/.exec(text)
+    if (!count) return null
+    return extraEnergyBeyondCost(attacker, attack) >= Number(count[1])
+  }
+  return null
+}
+
+function poisonCounterCountForAttack(
+  state: BattleState,
+  attacker: BattlePokemon,
+  text: string,
+  attack: BattleAttack,
+): number | null {
+  const match = /(?:put|puts|place) (\d+) damage counters[^.]*?instead of 1/i.exec(text)
+  if (!match) return null
+  const count = Number(match[1])
+  const evolution = /If this Pokémon evolved from ([^.]+?) during this turn,/.exec(text)
+  if (evolution) {
+    const from = evolution[1].trim().toLowerCase()
+    const attackerCard = cardOf(state, attacker)
+    return attacker.evolvedTurn === state.turn && (attackerCard.evolvesFrom ?? '').toLowerCase() === from ? count : 1
+  }
+  const extra = /If this Pokémon has at least (\d+) extra Energy attached/i.exec(text)
+  if (extra) return extraEnergyBeyondCost(attacker, attack) >= Number(extra[1]) ? count : 1
+  return count
+}
+
+function scheduleDelayedCounters(
+  state: BattleState,
+  side: BattleSide,
+  targetSide: BattleSide,
+  target: BattlePokemon,
+  counters: number,
+  source: string,
+): void {
+  if (!state.delayedEffects) state.delayedEffects = []
+  state.delayedEffects.push({
+    side,
+    targetSide,
+    targetInstanceId: target.instanceId,
+    targetCardId: target.cardId,
+    counters,
+    source,
+    triggerTurn: state.turn + 1,
+  })
+  log(state, side, 'delayed-counters', { target: target.cardId, counters, source, turn: state.turn + 1 })
+}
+
+function applyDelayedCountersAtTurnEnd(state: BattleState, endingSide: BattleSide): void {
+  const pending = state.delayedEffects
+  if (!pending || pending.length === 0) return
+  const due = pending.filter((effect) => effect.targetSide === endingSide && effect.triggerTurn === state.turn)
+  if (due.length === 0) return
+  state.delayedEffects = pending.filter((effect) => !due.includes(effect))
+  for (const effect of due) {
+    const target = allPokemon(state.players[effect.targetSide]).find((p) => p.instanceId === effect.targetInstanceId)
+    if (!target) continue
+    placeDamageCountersOn(state, effect.side, target, effect.counters, effect.source)
+    resolveKnockouts(state, false)
+    if (state.finished) break
+  }
 }
 
 function preventsAttackEffects(state: BattleState, pokemon: BattlePokemon): boolean {
@@ -1777,7 +1928,7 @@ function setupSide(state: BattleState, side: BattleSide): number {
 
 function startTurn(state: BattleState): void {
   if (state.finished) return
-  state.flags = { attached: false, retreated: false, attacked: false, supporterUsed: false, stadiumPlayed: false, stadiumUsed: false, abilityUsed: [] }
+  state.flags = { attached: false, retreated: false, attacked: false, supporterUsed: false, stadiumPlayed: false, stadiumUsed: false, abilityUsed: [], playedSupporterName: null }
   const side = state.current
   const player = state.players[side]
   player.turnsStarted++
@@ -1823,6 +1974,8 @@ function endTurn(state: BattleState): void {
       }
     }
   }
+  applyDelayedCountersAtTurnEnd(state, state.current)
+  if (state.finished) return
   // Expire things that only applied during the turn that just ended.
   const ended = state.players[state.current]
   ended.itemLockTurn = null
@@ -1855,7 +2008,7 @@ export function createBattle(options: BattleOptions): BattleState {
     rngState: seedToUint32(seed),
     turn: 1,
     current: 'player',
-    flags: { attached: false, retreated: false, attacked: false, supporterUsed: false, stadiumPlayed: false, stadiumUsed: false, abilityUsed: [] },
+    flags: { attached: false, retreated: false, attacked: false, supporterUsed: false, stadiumPlayed: false, stadiumUsed: false, abilityUsed: [], playedSupporterName: null },
     players: {
       player: newPlayer('player', options.playerDeck),
       opponent: newPlayer('opponent', options.opponentDeck),
@@ -1867,6 +2020,7 @@ export function createBattle(options: BattleOptions): BattleState {
     cards,
     stadium: null,
     lastTurnKo: null,
+    delayedEffects: [],
     nextInstance: 1,
     log: [],
     winner: null,
@@ -2630,7 +2784,10 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
   if (name === 'Secret Box' && player.hand.length < 4) throw new Error('Secret Box needs 3 other cards in hand to discard')
 
   player.hand.splice(handIndex, 1)
-  if (kind === 'Supporter') state.flags.supporterUsed = true
+  if (kind === 'Supporter') {
+    state.flags.supporterUsed = true
+    state.flags.playedSupporterName = name
+  }
   if (kind === 'Stadium') {
     state.flags.stadiumPlayed = true
     if (state.stadium) {
@@ -3950,29 +4107,43 @@ function applyAttackText(
   const heads = coinEntries[0]?.heads
   const flipCount = coinEntries.filter((entry) => entry.heads === true).length
   // A coin-gated Special Condition applies only on heads.
-  const coinGatedStatus = /Flip a coin\. If heads,[^.]*your opponent's Active Pokémon is now/i.test(text)
+  const coinGatedStatus = /Flip a coin\. If heads,[^.]*(?:your opponent's Active Pokémon|the Defending Pokémon) is now/i.test(text)
   const applyStatus = !coinGatedStatus || heads === true
+  const statusClause = /(?:your opponent's Active Pokémon|the Defending Pokémon) is now ([^.]*)\./i.exec(text)?.[1] ?? ''
+  const grantsCondition = (condition: string) => new RegExp(`\\b${condition}\\b`, 'i').test(statusClause)
   if (applyStatus) {
-    if (/Your opponent's Active Pokémon is now Asleep\./.test(text) && !blocked()) {
+    if (grantsCondition('Asleep') && !blocked()) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Asleep')) applySpecialCondition(defender, 'Asleep')
     }
-    if (/Your opponent's Active Pokémon is now Poisoned\. During Pokémon Checkup, put 6 damage counters on that Pokémon instead of 1\./.test(text) && !blocked()) {
+    if (grantsCondition('Poisoned') && !blocked()) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Poisoned')) {
         applySpecialCondition(defender, 'Poisoned')
-        defender.status.poisonCounters = 6
+        const specialCount = poisonCounterCountForAttack(state, attacker, text, attack)
+        if (specialCount != null) defender.status.poisonCounters = specialCount
       }
-    } else if (/Your opponent's Active Pokémon is now Poisoned\./.test(text) && !blocked()) {
-      if (canBeAffectedByCondition(state, foeSide, defender, 'Poisoned')) applySpecialCondition(defender, 'Poisoned')
     }
-    if (/Your opponent's Active Pokémon is now Burned\./.test(text) && !blocked()) {
+    if (grantsCondition('Burned') && !blocked()) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Burned')) applySpecialCondition(defender, 'Burned')
     }
-    if (/Your opponent's Active Pokémon is now Paralyzed\./.test(text) && !blocked()) {
+    if (grantsCondition('Paralyzed') && !blocked()) {
       if (canBeAffectedByCondition(state, foeSide, defender, 'Paralyzed')) applySpecialCondition(defender, 'Paralyzed')
     }
-    if (/Your opponent's Active Pokémon is now Confused\./.test(text) && !blocked()) {
-      if (canBeAffectedByCondition(state, foeSide, defender, 'Confused')) applySpecialCondition(defender, 'Confused')
+    if (grantsCondition('Confused') && !blocked()) {
+      if (canBeAffectedByCondition(state, foeSide, defender, 'Confused')) {
+        applySpecialCondition(defender, 'Confused')
+        const confusionCount = /(?:Put|Place) (\d+) damage counters instead of 3 on that Pokémon for this Special Condition\./i.exec(text)
+        if (confusionCount) defender.status.confusionCounters = Number(confusionCount[1])
+      }
     }
+  }
+  // Attacks that increase Poison counters while the Active is already Poisoned.
+  const poisonInstead = /If your opponent['’]s Active Pokémon is Poisoned, (?:put|place) (\d+) damage counters instead of 1 on that Pokémon between turns\./i.exec(text)
+  if (poisonInstead && defender.status.poisoned && !blocked()) {
+    defender.status.poisonCounters = Number(poisonInstead[1])
+  }
+  const poisonMore = /If (?:your opponent['’]s Active Pokémon|the Defending Pokémon) is Poisoned, (?:put|place) (\d+) more damage counters on that Pokémon between turns\. This effect can be applied more than once\./i.exec(text)
+  if (poisonMore && defender.status.poisoned && !blocked()) {
+    defender.status.poisonCounters += Number(poisonMore[1])
   }
   if (/Flip a coin\. If heads, your opponent's Active Pokémon is now Paralyzed\./.test(text) && heads === true && !blocked()) {
     if (canBeAffectedByCondition(state, foeSide, defender, 'Paralyzed')) applySpecialCondition(defender, 'Paralyzed')
@@ -4317,6 +4488,233 @@ function applyAttackText(
       }
       step()
       return
+    }
+  }
+
+  // Conditional and delayed damage-counter clauses.
+  if ((!counterCoinGate || heads === true) && complexCounterText) {
+    const delayed =
+      /At the end of your opponent's next turn, (?:put|place) (\d+) damage counters? on (?:the Defending Pokémon|your opponent's Active Pokémon)\./i.exec(text) ??
+      /(?:Put|Place) (\d+) damage counters? on (?:the Defending Pokémon|your opponent's Active Pokémon) at the end of your opponent's next turn\./i.exec(text)
+    if (delayed) {
+      const counters = Number(delayed[1])
+      if (counters > 0 && !blocked()) {
+        scheduleDelayedCounters(state, side, foeSide, defender, counters, attack.name)
+      }
+      done()
+      return
+    }
+
+    const mismagius = /^If your opponent's Active Pokémon is affected by a Special Condition, (?:put|place) (\d+) damage counters? on 1 of your opponent's Benched Pokémon\./i.exec(text)
+    if (mismagius) {
+      const counters = Number(mismagius[1])
+      if (hasAnySpecialCondition(defender)) {
+        const pool = foe.bench.filter((p) => p.hp > 0)
+        const protectedTarget = pool.find((p) => preventsAttackEffects(state, p))
+        if (protectedTarget) blocked(protectedTarget)
+        const targets = opponentPokemonOptions(state, side, (p) => pool.includes(p) && !preventsAttackEffects(state, p))
+        if (targets.length > 0) {
+          const place = (target: BattlePokemon | null): void => {
+            if (target && counters > 0) placeDamageCountersOn(state, side, target, counters, attack.name)
+            done()
+          }
+          if (targets.length === 1) place(targets[0].pokemon)
+          else askChoice(state, side, attack.name, `Choose an opponent's Benched Pokémon to place ${counters} damage counters on`, targets.map((entry) => entry.option), (optionId) => {
+            const hit = targets.find((entry) => entry.option.id === optionId)
+            place(hit?.pokemon ?? null)
+          })
+          return
+        }
+      }
+      done()
+      return
+    }
+
+    const matchaSpin = /^If you have (\d+) or more Pokémon that have the Hide 'n' Sneak Ability in your discard pile, (?:put|place) (\d+) damage counters? on each of your opponent's Pokémon\./i.exec(text)
+    if (matchaSpin) {
+      const needed = Number(matchaSpin[1])
+      const counters = Number(matchaSpin[2])
+      const inDiscard = player.discard.filter((id) =>
+        battleCardInState(state, id)?.abilities.some((ability) => ability.name === "Hide 'n' Sneak"),
+      ).length
+      if (inDiscard >= needed && counters > 0) {
+        for (const target of allPokemon(foe)) {
+          if (target.hp <= 0 || blocked(target)) continue
+          placeDamageCountersOn(state, side, target, counters, attack.name)
+        }
+      }
+      done()
+      return
+    }
+
+    const reBrew = /(?:Put|Place) (\d+) damage counters? on 1 of your opponent['’]s Pokémon for each Basic \{G\} Energy card in your discard pile\. Then, shuffle those Energy cards into your deck\./i.exec(text)
+    if (reBrew) {
+      const perEnergy = Number(reBrew[1])
+      const isBasicGrass = (id: string): boolean => {
+        const card = battleCardInState(state, id)
+        return Boolean(card && isBasicEnergy(card) && card.types[0] === 'Grass')
+      }
+      const grassIds = player.discard.filter(isBasicGrass)
+      const counters = perEnergy * grassIds.length
+      const shuffleGrass = (): void => {
+        if (grassIds.length === 0) return
+        player.discard = player.discard.filter((id) => !isBasicGrass(id))
+        player.deck.push(...grassIds)
+        shuffle(state, player.deck)
+        log(state, side, 'shuffle-energy', { count: grassIds.length, energyType: 'Grass', source: attack.name })
+      }
+      const finish = (target: BattlePokemon | null): void => {
+        if (target && counters > 0) placeDamageCountersOn(state, side, target, counters, attack.name)
+        shuffleGrass()
+        done()
+      }
+      if (counters <= 0) {
+        finish(null)
+        return
+      }
+      const pool = [foe.active, ...foe.bench].filter((p): p is BattlePokemon => Boolean(p && p.hp > 0))
+      const protectedTarget = pool.find((p) => preventsAttackEffects(state, p))
+      if (protectedTarget) blocked(protectedTarget)
+      const targets = opponentPokemonOptions(state, side, (p) => pool.includes(p) && !preventsAttackEffects(state, p))
+      if (targets.length === 0) {
+        finish(null)
+        return
+      }
+      if (targets.length === 1) {
+        finish(targets[0].pokemon)
+        return
+      }
+      askChoice(state, side, attack.name, `Choose an opponent's Pokémon to place ${counters} damage counters on`, targets.map((entry) => entry.option), (optionId) => {
+        const hit = targets.find((entry) => entry.option.id === optionId)
+        finish(hit?.pokemon ?? null)
+      })
+      return
+    }
+
+    const kaboom = /Put damage counters on your opponent's Active Pokémon until its remaining HP is (\d+)\. If you placed any damage counters in this way, this attack also does (\d+) damage to this Pokémon\./i.exec(text)
+    if (kaboom) {
+      const remaining = Number(kaboom[1])
+      const selfDamage = Number(kaboom[2])
+      const counters = Math.max(0, Math.ceil((defender.hp - remaining) / 10))
+      if (counters > 0 && !blocked()) {
+        placeDamageCountersOn(state, side, defender, counters, attack.name)
+        if (attacker.hp > 0) {
+          attacker.hp = Math.max(0, attacker.hp - selfDamage)
+          log(state, side, 'self-damage', { pokemon: attacker.cardId, damage: selfDamage, source: attack.name })
+        }
+      }
+      done()
+      return
+    }
+
+    const hardFeelings = /^Put (\d+) damage counters on the Defending Pokémon\. Then, count the number of Prize cards your opponent has taken and put that many damage counters on the Defending Pokémon\./i.exec(text)
+    if (hardFeelings) {
+      const baseCount = Number(hardFeelings[1])
+      const taken = Math.max(0, PRIZE_COUNT - foe.prizes.length)
+      const total = baseCount + taken
+      if (total > 0 && !blocked()) placeDamageCountersOn(state, side, defender, total, attack.name)
+      done()
+      return
+    }
+
+    const insteadClause = /If ([^.]*?), (?:put|place) (\d+) damage counters?(?: on [^.]*?)? instead\./i.exec(text)
+    if (insteadClause) {
+      const conditionText = insteadClause[1]
+      const insteadCount = Number(insteadClause[2])
+      const benchSpread = /(?:Put|Place) (\d+) damage counters? on your opponent['’]s Benched Pokémon in any way you like\./i.exec(text)
+      const spreadAll = /(?:Put|Place) (\d+) damage counters? on your opponent['’]s Pokémon in any way you like\./i.exec(text)
+      const chosen = /(?:Put|Place) (\d+) damage counters? on 1 of your opponent['’]s Pokémon\./i.exec(text)
+      const active = /(?:Put|Place) (\d+) damage counters? on (?:the Defending Pokémon|your opponent['’]s Active Pokémon)\./i.exec(text)
+      const base = benchSpread ?? spreadAll ?? chosen ?? active
+      if (base) {
+        const baseCount = Number(base[1])
+        const distribute = (total: number, benchOnly: boolean, finish: () => void): void => {
+          if (total <= 0) {
+            finish()
+            return
+          }
+          const step = (left: number): void => {
+            if (left <= 0) {
+              finish()
+              return
+            }
+            const pool = (benchOnly ? [...foe.bench] : [foe.active, ...foe.bench]).filter((p): p is BattlePokemon => Boolean(p && p.hp > 0))
+            const protectedTarget = pool.find((p) => preventsAttackEffects(state, p))
+            if (protectedTarget) blocked(protectedTarget)
+            const targets = opponentPokemonOptions(state, side, (p) => pool.includes(p) && !preventsAttackEffects(state, p))
+            if (targets.length === 0) {
+              finish()
+              return
+            }
+            if (targets.length === 1) {
+              placeDamageCountersOn(state, side, targets[0].pokemon, left, attack.name)
+              finish()
+              return
+            }
+            askChoice(state, side, attack.name, `Put ${total} damage counters on your opponent's ${benchOnly ? 'Benched ' : ''}Pokémon (${left} remaining): choose a Pokémon`, targets.map((entry) => entry.option), (optionId) => {
+              const found = targets.find((entry) => entry.option.id === optionId)
+              if (!found) {
+                finish()
+                return
+              }
+              placeDamageCountersOn(state, side, found.pokemon, 1, attack.name)
+              step(left - 1)
+            })
+          }
+          step(total)
+        }
+        if (benchSpread) {
+          const met = counterInsteadConditionMet(state, side, attacker, defender, null, conditionText, attack)
+          if (met !== null) distribute(met ? insteadCount : baseCount, true, done)
+          else done()
+          return
+        }
+        if (spreadAll) {
+          const met = counterInsteadConditionMet(state, side, attacker, defender, null, conditionText, attack)
+          if (met !== null) distribute(met ? insteadCount : baseCount, false, done)
+          else done()
+          return
+        }
+        if (chosen) {
+          const pool = [foe.active, ...foe.bench].filter((p): p is BattlePokemon => Boolean(p && p.hp > 0))
+          const protectedTarget = pool.find((p) => preventsAttackEffects(state, p))
+          if (protectedTarget) blocked(protectedTarget)
+          const targets = opponentPokemonOptions(state, side, (p) => pool.includes(p) && !preventsAttackEffects(state, p))
+          if (targets.length === 0) {
+            done()
+            return
+          }
+          const apply = (target: BattlePokemon | null): void => {
+            if (!target) {
+              done()
+              return
+            }
+            const met = counterInsteadConditionMet(state, side, attacker, defender, target, conditionText, attack)
+            if (met === null) {
+              done()
+              return
+            }
+            const count = met ? insteadCount : baseCount
+            if (count > 0) placeDamageCountersOn(state, side, target, count, attack.name)
+            done()
+          }
+          if (targets.length === 1) apply(targets[0].pokemon)
+          else askChoice(state, side, attack.name, "Choose an opponent's Pokémon to place damage counters on", targets.map((entry) => entry.option), (optionId) => {
+            const hit = targets.find((entry) => entry.option.id === optionId)
+            apply(hit?.pokemon ?? null)
+          })
+          return
+        }
+        if (active) {
+          const met = counterInsteadConditionMet(state, side, attacker, defender, defender, conditionText, attack)
+          if (met !== null) {
+            const count = met ? insteadCount : baseCount
+            if (count > 0 && !blocked()) placeDamageCountersOn(state, side, defender, count, attack.name)
+          }
+          done()
+          return
+        }
+      }
     }
   }
 
@@ -4967,8 +5365,9 @@ function executeAttack(
   }
   if (active.status.confused) {
     if (!coinFlip(state, side, 'Confusion')) {
-      active.hp = Math.max(0, active.hp - 30)
-      log(state, side, 'confusion-hit', { pokemon: active.cardId, damage: 30 })
+      const confusionDamage = (active.status.confusionCounters ?? 3) * 10
+      active.hp = Math.max(0, active.hp - confusionDamage)
+      log(state, side, 'confusion-hit', { pokemon: active.cardId, damage: confusionDamage })
       state.flags.attacked = true
       resolveKnockouts(state, false)
       if (!state.finished) endTurn(state)

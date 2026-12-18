@@ -109,6 +109,20 @@ export function describeBattleLog(
       const attack = textValue(entry.attack).trim() || 'an attack'
       return `${source} on ${target} prevented the effect of ${attack}.`
     }
+    case 'delayed-counters': {
+      const target = cardName(cards, entry.target)
+      const counters = Number(entry.counters ?? 0)
+      const amount = Number.isFinite(counters) && counters > 0 ? counters : 1
+      const source = textValue(entry.source).trim() || 'an attack effect'
+      const owner = entry.side === 'player' ? `${opponentName}'s` : 'your'
+      return `${target} will take ${amount} damage counter${amount === 1 ? '' : 's'} from ${source} at the end of ${owner} next turn.`
+    }
+    case 'shuffle-energy': {
+      const count = Number(entry.count ?? 0)
+      const energyType = textValue(entry.energyType).trim() || 'Basic'
+      const owner = entry.side === 'player' ? 'your' : `${opponentName}'s`
+      return `${who} shuffled ${count} Basic ${energyType} Energy into ${owner} deck.`
+    }
     case 'return-energy': {
       const energy = typeof entry.energyId === 'string' && entry.energyId
         ? cardName(cards, entry.energyId)
