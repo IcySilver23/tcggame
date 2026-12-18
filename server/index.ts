@@ -2597,8 +2597,10 @@ app.post('/api/tcg/battles/start', async (c) => {
 
 app.post('/api/tcg/battles/action', async (c) => {
   const body = await c.req.json<{ action?: unknown }>().catch(() => ({}) as { action?: unknown })
-  return c.json(tcgbattlehub.act(body.action))
+  return c.json(tcgbattlehub.act(body.action, { autoAi: false }))
 })
+
+app.post('/api/tcg/battles/ai-step', (c) => c.json(tcgbattlehub.aiStep()))
 
 app.post('/api/tcg/battles/clear', (c) => c.json(tcgbattlehub.clearActiveBattle()))
 

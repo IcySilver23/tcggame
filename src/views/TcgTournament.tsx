@@ -324,6 +324,14 @@ export function TcgTournamentTab() {
     }
   }
 
+  const applyBattle = useCallback((next: TcgBattleView) => {
+    setBattle(next)
+    if (next.finished) {
+      void load()
+      refreshState()
+    }
+  }, [load, refreshState])
+
   const act = async (action: TcgBattleAction) => {
     if (!battle || busy) return
     if (battle.mode === 'tournament' && !status?.active) {
@@ -334,7 +342,7 @@ export function TcgTournamentTab() {
     try {
       const res = await api.tcgBattleAction(action)
       if (res.ok) {
-        setBattle(res.battle)
+        applyBattle(res.battle)
         if (res.battle.finished) {
           await load()
           refreshState()
@@ -424,6 +432,7 @@ export function TcgTournamentTab() {
           battle={battle}
           busy={busy}
           onAction={act}
+          onBattleUpdate={applyBattle}
           onClear={clearBattle}
           clearLabel="Back to bracket"
         />

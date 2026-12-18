@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 import { db, nowIso } from '../lib/db'
 import { cardLegality, cardRulesNote, effectiveCardEffect, type TcgFormat } from './tcgcombat'
 
-export const RULES_VERSION = 'tcg-live-3'
+export const RULES_VERSION = 'tcg-live-4'
 const DEFAULT_FORMAT: TcgFormat = 'unlimited'
 export const BENCH_SIZE = 5
 export const PRIZE_COUNT = 6
@@ -140,6 +140,25 @@ export type BattleDelayedCounters = {
   triggerTurn: number
 }
 
+export type BattleSetupPhase = 'first' | 'active' | 'bench'
+
+export type BattleSetupCoin = {
+  /** Side that called the coin. */
+  caller: BattleSide
+  call: 'heads' | 'tails'
+  result: 'heads' | 'tails'
+  /** Side that won the flip and chooses who goes first. */
+  winner: BattleSide
+}
+
+export type BattleSetup = {
+  phase: BattleSetupPhase
+  startingSide: BattleSide | null
+  playerMulligans: number
+  opponentMulligans: number
+  coin: BattleSetupCoin | null
+}
+
 export type BattleState = {
   rulesVersion: string
   cardDataVersion: string
@@ -161,6 +180,8 @@ export type BattleState = {
   winner: BattleSide | null
   finished: boolean
   pending: BattlePending | null
+  /** Present until the player finishes the pre-battle setup in manual setup battles. */
+  setup?: BattleSetup | null
   /** Tests and AI-vs-AI battles resolve choices with the deterministic picker. */
   autoResolve: boolean
 }
@@ -191,6 +212,10 @@ export type BattlePending = BattlePendingChoice & {
 }
 
 export type BattleAction =
+  | { type: 'setup-first'; yes: boolean }
+  | { type: 'setup-active'; handIndex: number }
+  | { type: 'setup-bench'; handIndex: number }
+  | { type: 'setup-ready' }
   | { type: 'attach'; handIndex: number; target?: BattleTarget }
   | { type: 'play-basic'; handIndex: number }
   | { type: 'evolve'; handIndex: number; target: BattleTarget }
@@ -207,6 +232,8 @@ export type BattleOptions = {
   playerDeck: string[]
   opponentDeck: string[]
   format?: TcgFormat
+  /** Start in the interactive pre-battle setup (coin toss question, Active, Bench, Done). */
+  manualSetup?: boolean
 }
 
 export type BattleResult = {
@@ -658,6 +685,23 @@ function coinFlip(state: BattleState, side: BattleSide, reason: string): boolean
   return heads
 }
 
+function rollSetupCoin(state: BattleState): BattleSetupCoin {
+  // Use a separate stream derived from the seed so the pre-battle coin does
+  // not shift the shuffle or AI random sequence of the battle itself.
+  let x = seedToUint32(`${state.seed}:coin`) || 1
+  const next = (): number => {
+    x ^= (x << 13) >>> 0
+    x ^= x >>> 17
+    x ^= (x << 5) >>> 0
+    x >>>= 0
+    return x
+  }
+  const caller: BattleSide = next() % 2 === 0 ? 'player' : 'opponent'
+  const call: 'heads' | 'tails' = next() % 2 === 0 ? 'heads' : 'tails'
+  const result: 'heads' | 'tails' = next() % 2 === 0 ? 'heads' : 'tails'
+  return { caller, call, result, winner: call === result ? caller : otherSide(caller) }
+}
+
 function shuffle(state: BattleState, items: string[]): void {
   for (let i = items.length - 1; i > 0; i--) {
     const j = nextRandom(state) % (i + 1)
@@ -685,7 +729,9 @@ function newPlayer(side: BattleSide, deck: string[]): BattlePlayerState {
 }
 
 function log(state: BattleState, side: BattleSide, type: string, details: Record<string, unknown> = {}): void {
-  state.log.push({ turn: state.turn, side, type, ...details })
+  // Core fields always win: an effect detail named type or side must never
+  // replace the event type or the acting side in the battle log.
+  state.log.push({ ...details, turn: state.turn, side, type })
 }
 
 function makePokemon(state: BattleState, side: BattleSide, cardId: string): BattlePokemon {
@@ -1436,7 +1482,7 @@ function attachFromDeck(state: BattleState, side: BattleSide, target: BattlePoke
     attached++
   }
   shuffle(state, player.deck)
-  if (attached > 0) log(state, side, 'attach-search', { target: target.cardId, count: attached, type: type ?? null })
+  if (attached > 0)     log(state, side, 'attach-search', { target: target.cardId, count: attached, energyType: type ?? null })
   return attached
 }
 
@@ -1455,7 +1501,7 @@ function attachFromDiscard(state: BattleState, side: BattleSide, target: BattleP
     target.energy.push(cardId)
     attached++
   }
-  if (attached > 0) log(state, side, 'attach-discard', { target: target.cardId, count: attached, type: type ?? null })
+  if (attached > 0) log(state, side, 'attach-discard', { target: target.cardId, count: attached, energyType: type ?? null })
   return attached
 }
 
@@ -1496,7 +1542,7 @@ function discardEnergyFrom(
     removeAttachedEnergy(state, side, pokemon, i, 'discard')
     discarded++
   }
-  if (discarded > 0) log(state, side, 'discard-energy', { pokemon: pokemon.cardId, count: discarded, type: type ?? null })
+  if (discarded > 0) log(state, side, 'discard-energy', { pokemon: pokemon.cardId, count: discarded, energyType: type ?? null })
   return discarded
 }
 
@@ -1651,7 +1697,7 @@ function scheduleDelayedCounters(
     source,
     triggerTurn: state.turn + 1,
   })
-  log(state, side, 'delayed-counters', { target: target.cardId, counters, source, turn: state.turn + 1 })
+  log(state, side, 'delayed-counters', { target: target.cardId, counters, source, targetTurn: state.turn + 1 })
 }
 
 function applyDelayedCountersAtTurnEnd(state: BattleState, endingSide: BattleSide): void {
@@ -1828,14 +1874,42 @@ function resolveKnockouts(state: BattleState, byAttack = false): void {
           finishBattle(state, foeSide, 'no-pokemon')
           return
         }
-        // Promote the Benched Pokémon with the most HP left.
+        // Promote a Benched Pokémon. A live player chooses which one; the AI
+        // and auto-resolved battles send out the healthiest at once. The
+        // healthiest goes Active temporarily so turn flow stays valid until
+        // the player answers, then the Bench is rebuilt in its original order.
+        const originalBench = [...player.bench]
         let bestIndex = 0
-        for (let i = 1; i < player.bench.length; i++) {
-          if (player.bench[i].hp > player.bench[bestIndex].hp) bestIndex = i
+        for (let i = 1; i < originalBench.length; i++) {
+          if (originalBench[i].hp > originalBench[bestIndex].hp) bestIndex = i
         }
-        const promoted = player.bench.splice(bestIndex, 1)[0]
-        player.active = promoted
-        log(state, side, 'promote', { cardId: promoted.cardId, name: cardOf(state, promoted).name })
+        const temporary = originalBench[bestIndex]
+        player.active = temporary
+        player.bench = originalBench.filter((_, index) => index !== bestIndex)
+        if (side === 'player' && !state.autoResolve) {
+          askChoice(
+            state,
+            'player',
+            'Knock Out',
+            'Choose your new Active Pokémon',
+            originalBench.map((pokemon, index) => ({
+              id: `promote-${pokemon.instanceId}`,
+              label: pokemonChoiceLabel(state, pokemon, `Bench ${index + 1}`),
+              kind: 'target' as const,
+              cardId: pokemon.cardId,
+              target: { zone: 'bench' as const, index },
+            })),
+            (optionId) => {
+              const chosen = originalBench.find((pokemon) => `promote-${pokemon.instanceId}` === optionId)
+              if (!chosen) return
+              player.active = chosen
+              player.bench = originalBench.filter((pokemon) => pokemon !== chosen)
+              log(state, 'player', 'promote', { cardId: chosen.cardId, name: cardOf(state, chosen).name })
+            },
+          )
+        } else {
+          log(state, side, 'promote', { cardId: temporary.cardId, name: cardOf(state, temporary).name })
+        }
         handled = true
         break
       }
@@ -1926,6 +2000,126 @@ function setupSide(state: BattleState, side: BattleSide): number {
   }
 }
 
+function drawOpeningHand(state: BattleState, side: BattleSide): number {
+  const player = state.players[side]
+  let mulligans = 0
+  while (true) {
+    const hand = player.deck.splice(0, 7)
+    player.hand = hand
+    const hasBasic = hand.some((id) => {
+      const card = state.cards[id]
+      return Boolean(card && isBasicPokemon(card))
+    })
+    if (hasBasic) return mulligans
+    player.deck.push(...hand)
+    player.hand = []
+    shuffle(state, player.deck)
+    mulligans++
+    log(state, side, 'mulligan', { mulligans })
+    if (mulligans > 100) throw new Error(`${side} could not draw a Basic Pokémon after 100 mulligans`)
+  }
+}
+
+function placeAiBoardFromHand(state: BattleState): void {
+  const side: BattleSide = 'opponent'
+  const player = state.players[side]
+  const basics = player.hand
+    .map((id, index) => ({ id, index, card: state.cards[id] }))
+    .filter((entry): entry is { id: string; index: number; card: BattleCard } => Boolean(entry.card && isBasicPokemon(entry.card)))
+  if (basics.length === 0) throw new Error('opponent opening hand has no Basic Pokémon')
+  basics.sort((a, b) => (b.card.hp ?? 0) - (a.card.hp ?? 0))
+  const activeChoice = basics[0]
+  player.hand.splice(player.hand.indexOf(activeChoice.id), 1)
+  player.active = makePokemon(state, side, activeChoice.id)
+  for (const entry of basics.slice(1)) {
+    if (player.bench.length >= BENCH_SIZE) break
+    const index = player.hand.indexOf(entry.id)
+    if (index < 0) continue
+    player.hand.splice(index, 1)
+    const benched = makePokemon(state, side, entry.id)
+    player.bench.push(benched)
+    triggerOnBenchAbility(state, side, benched)
+  }
+}
+
+function setupFirstAction(state: BattleState, yes: boolean): void {
+  const setup = state.setup
+  if (!setup || setup.phase !== 'first') throw new Error('the first-player choice is already done')
+  if (setup.coin && setup.coin.winner === 'opponent') {
+    // The AI won the flip and elects to go second, so the player starts.
+    setup.startingSide = 'player'
+    log(state, 'opponent', 'setup-ai-first', { startingSide: setup.startingSide })
+  } else {
+    setup.startingSide = yes ? 'player' : 'opponent'
+  }
+  setup.playerMulligans = drawOpeningHand(state, 'player')
+  setup.opponentMulligans = drawOpeningHand(state, 'opponent')
+  placeAiBoardFromHand(state)
+  setup.phase = 'active'
+}
+
+function setupActiveAction(state: BattleState, handIndex: number): void {
+  const setup = state.setup
+  if (!setup || setup.phase !== 'active') throw new Error('choose the first player and draw your hand first')
+  const player = state.players.player
+  if (player.active) throw new Error('your Active Pokémon is already placed')
+  const cardId = player.hand[handIndex]
+  if (!cardId) throw new Error('no card in hand at that index')
+  const card = state.cards[cardId]
+  if (!card) throw new Error('unknown card')
+  if (!isBasicPokemon(card)) throw new Error('only a Basic Pokémon can go in the Active Spot')
+  player.hand.splice(handIndex, 1)
+  player.active = makePokemon(state, 'player', cardId)
+  setup.phase = 'bench'
+}
+
+function setupBenchAction(state: BattleState, handIndex: number): void {
+  const setup = state.setup
+  if (!setup || setup.phase !== 'bench') throw new Error('place your Active Pokémon first')
+  const player = state.players.player
+  if (!player.active) throw new Error('place your Active Pokémon first')
+  const cardId = player.hand[handIndex]
+  if (!cardId) throw new Error('no card in hand at that index')
+  const card = state.cards[cardId]
+  if (!card) throw new Error('unknown card')
+  if (!isBasicPokemon(card)) throw new Error('only a Basic Pokémon can be put on the Bench')
+  if (player.bench.length >= BENCH_SIZE) throw new Error('your Bench is full')
+  player.hand.splice(handIndex, 1)
+  const pokemon = makePokemon(state, 'player', cardId)
+  player.bench.push(pokemon)
+  triggerOnBenchAbility(state, 'player', pokemon)
+}
+
+function setupReadyAction(state: BattleState): void {
+  const setup = state.setup
+  if (!setup || setup.phase !== 'bench') throw new Error('place your Active Pokémon first')
+  const player = state.players.player
+  if (!player.active) throw new Error('place your Active Pokémon first')
+  if (setup.playerMulligans > 0) {
+    const bonus = drawCards(state, 'opponent', setup.playerMulligans)
+    if (bonus.length > 0) log(state, 'opponent', 'mulligan-bonus', { count: bonus.length })
+  }
+  if (setup.opponentMulligans > 0) {
+    const bonus = drawCards(state, 'player', setup.opponentMulligans)
+    if (bonus.length > 0) log(state, 'player', 'mulligan-bonus', { count: bonus.length })
+  }
+  for (const side of SIDES) {
+    const sidePlayer = state.players[side]
+    for (let i = 0; i < PRIZE_COUNT && sidePlayer.deck.length > 0; i++) sidePlayer.prizes.push(sidePlayer.deck.shift() as string)
+    if (sidePlayer.active) {
+      log(state, side, 'setup', {
+        active: sidePlayer.active.cardId,
+        bench: sidePlayer.bench.map((p) => p.cardId),
+        mulligans: side === 'player' ? setup.playerMulligans : setup.opponentMulligans,
+      })
+    }
+  }
+  state.setup = null
+  state.current = setup.startingSide ?? 'player'
+  state.turn = 1
+  startTurn(state)
+}
+
 function startTurn(state: BattleState): void {
   if (state.finished) return
   state.flags = { attached: false, retreated: false, attacked: false, supporterUsed: false, stadiumPlayed: false, stadiumUsed: false, abilityUsed: [], playedSupporterName: null }
@@ -1946,7 +2140,7 @@ function startTurn(state: BattleState): void {
     return
   }
   // The player who goes first does not draw a card on their first turn.
-  if (side === 'player' && state.turn === 1) {
+  if (state.turn === 1) {
     log(state, side, 'first-turn-draw-skip')
     return
   }
@@ -2026,10 +2220,17 @@ export function createBattle(options: BattleOptions): BattleState {
     winner: null,
     finished: false,
     pending: null,
+    setup: null,
     autoResolve: false,
   }
 
+  if (options.manualSetup) {
+    const coin = rollSetupCoin(state)
+    state.setup = { phase: 'first', startingSide: null, playerMulligans: 0, opponentMulligans: 0, coin }
+    log(state, coin.caller, 'setup-coin', { ...coin })
+  }
   for (const side of SIDES) shuffle(state, state.players[side].deck)
+  if (options.manualSetup) return state
   const playerMulligans = setupSide(state, 'player')
   const opponentMulligans = setupSide(state, 'opponent')
   if (playerMulligans > 0) {
@@ -2966,7 +3167,7 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
             leftover.splice(lookedIndex, 1)
             hit.pokemon.energy.push(energyId)
             attached++
-            log(state, side, 'attach-search', { target: hit.pokemon.cardId, count: 1, type: 'Lightning' })
+            log(state, side, 'attach-search', { target: hit.pokemon.cardId, count: 1, energyType: 'Lightning' })
             step()
           })
         })
@@ -4313,7 +4514,7 @@ function applyAttackText(
         foe.deck.push(victim.cardId, ...victim.under, ...victim.energy, ...victim.tools)
         shuffle(state, foe.deck)
         foe.active = null
-        log(state, side, 'shuffle-into-deck', { pokemon: victim.cardId, side: foeSide })
+        log(state, side, 'shuffle-into-deck', { pokemon: victim.cardId, targetSide: foeSide })
         if (foe.bench.length > 0) foe.active = foe.bench.shift() as BattlePokemon
         else finishBattle(state, side, 'no-pokemon')
       }
@@ -4776,7 +4977,7 @@ function applyAttackText(
       chooseDeckCard(state, side, attack.name, `Choose a Basic ${type} Energy card from your deck to attach`, (c) => isBasicEnergy(c) && c.types[0] === type, true, (found) => {
         if (found) attacker.energy.push(found)
         shuffle(state, player.deck)
-        log(state, side, 'attach-search', { pokemon: attacker.cardId, energyId: found, type })
+                  log(state, side, 'attach-search', { pokemon: attacker.cardId, energyId: found, energyType: type })
         done()
       })
       return
@@ -4789,7 +4990,7 @@ function applyAttackText(
       collectDeckCards(state, side, attack.name, `Choose up to 2 Basic ${type} Energy cards from your deck to attach`, (c) => isBasicEnergy(c) && c.types[0] === type, 2, true, (ids) => {
         for (const id of ids) attacker.energy.push(id)
         shuffle(state, player.deck)
-        log(state, side, 'attach-search', { pokemon: attacker.cardId, count: ids.length, type })
+        log(state, side, 'attach-search', { pokemon: attacker.cardId, count: ids.length, energyType: type })
         done()
       })
       return
@@ -4808,7 +5009,7 @@ function applyAttackText(
         collectDeckCards(state, side, attack.name, `Choose up to 2 Basic ${type} Energy cards from your deck to attach`, (c) => isBasicEnergy(c) && c.types[0] === type, 2, true, (ids) => {
           for (const id of ids) target.energy.push(id)
           shuffle(state, player.deck)
-          log(state, side, 'attach-search', { pokemon: target.cardId, count: ids.length, type })
+          log(state, side, 'attach-search', { pokemon: target.cardId, count: ids.length, energyType: type })
           done()
         })
       }
@@ -5020,10 +5221,10 @@ function applyAttackText(
     }
     foe.deck.push(...removed)
     shuffle(state, foe.deck)
-    log(state, side, 'shuffle-hand-into-deck', { side: foeSide, count: removed.length, cardIds: removed })
+    log(state, side, 'shuffle-hand-into-deck', { targetSide: foeSide, count: removed.length, cardIds: removed })
   }
   if (/Your opponent reveals their hand\. Choose a Supporter card you find there and put it on the bottom of their deck\./.test(text)) {
-    log(state, side, 'reveal-hand', { side: foeSide, cardIds: [...foe.hand] })
+    log(state, side, 'reveal-hand', { targetSide: foeSide, cardIds: [...foe.hand] })
     const supporters = foe.hand
       .map((id, index) => ({ id, index, card: state.cards[id] }))
       .filter((entry): entry is { id: string; index: number; card: BattleCard } => Boolean(entry.card && entry.card.supertype === 'Trainer' && trainerKind(entry.card) === 'Supporter'))
@@ -5053,7 +5254,7 @@ function applyAttackText(
     const top = foe.deck.pop()
     if (top) {
       foe.discard.push(top)
-      log(state, side, 'mill', { side: foeSide, cardId: top })
+      log(state, side, 'mill', { targetSide: foeSide, cardId: top })
     }
   }
   if (/Flip 3 coins\. For each heads, discard the top 3 cards of your opponent's deck\./.test(text)) {
@@ -5064,7 +5265,7 @@ function applyAttackText(
         if (top) foe.discard.push(top)
       }
     }
-    log(state, side, 'mill', { side: foeSide, heads: coinHeads })
+    log(state, side, 'mill', { targetSide: foeSide, heads: coinHeads })
   }
   if (/Flip a coin\. If heads, discard an Energy from your opponent's Active Pokémon\./.test(text) && heads === true && defender.energy.length > 0 && !blocked()) {
     discardEnergyFrom(state, foeSide, defender, 1)
@@ -5076,7 +5277,7 @@ function applyAttackText(
     discardEnergyFrom(state, foeSide, defender, 1)
   }
   if (/Your opponent reveals their hand\. This attack does/.test(text)) {
-    log(state, side, 'reveal-hand', { side: foeSide, cardIds: [...foe.hand] })
+    log(state, side, 'reveal-hand', { targetSide: foeSide, cardIds: [...foe.hand] })
   }
 
 
@@ -5536,6 +5737,17 @@ function damageForAttackReduction(
 
 export function applyAction(state: BattleState, action: BattleAction): BattleState {
   if (state.finished) throw new Error('battle is finished')
+  if (state.setup) {
+    if (action.type === 'setup-first') setupFirstAction(state, action.yes)
+    else if (action.type === 'setup-active') setupActiveAction(state, action.handIndex)
+    else if (action.type === 'setup-bench') setupBenchAction(state, action.handIndex)
+    else if (action.type === 'setup-ready') setupReadyAction(state)
+    else throw new Error('Finish setup first')
+    return state
+  }
+  if (action.type === 'setup-first' || action.type === 'setup-active' || action.type === 'setup-bench' || action.type === 'setup-ready') {
+    throw new Error('Setup is already finished')
+  }
   if (state.pending && action.type !== 'choose') {
     throw new Error(`Choose first: ${state.pending.prompt}`)
   }

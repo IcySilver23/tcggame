@@ -1,14 +1,88 @@
 {
  "entries": [
   {
+   "version": "0.112.8",
+   "date": "2026-12-18",
+   "title": "Choose your replacement Active",
+   "highlights": [
+    "When your Active Pokémon is Knocked Out, you now pick which Benched Pokémon becomes the new Active instead of the game sending out the highest-HP one.",
+    "The replacement choice appears as a card picker like other choices, and the step-by-step AI turn pauses until you pick and then continues.",
+    "The chosen Pokémon is announced in the battle log, and the other Benched Pokémon stay on your Bench."
+   ],
+   "features": [
+    "When your Active Pokémon is Knocked Out and you have Benched Pokémon, the battle now opens a Knock Out choice titled Choose your new Active Pokémon with a card option for each Benched Pokémon, showing its name and HP. Select a card and press SELECT to send it out.",
+    "The game keeps the turn flow valid while you decide by temporarily placing the highest-HP Pokémon in the Active Spot without logging a promotion. When you choose, the chosen Pokémon becomes Active, the temporary Active returns to the Bench, and one promotion message names the chosen Pokémon in the battle log.",
+    "Opponent Pokémon and auto-resolved battles still send out the highest-HP Benched Pokémon at once, so AI turns and existing engine tests keep their fast automatic promotion. A live player choice is only asked when you have at least one Benched Pokémon.",
+    "You can answer the promotion choice even when the turn has already passed to the opponent, such as after Poison or Rocky Helmet Knocks Out your Active at the end of your turn. The choice overlay pauses the step-by-step AI turn, and the opponent turn resumes action by action after you choose.",
+    "The choice overlay now labels this prompt New Active instead of Filters, and the battle feed and log show the knockout, Prize take and the promotion of the Pokémon you picked."
+   ]
+  },
+  {
+   "version": "0.112.7",
+   "date": "2026-12-18",
+   "title": "Coin flip before the battle",
+   "highlights": [
+    "New TCG battles now start with a coin flip: the game randomly picks you or the AI to call heads or tails, then flips and shows who won."
+   ],
+   "features": [
+    "Every new TCG battle now opens with a coin flip before the first-player question. The game randomly picks whether you or the AI calls the coin, randomly picks that caller's heads or tails call, and flips a fair coin. If the call matches the landing side, the caller wins the flip; otherwise the other side wins.",
+    "The coin spins in the centre of a dark overlay with a red Fire-emblem heads face and a blue card-back tails face. While it spins, the caption says You chose heads. Flipping the coin... or shows the AI's call, and the footer says Flipping 1 coin. When it lands, a HEADS or TAILS pill and a caption announce the winner.",
+    "If you win the flip, the coin result is shown above the existing Do you want to go first? YES or NO question. If the AI wins, it chooses to go second, so you go first. The banner then announces You will go first. or Your opponent will go first. as usual, and the setup continues with choosing your Active Pokémon.",
+    "The battle log now records the coin call, the landing side, who won and the AI's first-or-second choice, so the flip stays clear in the battle log drawer after the animation is gone. The coin flip overlays the board during setup but does not block the battle menu.",
+    "Setup battles saved by an older build that have no coin record still open straight to Do you want to go first? instead of stalling. The coin values are saved with the active battle, so a reload during setup replays the same flip and result."
+   ]
+  },
+  {
+   "version": "0.112.6",
+   "date": "2026-12-18",
+   "title": "Visible step-by-step AI turns",
+   "highlights": [
+    "Opponent turns now play one action at a time with a banner and a recent-actions feed, so you can see every card the AI plays."
+   ],
+   "features": [
+    "The battle action route now stops after the player's action when the opponent turn starts, and a new POST /api/tcg/battles/ai-step route resolves one AI action per request. BattleBoard drives that route with a delay between steps and cancels cleanly when you concede, leave or reload the battle.",
+    "BattleBoard is shared by casual, ranked, event and tournament battles, so step-by-step AI turns and the new recent-actions feed appear in all of them. AI steps update the battle state through each screen's update callback, including finished-battle history, ranked and event refreshes.",
+    "A compact recent-actions feed on the left of the table shows the latest four non-trivial log lines with the active side highlighted, while the centre banner cycles through all new log lines in order, including the next turn banner after the final AI action.",
+    "describeBattleLog now covers switch, promote, first-turn-draw-skip, deckout, discard-hand, discard-energy, attach-energy, attach-search, attach-discard, ability-attach, ability-damage, ability-heal, heal, energy-hp, energy-effect, energy-return, search, search-hand, search-bench, shuffle-discard, shuffle-hand-into-deck, opponent-supporter-bottom, return-pokemon, lock-attack and legacy-energy. A Boss's Orders or Pokémon Catcher switch now reads Boss's Orders switched your Active from X to Y.",
+    "The engine log helper now keeps its core turn, side and type fields over effect details, and detail fields that previously overwrote them were renamed. This fixes attach-search and discard-energy entries that used to show raw type names such as You: Fire instead of a sentence, and keeps opponent hand-reveal hiding based on targetSide.",
+    "Knockout messages now name whose Pokémon was Knocked Out and the promoted Pokémon is announced as the new Active Pokémon. The hub check confirms autoAi false leaves the opponent turn open and aiStep resolves it one action at a time."
+   ]
+  },
+  {
+   "version": "0.112.5",
+   "date": "2026-12-18",
+   "title": "TCG setup flow, drag and playable cards",
+   "highlights": [
+    "New TCG battles now open with the pre-battle setup from the reference video: choose who goes first, then drag a Basic Pokémon to the Active Spot."
+   ],
+   "features": [
+    "Manual setup battles start empty with the question Do you want to go first? YES or NO draws both opening hands with mulligans, then places the opponent board face-down and prompts Drag a Basic Pokémon to your Active Spot. After that the player drags Basic Pokémon to the Bench, sees Drag Basic Pokémon to the Bench, or tap Done to continue, and presses the yellow DONE button. Six prizes are dealt only after DONE, and the chosen starting side begins turn 1.",
+    "The starter loaner deck, saved decks, casual, ranked, event and tournament battles all use the new setup phase, and an active setup battle survives a restart. Existing engine-only and AI-only battles keep automatic setup for tests.",
+    "Hand cards can be dragged with a pointer or touch from the hand onto the Active Spot, Bench spots, own Pokémon or the field. Valid drop zones highlight cyan, a card ghost follows the pointer, and duplicates are grouped with a white count badge like the reference video. Click selection and the action bar still work as a fallback.",
+    "Each hand card now shows whether it can be used right now: playable cards get a bright cyan top glow and border, while cards that cannot be played are dimmed. The prompt changes to Tap Done when you are ready to continue after the last Basic Pokémon is placed.",
+    "The battle table was tuned closer to the reference video with a quieter centre Poké Ball watermark, darker framed red and blue trays, a hex arena and face-down opponent cards during setup."
+   ]
+  },
+  {
+   "version": "0.112.4",
+   "date": "2026-12-18",
+   "title": "Random Promos Packs and full promo art",
+   "highlights": [
+    "Promos Packs now deal 5 random, different cards from the Promos pool instead of the next cards in set order."
+   ],
+   "features": [
+    "Promos Pack openings now draw 5 different cards at random from the 112-card gift-with-purchase promo pool using a partial Fisher-Yates shuffle. Each pack is independent, so the same card can appear in two different packs. The old dealer walked the pool in order from the start, so every player received the same cards in the same sequence.",
+    "The Promos Pack counter in the Pack Shop now says 5 random promo cards per pack and labels its five names as an example pull, because each pack deals a fresh random hand.",
+    "MEP Black Star Promos 001-099 now use the image service unpadded URLs (mep-1 to mep-99). The zero-padded URLs returned the same card-back placeholder for all 99 cards.",
+    "Pikachu at the Museum now uses its image service scan at mep-121, and Ancient Mew now uses its scan at miscp-1 instead of an empty image. The dev catalog, offline seed and release file now carry these URLs, so existing saves update on the next boot."
+   ]
+  },
+  {
    "version": "0.112.3",
    "date": "2026-12-18",
    "title": "Every card ready and every AI random",
    "highlights": [
-    "Fresh installs now carry combat data for every imported card, so AI Limitless decks start without the opponent deck is not legal error.",
-    "Casual now queues you against a randomly picked AI deck. You no longer choose the opponent yourself.",
-    "The deck builder now sees every card with combat data instead of only the first Scarlet & Violet set.",
-    "Cards keep their Abilities when the offline catalogue seed loads into a new or existing save."
+    "Fresh installs now carry combat data for every imported card, so AI Limitless decks start without the opponent deck is not legal error."
    ],
    "features": [
     "The offline catalogue seed shipped with the game only carried combat rows for the 258 Scarlet & Violet cards. A fresh save therefore had no attacks, types, Weakness, Retreat or Abilities for the other 20,551 imported cards, so Limitless AI decks failed validation with \"no combat row\" and most owned cards could not enter a deck. The seed now contains all 20,809 combat rows from the catalogue, including the abilities column.",

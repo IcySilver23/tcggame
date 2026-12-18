@@ -106,10 +106,22 @@ export type PublicBattleSide = {
   prizesRemaining: number
 }
 
+export type PublicBattleSetup = {
+  phase: 'first' | 'active' | 'bench'
+  startingSide: BattleSide | null
+  coin: {
+    caller: BattleSide
+    call: 'heads' | 'tails'
+    result: 'heads' | 'tails'
+    winner: BattleSide
+  } | null
+}
+
 export type PublicBattleView = {
   sessionId: string
   turn: number
   current: BattleSide
+  setup: PublicBattleSetup | null
   flags: TurnFlags
   stadium: BattleStadium | null
   player: PublicBattleSide
@@ -242,6 +254,13 @@ function cardMeta(cardId: string): { imageSmall: string | null; rarity: string |
 
 function publicLog(state: BattleState): BattleLogEntry[] {
   return state.log.map((entry) => {
+    if (entry.type === 'reveal-hand') {
+      if (entry.targetSide === 'opponent') {
+        const { cardIds: _cardIds, ...rest } = entry
+        return { ...rest, hidden: true }
+      }
+      return entry
+    }
     if (entry.side !== 'opponent') {
       if (entry.type === 'draw-many' && Array.isArray(entry.cardIds)) {
         const { cardIds: _cardIds, ...rest } = entry
@@ -253,7 +272,7 @@ function publicLog(state: BattleState): BattleLogEntry[] {
       const { cardId: _cardId, ...rest } = entry
       return { ...rest, hidden: true }
     }
-    if (entry.type === 'draw-many' || entry.type === 'search' || entry.type === 'prize' || entry.type === 'mulligan-bonus' || entry.type === 'reveal-hand') {
+    if (entry.type === 'draw-many' || entry.type === 'search' || entry.type === 'prize' || entry.type === 'mulligan-bonus') {
       const { cardId: _cardId, cardIds: _cardIds, ...rest } = entry
       return { ...rest, hidden: true }
     }
@@ -334,6 +353,13 @@ function publicView(battle: ActiveBattle): PublicBattleView {
     sessionId: battle.sessionId,
     turn: state.turn,
     current: state.current,
+    setup: state.setup
+      ? {
+          phase: state.setup.phase,
+          startingSide: state.setup.startingSide,
+          coin: state.setup.coin ? { ...state.setup.coin } : null,
+        }
+      : null,
     flags: { ...state.flags, abilityUsed: [...state.flags.abilityUsed] },
     stadium: state.stadium ? { ...state.stadium } : null,
     player: sideView('player'),
@@ -550,8 +576,8 @@ export function startBattle(
       : null
     const opponentDeck = rankedDeck ?? (opponent ? opponent.deck : CASUAL_OPPONENT_DECK)
     const state = starter
-      ? createBattle({ seed: randomUUID(), playerDeck: STARTER_DECK_CARDS, opponentDeck, format: 'unlimited' })
-      : createBattleFromDeck(deckId, opponentDeck, randomUUID())
+      ? createBattle({ seed: randomUUID(), playerDeck: STARTER_DECK_CARDS, opponentDeck, format: 'unlimited', manualSetup: true })
+      : createBattleFromDeck(deckId, opponentDeck, randomUUID(), true)
     active = {
       sessionId: randomUUID(),
       state,
@@ -597,7 +623,7 @@ export function startEventBattle(
   const setup = eventBattleSetup(eventId)
   if (!setup.ok) return setup
   try {
-    const state = createBattleFromDeck(deckId, setup.opponent.deck, randomUUID())
+    const state = createBattleFromDeck(deckId, setup.opponent.deck, randomUUID(), true)
     active = {
       sessionId: randomUUID(),
       state,
@@ -641,6 +667,7 @@ export function startTournamentBattle(): { ok: true; battle: PublicBattleView } 
       playerDeck: setup.deckCards,
       opponentDeck: setup.opponent.deck,
       format: setup.format,
+      manualSetup: true,
     })
     active = {
       sessionId: randomUUID(),
@@ -690,7 +717,9 @@ function isHandIndex(value: unknown): value is number {
 function isBattleAction(value: unknown): value is BattleAction {
   if (!value || typeof value !== 'object') return false
   const action = value as Record<string, unknown>
-  if (action.type === 'pass' || action.type === 'use-stadium') return true
+  if (action.type === 'pass' || action.type === 'use-stadium' || action.type === 'setup-ready') return true
+  if (action.type === 'setup-first') return typeof action.yes === 'boolean'
+  if (action.type === 'setup-active' || action.type === 'setup-bench') return isHandIndex(action.handIndex)
   if (action.type === 'attach') {
     return isHandIndex(action.handIndex) && (action.target === undefined || isTarget(action.target))
   }
@@ -715,27 +744,37 @@ function isBattleAction(value: unknown): value is BattleAction {
   return false
 }
 
-export function act(action: unknown): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+function applyAiAction(battle: ActiveBattle): void {
+  try {
+    applyAction(battle.state, chooseAiAction(aiView(battle.state, 'opponent')))
+  } catch (error) {
+    battle.state.log.push({
+      turn: battle.state.turn,
+      side: 'opponent',
+      type: 'ai-skip',
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    applyAction(battle.state, { type: 'pass' })
+  }
+}
+
+export function act(
+  action: unknown,
+  options?: { autoAi?: boolean },
+): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
   ensureActiveLoaded()
   if (!active) return { ok: false, error: 'No active battle.' }
   if (active.state.finished) return { ok: false, error: 'This battle is already finished.' }
-  if (active.state.current !== 'player') return { ok: false, error: 'It is not your turn.' }
   if (!isBattleAction(action)) return { ok: false, error: 'Invalid battle action.' }
+  const answeringChoice = active.state.pending?.side === 'player' && action.type === 'choose'
+  if (active.state.current !== 'player' && !answeringChoice) return { ok: false, error: 'It is not your turn.' }
   try {
     applyAction(active.state, action)
-    let guard = 0
-    while (!active.state.finished && !active.state.pending && (active.state.current as BattleSide) === 'opponent') {
-      if (++guard > 1000) throw new Error('opponent turn did not finish')
-      try {
-        applyAction(active.state, chooseAiAction(aiView(active.state, 'opponent')))
-      } catch (error) {
-        active.state.log.push({
-          turn: active.state.turn,
-          side: 'opponent',
-          type: 'ai-skip',
-          reason: error instanceof Error ? error.message : String(error),
-        })
-        applyAction(active.state, { type: 'pass' })
+    if (options?.autoAi !== false) {
+      let guard = 0
+      while (!active.state.finished && !active.state.pending && (active.state.current as BattleSide) === 'opponent') {
+        if (++guard > 1000) throw new Error('opponent turn did not finish')
+        applyAiAction(active)
       }
     }
     if (active.state.finished) finishBattle(active)
@@ -743,6 +782,24 @@ export function act(action: unknown): { ok: true; battle: PublicBattleView } | {
     return { ok: true, battle: publicView(active) }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Battle action failed.' }
+  }
+}
+
+/** Resolve one opponent action so the browser can show the AI turn step by step. */
+export function aiStep(): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
+  ensureActiveLoaded()
+  if (!active) return { ok: false, error: 'No active battle.' }
+  if (active.state.finished) return { ok: false, error: 'This battle is already finished.' }
+  if (active.state.setup) return { ok: false, error: 'Finish setup first.' }
+  if (active.state.pending) return { ok: false, error: 'A choice is waiting.' }
+  if (active.state.current !== 'opponent') return { ok: false, error: "It is not your opponent's turn." }
+  try {
+    applyAiAction(active)
+    if (active.state.finished) finishBattle(active)
+    persistActive()
+    return { ok: true, battle: publicView(active) }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Opponent action failed.' }
   }
 }
 

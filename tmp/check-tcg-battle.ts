@@ -239,6 +239,40 @@ async function main() {
   check(Boolean(setupState.players.player.active && setupState.players.opponent.active), 'both players start with an Active Pokémon')
 
   {
+    let playerCoin: { seed: string; state: BattleState } | null = null
+    let opponentCoin: { state: BattleState } | null = null
+    for (let i = 0; i < 100 && (!playerCoin || !opponentCoin); i++) {
+      const seed = `setup-coin-${i}`
+      const state = engine.createBattle({ seed, playerDeck, opponentDeck, manualSetup: true })
+      const coin = state.setup?.coin
+      if (!coin) throw new Error('manual setup did not roll a coin')
+      const expected = coin.call === coin.result ? coin.caller : coin.caller === 'player' ? 'opponent' : 'player'
+      if (coin.winner !== expected) throw new Error('coin winner does not match call and result')
+      if (coin.winner === 'player' && !playerCoin) playerCoin = { seed, state }
+      if (coin.winner === 'opponent' && !opponentCoin) opponentCoin = { state }
+    }
+    check(Boolean(playerCoin && opponentCoin), 'the pre-battle coin flip can be won by either side')
+    if (playerCoin) {
+      const state = playerCoin.state
+      check(state.setup?.phase === 'first' && state.players.player.hand.length === 0, 'the opening hand waits until the coin flip and first-player choice are done')
+      const coinEntry = state.log.find((entry) => entry.type === 'setup-coin')
+      const coinLine = coinEntry ? describeBattleLog(coinEntry, state.cards, 'Rival Trainer') : ''
+      check(/chose (heads|tails)\. The coin landed (Heads|Tails)\. .+ won the flip\./.test(coinLine), 'the public log explains the coin call, result and winner')
+      engine.applyAction(state, { type: 'setup-first', yes: false })
+      check(state.setup?.startingSide === 'opponent' && state.setup?.phase === 'active', 'the flip winner can choose to go second')
+      const stateYes = engine.createBattle({ seed: playerCoin.seed, playerDeck, opponentDeck, manualSetup: true })
+      engine.applyAction(stateYes, { type: 'setup-first', yes: true })
+      check(stateYes.setup?.startingSide === 'player' && stateYes.setup?.phase === 'active', 'the flip winner can choose to go first')
+    }
+    if (opponentCoin) {
+      const state = opponentCoin.state
+      engine.applyAction(state, { type: 'setup-first', yes: false })
+      check(state.setup?.startingSide === 'player' && state.setup?.phase === 'active', 'when the AI wins the flip it chooses to go second')
+      check(state.log.some((entry) => entry.type === 'setup-ai-first'), 'the AI flip choice is recorded in the log')
+    }
+  }
+
+  {
     const state = engine.createBattle({ seed: 'rule-bench', playerDeck, opponentDeck })
     prepare(state)
     state.players.player.active = pokemonFor(state, engine, 'sv1-115')
@@ -388,6 +422,66 @@ async function main() {
         state.log.some((entry) => entry.type === 'prize') &&
         state.log.some((entry) => entry.type === 'promote'),
       'the battle log records knockout, prize and promotion',
+    )
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-player-promotion', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.active.hp = 0
+    state.players.player.bench = [pokemonFor(state, engine, 'sv1-112'), pokemonFor(state, engine, 'sv1-119')]
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
+    state.players.opponent.bench = []
+    engine.applyAction(state, { type: 'pass' })
+    const pending = state.pending
+    check(
+      pending?.source === 'Knock Out' && pending?.prompt === 'Choose your new Active Pokémon' && pending.options.length === 2,
+      'a Knocked Out player Active offers a choice of Benched Pokémon',
+    )
+    const temporaryCard = state.players.player.active?.cardId ?? ''
+    check(
+      !state.log.some((entry) => entry.type === 'promote'),
+      'the game does not log an automatic promotion before the player chooses',
+    )
+    const choice = pending?.options.find((option) => option.cardId !== temporaryCard) ?? pending?.options[0]
+    const chosenName = choice?.cardId ? state.cards[choice.cardId]?.name : ''
+    if (choice) engine.applyAction(state, { type: 'choose', optionId: choice.id })
+    const promotion = state.log.filter((entry) => entry.type === 'promote').at(-1)
+    check(
+      state.pending === null && state.players.player.active?.cardId === choice?.cardId && state.players.player.bench.length === 1,
+      'the chosen Benched Pokémon becomes Active and the other returns to the Bench',
+    )
+    check(promotion?.name === chosenName, 'the promotion log names the chosen Active Pokémon')
+    check(state.current === 'opponent' && state.players.opponent.prizes.length === 5, 'turn flow and the Prize take continue after the promotion choice')
+  }
+
+  {
+    const state = engine.createBattle({ seed: 'rule-player-promotion-order', playerDeck, opponentDeck })
+    prepare(state)
+    state.players.player.active = pokemonFor(state, engine, 'sv1-115')
+    state.players.player.active.hp = 0
+    const first = pokemonFor(state, engine, 'sv1-112')
+    const middle = pokemonFor(state, engine, 'sv1-119')
+    const last = pokemonFor(state, engine, 'sv1-115')
+    first.hp = 30
+    middle.hp = 80
+    last.hp = 60
+    state.players.player.bench = [first, middle, last]
+    state.players.opponent.active = pokemonFor(state, engine, 'sv1-119')
+    state.players.opponent.bench = []
+    engine.applyAction(state, { type: 'pass' })
+    const pending = state.pending
+    check(
+      pending?.options.map((option) => option.cardId).join(',') === [first.cardId, middle.cardId, last.cardId].join(','),
+      'the promotion options keep the original Bench order',
+    )
+    engine.applyAction(state, { type: 'choose', optionId: `promote-${first.instanceId}` })
+    check(
+      state.players.player.active === first &&
+        state.players.player.bench[0] === middle &&
+        state.players.player.bench[1] === last,
+      'choosing an earlier Benched Pokémon keeps the remaining Bench order',
     )
   }
 

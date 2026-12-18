@@ -92,7 +92,7 @@ const sets = [
     release_date: '2000/07/21',
     symbol_url: null,
     logo_url: null,
-    sources: ['tcgdex-miscp', 'bulba-ancient-mew'],
+    sources: ['tcgdex-miscp', 'bulba-ancient-mew', 'scrydex-art'],
   },
   {
     id: 'mcd23',
@@ -121,7 +121,7 @@ const sets = [
 ]
 
 const setSource = (setId) => {
-  if (setId === 'miscp') return ['tcgdex-miscp']
+  if (setId === 'miscp') return ['tcgdex-miscp', 'scrydex-art']
   if (setId === 'mcd23') return ['tcgdex-mcd23']
   if (setId === 'mcd24') return ['tcgdex-mcd24']
   if (setId === 'svp') return ['tcgdex-svp-gaps']
@@ -139,7 +139,7 @@ data.cards = [...data.cards.filter((c) => !OWNED_IDS.has(c.id) && !OWNED_SETS.ha
 
 if (!data.release.includes(' + promo gaps')) data.release = `${data.release} + promo gaps`
 const gapNote =
-  'The missing promo cards are added from TCGdex (read 16 December 2026): SWSH299-301, the 23 missing numbered SVP promos (175-176, 190-192, 204-205, 208 and 211-225), MEP 115 Spritzee and MEP 116 Seel, Ancient Mew in its own Miscellaneous Promos set, and the 2023 and 2024 McDonald\'s Collections. Prices are TCGdex\'s TCGplayer USD market fields where a listing exists. SVP 500 Terapagos & Friends is an unnumbered jumbo card listed by TCGdex but absent from Bulbapedia\'s SVP promo table, so it is not added yet; MEP 118 and 119 have no published card row on TCGdex and are not added; Ancient Mew has no scan in either source, so its image stays empty rather than borrowing one.'
+  'The missing promo cards are added from TCGdex (read 16 December 2026): SWSH299-301, the 23 missing numbered SVP promos (175-176, 190-192, 204-205, 208 and 211-225), MEP 115 Spritzee and MEP 116 Seel, Ancient Mew in its own Miscellaneous Promos set, and the 2023 and 2024 McDonald\'s Collections. Prices are TCGdex\'s TCGplayer USD market fields where a listing exists. SVP 500 Terapagos & Friends is an unnumbered jumbo card listed by TCGdex but absent from Bulbapedia\'s SVP promo table, so it is not added yet; MEP 118 and 119 have no published card row on TCGdex and are not added; Ancient Mew\'s artwork comes from the image service under the unpadded id miscp-1.'
 if (!data.note.includes('The missing promo cards are added from TCGdex')) {
   data.note = `${data.note} ${gapNote}`
 }

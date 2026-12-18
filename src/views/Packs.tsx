@@ -648,8 +648,8 @@ export function PacksView() {
               <div className="till-gift-body">
                 <span className="till-gift-art till-gift-pack" aria-hidden>🎁</span>
                 <div className="till-gift-info">
-                  <b>{tillGift.packSize} promo cards per pack</b>
-                  <span>Next pack: {tillGift.nextCards.map((c) => c.name).join(', ')}</span>
+                  <b>{tillGift.packSize} random promo cards per pack</b>
+                  <span>Example pull: {tillGift.nextCards.map((c) => c.name).join(', ')}</span>
                   <span>From the Promos setlist ({tillGift.poolSize} cards). No event-only or other product-only promos.</span>
                   {tillGift.unopenedPacks > 0 && (
                     <span>{tillGift.unopenedPacks} unopened pack{tillGift.unopenedPacks === 1 ? '' : 's'} in Inventory → Sealed.</span>

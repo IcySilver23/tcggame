@@ -108,12 +108,15 @@ async function main() {
   const originalRandom = Math.random
   try {
     Math.random = () => 0.999999
-    const casual = hub.startBattle(saved.deck.id, 'casual')
-    check(Boolean(casual.ok), 'a casual queue battle starts against a random Limitless deck')
-    if (casual.ok) {
-      check(casual.battle.opponentTier === lastOpponent.id && casual.battle.opponentName === lastOpponent.name, 'the casual battle records the random Limitless opponent')
-      const visible = [casual.battle.opponent.active, ...casual.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId)
-      check(visible.length > 0 && visible.every((id) => lastLimitless.deck.includes(id)), 'the Limitless opponent uses its own deck list')
+    const casualStart = hub.startBattle(saved.deck.id, 'casual')
+    check(Boolean(casualStart.ok), 'a casual queue battle starts against a random Limitless deck')
+    if (casualStart.ok) {
+      const casualFirst = hub.act({ type: 'setup-first', yes: true })
+      check(casualFirst.ok && casualStart.battle.opponentTier === lastOpponent.id && casualStart.battle.opponentName === lastOpponent.name, 'the casual battle records the random Limitless opponent')
+      if (casualFirst.ok) {
+        const visible = [casualFirst.battle.opponent.active, ...casualFirst.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId)
+        check(visible.length > 0 && visible.every((id) => lastLimitless.deck.includes(id)), 'the Limitless opponent uses its own deck list')
+      }
       hub.clearActiveBattle()
     }
   } finally {
@@ -122,11 +125,13 @@ async function main() {
 
   // Rookie ranked keeps the fixed onboarding deck.
   const initial = ranked.getRankedState()
-  const rookie = hub.startBattle(saved.deck.id, 'ranked')
-  check(rookie.ok && rookie.battle.opponentTier === 'rookie', 'Bronze ranked still meets Rookie AI')
-  if (rookie.ok) {
+  const rookieStart = hub.startBattle(saved.deck.id, 'ranked')
+  check(rookieStart.ok && rookieStart.battle.opponentTier === 'rookie', 'Bronze ranked still meets Rookie AI')
+  if (rookieStart.ok) {
+    const rookieFirst = hub.act({ type: 'setup-first', yes: true })
+    const rookie = rookieFirst.ok ? { battle: rookieFirst.battle } : null
     const rookieDeck = ranked.RANKED_AI_TIERS.find((tier) => tier.id === 'rookie')!.deck
-    const visible = [rookie.battle.opponent.active, ...rookie.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId)
+    const visible = rookie ? [rookie.battle.opponent.active, ...rookie.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId) : []
     check(visible.length > 0 && visible.every((id) => rookieDeck.includes(id)), 'Rookie ranked keeps its fixed deck')
     hub.clearActiveBattle()
   }
@@ -136,10 +141,11 @@ async function main() {
   const goldMatch = ranked.currentRankedMatch()
   const goldDeck = limitless.limitlessDeckForRotation(`${goldMatch.season.key}:${goldMatch.tier.id}`)
   check(goldMatch.tier.id === 'veteran' && Boolean(goldDeck), 'Gold ranked selects a rotating Limitless deck')
-  const gold = hub.startBattle(saved.deck.id, 'ranked')
-  check(gold.ok && gold.battle.opponentTier === 'veteran', 'Gold ranked starts against the Veteran AI')
-  if (gold.ok && goldDeck) {
-    const visible = [gold.battle.opponent.active, ...gold.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId)
+  const goldStart = hub.startBattle(saved.deck.id, 'ranked')
+  check(goldStart.ok && goldStart.battle.opponentTier === 'veteran', 'Gold ranked starts against the Veteran AI')
+  if (goldStart.ok && goldDeck) {
+    const goldFirst = hub.act({ type: 'setup-first', yes: true })
+    const visible = goldFirst.ok ? [goldFirst.battle.opponent.active, ...goldFirst.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId) : []
     check(visible.length > 0 && visible.every((id) => goldDeck.deck.includes(id)), 'the Gold ranked opponent uses the rotating Limitless deck')
     hub.clearActiveBattle()
   }

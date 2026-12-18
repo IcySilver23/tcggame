@@ -22,6 +22,7 @@ async function main() {
 
   // Build the old one-per-day table before any service imports tillgift, so
   // the migration path is what this check actually exercises.
+  db.exec('DROP TABLE IF EXISTS till_gift_claims')
   db.exec(`
     CREATE TABLE till_gift_claims (
       day_key TEXT PRIMARY KEY,
@@ -119,8 +120,13 @@ async function main() {
   check(before.packsGranted === 0 && before.unopenedPacks === 0, 'no packs granted or waiting yet')
   check(before.perPurchase === 10, 'the counter says one pack per 10 products')
   check(before.poolSize === 112, 'status reports the pool size')
-  check(before.nextCards.length === 5 && before.nextCards[0]?.cardId === list[0].cardId && before.nextCards[4]?.cardId === list[4].cardId, 'the next pack is the first five cards in the pool')
-  check(Boolean(before.nextCards[0]?.place && before.nextCards[0]?.source), 'the next pack cards carry their recorded promotion and source')
+  const poolIds = new Set(list.map((c) => c.cardId))
+  check(before.nextCards.length === 5 && new Set(before.nextCards.map((c) => c.cardId)).size === 5, 'the counter shows five different random cards')
+  check(before.nextCards.every((c) => poolIds.has(c.cardId)), 'the next pack cards all come from the Promos pool')
+  check(before.nextCards.every((c) => Boolean(c.place && c.source)), 'the next pack cards carry their recorded promotion and source')
+  const sampleIds = new Set<string>()
+  for (let i = 0; i < 20; i++) sampleIds.add(tillgift.nextPackCards().map((c) => c.cardId).join(','))
+  check(sampleIds.size > 1, 'each draw picks a fresh random five-card sample')
   check(before.lastPull === null, 'there is no last pull yet')
 
   console.log('\n5. one pack for every 10 products bought at once')
@@ -149,39 +155,40 @@ async function main() {
 
   const firstOpen = packs.beginBox(tillgift.TILL_PACK_PRODUCT)
   check(firstOpen.cards.length === 5, 'opening the pack deals 5 cards')
-  check(firstOpen.cards.every((c, i) => c.cardId === list[i].cardId), 'the pack deals the next five cards in the pool')
+  check(firstOpen.cards.every((c) => poolIds.has(c.cardId)), 'every dealt card comes from the Promos pool')
+  check(new Set(firstOpen.cards.map((c) => c.cardId)).size === 5, 'the pack deals five different cards')
   check(firstOpen.cards.every((c) => c.setName === 'Promos'), 'the pack ceremony names the Promos setlist')
   check(firstOpen.cards.every((c) => countCard(c.cardId) >= 1), 'all five cards land in the binder')
   const pulls = db
     .prepare('SELECT card_id, pack_product_id, owner FROM pull_history WHERE session_id = ? ORDER BY id')
     .all(firstOpen.sessionId) as { card_id: string; pack_product_id: string; owner: string }[]
   check(
-    pulls.length === 5 && pulls.every((p, i) => p.card_id === list[i].cardId && p.pack_product_id === tillgift.TILL_PACK_PRODUCT && p.owner === 'player'),
+    pulls.length === 5 && pulls.every((p, i) => p.card_id === firstOpen.cards[i].cardId && p.pack_product_id === tillgift.TILL_PACK_PRODUCT && p.owner === 'player'),
     'the pack writes its five pulls to pull history',
   )
   const inv = db
     .prepare("SELECT acquired_via, acquired_ref, status, condition, variant FROM inventory WHERE card_id = ? AND acquired_via = 'till-gift' ORDER BY id DESC LIMIT 1")
-    .get(list[0].cardId) as { acquired_via: string; acquired_ref: string; status: string; condition: string; variant: string } | undefined
+    .get(firstOpen.cards[0].cardId) as { acquired_via: string; acquired_ref: string; status: string; condition: string; variant: string } | undefined
   check(inv?.acquired_ref === 'till-pack' && inv?.status === 'collection' && inv?.condition === 'NM' && inv?.variant === 'normal', 'the binder copy is marked as a till pack pull')
   check(claimCount() === 5, 'five card rows are recorded in the claim ledger')
   const afterOpen = tillgift.status()
-  check(afterOpen.openedCards === 5 && afterOpen.unopenedPacks === 0 && afterOpen.lastPull?.cardId === list[4].cardId, 'status records the opened pack and last pull')
-  check(afterOpen.nextCards[0]?.cardId === list[5].cardId && afterOpen.nextCards[4]?.cardId === list[9].cardId, 'the next pack advances to the next five cards')
+  check(afterOpen.openedCards === 5 && afterOpen.unopenedPacks === 0 && afterOpen.lastPull?.cardId === firstOpen.cards[4].cardId, 'status records the opened pack and last pull')
+  check(afterOpen.nextCards.length === 5 && afterOpen.nextCards.every((c) => poolIds.has(c.cardId)), 'status offers another five cards from the pool')
 
   const r20 = packs.buySealed(product.id, 20)
   check(r20.tillPacks.count === 2, '20 products at once gives two Promos Packs')
   check(packStock() === 2, 'two sealed Promos Packs land in sealed stock')
   const two = packs.openSealedMany(tillgift.TILL_PACK_PRODUCT, 2)
-  check(two.cards.length === 10, 'opening both packs deals 10 cards')
-  check(two.cards.every((c, i) => c.cardId === list[5 + i].cardId), 'the two packs deal the next ten cards in order')
-  check(new Set(two.cards.map((c) => c.cardId)).size === 10, 'the two packs deal ten different cards')
+  check(two.cards.length === 10 && two.perPack.length === 2, 'opening both packs deals 10 cards in two packs')
+  check(two.perPack.every((p) => p.cards.length === 5 && new Set(p.cards.map((c) => c.cardId)).size === 5), 'each pack deals five different cards')
+  check(two.cards.every((c) => poolIds.has(c.cardId)), 'the two packs deal only cards from the Promos pool')
   check(claimCount() === 15, 'the claim ledger has 15 card rows')
   check(
     (db.prepare('SELECT COUNT(*) AS n FROM pull_history WHERE pack_product_id = ?').get(tillgift.TILL_PACK_PRODUCT) as { n: number }).n === 15,
     'pull history records every card from both packs',
   )
   const afterTwo = tillgift.status()
-  check(afterTwo.nextCards[0]?.cardId === list[15].cardId, 'the next pack advances again')
+  check(afterTwo.nextCards.length === 5 && afterTwo.nextCards.every((c) => poolIds.has(c.cardId)), 'status offers five cards from the pool after both packs')
   check(afterTwo.packsGranted === 3 && afterTwo.unopenedPacks === 0, 'status counts three packs granted and none left')
 
   const r10b = packs.buySealed(product.id, 10)

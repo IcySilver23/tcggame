@@ -2,12 +2,12 @@
 //
 // Every 10 products bought in one Pack Shop purchase hands over one sealed
 // Promos Pack, like the Premier Ball bonus in the main games: 9 products give
-// none, 10 give one pack, 20 give two. The pack is a custom pack dealt from
-// the Promos setlist: plain, unconditional, sourced gift-with-purchase cards
-// with no recorded sold-product route and no stocked product that already gives
-// them. That keeps out promos exclusive to events, boxes, blisters, ETBs and
-// other stocked products, and keeps in the old McDonald's collections and
-// store-campaign gifts that no other thing gives.
+// none, 10 give one pack, 20 give two. The pack is a custom pack that deals 5
+// random cards from the Promos setlist: plain, unconditional, sourced
+// gift-with-purchase cards with no recorded sold-product route and no stocked
+// product that already gives them. That keeps out promos exclusive to events,
+// boxes, blisters, ETBs and other stocked products, and keeps in the old
+// McDonald's collections and store-campaign gifts that no other thing gives.
 import { db, nowIso, logActivity } from '../lib/db'
 import { gameDayKey } from '../lib/gameday'
 import * as acq from './acquisitions'
@@ -131,7 +131,7 @@ function ensurePackArtifacts(): boolean {
     host.id,
     TILL_PACK_NAME,
     TILL_PACK_CARDS,
-    'The Pack Shop till gift: a custom pack dealt from the Promos setlist. It holds only gift-with-purchase promos that no stocked product, event or other exclusive route already gives.',
+    'The Pack Shop till gift: a custom pack that deals 5 random cards from the Promos setlist. It holds only gift-with-purchase promos that no stocked product, event or other exclusive route already gives.',
   )
   return true
 }
@@ -241,14 +241,23 @@ function unopenedPackCount(): number {
   return (db.prepare('SELECT COALESCE(SUM(quantity), 0) AS n FROM sealed_inventory WHERE product_id = ?').get(TILL_PACK_PRODUCT) as { n: number }).n
 }
 
-function dealFrom(list: TillGiftCard[], start: number): TillGiftCard[] {
+/** Deal TILL_PACK_CARDS different cards at random from the pool. */
+function dealFrom(list: TillGiftCard[]): TillGiftCard[] {
   if (list.length === 0) return []
-  return Array.from({ length: TILL_PACK_CARDS }, (_, i) => list[(start + i) % list.length])
+  const pool = [...list]
+  const count = Math.min(TILL_PACK_CARDS, pool.length)
+  for (let i = 0; i < count; i++) {
+    const j = i + Math.floor(Math.random() * (pool.length - i))
+    const pick = pool[i]
+    pool[i] = pool[j]
+    pool[j] = pick
+  }
+  return pool.slice(0, count)
 }
 
-/** The cards the next unopened pack will deal, in pool order. */
+/** Five random cards the next unopened pack will deal. */
 export function nextPackCards(): TillGiftCard[] {
-  return dealFrom(candidates(), openedCardCount())
+  return dealFrom(candidates())
 }
 
 /** What the Pack Shop counter shows: the pack, the pool and what is waiting. */
@@ -262,7 +271,7 @@ export function status(): TillGiftStatus {
     openedCards: opened,
     packsGranted: packsGrantedCount(),
     unopenedPacks: unopenedPackCount(),
-    nextCards: dealFrom(list, opened),
+    nextCards: dealFrom(list),
     lastPull: lastClaim(),
     perPurchase: TILL_GIFT_PER_PURCHASE,
   }

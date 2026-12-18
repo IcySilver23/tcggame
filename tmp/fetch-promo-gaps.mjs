@@ -40,12 +40,9 @@ function usdMarket(card) {
 
 function mapCard(card, setId, catalogId, number) {
   const priced = usdMarket(card)
-  const imageSmall = setId === 'miscp'
-    ? null
-    : `https://images.scrydex.com/pokemon/${catalogId}/small`
-  const imageLarge = setId === 'miscp'
-    ? null
-    : `https://images.scrydex.com/pokemon/${catalogId}/large`
+  const artId = setId === 'miscp' ? 'miscp-1' : catalogId
+  const imageSmall = `https://images.scrydex.com/pokemon/${artId}/small`
+  const imageLarge = `https://images.scrydex.com/pokemon/${artId}/large`
   const rarity = !card.rarity || card.rarity === 'None' ? null : card.rarity
   return {
     id: catalogId,

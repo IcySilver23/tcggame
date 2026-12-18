@@ -1168,11 +1168,10 @@ function weightedPick(pool: { card_id: string; weight: number }[]): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Open one sealed Promos Pack from the till: deal the next five cards from the
- * Promos custom pack pool, bank them with the till-gift route, and record the
- * claims so the next pack starts on the following cards. No pack table is
- * invented for the Promos setlist; the pool comes from recorded acquisition
- * rows.
+ * Open one sealed Promos Pack from the till: deal five random unique cards from
+ * the Promos custom pack pool, bank them with the till-gift route, and record
+ * the claims. No pack table is invented for the Promos setlist; the pool comes
+ * from recorded acquisition rows.
  */
 function openTillPack(row: { id: number; product_id: string; cost: number; quantity: number }, product: { id: string; name: string }) {
   const list = tillgift.nextPackCards()

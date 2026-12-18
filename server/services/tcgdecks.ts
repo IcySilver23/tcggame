@@ -237,10 +237,11 @@ export function createBattleFromDeck(
   deckId: number,
   opponentDeck: string[],
   seed: string | number,
+  manualSetup = false,
 ): BattleState {
   const deck = getDeck(deckId)
   if (!deck) throw new Error(`deck ${deckId} not found`)
   const validation = validateDeck(deck.cards, deck.format)
   if (!validation.ok) throw new Error(`deck ${deck.name} is not legal: ${validation.reasons.join('; ')}`)
-  return createBattle({ seed, playerDeck: deck.cards, opponentDeck, format: deck.format })
+  return createBattle({ seed, playerDeck: deck.cards, opponentDeck, format: deck.format, manualSetup })
 }

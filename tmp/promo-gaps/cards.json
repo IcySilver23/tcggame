@@ -679,8 +679,8 @@
    "dex_numbers": [
     151
    ],
-   "image_small": null,
-   "image_large": null,
+   "image_small": "https://images.scrydex.com/pokemon/miscp-1/small",
+   "image_large": "https://images.scrydex.com/pokemon/miscp-1/large",
    "regulation_mark": null,
    "price": null
   },

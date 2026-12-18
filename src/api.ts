@@ -347,6 +347,8 @@ export const api = {
     post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode }),
   tcgBattleAction: (action: TcgBattleAction) =>
     post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/action', { action }),
+  tcgBattleAiStep: () =>
+    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/ai-step', {}),
   tcgClearBattle: () => post<{ ok: boolean }>('/api/tcg/battles/clear'),
   tcgTournamentStatus: () => req<TcgTournamentStatus>('/api/tcg/tournaments'),
   tcgTournamentJoin: (size: number, deckId: number) =>
@@ -2778,10 +2780,22 @@ export type TcgBattlePending = {
   options: TcgBattleChoiceOption[]
 }
 
+export type TcgBattleSetup = {
+  phase: 'first' | 'active' | 'bench'
+  startingSide: 'player' | 'opponent' | null
+  coin: {
+    caller: 'player' | 'opponent'
+    call: 'heads' | 'tails'
+    result: 'heads' | 'tails'
+    winner: 'player' | 'opponent'
+  } | null
+}
+
 export type TcgBattleView = {
   sessionId: string
   turn: number
   current: 'player' | 'opponent'
+  setup: TcgBattleSetup | null
   flags: { attached: boolean; retreated: boolean; attacked: boolean; supporterUsed: boolean; stadiumPlayed: boolean; stadiumUsed: boolean; abilityUsed: string[] }
   stadium: { cardId: string; side: 'player' | 'opponent' } | null
   player: TcgBattleSide
@@ -2829,6 +2843,10 @@ export type TcgBattleHistoryRow = {
 }
 
 export type TcgBattleAction =
+  | { type: 'setup-first'; yes: boolean }
+  | { type: 'setup-active'; handIndex: number }
+  | { type: 'setup-bench'; handIndex: number }
+  | { type: 'setup-ready' }
   | { type: 'attach'; handIndex: number; target?: TcgBattleTarget }
   | { type: 'play-basic'; handIndex: number }
   | { type: 'evolve'; handIndex: number; target: TcgBattleTarget }

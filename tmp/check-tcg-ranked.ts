@@ -44,6 +44,42 @@ function canPay(active: { energy: string[] } | null, cost: string[], cards: Reco
   return left >= colorless
 }
 
+function basicIndex(battle: import('../src/api').TcgBattleView): number {
+  return battle.player.hand.findIndex((id) => {
+    const c = battle.cards[id]
+    return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
+  })
+}
+
+function finishSetup(
+  hub: typeof import('../server/services/tcgbattlehub'),
+  initial: import('../src/api').TcgBattleView,
+): import('../src/api').TcgBattleView {
+  let battle = initial
+  if (!battle.setup) return battle
+  let result = hub.act({ type: 'setup-first', yes: true })
+  if (!result.ok) throw new Error(`setup-first failed: ${result.error}`)
+  battle = result.battle
+  if (battle.setup?.phase === 'active') {
+    result = hub.act({ type: 'setup-active', handIndex: basicIndex(battle) })
+    if (!result.ok) throw new Error(`setup-active failed: ${result.error}`)
+    battle = result.battle
+  }
+  if (battle.setup?.phase === 'bench') {
+    for (let i = 0; i < 5; i++) {
+      const index = basicIndex(battle)
+      if (index < 0) break
+      const benchResult = hub.act({ type: 'setup-bench', handIndex: index })
+      if (!benchResult.ok) break
+      battle = benchResult.battle
+    }
+    result = hub.act({ type: 'setup-ready' })
+    if (!result.ok) throw new Error(`setup-ready failed: ${result.error}`)
+    battle = result.battle
+  }
+  return battle
+}
+
 async function main() {
   const { db } = await import('../server/lib/db')
   const decks = await import('../server/services/tcgdecks')
@@ -102,7 +138,8 @@ async function main() {
   const started = hub.startBattle(saved.deck.id, 'ranked')
   check(started.ok, 'startBattle starts a ranked battle')
   if (!started.ok) return
-  let battle = started.battle
+  check(started.battle.setup?.phase === 'first' && started.battle.setup.startingSide === null, 'a ranked battle starts in the pre-battle setup')
+  let battle = finishSetup(hub, started.battle)
   check(battle.mode === 'ranked' && battle.opponentTier === 'rookie', 'the ranked battle uses the Rookie AI tier')
   check(battle.ratingBefore === 1000 && battle.ratingAfter === null, 'the battle records the rating before play')
   check(battle.opponent.hand.length === 0 && battle.opponent.handCount > 0, 'the ranked opponent hand stays hidden')
@@ -112,26 +149,31 @@ async function main() {
     const active = battle.player.active
     const card = active ? battle.cards[active.cardId] : null
     let action: import('../src/api').TcgBattleAction = { type: 'pass' }
-    if (battle.player.bench.length < 5) {
-      const basicIndex = battle.player.hand.findIndex((id) => {
-        const c = battle.cards[id]
-        return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
-      })
-      if (basicIndex >= 0) action = { type: 'play-basic', handIndex: basicIndex }
-    }
-    if (action.type === 'pass' && active && card) {
-      if (!battle.flags.attached) {
-        const index = battle.player.hand.findIndex((id) => {
+    if (battle.pending) {
+      const option = battle.pending.options.find((entry) => entry.kind !== 'skip' && entry.kind !== 'no') ?? battle.pending.options[battle.pending.options.length - 1]
+      action = { type: 'choose', optionId: option.id }
+    } else {
+      if (battle.player.bench.length < 5) {
+        const basicIndex = battle.player.hand.findIndex((id) => {
           const c = battle.cards[id]
-          return Boolean(c && c.supertype === 'Energy' && (!c.effect || !c.effect.trim()) && c.types.length === 1)
+          return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
         })
-        if (index >= 0) action = { type: 'attach', handIndex: index }
+        if (basicIndex >= 0) action = { type: 'play-basic', handIndex: basicIndex }
       }
-      if (action.type === 'pass' && !battle.flags.attacked) {
-        const attack = card.attacks.find(
-          (entry) => entry.supported && entry.baseDamage != null && canPay(active, entry.cost, battle.cards),
-        )
-        if (attack) action = { type: 'attack', attackIndex: attack.index }
+      if (action.type === 'pass' && active && card) {
+        if (!battle.flags.attached) {
+          const index = battle.player.hand.findIndex((id) => {
+            const c = battle.cards[id]
+            return Boolean(c && c.supertype === 'Energy' && (!c.effect || !c.effect.trim()) && c.types.length === 1)
+          })
+          if (index >= 0) action = { type: 'attach', handIndex: index }
+        }
+        if (action.type === 'pass' && !battle.flags.attacked) {
+          const attack = card.attacks.find(
+            (entry) => entry.supported && entry.baseDamage != null && canPay(active, entry.cost, battle.cards),
+          )
+          if (attack) action = { type: 'attack', attackIndex: attack.index }
+        }
       }
     }
     const result = hub.act(action)

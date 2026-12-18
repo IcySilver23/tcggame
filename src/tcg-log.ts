@@ -24,6 +24,15 @@ export function describeBattleLog(
       const mulligans = Number(entry.mulligans ?? 0)
       return `${who} set ${cardName(cards, entry.active)} as Active${mulligans > 0 ? ` after ${mulligans} mulligan${mulligans === 1 ? '' : 's'}` : ''}.`
     }
+    case 'setup-coin': {
+      const caller = entry.caller === 'player' ? 'You' : opponentName
+      const call = textValue(entry.call) === 'heads' ? 'heads' : 'tails'
+      const result = textValue(entry.result) === 'heads' ? 'Heads' : 'Tails'
+      const winner = entry.winner === 'player' ? 'You' : opponentName
+      return `${caller} chose ${call}. The coin landed ${result}. ${winner} won the flip.`
+    }
+    case 'setup-ai-first':
+      return `${opponentName} won the flip and chose to go ${textValue(entry.startingSide) === 'player' ? 'second.' : 'first.'}`
     case 'mulligan':
       return `${who} took mulligan ${textValue(entry.mulligans)}.`
     case 'mulligan-bonus': {
@@ -69,14 +78,118 @@ export function describeBattleLog(
     case 'coin':
       return `${who} flipped ${textValue(entry.reason) || 'a coin'}: ${entry.heads ? 'Heads' : 'Tails'}.`
     case 'knockout':
-      return `${cardName(cards, entry.knockout)} was Knocked Out.`
+      return `${entry.side === 'player' ? 'Your' : `${opponentName}'s`} ${cardName(cards, entry.knockout)} was Knocked Out.`
     case 'prize': {
       const remaining = entry.remaining != null ? ` (${textValue(entry.remaining)} Prizes left)` : ''
       if (entry.hidden || entry.cardId == null) return `${who} took a Prize card${remaining}.`
       return `${who} took ${cardName(cards, entry.cardId)} as a Prize${remaining}.`
     }
     case 'promote':
-      return `${who} sent out ${textValue(entry.name) || cardName(cards, entry.cardId)}.`
+      return `${who} sent out ${textValue(entry.name) || cardName(cards, entry.cardId)} as the new Active Pokémon.`
+    case 'switch': {
+      const reason = textValue(entry.reason)
+      const from = cardName(cards, entry.from)
+      const to = cardName(cards, entry.to)
+      if (entry.side === 'player') {
+        if (!reason || reason === 'Switch') return `You switched your Active from ${from} to ${to}.`
+        return `${reason} switched your Active from ${from} to ${to}.`
+      }
+      if (!reason || reason === 'Switch') return `${opponentName} switched their Active from ${from} to ${to}.`
+      return `${reason} switched ${opponentName}'s Active from ${from} to ${to}.`
+    }
+    case 'first-turn-draw-skip':
+      return `${who} went first and skipped the first draw.`
+    case 'deckout':
+      return `${who} had no cards left in the deck.`
+    case 'discard-hand': {
+      const count = Number(entry.count ?? (Array.isArray(entry.cardIds) ? entry.cardIds.length : 0))
+      return `${who} discarded ${count} card${count === 1 ? '' : 's'} from hand.`
+    }
+    case 'discard-energy': {
+      const pokemon = cardName(cards, entry.pokemon)
+      const energy = typeof entry.energy === 'string' && entry.energy ? entry.energy : null
+      if (entry.reason === 'end-of-turn') return `${energy ?? 'Energy'} was discarded from ${pokemon} at the end of the turn.`
+      const count = Number(entry.count ?? (energy ? 1 : 0))
+      if (energy && entry.count == null) return `${who} discarded ${energy} from ${pokemon}.`
+      const type = textValue(entry.energyType)
+      return `${who} discarded ${count} ${type ? `${type} ` : ''}Energy from ${pokemon}.`
+    }
+    case 'attach-energy':
+      return `${who} attached ${cardName(cards, entry.energyId)} to ${cardName(cards, entry.pokemon)}${entry.source ? ` with ${textValue(entry.source)}` : ''}.`
+    case 'attach-search':
+    case 'attach-discard': {
+      const type = textValue(entry.energyType)
+      const count = Number(entry.count ?? (entry.energyId ? 1 : 0))
+      const target = cardName(cards, entry.pokemon ?? entry.target)
+      const from = entry.type === 'attach-discard' ? 'from the discard pile' : 'from the deck'
+      if (entry.energyId) return `${who} attached ${cardName(cards, entry.energyId)} from the ${entry.type === 'attach-discard' ? 'discard pile' : 'deck'} to ${target}.`
+      return `${who} attached ${count} ${type ? `${type} ` : ''}Energy ${from} to ${target}.`
+    }
+    case 'ability-attach':
+      return `${who} used ${textValue(entry.name)} to attach ${cardName(cards, entry.energyId)} to ${cardName(cards, entry.target)}.`
+    case 'ability-damage':
+      return `${who}'s ${textValue(entry.source)} did ${textValue(entry.damage)} damage to ${cardName(cards, entry.target)}.`
+    case 'ability-heal':
+      return `${who}'s ${textValue(entry.source)} healed ${textValue(entry.amount)} damage from ${cardName(cards, entry.target)}.`
+    case 'heal': {
+      const source = textValue(entry.source)
+      return `${who} healed ${textValue(entry.amount)} damage from ${cardName(cards, entry.target)}${source ? ` with ${source}` : ''}.`
+    }
+    case 'energy-hp': {
+      const delta = Number(entry.delta ?? 0)
+      return `${cardName(cards, entry.pokemon)} ${delta >= 0 ? 'gained' : 'lost'} ${Math.abs(delta)} HP.`
+    }
+    case 'energy-effect': {
+      const name = textValue(entry.name) || 'Energy'
+      const target = cardName(cards, entry.target)
+      if (entry.drawn != null) return `${who}'s ${name} made ${target} draw ${textValue(entry.drawn)} cards.`
+      if (entry.hp != null) return `${who}'s ${name} healed ${textValue(entry.hp)} damage from ${target}.`
+      if (entry.cured) return `${who}'s ${name} cured ${target}.`
+      if (Array.isArray(entry.benched)) return `${who}'s ${name} moved ${target} to the Bench.`
+      return `${who}'s ${name} affected ${target}.`
+    }
+    case 'energy-return': {
+      const energy = typeof entry.energyId === 'string' && entry.energyId ? cardName(cards, entry.energyId) : 'an Energy'
+      return `${who} returned ${energy} from ${cardName(cards, entry.pokemon)} to hand${entry.name ? ` with ${textValue(entry.name)}` : ''}.`
+    }
+    case 'search': {
+      const count = Number(entry.count ?? (Array.isArray(entry.cardIds) ? entry.cardIds.length : 0))
+      const names = Array.isArray(entry.cardIds) && entry.cardIds.length > 0
+        ? entry.cardIds.slice(0, 3).map((id) => cardName(cards, id)).join(', ')
+        : ''
+      if (names) return `${who} found ${names} in the deck.`
+      return `${who} searched the deck and found ${count} card${count === 1 ? '' : 's'}.`
+    }
+    case 'search-hand': {
+      if (entry.cardId) return `${who} put ${cardName(cards, entry.cardId)} into hand.`
+      const count = Number(entry.count ?? 0)
+      return `${who} put ${count} card${count === 1 ? '' : 's'} into hand${entry.source ? ` with ${textValue(entry.source)}` : ''}.`
+    }
+    case 'search-bench': {
+      if (entry.cardId) return `${who} put ${cardName(cards, entry.cardId)} onto the Bench.`
+      const count = Number(entry.count ?? 0)
+      return `${who} put ${count} Pokémon onto the Bench${entry.source ? ` with ${textValue(entry.source)}` : ''}.`
+    }
+    case 'shuffle-discard': {
+      const count = Number(entry.count ?? 0)
+      return `${who} shuffled ${count} card${count === 1 ? '' : 's'} from the discard pile into the deck.`
+    }
+    case 'shuffle-hand-into-deck': {
+      const target = textValue(entry.targetSide)
+      if (!target || target === entry.side) return `${who} shuffled their hand into their deck.`
+      const owner = target === 'player' ? 'your' : `${opponentName}'s`
+      return `${who} shuffled ${owner} hand into ${owner} deck.`
+    }
+    case 'opponent-supporter-bottom':
+      return `${who} put ${cardName(cards, entry.cardId)} on the bottom of the opponent's deck.`
+    case 'return-pokemon':
+      return `${who} returned ${cardName(cards, entry.cardId)} to hand${entry.source ? ` with ${textValue(entry.source)}` : ''}.`
+    case 'lock-attack':
+      return `${who} locked ${cardName(cards, entry.target)}'s ${textValue(entry.attack)} attack.`
+    case 'legacy-energy':
+      return `${cardName(cards, entry.pokemon)}'s Legacy Energy reduced the Prize take by 1.`
+    case 'exp-share-move':
+      return `Exp. Share moved Energy.`
     case 'retreat':
       return `${who} retreated ${cardName(cards, entry.fromCardId)} and sent out ${cardName(cards, entry.toCardId)}.`
     case 'self-damage':
@@ -87,14 +200,20 @@ export function describeBattleLog(
       return `${cardName(cards, entry.pokemon)} hit itself in confusion for ${textValue(entry.damage)} damage.`
     case 'condition-cure':
       return `${cardName(cards, entry.pokemon)} recovered from ${textValue(entry.condition) || 'its Special Condition'}.`
-    case 'recover':
-      return `${who} returned ${cardName(cards, entry.cardId)} from the discard pile.`
+    case 'recover': {
+      const ids = Array.isArray(entry.cardIds) ? entry.cardIds : entry.cardId ? [entry.cardId] : []
+      const names = ids.map((id) => cardName(cards, id)).join(', ')
+      return `${who} returned ${names || 'a card'} from the discard pile to hand.`
+    }
     case 'discard-tools':
       return `All Pokémon Tools on ${cardName(cards, entry.target)} were discarded.`
-    case 'mill':
-      return `${who} discarded ${entry.cardId ? cardName(cards, entry.cardId) : `${textValue(entry.heads ?? 1)} card(s)`} from the deck.`
+    case 'mill': {
+      const target = textValue(entry.targetSide)
+      const owner = target === 'player' ? 'your' : target === 'opponent' ? `${opponentName}'s` : 'the'
+      return `${who} discarded ${entry.cardId ? cardName(cards, entry.cardId) : `${textValue(entry.heads ?? 1)} card(s)`} from ${owner} deck.`
+    }
     case 'shuffle-into-deck':
-      return `${cardName(cards, entry.pokemon)} and all attached cards were shuffled into the deck.`
+      return `${textValue(entry.targetSide) === 'player' ? 'Your' : `${opponentName}'s`} ${cardName(cards, entry.pokemon)} and all attached cards were shuffled into the deck.`
     case 'damage-counters': {
       const target = cardName(cards, entry.target)
       const counters = Number(entry.counters ?? 0)

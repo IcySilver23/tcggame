@@ -192,7 +192,7 @@ function Pile({
           <img className="tcg-back-img" src={cardBack} alt="" draggable={false} />
         </span>
       )}
-      <b className="tcg-pile-count">{count}</b>
+      {!(variant === 'prize' && count === 0) && <b className="tcg-pile-count">{count}</b>}
     </>
   )
   if (!onClick) return <div className="tcg-pile" title={title}>{content}</div>
@@ -215,6 +215,8 @@ function PokemonSlot({
   highlight,
   emptyHint,
   onHoverCard,
+  hidden,
+  dropZone,
 }: {
   pokemon: TcgBattlePokemon | null
   card: TcgBattleCard | null
@@ -227,12 +229,15 @@ function PokemonSlot({
   highlight?: boolean
   emptyHint?: string
   onHoverCard?: (card: TcgBattleCard | null) => void
+  hidden?: boolean
+  dropZone?: string
 }) {
   const openCard = useStore((s) => s.openCard)
   if (!pokemon || !card) {
     return (
       <div
         className={`tcg-slot empty${active ? ' active' : ''}${targetable ? ' targetable' : ''}${highlight ? ' highlight' : ''}${onClick ? ' clickable' : ''}`}
+        data-drop-zone={dropZone}
         onClick={onClick}
         title={emptyHint ?? label}
       >
@@ -247,9 +252,23 @@ function PokemonSlot({
     if (onClick) onClick()
     else void openCard(card.id)
   }
+  if (hidden) {
+    return (
+      <div
+        className={`tcg-slot has-mon hidden-card${active ? ' active' : ''}${own ? ' own' : ' opp'}`}
+        data-drop-zone={dropZone}
+        title="Face-down card"
+      >
+        <div className="tcg-mon-img">
+          <img className="tcg-hidden-card-img" src={cardBack} alt="Face-down card" draggable={false} />
+        </div>
+      </div>
+    )
+  }
   return (
     <div
       className={`tcg-slot has-mon${active ? ' active' : ''}${targetable ? ' targetable' : ''}${highlight ? ' highlight' : ''}${own ? ' own' : ' opp'}`}
+      data-drop-zone={dropZone}
       onMouseEnter={() => onHoverCard?.(card)}
       onMouseLeave={() => onHoverCard?.(null)}
     >
@@ -288,6 +307,7 @@ export function BattleBoard({
   battle,
   busy,
   onAction,
+  onBattleUpdate,
   onClear,
   onRematch,
   clearLabel,
@@ -295,6 +315,7 @@ export function BattleBoard({
   battle: TcgBattleView
   busy: boolean
   onAction: (action: TcgBattleAction) => void
+  onBattleUpdate: (battle: TcgBattleView) => void
   onClear: () => void
   onRematch?: () => void
   clearLabel?: string
@@ -304,8 +325,14 @@ export function BattleBoard({
   const cards = battle.cards
   const player = battle.player
   const opponent = battle.opponent
-  const playerTurn = battle.current === 'player' && !battle.finished && !battle.pending
+  const setup = battle.setup
+  const setupPhase = setup?.phase ?? null
+  const isSetup = Boolean(setup)
+  const playerTurn = battle.current === 'player' && !battle.finished && !battle.pending && !isSetup
+  const canInteract = !battle.finished && !busy && (isSetup ? setupPhase !== 'first' : playerTurn)
   const [selectedHand, setSelectedHand] = useState<number | null>(null)
+  const [drag, setDrag] = useState<{ handIndex: number; cardId: string; x: number; y: number; dropZone: string | null } | null>(null)
+  const suppressClick = useRef(false)
   const [retreatMode, setRetreatMode] = useState(false)
   const [pileView, setPileView] = useState<{ side: 'player' | 'opponent'; kind: 'discard' } | null>(null)
   const [hoverCard, setHoverCard] = useState<TcgBattleCard | null>(null)
@@ -314,70 +341,360 @@ export function BattleBoard({
   const [logOpen, setLogOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [banner, setBanner] = useState('')
+  const [bannerQueue, setBannerQueue] = useState<string[]>([])
   const [fx, setFx] = useState('')
+  const setupCoin = setup?.coin ?? null
+  const coinKey = setupCoin ? `${battle.sessionId}:${setupCoin.caller}:${setupCoin.call}:${setupCoin.result}` : ''
+  const [coinStage, setCoinStage] = useState<'flip' | 'result' | 'done'>(setupCoin && setupPhase === 'first' ? 'flip' : 'done')
+  const coinAnimatedRef = useRef('')
+  const coinAutoResolvedRef = useRef('')
+  const shownCoinStage = setupCoin && setupPhase === 'first' && coinAnimatedRef.current !== coinKey ? 'flip' : coinStage
   const lastLogLen = useRef(battle.log.length)
   const lastFxAt = useRef(0)
+  const lastTurnKey = useRef('')
+  const onBattleUpdateRef = useRef(onBattleUpdate)
+  onBattleUpdateRef.current = onBattleUpdate
+  const onActionRef = useRef(onAction)
+  onActionRef.current = onAction
+  const toastRef = useRef(toast)
+  toastRef.current = toast
 
   useEffect(() => {
     setSelectedHand(null)
+    setDrag(null)
     setRetreatMode(false)
     setHoverCard(null)
     setChoicePick(null)
-  }, [battle.turn, battle.current, battle.finished, battle.pending?.id])
+  }, [battle.turn, battle.current, battle.finished, battle.pending?.id, setupPhase])
+
+  // Play the pre-battle coin flip once when the setup opens, then let the
+  // winner choose who goes first. If the AI wins, it sends its choice after the
+  // result is shown.
+  useEffect(() => {
+    if (!setupCoin || setupPhase !== 'first') {
+      setCoinStage('done')
+      return
+    }
+    if (coinAnimatedRef.current !== coinKey) {
+      coinAnimatedRef.current = coinKey
+      setCoinStage('flip')
+    }
+    const resultTimer = setTimeout(() => setCoinStage('result'), 1500)
+    const doneTimer = setTimeout(() => setCoinStage('done'), 2700)
+    return () => { clearTimeout(resultTimer); clearTimeout(doneTimer) }
+  }, [coinKey, setupPhase])
+
+  useEffect(() => {
+    if (!setupCoin || setupPhase !== 'first' || shownCoinStage !== 'done' || setupCoin.winner !== 'opponent') return
+    if (coinAutoResolvedRef.current === coinKey) return
+    coinAutoResolvedRef.current = coinKey
+    onActionRef.current({ type: 'setup-first', yes: true })
+  }, [coinKey, shownCoinStage, setupCoin, setupPhase])
+
+  // Append new action lines before the next turn banner so the banner reads in
+  // order: what happened, then whose turn it is now.
+  useEffect(() => {
+    const len = battle.log.length
+    if (len <= lastLogLen.current) {
+      lastLogLen.current = len
+      return
+    }
+    const fresh = battle.log.slice(lastLogLen.current)
+    lastLogLen.current = len
+    if (battle.finished) return
+    const noisy = new Set(['setup', 'setup-coin', 'setup-ai-first', 'mulligan', 'mulligan-bonus', 'first-turn-draw-skip'])
+    const texts = fresh
+      .filter((entry) => !noisy.has(entry.type))
+      .map((entry) => describeBattleLog(entry, cards, battle.opponentName || OPPONENT_NAME))
+      .filter(Boolean)
+    if (texts.length > 0) setBannerQueue((prev) => [...prev, ...texts])
+    const now = Date.now()
+    let fxTimer: ReturnType<typeof setTimeout> | undefined
+    if (now - lastFxAt.current > 250) {
+      lastFxAt.current = now
+      let nextFx = ''
+      if (fresh.some((entry) => entry.type === 'attack' || entry.type === 'mimic-attack')) nextFx = 'attack'
+      else if (fresh.some((entry) => entry.type === 'attach' || entry.type === 'attach-energy')) nextFx = 'attach'
+      else if (fresh.some((entry) => entry.type === 'knockout' || entry.type === 'prize' || entry.type === 'promote')) nextFx = 'prize'
+      if (nextFx) {
+        setFx(nextFx)
+        fxTimer = setTimeout(() => setFx(''), 1050)
+      }
+    }
+    return () => { if (fxTimer) clearTimeout(fxTimer) }
+  }, [battle.log.length])
 
   useEffect(() => {
     if (battle.finished) return
-    setBanner(battle.current === 'player' ? 'Your turn' : `${battle.opponentName}'s turn`)
-    const timer = setTimeout(() => setBanner(''), 1900)
-    return () => clearTimeout(timer)
-  }, [battle.turn, battle.current, battle.finished, battle.opponentName])
-
-  useEffect(() => {
-    if (battle.log.length <= lastLogLen.current) {
-      lastLogLen.current = battle.log.length
+    if (battle.setup) {
+      if (battle.setup.phase === 'active' && battle.setup.startingSide) {
+        const text = battle.setup.startingSide === 'player' ? 'You will go first.' : 'Your opponent will go first.'
+        setBannerQueue((prev) => (prev[prev.length - 1] === text ? prev : [...prev, text]))
+      }
       return
     }
-    lastLogLen.current = battle.log.length
-    const entry = battle.log[battle.log.length - 1]
-    if (!entry || battle.finished) return
-    const text = describeBattleLog(entry, cards, battle.opponentName || OPPONENT_NAME)
-    setBanner(text)
-    const now = Date.now()
-    if (now - lastFxAt.current > 250) {
-      lastFxAt.current = now
-      if (entry.type === 'attack' || entry.type === 'mimic-attack') setFx('attack')
-      else if (entry.type === 'attach') setFx('attach')
-      else if (entry.type === 'knockout' || entry.type === 'prize') setFx('prize')
+    const key = `${battle.turn}:${battle.current}`
+    if (lastTurnKey.current === key) return
+    lastTurnKey.current = key
+    setBannerQueue((prev) => [...prev, battle.current === 'player' ? 'Your turn' : `${battle.opponentName}'s turn`])
+  }, [battle.turn, battle.current, battle.finished, battle.opponentName, battle.setup?.phase, battle.setup?.startingSide])
+
+  useEffect(() => {
+    if (bannerQueue.length === 0) {
+      setBanner('')
+      return
     }
-    const bannerTimer = setTimeout(() => setBanner(''), 2600)
-    const fxTimer = setTimeout(() => setFx(''), 1050)
-    return () => { clearTimeout(bannerTimer); clearTimeout(fxTimer) }
-  }, [battle.log.length])
+    setBanner(bannerQueue[0])
+    const timer = setTimeout(() => setBannerQueue((prev) => prev.slice(1)), 950)
+    return () => clearTimeout(timer)
+  }, [bannerQueue])
+
+  // Resolve the opponent turn one action at a time. The API route keeps the
+  // opponent turn open after the player's action; this loop pauses between
+  // steps long enough for the banner and feed to show what the AI did.
+  useEffect(() => {
+    if (battle.finished || battle.pending || battle.setup) return
+    if (battle.current !== 'opponent') return
+    let cancelled = false
+    const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
+    const run = async () => {
+      let current = battle
+      let delay = 1000
+      let guard = 0
+      try {
+        while (!cancelled && !current.finished && !current.pending && !current.setup && current.current === 'opponent' && guard++ < 200) {
+          await sleep(delay)
+          if (cancelled) return
+          const res = await api.tcgBattleAiStep()
+          if (cancelled) return
+          if (!res.ok) {
+            if (!/No active battle|already finished|Finish setup|choice is waiting|not your opponent/i.test(res.error)) {
+              toastRef.current(res.error, 'bad')
+            }
+            break
+          }
+          const before = current.log.length
+          current = res.battle
+          onBattleUpdateRef.current(current)
+          const added = Math.max(1, current.log.length - before)
+          delay = Math.min(3600, Math.max(900, added * 900 + 200))
+        }
+      } catch (error) {
+        if (!cancelled) toastRef.current(error instanceof Error ? error.message : 'Opponent turn failed.', 'bad')
+      }
+    }
+    void run()
+    return () => { cancelled = true }
+  }, [battle.sessionId, battle.current, battle.turn, battle.pending?.id, battle.finished, battle.setup?.phase])
 
   const selectedCard = selectedHand != null ? cards[player.hand[selectedHand]] ?? null : null
-  const energySelected = Boolean(selectedCard && isEnergy(selectedCard) && selectedCard.supported !== false)
-  const basicSelected = Boolean(selectedCard && isBasicPokemon(selectedCard))
-  const evoSelected = Boolean(selectedCard && (selectedCard.stage === 'Stage1' || selectedCard.stage === 'Stage2'))
-  const trainerSelected = Boolean(selectedCard && isTrainer(selectedCard))
-  const trainerWantsTarget = Boolean(selectedCard && needsOwnTarget(selectedCard))
+  const dragCard = drag ? cards[drag.cardId] ?? null : null
+  const selectionCard = selectedCard ?? dragCard
+  const selectionIndex = selectedHand ?? drag?.handIndex ?? null
+  const energySelected = Boolean(selectionCard && isEnergy(selectionCard) && selectionCard.supported !== false)
+  const basicSelected = Boolean(selectionCard && isBasicPokemon(selectionCard))
+  const evoSelected = Boolean(selectionCard && (selectionCard.stage === 'Stage1' || selectionCard.stage === 'Stage2'))
+  const trainerSelected = Boolean(selectionCard && isTrainer(selectionCard))
+  const trainerWantsTarget = Boolean(selectionCard && needsOwnTarget(selectionCard))
   const playerActiveCard = player.active ? cards[player.active.cardId] ?? null : null
   const playerActive = player.active
+  const feedLines = useMemo(() => {
+    if (isSetup || battle.finished) return []
+    const noisy = new Set(['setup', 'setup-coin', 'setup-ai-first', 'mulligan', 'mulligan-bonus', 'first-turn-draw-skip', 'draw'])
+    const recent = battle.log.filter((entry) => !noisy.has(entry.type)).slice(-4)
+    return recent.map((entry, index) => ({
+      key: `${battle.log.length}-${index}-${entry.type}`,
+      side: entry.side,
+      latest: index === recent.length - 1,
+      text: describeBattleLog(entry, cards, battle.opponentName || OPPONENT_NAME),
+    }))
+  }, [battle.log, battle.finished, battle.opponentName, cards, isSetup])
 
   const send = (action: TcgBattleAction) => {
     setSelectedHand(null)
+    setDrag(null)
     setRetreatMode(false)
     onAction(action)
   }
 
   const clickHand = (index: number) => {
-    if (!playerTurn || busy) return
+    if (suppressClick.current || !canInteract || busy) return
     setRetreatMode(false)
     setSelectedHand((cur) => (cur === index ? null : index))
   }
 
+  const isPlayableHandCard = (card: TcgBattleCard): boolean => {
+    if (!canInteract) return false
+    if (isSetup) {
+      if (setupPhase === 'active') return isBasicPokemon(card)
+      if (setupPhase === 'bench') return isBasicPokemon(card) && player.bench.length < 5
+      return false
+    }
+    if (!playerTurn || battle.pending) return false
+    const ownPokemon = [player.active, ...player.bench].filter(Boolean) as TcgBattlePokemon[]
+    if (isEnergy(card)) {
+      if (card.supported === false || battle.flags.attached) return false
+      return Boolean(player.active || player.bench.length > 0)
+    }
+    if (isBasicPokemon(card)) return player.bench.length < 5
+    if (isEvolutionCard(card)) {
+      if (battle.turn <= 1) return false
+      return ownPokemon.some((pokemon) => {
+        const inPlay = cards[pokemon.cardId]
+        return Boolean(inPlay && inPlay.name === card.evolvesFrom && pokemon.playedTurn < battle.turn && pokemon.evolvedTurn !== battle.turn)
+      })
+    }
+    if (isTrainer(card)) {
+      if (card.supported === false) return false
+      const kind = trainerKind(card)
+      if (kind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1)) return false
+      if (kind === 'Stadium' && battle.flags.stadiumPlayed) return false
+      if (kind === 'Pokémon Tool') return Boolean(player.active || player.bench.length > 0)
+      if (needsOwnTarget(card)) {
+        if (card.name === 'Switch') return player.bench.length > 0
+        if (card.name === 'Rare Candy') {
+          return battle.turn > 1 && ownPokemon.some((pokemon) => cards[pokemon.cardId]?.stage === 'Basic' && pokemon.playedTurn < battle.turn && pokemon.evolvedTurn !== battle.turn)
+        }
+        return Boolean(player.active || player.bench.length > 0)
+      }
+      return true
+    }
+    return false
+  }
+
+  const handGroups = useMemo(() => {
+    const order: string[] = []
+    const map = new Map<string, { cardId: string; handIndex: number; count: number }>()
+    player.hand.forEach((id, index) => {
+      const existing = map.get(id)
+      if (existing) existing.count++
+      else {
+        map.set(id, { cardId: id, handIndex: index, count: 1 })
+        order.push(id)
+      }
+    })
+    return order.map((id) => map.get(id) as { cardId: string; handIndex: number; count: number })
+  }, [player.hand])
+
+  const handleHandDrop = (handIndex: number, card: TcgBattleCard, zone: string) => {
+    if (!canInteract || busy || !zone) return
+    if (isSetup) {
+      if (setupPhase === 'active' && (zone === 'active' || zone === 'field' || zone.startsWith('bench-'))) {
+        if (isBasicPokemon(card)) send({ type: 'setup-active', handIndex })
+        else toast('Drag a Basic Pokémon to your Active Spot.', 'bad')
+        return
+      }
+      if (setupPhase === 'bench' && (zone.startsWith('bench-') || zone === 'field')) {
+        if (isBasicPokemon(card)) send({ type: 'setup-bench', handIndex })
+        else toast('Only Basic Pokémon can go on the Bench.', 'bad')
+        return
+      }
+      return
+    }
+    if (!playerTurn) return
+    const target: TcgBattleTarget | null = zone === 'active'
+      ? { zone: 'active' }
+      : zone.startsWith('bench-')
+        ? (() => { const index = Number(zone.slice(6)); return Number.isInteger(index) && index >= 0 && index < 5 ? { zone: 'bench' as const, index } : null })()
+        : null
+    const targetPokemon = target ? (target.zone === 'active' ? player.active : player.bench[target.index] ?? null) : null
+    const targetCard = targetPokemon ? cards[targetPokemon.cardId] ?? null : null
+    if (isBasicPokemon(card)) {
+      if (zone === 'field' || zone.startsWith('bench-') || (zone === 'active' && !player.active)) send({ type: 'play-basic', handIndex })
+      else toast('Drop a Basic Pokémon on an empty Bench spot.', 'bad')
+      return
+    }
+    if (isEnergy(card)) {
+      if (card.supported === false) { toast('This Energy card is not supported in this build.', 'bad'); return }
+      if (battle.flags.attached) { toast('You already attached an Energy this turn.', 'bad'); return }
+      if (!player.active && player.bench.length === 0) { toast('No Pokémon in play to attach Energy to.', 'bad'); return }
+      const attachTarget = target && targetPokemon ? target : { zone: 'active' as const }
+      send({ type: 'attach', handIndex, target: attachTarget })
+      return
+    }
+    if (isEvolutionCard(card)) {
+      if (!target || !targetPokemon || !targetCard) { toast(`Drop ${card.name} on a ${card.evolvesFrom ?? 'matching Pokémon'}.`, 'bad'); return }
+      if (targetCard.name !== card.evolvesFrom) { toast(`Drop ${card.name} on a ${card.evolvesFrom ?? 'matching Pokémon'}.`, 'bad'); return }
+      send({ type: 'evolve', handIndex, target })
+      return
+    }
+    if (isTrainer(card)) {
+      if (card.supported === false) { toast('This card text is not supported in the battle engine yet.', 'bad'); return }
+      const kind = trainerKind(card)
+      if (kind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1)) {
+        toast(battle.flags.supporterUsed ? 'One Supporter per turn.' : 'A Supporter cannot be played on your first turn.', 'bad')
+        return
+      }
+      if (kind === 'Stadium' && battle.flags.stadiumPlayed) { toast('A Stadium is already in play or was played this turn.', 'bad'); return }
+      const wantsTarget = kind === 'Pokémon Tool' || TARGET_TRAINERS.includes(card.name)
+      if (wantsTarget) {
+        if (!target || !targetPokemon || !targetCard) { toast('Drop this card on one of your Pokémon.', 'bad'); return }
+        if (kind === 'Pokémon Tool' && targetPokemon.tools.length > 0) { toast(`${targetCard.name} already has a Pokémon Tool attached.`, 'bad'); return }
+        if (card.name === 'Switch' && target.zone !== 'bench') { toast('Drop Switch on a Benched Pokémon.', 'bad'); return }
+        if (card.name === 'Rare Candy' && targetCard.stage !== 'Basic') { toast('Rare Candy evolves a Basic Pokémon in play.', 'bad'); return }
+        send({ type: 'play-trainer', handIndex, target })
+        return
+      }
+      if (!zone) return
+      send({ type: 'play-trainer', handIndex })
+      return
+    }
+  }
+
+  const startHandDrag = (event: React.PointerEvent<HTMLButtonElement>, index: number, card: TcgBattleCard) => {
+    if (!canInteract || busy) return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    const startX = event.clientX
+    const startY = event.clientY
+    const pointerId = event.pointerId
+    let moved = false
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 8) return
+      if (!moved) {
+        moved = true
+        setRetreatMode(false)
+        setSelectedHand(null)
+        setHoverCard(null)
+      }
+      if (ev.cancelable) ev.preventDefault()
+      const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+      const zoneEl = el?.closest('[data-drop-zone]') as HTMLElement | null
+      setDrag({ handIndex: index, cardId: card.id, x: ev.clientX, y: ev.clientY, dropZone: zoneEl?.dataset.dropZone ?? null })
+    }
+    const cleanup = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      cleanup()
+      setDrag(null)
+      if (!moved) return
+      suppressClick.current = true
+      window.setTimeout(() => { suppressClick.current = false }, 60)
+      const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+      const zoneEl = el?.closest('[data-drop-zone]') as HTMLElement | null
+      handleHandDrop(index, card, zoneEl?.dataset.dropZone ?? '')
+    }
+    window.addEventListener('pointermove', move, { passive: false })
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
   const handleOwnPokemon = (target: TcgBattleTarget, pokemon: TcgBattlePokemon) => {
-    if (!playerTurn || busy) return
+    if (!canInteract || busy) return
     const clickedCard = cards[pokemon.cardId]
+    if (isSetup) {
+      if (setupPhase === 'bench' && basicSelected && selectionIndex != null && target.zone === 'bench') {
+        send({ type: 'setup-bench', handIndex: selectionIndex })
+        return
+      }
+      if (clickedCard) setInspectCard(clickedCard)
+      return
+    }
+    if (!playerTurn) return
     if (retreatMode && target.zone === 'bench') {
       send({ type: 'retreat', benchIndex: target.index })
       return
@@ -425,18 +742,19 @@ export function BattleBoard({
   }
 
   const isTargetableOwn = (target: TcgBattleTarget, pokemon: TcgBattlePokemon | null, active: boolean): boolean => {
-    if (!playerTurn || busy || !pokemon) return false
+    if ((!playerTurn && !isSetup) || busy || !pokemon) return false
+    if (isSetup) return false
     if (retreatMode) return !active
-    if (!selectedCard) return false
+    if (!selectionCard) return false
     const clicked = cards[pokemon.cardId]
     if (!clicked) return false
     if (energySelected) return true
-    if (evoSelected) return selectedCard.evolvesFrom === clicked.name
+    if (evoSelected) return selectionCard.evolvesFrom === clicked.name
     if (trainerSelected) {
-      if (trainerKind(selectedCard) === 'Pokémon Tool') return pokemon.tools.length === 0
-      if (selectedCard.name === 'Switch') return !active
-      if (selectedCard.name === 'Rare Candy') return clicked.stage === 'Basic'
-      if (TARGET_TRAINERS.includes(selectedCard.name)) return true
+      if (trainerKind(selectionCard) === 'Pokémon Tool') return pokemon.tools.length === 0
+      if (selectionCard.name === 'Switch') return !active
+      if (selectionCard.name === 'Rare Candy') return clicked.stage === 'Basic'
+      if (TARGET_TRAINERS.includes(selectionCard.name)) return true
     }
     return false
   }
@@ -484,6 +802,13 @@ export function BattleBoard({
 
   const activeTarget: TcgBattleTarget = { zone: 'active' }
   const previewCard = hoverCard ?? selectedCard
+  const setupActivePlace = isSetup && setupPhase === 'active' && !player.active
+  const setupBenchPrompt = player.hand.some((id) => {
+    const c = cards[id]
+    return Boolean(c && isBasicPokemon(c))
+  }) && player.bench.length < 5
+    ? 'Drag Basic Pokémon to the Bench, or tap Done to continue.'
+    : 'Tap Done when you are ready to continue.'
 
   return (
     <div className="tcg-board-wrap">
@@ -493,7 +818,7 @@ export function BattleBoard({
         return (
           <div className="tcg-choice-overlay" role="dialog" aria-modal="true" aria-label="Card choice">
             <div className="tcg-choice-top">
-              <span className="tcg-choice-filter">Filters</span>
+              <span className="tcg-choice-filter">{battle.pending.source === 'Knock Out' ? 'New Active' : 'Filters'}</span>
               <b>CHOOSE</b>
               <span>{battle.pending.options.length} option{battle.pending.options.length === 1 ? '' : 's'}</span>
             </div>
@@ -591,7 +916,7 @@ export function BattleBoard({
         </div>
       )}
 
-      <div className={`tcg-stage${playerTurn ? ' turn-player' : ' turn-opponent'}${selectedCard ? ' has-selection' : ''}${fx ? ` fx-${fx}` : ''}`}>
+      <div className={`tcg-stage${playerTurn ? ' turn-player' : ' turn-opponent'}${isSetup ? ' is-setup' : ''}${selectedCard ? ' has-selection' : ''}${fx ? ` fx-${fx}` : ''}`}>
         <div className="tcg-arena">
           <div className="tcg-stage-head">
             <span className="tcg-stage-name">{battle.deckName}</span>
@@ -601,20 +926,41 @@ export function BattleBoard({
           <div className="tcg-edge-buttons">
             <button className="tcg-edge-hex" title="Battle log" onClick={() => setLogOpen(true)}>💬</button>
           </div>
-          <div className="tcg-table-metal" aria-hidden />
+          <div className="tcg-table-metal" data-drop-zone="field" aria-hidden />
           <div className="tcg-pokeball-bg" aria-hidden />
           <span className="tcg-turn-rail left" aria-hidden />
           <span className="tcg-turn-rail right" aria-hidden />
           <div className="tcg-opp-hand-wrap">
             <HandBacks count={opponent.handCount} />
-            <span className="tcg-hand-count">{opponent.handCount}</span>
+            {opponent.handCount > 0 && <span className="tcg-hand-count">{opponent.handCount}</span>}
           </div>
           <div className="tcg-hud">
             <div className={`tcg-hud-side opp${battle.current === 'opponent' && !battle.finished ? ' on' : ''}`}><span>PRIZES</span><b>{opponent.prizesRemaining}</b></div>
             <div className="tcg-hud-vs">VS</div>
             <div className={`tcg-hud-side ply${playerTurn ? ' on' : ''}`}><span>PRIZES</span><b>{player.prizesRemaining}</b></div>
           </div>
-          <div className={`tcg-banner${banner ? ' show' : ''}`}>{banner || (!playerTurn && !battle.finished ? `${battle.opponentName}'s turn` : '')}</div>
+          <div className={`tcg-banner${banner ? ' show' : ''}`} aria-live="polite">{banner || (!playerTurn && !isSetup && !battle.finished ? `${battle.opponentName}'s turn` : '')}</div>
+          {!isSetup && !battle.finished && (
+            <div className={`tcg-log-feed${playerTurn ? ' player' : ' opponent'}`} aria-live="polite" aria-label="Recent actions">
+              <div className="tcg-log-feed-head">
+                <span className="tcg-log-feed-dot" aria-hidden />
+                {playerTurn ? 'Your turn' : `${battle.opponentName}'s turn`}
+              </div>
+              {feedLines.length === 0 ? (
+                <div className="tcg-log-feed-line empty">No actions yet.</div>
+              ) : feedLines.map((line) => (
+                <div key={line.key} className={`tcg-log-feed-line side-${line.side}${line.latest ? ' latest' : ''}`}>{line.text}</div>
+              ))}
+            </div>
+          )}
+          {setup && setupPhase !== 'first' && (
+            <div className="tcg-setup-prompt" role="status">
+              <span>{setupPhase === 'active' ? 'Drag a Basic Pokémon to your Active Spot.' : setupBenchPrompt}</span>
+              {setupPhase === 'bench' && (
+                <button className="tcg-setup-done" disabled={busy} onClick={() => send({ type: 'setup-ready' })}>DONE</button>
+              )}
+            </div>
+          )}
           <div className={`tcg-fx-layer${fx ? ` fx-${fx}` : ''}`} aria-hidden />
           <button
             className="tcg-end-turn"
@@ -643,6 +989,7 @@ export function BattleBoard({
                         cards={cards}
                         active={false}
                         own={false}
+                        hidden={isSetup}
                         label={`Bench ${index + 1}`}
                         onHoverCard={setHoverCard}
                       />
@@ -656,6 +1003,7 @@ export function BattleBoard({
                     cards={cards}
                     active
                     own={false}
+                    hidden={isSetup}
                     label="Active Spot"
                     onHoverCard={setHoverCard}
                   />
@@ -706,8 +1054,16 @@ export function BattleBoard({
                     active
                     own
                     label="Active Spot"
-                    targetable={isTargetableOwn(activeTarget, player.active, true)}
-                    onClick={player.active ? () => handleOwnPokemon(activeTarget, player.active!) : undefined}
+                    dropZone="active"
+                    emptyHint={setupActivePlace ? 'Drag a Basic Pokémon here' : undefined}
+                    targetable={player.active ? isTargetableOwn(activeTarget, player.active, true) : Boolean(setupActivePlace && basicSelected)}
+                    onClick={
+                      player.active
+                        ? () => handleOwnPokemon(activeTarget, player.active!)
+                        : setupActivePlace && basicSelected && selectionIndex != null
+                          ? () => send({ type: 'setup-active', handIndex: selectionIndex })
+                          : undefined
+                    }
                     onHoverCard={setHoverCard}
                   />
                   <div className="tcg-active-controls">
@@ -798,7 +1154,7 @@ export function BattleBoard({
                   {Array.from({ length: 5 }).map((_, index) => {
                     const pokemon = player.bench[index] ?? null
                     const target: TcgBattleTarget = { zone: 'bench', index }
-                    const canPlayBasicHere = basicSelected && !pokemon && player.bench.length < 5
+                    const canPlayBasicHere = basicSelected && !pokemon && player.bench.length < 5 && (playerTurn || setupPhase === 'bench')
                     return (
                       <PokemonSlot
                         key={index}
@@ -807,7 +1163,8 @@ export function BattleBoard({
                         cards={cards}
                         active={false}
                         own
-                        label={pokemon ? `Bench ${index + 1}` : canPlayBasicHere ? `Play ${selectedCard?.name ?? 'Basic'} here` : `Bench ${index + 1}`}
+                        dropZone={`bench-${index}`}
+                        label={pokemon ? `Bench ${index + 1}` : canPlayBasicHere ? `Play ${selectionCard?.name ?? 'Basic'} here` : `Bench ${index + 1}`}
                         emptyHint={canPlayBasicHere ? 'Click to play' : undefined}
                         targetable={
                           pokemon
@@ -817,8 +1174,8 @@ export function BattleBoard({
                         onClick={
                           pokemon
                             ? () => handleOwnPokemon(target, pokemon)
-                            : canPlayBasicHere && selectedHand != null
-                              ? () => send({ type: 'play-basic', handIndex: selectedHand })
+                            : canPlayBasicHere && selectionIndex != null
+                              ? () => send(setupPhase === 'bench' ? { type: 'setup-bench', handIndex: selectionIndex } : { type: 'play-basic', handIndex: selectionIndex })
                               : undefined
                         }
                         onHoverCard={setHoverCard}
@@ -834,22 +1191,24 @@ export function BattleBoard({
             </div>
             <div className="tcg-hand-area">
               {player.hand.length === 0 ? (
-                <div className="home-mini">Your hand is empty.</div>
+                isSetup ? null : <div className="home-mini">Your hand is empty.</div>
               ) : (
-                <div className={`tcg-hand-fan${player.hand.length > 9 ? ' many' : ''}`}>
-                  {player.hand.map((id, index) => {
-                    const card = cards[id]
+                <div className={`tcg-hand-fan${handGroups.length > 9 ? ' many' : ''}`}>
+                  {handGroups.map(({ cardId, handIndex, count }) => {
+                    const card = cards[cardId]
                     if (!card) return null
-                    const selected = selectedHand === index
+                    const selected = selectedHand === handIndex
+                    const playable = isPlayableHandCard(card)
                     return (
                       <button
-                        key={`${id}-${index}`}
-                        className={`tcg-hand-card${selected ? ' on' : ''}`}
-                        disabled={!playerTurn || busy}
-                        title={`${card.name}${card.stage ? ` · ${card.stage}` : ''}`}
-                        onMouseEnter={() => setHoverCard(card)}
+                        key={cardId}
+                        className={`tcg-hand-card${selected ? ' on' : ''}${playable ? ' playable' : ' unplayable'}${drag?.handIndex === handIndex ? ' dragging' : ''}`}
+                        disabled={!canInteract || busy}
+                        title={`${card.name}${card.stage ? ` · ${card.stage}` : ''}${playable ? ' · Playable now' : ''}`}
+                        onPointerDown={(event) => startHandDrag(event, handIndex, card)}
+                        onMouseEnter={() => { if (!drag) setHoverCard(card) }}
                         onMouseLeave={() => setHoverCard(null)}
-                        onClick={() => clickHand(index)}
+                        onClick={() => clickHand(handIndex)}
                       >
                         <CardImg
                           src={card.imageSmall}
@@ -858,6 +1217,7 @@ export function BattleBoard({
                           rarity={card.rarity}
                           noZoom
                         />
+                        {count > 1 && <span className="tcg-hand-count-badge">{count}</span>}
                       </button>
                     )
                   })}
@@ -962,9 +1322,43 @@ export function BattleBoard({
           )}
         </div>
       )}
-      {previewCard && !inspectCard && !battle.pending && !menuOpen && !logOpen && (
+      {previewCard && !inspectCard && !battle.pending && !menuOpen && !logOpen && !drag && (
         <div className={`tcg-hover-preview${selectedCard && previewCard.id === selectedCard.id ? ' selected' : ''}`} aria-hidden>
           <CardImg src={previewCard.imageSmall} alt={previewCard.name} cardId={previewCard.id} rarity={previewCard.rarity} noZoom />
+        </div>
+      )}
+      {drag && dragCard && (
+        <div className="tcg-drag-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden>
+          <CardImg src={dragCard.imageSmall} alt={dragCard.name} cardId={dragCard.id} rarity={dragCard.rarity} noZoom />
+        </div>
+      )}
+      {setupCoin && setupPhase === 'first' && shownCoinStage !== 'done' && (
+        <div className={`tcg-coin-overlay${shownCoinStage === 'result' ? ' result' : ''}`} role="dialog" aria-modal="true" aria-label="Coin flip">
+          <div className={`tcg-coin ${shownCoinStage === 'result' ? 'settled' : 'flipping'} ${setupCoin.result}`} aria-hidden>
+            <div className="tcg-coin-face heads"><span>🔥</span></div>
+            <div className="tcg-coin-face tails"><img src={cardBack} alt="" draggable={false} /></div>
+          </div>
+          {shownCoinStage === 'result' && (
+            <div className={`tcg-coin-pill ${setupCoin.result}`}>{setupCoin.result === 'heads' ? 'HEADS' : 'TAILS'}</div>
+          )}
+          <div className="tcg-coin-caption" aria-live="assertive">
+            {shownCoinStage === 'flip'
+              ? `${setupCoin.caller === 'player' ? 'You' : battle.opponentName || OPPONENT_NAME} chose ${setupCoin.call}. Flipping the coin...`
+              : `${setupCoin.result === 'heads' ? 'Heads' : 'Tails'}! ${setupCoin.winner === 'player' ? 'You' : battle.opponentName || OPPONENT_NAME} won the flip.`}
+          </div>
+          <div className="tcg-coin-footer">Flipping 1 coin</div>
+        </div>
+      )}
+      {setupPhase === 'first' && (!setupCoin || (shownCoinStage === 'done' && setupCoin.winner === 'player')) && (
+        <div className="tcg-setup-first-backdrop">
+          <div className="tcg-setup-first" role="dialog" aria-modal="true" aria-label="Go first">
+            {setupCoin && <div className="tcg-setup-first-coin">You won the coin flip — {setupCoin.result}.</div>}
+            <div className="tcg-setup-first-title">Do you want to go first?</div>
+            <div className="tcg-setup-first-actions">
+              <button className="tcg-setup-yes" disabled={busy} onClick={() => send({ type: 'setup-first', yes: true })}>YES</button>
+              <button className="tcg-setup-no" disabled={busy} onClick={() => send({ type: 'setup-first', yes: false })}>NO</button>
+            </div>
+          </div>
         </div>
       )}
       {inspectCard && (
@@ -1277,13 +1671,22 @@ export function TcgBattleTab() {
     }
   }
 
+  const applyBattle = useCallback((next: TcgBattleView) => {
+    setBattle(next)
+    if (next.finished) {
+      void refreshHistory()
+      void refreshRanked()
+      refreshState()
+    }
+  }, [refreshHistory, refreshRanked, refreshState])
+
   const act = async (action: TcgBattleAction) => {
     if (!battle || busy) return
     setBusy(true)
     try {
       const res = await api.tcgBattleAction(action)
       if (res.ok) {
-        setBattle(res.battle)
+        applyBattle(res.battle)
         if (res.battle.finished) {
           await refreshHistory()
           await refreshRanked()
@@ -1477,7 +1880,7 @@ export function TcgBattleTab() {
           </div>
         </div>
       ) : battle ? (
-        <BattleBoard battle={battle} busy={busy} onAction={act} onClear={clearBattle} onRematch={rematch} />
+        <BattleBoard battle={battle} busy={busy} onAction={act} onBattleUpdate={applyBattle} onClear={clearBattle} onRematch={rematch} />
       ) : (
         <>
           <div className="panel tcg-hub-head">

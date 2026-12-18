@@ -43,6 +43,42 @@ function canPay(active: { energy: string[] } | null, cost: string[], cards: Reco
   return left >= colorless
 }
 
+function basicIndex(battle: import('../src/api').TcgBattleView): number {
+  return battle.player.hand.findIndex((id) => {
+    const c = battle.cards[id]
+    return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
+  })
+}
+
+function finishSetup(
+  hub: typeof import('../server/services/tcgbattlehub'),
+  initial: import('../src/api').TcgBattleView,
+): import('../src/api').TcgBattleView {
+  let battle = initial
+  if (!battle.setup) return battle
+  let result = hub.act({ type: 'setup-first', yes: true })
+  if (!result.ok) throw new Error(`setup-first failed: ${result.error}`)
+  battle = result.battle
+  if (battle.setup?.phase === 'active') {
+    result = hub.act({ type: 'setup-active', handIndex: basicIndex(battle) })
+    if (!result.ok) throw new Error(`setup-active failed: ${result.error}`)
+    battle = result.battle
+  }
+  if (battle.setup?.phase === 'bench') {
+    for (let i = 0; i < 5; i++) {
+      const index = basicIndex(battle)
+      if (index < 0) break
+      const benchResult = hub.act({ type: 'setup-bench', handIndex: index })
+      if (!benchResult.ok) break
+      battle = benchResult.battle
+    }
+    result = hub.act({ type: 'setup-ready' })
+    if (!result.ok) throw new Error(`setup-ready failed: ${result.error}`)
+    battle = result.battle
+  }
+  return battle
+}
+
 async function main() {
   const { db } = await import('../server/lib/db')
   const decks = await import('../server/services/tcgdecks')
@@ -73,7 +109,12 @@ async function main() {
   Math.random = originalRandom
   check(started.ok, 'startBattle starts from a saved deck')
   if (!started.ok) return
-  let battle = started.battle
+  check(started.battle.setup?.phase === 'first' && started.battle.player.active === null, 'a new battle waits for the pre-battle setup')
+  check(Boolean(started.battle.setup?.coin), 'a new battle starts with a coin flip')
+  check(started.battle.log.some((entry) => entry.type === 'setup-coin'), 'the coin flip is written to the public battle log')
+  check(started.battle.player.hand.length === 0 && started.battle.player.deckCount === 60, 'the opening hands are not drawn before the first-player choice')
+  let battle = finishSetup(hub, started.battle)
+  check(battle.setup === null && battle.player.active !== null && battle.player.prizesRemaining === 6, 'finishing setup places the Active Pokémon and six prizes')
   check(battle.deckName === 'Hub Test', 'the battle uses the saved deck name')
   check(battle.opponent.hand.length === 0 && battle.opponent.handCount > 0, 'the opponent hand is hidden')
   check(
@@ -86,26 +127,31 @@ async function main() {
     const active = battle.player.active
     const card = active ? battle.cards[active.cardId] : null
     let action: import('../src/api').TcgBattleAction = { type: 'pass' }
-    if (battle.player.bench.length < 5) {
-      const basicIndex = battle.player.hand.findIndex((id) => {
-        const c = battle.cards[id]
-        return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
-      })
-      if (basicIndex >= 0) action = { type: 'play-basic', handIndex: basicIndex }
-    }
-    if (action.type === 'pass' && active && card) {
-      if (!battle.flags.attached) {
-        const index = battle.player.hand.findIndex((id) => {
+    if (battle.pending) {
+      const option = battle.pending.options.find((entry) => entry.kind !== 'skip' && entry.kind !== 'no') ?? battle.pending.options[battle.pending.options.length - 1]
+      action = { type: 'choose', optionId: option.id }
+    } else {
+      if (battle.player.bench.length < 5) {
+        const basicIndex = battle.player.hand.findIndex((id) => {
           const c = battle.cards[id]
-          return Boolean(c && c.supertype === 'Energy' && (!c.effect || !c.effect.trim()) && c.types.length === 1)
+          return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
         })
-        if (index >= 0) action = { type: 'attach', handIndex: index }
+        if (basicIndex >= 0) action = { type: 'play-basic', handIndex: basicIndex }
       }
-      if (action.type === 'pass' && !battle.flags.attacked) {
-        const attack = card.attacks.find(
-          (entry) => entry.supported && entry.baseDamage != null && canPay(active, entry.cost, battle.cards),
-        )
-        if (attack) action = { type: 'attack', attackIndex: attack.index }
+      if (action.type === 'pass' && active && card) {
+        if (!battle.flags.attached) {
+          const index = battle.player.hand.findIndex((id) => {
+            const c = battle.cards[id]
+            return Boolean(c && c.supertype === 'Energy' && (!c.effect || !c.effect.trim()) && c.types.length === 1)
+          })
+          if (index >= 0) action = { type: 'attach', handIndex: index }
+        }
+        if (action.type === 'pass' && !battle.flags.attacked) {
+          const attack = card.attacks.find(
+            (entry) => entry.supported && entry.baseDamage != null && canPay(active, entry.cost, battle.cards),
+          )
+          if (attack) action = { type: 'attack', attackIndex: attack.index }
+        }
       }
     }
     const result = hub.act(action)
@@ -149,6 +195,10 @@ async function main() {
   // battle is persisted between requests/restarts.
   const starterStart = hub.startBattle(0, 'casual')
   check(starterStart.ok && starterStart.battle.deckName === 'Starter Loaner Deck', 'the free starter loaner deck starts a battle')
+  const starterBefore = db.prepare('SELECT data FROM tcg_active_battles WHERE id = 1').get() as { data: string } | undefined
+  check(Boolean(starterBefore && JSON.parse(starterBefore.data)?.state?.setup?.phase === 'first'), 'the setup-phase active battle is persisted to the database')
+  const starterBattle = starterStart.ok ? finishSetup(hub, starterStart.battle) : null
+  check(Boolean(starterBattle?.player.active), 'the starter deck can complete setup')
   const snapshot = db.prepare('SELECT data FROM tcg_active_battles WHERE id = 1').get() as { data: string } | undefined
   const parsedSnapshot = snapshot ? JSON.parse(snapshot.data) as { state?: { players?: { player?: { active?: unknown } } } } : null
   check(Boolean(parsedSnapshot?.state?.players?.player?.active), 'the active battle is persisted to the database')
@@ -159,6 +209,34 @@ async function main() {
   hub.clearActiveBattle()
   const clearedSnapshot = db.prepare('SELECT data FROM tcg_active_battles WHERE id = 1').get()
   check(!clearedSnapshot, 'clearing the battle removes the persisted snapshot')
+
+  // The browser uses one-step AI turns so the player can see what the AI did.
+  const soloStart = hub.startBattle(saved.deck.id, 'casual')
+  check(soloStart.ok, 'a saved deck starts a step-by-step AI turn test')
+  if (soloStart.ok) {
+    const soloReady = finishSetup(hub, soloStart.battle)
+    const passed = hub.act({ type: 'pass' }, { autoAi: false })
+    check(passed.ok && passed.battle.current === 'opponent' && !passed.battle.finished, 'autoAi false stops after the player action while it is the opponent turn')
+    let stepped = passed.ok ? passed.battle : soloReady
+    let aiSteps = 0
+    while (!stepped.finished && aiSteps++ < 100) {
+      if (stepped.pending) {
+        const option = stepped.pending.options[0]
+        const picked = hub.act({ type: 'choose', optionId: option.id }, { autoAi: false })
+        if (!picked.ok) throw new Error(`promotion choice failed: ${picked.error}`)
+        stepped = picked.battle
+        if (stepped.current !== 'opponent') break
+        continue
+      }
+      if (stepped.current !== 'opponent') break
+      const step = hub.aiStep()
+      if (!step.ok) throw new Error(`aiStep failed: ${step.error}`)
+      stepped = step.battle
+    }
+    check(aiSteps >= 1, 'aiStep resolves one opponent action per call')
+    check(stepped.finished || stepped.current === 'player', 'stepping finishes the opponent turn and returns control to the player')
+    hub.clearActiveBattle()
+  }
 
   console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'} ${failed} failed`)
   if (failed > 0) process.exit(1)

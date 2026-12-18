@@ -59,6 +59,9 @@ function usdMarket(card) {
 
 const cards = details.map((c) => {
   const priced = usdMarket(c)
+  // Scrydex serves MEP art under unpadded ids (mep-1, mep-99); the Museum
+  // jumbo card is mep-121. Zero-padded ids return a card-back placeholder.
+  const artSlug = c.id === 'mep-Museum' ? 'mep-121' : `mep-${Number.parseInt(c.localId, 10)}`
   return {
     id: c.id,
     set_id: SET_ID,
@@ -76,8 +79,8 @@ const cards = details.map((c) => {
     hp: typeof c.hp === 'number' ? c.hp : null,
     artist: c.illustrator ?? null,
     dex_numbers: c.dexId ?? null,
-    image_small: `https://images.scrydex.com/pokemon/${c.id}/small`,
-    image_large: `https://images.scrydex.com/pokemon/${c.id}/large`,
+    image_small: `https://images.scrydex.com/pokemon/${artSlug}/small`,
+    image_large: `https://images.scrydex.com/pokemon/${artSlug}/large`,
     regulation_mark: null,
     price: priced ? { market: Math.round(priced.market * 100) / 100, variant: priced.variant } : null,
   }

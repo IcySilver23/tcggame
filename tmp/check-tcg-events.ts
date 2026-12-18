@@ -49,12 +49,48 @@ function canPay(active: { energy: string[] } | null, cost: string[], cards: Reco
   return left >= colorless
 }
 
+function basicIndex(battle: TcgBattleView): number {
+  return battle.player.hand.findIndex((id) => {
+    const c = battle.cards[id]
+    return Boolean(c && c.supertype === 'Pokémon' && c.stage === 'Basic')
+  })
+}
+
+function finishSetup(
+  hub: typeof import('../server/services/tcgbattlehub'),
+  initial: TcgBattleView,
+): TcgBattleView {
+  let battle = initial
+  if (!battle.setup) return battle
+  let result = hub.act({ type: 'setup-first', yes: true })
+  if (!result.ok) throw new Error(`setup-first failed: ${result.error}`)
+  battle = result.battle
+  if (battle.setup?.phase === 'active') {
+    result = hub.act({ type: 'setup-active', handIndex: basicIndex(battle) })
+    if (!result.ok) throw new Error(`setup-active failed: ${result.error}`)
+    battle = result.battle
+  }
+  if (battle.setup?.phase === 'bench') {
+    for (let i = 0; i < 5; i++) {
+      const index = basicIndex(battle)
+      if (index < 0) break
+      const benchResult = hub.act({ type: 'setup-bench', handIndex: index })
+      if (!benchResult.ok) break
+      battle = benchResult.battle
+    }
+    result = hub.act({ type: 'setup-ready' })
+    if (!result.ok) throw new Error(`setup-ready failed: ${result.error}`)
+    battle = result.battle
+  }
+  return battle
+}
+
 function playOut(
   hub: typeof import('../server/services/tcgbattlehub'),
   initial: TcgBattleView,
   mode: 'win' | 'lose',
 ): TcgBattleView {
-  let battle = initial
+  let battle = finishSetup(hub, initial)
   let steps = 0
   while (!battle.finished && steps++ < 800) {
     let action: TcgBattleAction = { type: 'pass' }
