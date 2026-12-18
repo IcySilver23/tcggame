@@ -53,9 +53,9 @@ export type CasualOpponentInfo = {
   deckNote?: string
 }
 
-// Selectable casual opponents reuse the existing AI decks plus the static
-// Limitless TCG tournament library. Rival Trainer stays the default so old
-// saves and checks keep the same first match.
+// Casual opponents reuse the existing AI decks plus the static Limitless TCG
+// tournament library. The server picks one at random for each casual queue;
+// the player never chooses an opponent.
 export const CASUAL_OPPONENTS: (CasualOpponentInfo & { deck: string[] })[] = [
   { id: 'rival', name: OPPONENT_NAME, avatar: OPPONENT_AVATAR, deck: CASUAL_OPPONENT_DECK },
   {
@@ -529,7 +529,6 @@ export function clearActiveBattle(): { ok: true } {
 export function startBattle(
   deckId: number,
   mode: 'casual' | 'ranked' = 'casual',
-  opponentId?: string | null,
 ): { ok: true; battle: PublicBattleView } | { ok: false; error: string } {
   ensureActiveLoaded()
   if (active && !active.state.finished) return { ok: false, error: 'Finish your current TCG battle first.' }
@@ -541,7 +540,7 @@ export function startBattle(
   try {
     const ranked = mode === 'ranked' ? currentRankedMatch() : null
     const casual = mode === 'casual'
-      ? CASUAL_OPPONENTS.find((opponent) => opponent.id === opponentId) ?? CASUAL_OPPONENTS[0]
+      ? CASUAL_OPPONENTS[Math.min(CASUAL_OPPONENTS.length - 1, Math.floor(Math.random() * CASUAL_OPPONENTS.length))]
       : null
     const opponent = ranked ? ranked.tier : casual
     // Gold+ ranked tiers pilot a rotating real Limitless TCG tournament deck;

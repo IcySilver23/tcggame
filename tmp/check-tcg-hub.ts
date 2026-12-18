@@ -67,7 +67,10 @@ async function main() {
   check(saved.ok, 'saved a legal deck for the hub')
   if (!saved.ok) return
 
+  const originalRandom = Math.random
+  Math.random = () => 0
   const started = hub.startBattle(saved.deck.id)
+  Math.random = originalRandom
   check(started.ok, 'startBattle starts from a saved deck')
   if (!started.ok) return
   let battle = started.battle

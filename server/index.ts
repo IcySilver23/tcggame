@@ -2587,13 +2587,12 @@ app.post('/api/tcg/ranked/claim', async (c) => {
 
 app.post('/api/tcg/battles/start', async (c) => {
   const body = await c.req
-    .json<{ deckId?: unknown; mode?: unknown; opponentId?: unknown }>()
-    .catch(() => ({}) as { deckId?: unknown; mode?: unknown; opponentId?: unknown })
+    .json<{ deckId?: unknown; mode?: unknown }>()
+    .catch(() => ({}) as { deckId?: unknown; mode?: unknown })
   const deckId = Number(body.deckId)
   if (!Number.isInteger(deckId)) return c.json({ ok: false, error: 'Choose a saved deck.' })
   const mode = body.mode === 'ranked' ? 'ranked' : 'casual'
-  const opponentId = typeof body.opponentId === 'string' ? body.opponentId : null
-  return c.json(tcgbattlehub.startBattle(deckId, mode, opponentId))
+  return c.json(tcgbattlehub.startBattle(deckId, mode))
 })
 
 app.post('/api/tcg/battles/action', async (c) => {

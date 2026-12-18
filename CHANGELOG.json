@@ -3,16 +3,19 @@
   {
    "version": "0.112.3",
    "date": "2026-12-18",
-   "title": "Every card ready to battle",
+   "title": "Every card ready and every AI random",
    "highlights": [
     "Fresh installs now carry combat data for every imported card, so AI Limitless decks start without the opponent deck is not legal error.",
+    "Casual now queues you against a randomly picked AI deck. You no longer choose the opponent yourself.",
     "The deck builder now sees every card with combat data instead of only the first Scarlet & Violet set.",
     "Cards keep their Abilities when the offline catalogue seed loads into a new or existing save."
    ],
    "features": [
     "The offline catalogue seed shipped with the game only carried combat rows for the 258 Scarlet & Violet cards. A fresh save therefore had no attacks, types, Weakness, Retreat or Abilities for the other 20,551 imported cards, so Limitless AI decks failed validation with \"no combat row\" and most owned cards could not enter a deck. The seed now contains all 20,809 combat rows from the catalogue, including the abilities column.",
     "The boot seed merge now copies Abilities as well as attacks and the other combat fields. On an older save that already has the 258 starter rows, missing Abilities are filled from the seed without replacing existing data.",
-    "The Limitless deck check now verifies that the tracked catalogue seed carries every combat row in the dev save, keeps ability data, and includes every card used by a Limitless deck."
+    "The Casual button now queues the player against a random legal AI deck drawn from Rival Trainer, League Veteran, Champion Rival and the 24 Limitless TCG tournament decks. The server picks the opponent for each battle and ignores any client opponent choice; the casual opponent picker is gone from the TCG Battle screen. Ranked still chooses its opponent from the player's rank.",
+    "Each casual queue rolls again, so queueing another battle can show a different AI deck and opponent name. The chosen opponent's deck is validated before the battle starts.",
+    "The Limitless deck check now verifies that the tracked catalogue seed carries every combat row in the dev save, keeps ability data, includes every card used by a Limitless deck, and covers the random casual queue."
    ]
   },
   {

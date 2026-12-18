@@ -343,8 +343,8 @@ export const api = {
   tcgRanked: () => req<TcgRankedState>('/api/tcg/ranked'),
   tcgClaimRankedReward: (rewardId: string) =>
     post<TcgRankedClaimResult>('/api/tcg/ranked/claim', { rewardId }),
-  tcgStartBattle: (deckId: number, mode: TcgBattleMode = 'casual', opponentId?: string | null) =>
-    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode, opponentId }),
+  tcgStartBattle: (deckId: number, mode: TcgBattleMode = 'casual') =>
+    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode }),
   tcgBattleAction: (action: TcgBattleAction) =>
     post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/action', { action }),
   tcgClearBattle: () => post<{ ok: boolean }>('/api/tcg/battles/clear'),

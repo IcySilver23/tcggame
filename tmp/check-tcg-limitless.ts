@@ -103,14 +103,21 @@ async function main() {
     db.prepare('SELECT id, card_id, quantity, status FROM inventory ORDER BY id').all(),
   )
 
-  const first = all[0]
-  const casual = hub.startBattle(saved.deck.id, 'casual', first.id)
-  check(Boolean(casual.ok), 'a casual battle starts against the first Limitless deck')
-  if (casual.ok) {
-    check(casual.battle.opponentTier === first.id && casual.battle.opponentName === first.name, 'the battle records the selected Limitless opponent')
-    const visible = [casual.battle.opponent.active, ...casual.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId)
-    check(visible.length > 0 && visible.every((id) => first.deck.includes(id)), 'the Limitless opponent uses its own deck list')
-    hub.clearActiveBattle()
+  const lastOpponent = opponents[opponents.length - 1]
+  const lastLimitless = all.find((deck) => deck.id === lastOpponent.id) ?? all[all.length - 1]
+  const originalRandom = Math.random
+  try {
+    Math.random = () => 0.999999
+    const casual = hub.startBattle(saved.deck.id, 'casual')
+    check(Boolean(casual.ok), 'a casual queue battle starts against a random Limitless deck')
+    if (casual.ok) {
+      check(casual.battle.opponentTier === lastOpponent.id && casual.battle.opponentName === lastOpponent.name, 'the casual battle records the random Limitless opponent')
+      const visible = [casual.battle.opponent.active, ...casual.battle.opponent.bench].filter(Boolean).map((p) => p!.cardId)
+      check(visible.length > 0 && visible.every((id) => lastLimitless.deck.includes(id)), 'the Limitless opponent uses its own deck list')
+      hub.clearActiveBattle()
+    }
+  } finally {
+    Math.random = originalRandom
   }
 
   // Rookie ranked keeps the fixed onboarding deck.

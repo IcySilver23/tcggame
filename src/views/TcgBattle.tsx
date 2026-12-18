@@ -1153,7 +1153,6 @@ export function TcgBattleTab() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [busy, setBusy] = useState(false)
   const [selectedDeckId, setSelectedDeckId] = useState<number | null>(null)
-  const [casualOpponentId, setCasualOpponentId] = useState<string | null>(null)
   const [builderOpen, setBuilderOpen] = useState(false)
   const [deckName, setDeckName] = useState('')
   const [deckCards, setDeckCards] = useState<string[]>([])
@@ -1185,7 +1184,6 @@ export function TcgBattleTab() {
       setBattle(activeRes.battle)
       setStatus('ready')
       setSelectedDeckId((cur) => cur ?? decksRes.decks.find((deck) => deck.validation?.ok)?.id ?? decksRes.decks[0]?.id ?? null)
-      setCasualOpponentId((cur) => cur ?? decksRes.casualOpponents?.[0]?.id ?? 'rival')
     } catch {
       setStatus('error')
     }
@@ -1259,10 +1257,10 @@ export function TcgBattleTab() {
     })
   }, [deckCards, cardInfoById])
 
-  const startBattle = async (deckId: number, mode: 'casual' | 'ranked' = 'casual', opponentId?: string) => {
+  const startBattle = async (deckId: number, mode: 'casual' | 'ranked' = 'casual') => {
     setBusy(true)
     try {
-      const res = await api.tcgStartBattle(deckId, mode, mode === 'casual' ? opponentId ?? casualOpponentId : undefined)
+      const res = await api.tcgStartBattle(deckId, mode)
       if (res.ok) {
         setBattle(res.battle)
         setBuilderOpen(false)
@@ -1486,7 +1484,7 @@ export function TcgBattleTab() {
             <div>
               <div className="home-kicker">TCG Battle</div>
               <div className="small" style={{ marginTop: 4 }}>
-                Build a 60-card deck from cards you own, pick a casual opponent, play a weekly event or climb the ranked ladder. Cards are never consumed.
+                Build a 60-card deck from cards you own, queue for a casual duel or ranked battle, play a weekly event or climb the ranked ladder. Cards are never consumed.
               </div>
               <div className="faint small" style={{ marginTop: 4 }}>
                 {playableOwned} owned card{playableOwned === 1 ? '' : 's'} with combat data · {data.decks.length} saved deck{data.decks.length === 1 ? '' : 's'}
@@ -1674,56 +1672,8 @@ export function TcgBattleTab() {
             <div className="panel tcg-decks">
               <div className="home-sec-head">
                 <b className="small">🗂 Your decks</b>
-                <span className="faint small">Pick a legal deck to start a battle</span>
+                <span className="faint small">Pick a legal deck and queue for a random casual AI or ranked battle</span>
               </div>
-              {data.casualOpponents?.length > 0 && (
-                <div className="tcg-casual-pick">
-                  <b className="small">⚔️ Casual duel opponent</b>
-                  <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                    {data.casualOpponents.filter((opponent) => !opponent.source).map((opponent) => (
-                      <button
-                        key={opponent.id}
-                        className={`small${casualOpponentId === opponent.id ? ' primary' : ''}`}
-                        aria-pressed={casualOpponentId === opponent.id}
-                        title={`Face ${opponent.name} in casual duels.`}
-                        onClick={() => setCasualOpponentId(opponent.id)}
-                      >
-                        {opponent.avatar} {opponent.name}
-                      </button>
-                    ))}
-                  </div>
-                  {data.casualOpponents.some((opponent) => opponent.source === 'limitless') && (
-                    <div style={{ marginTop: 8 }}>
-                      <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span>🤖 Limitless TCG deck</span>
-                        <select
-                          aria-label="Limitless TCG deck opponent"
-                          value={data.casualOpponents.some((opponent) => opponent.id === casualOpponentId && opponent.source === 'limitless') ? casualOpponentId ?? '' : ''}
-                          onChange={(event) => { if (event.target.value) setCasualOpponentId(event.target.value) }}
-                        >
-                          <option value="">Pick a tournament deck…</option>
-                          {data.casualOpponents.filter((opponent) => opponent.source === 'limitless').map((opponent) => (
-                            <option key={opponent.id} value={opponent.id}>
-                              {opponent.name}{opponent.deckNote ? ` — ${opponent.deckNote}` : ''}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <div className="faint small" style={{ marginTop: 4 }}>
-                        Decks from{' '}
-                        <a href="https://limitlesstcg.com/decks" target="_blank" rel="noreferrer">limitlesstcg.com/decks</a>.
-                        {data.casualOpponents.find((opponent) => opponent.id === casualOpponentId)?.sourceUrl && (
-                          <>
-                            {' '}Selected: <a href={data.casualOpponents.find((opponent) => opponent.id === casualOpponentId)?.sourceUrl} target="_blank" rel="noreferrer">
-                              {data.casualOpponents.find((opponent) => opponent.id === casualOpponentId)?.deckNote || 'deck list'}
-                            </a>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
               {data.starterDeck && (
                 <div className="panel" style={{ marginBottom: 10 }}>
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1734,8 +1684,8 @@ export function TcgBattleTab() {
                     <button
                       className="small primary"
                       disabled={busy}
-                      title="Start a casual duel with the free loaner deck."
-                      onClick={() => startBattle(0, 'casual', casualOpponentId ?? undefined)}
+                      title="Queue for a casual duel against a random AI deck with the free loaner deck."
+                      onClick={() => startBattle(0, 'casual')}
                     >
                       Casual with loaner
                     </button>
@@ -1793,8 +1743,8 @@ export function TcgBattleTab() {
                           <button
                             className="small"
                             disabled={busy || !legal}
-                            title={legal ? `Start a casual duel vs ${data.casualOpponents?.find((o) => o.id === casualOpponentId)?.name ?? OPPONENT_NAME} with this deck.` : 'Fix the deck before battle.'}
-                            onClick={(e) => { e.stopPropagation(); startBattle(deck.id, 'casual', casualOpponentId ?? undefined) }}
+                            title={legal ? 'Queue for a casual duel against a random AI deck.' : 'Fix the deck before battle.'}
+                            onClick={(e) => { e.stopPropagation(); startBattle(deck.id, 'casual') }}
                           >
                             Casual
                           </button>

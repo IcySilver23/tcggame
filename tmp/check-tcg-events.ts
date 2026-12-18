@@ -152,32 +152,28 @@ async function main() {
     | undefined
   check(Boolean(packProduct && bundleProduct), 'the event reward packs are existing Pack Shop products')
 
-  // Casual opponent picker uses existing AI decks and keeps Rival Trainer as default.
+  // Casual queue picks a random AI deck; the player does not choose an opponent.
   const opponents = hub.casualOpponents()
   check(opponents.length >= 3 && opponents.every((o) => o.id && o.name && o.avatar), 'casual opponents list the named starter choices plus Limitless decks')
   check(opponents.slice(0, 3).map((o) => o.id).join(',') === 'rival,veteran,champion', 'the three starter casual opponents stay first for old checks')
   check(opponents.every((o) => !('deck' in o)), 'the public casual opponent list hides the AI deck')
   const limitlessOpponents = opponents.filter((o) => o.source === 'limitless' && o.sourceUrl?.startsWith('https://limitlesstcg.com/decks/list/'))
-  check(limitlessOpponents.length >= 20, 'the casual picker includes real Limitless TCG tournament decks with source links')
-  const firstLimitless = limitlessOpponents[0]
-  const limitlessCasual = firstLimitless ? hub.startBattle(saved.deck.id, 'casual', firstLimitless.id) : null
-  check(Boolean(limitlessCasual?.ok), 'a casual battle starts against a Limitless TCG deck')
-  if (limitlessCasual?.ok) {
-    check(limitlessCasual.battle.opponentName === firstLimitless.name && limitlessCasual.battle.opponentTier === firstLimitless.id, 'the Limitless casual battle records its opponent')
-    hub.clearActiveBattle()
+  check(limitlessOpponents.length >= 20, 'the casual pool includes real Limitless TCG tournament decks with source links')
+  const originalRandom = Math.random
+  try {
+    Math.random = () => 0
+    const firstCasual = hub.startBattle(saved.deck.id, 'casual')
+    check(firstCasual.ok && firstCasual.battle.mode === 'casual' && firstCasual.battle.opponentTier === opponents[0].id, 'casual queue picks the first random opponent')
+    if (firstCasual.ok) hub.clearActiveBattle()
+    Math.random = () => 0.999999
+    const lastOpponent = opponents[opponents.length - 1]
+    const lastCasual = hub.startBattle(saved.deck.id, 'casual')
+    check(lastCasual.ok && lastCasual.battle.opponentTier === lastOpponent.id && lastCasual.battle.opponentName === lastOpponent.name, 'casual queue picks the last random opponent')
+    if (lastCasual.ok) check(lastCasual.battle.eventId === null, 'casual battle records no event')
+    if (lastCasual.ok) hub.clearActiveBattle()
+  } finally {
+    Math.random = originalRandom
   }
-  const veteranCasual = hub.startBattle(saved.deck.id, 'casual', 'veteran')
-  check(veteranCasual.ok, 'a casual battle starts against the selected opponent')
-  if (!veteranCasual.ok) return
-  check(veteranCasual.battle.mode === 'casual' && veteranCasual.battle.opponentName === 'League Veteran', 'casual battle uses the League Veteran opponent')
-  check(veteranCasual.battle.opponentTier === 'veteran' && veteranCasual.battle.eventId === null, 'casual battle records the selected opponent id')
-  hub.clearActiveBattle()
-  const defaultCasual = hub.startBattle(saved.deck.id, 'casual')
-  check(defaultCasual.ok && defaultCasual.battle.opponentName === 'Rival Trainer', 'casual battle defaults to Rival Trainer')
-  hub.clearActiveBattle()
-  const unknownCasual = hub.startBattle(saved.deck.id, 'casual', 'not-an-opponent')
-  check(unknownCasual.ok && unknownCasual.battle.opponentName === 'Rival Trainer', 'an unknown casual opponent falls back to Rival Trainer')
-  hub.clearActiveBattle()
 
   // Weekly event definitions, labels and UTC week window.
   const week = events.eventStatus()
