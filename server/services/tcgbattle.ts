@@ -2052,6 +2052,9 @@ function setupFirstAction(state: BattleState, yes: boolean): void {
   } else {
     setup.startingSide = yes ? 'player' : 'opponent'
   }
+  // Shuffle again right before dealing, so the opening hand always comes from
+  // a fresh deck order instead of whatever order the deck was built in.
+  for (const side of SIDES) shuffle(state, state.players[side].deck)
   setup.playerMulligans = drawOpeningHand(state, 'player')
   setup.opponentMulligans = drawOpeningHand(state, 'opponent')
   placeAiBoardFromHand(state)

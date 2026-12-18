@@ -4,6 +4,7 @@ import {
   type TcgBattleAction,
   type TcgBattleCard,
   type TcgBattleHistoryRow,
+  type TcgBattleLogEntry,
   type TcgBattlePokemon,
   type TcgBattleTarget,
   type TcgBattleView,
@@ -16,6 +17,7 @@ import {
 } from '../api'
 import { CardImg, EmptyState, LoadFailure, SearchInput, fmtDate, matchesQuery } from '../components'
 import { describeBattleLog } from '../tcg-log'
+import { EnergyIcon } from '../energy-icon'
 import cardBack from '../assets/card-back.png'
 import { useStore } from '../store'
 
@@ -43,24 +45,6 @@ function tierName(id: string | null): string {
 
 function fmtSeasonDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-const TYPE_ICON: Record<string, string> = {
-  Lightning: '⚡',
-  Fighting: '🥊',
-  Fire: '🔥',
-  Water: '💧',
-  Grass: '🌿',
-  Psychic: '🔮',
-  Darkness: '🌑',
-  Metal: '⚙️',
-  Dragon: '🐉',
-  Fairy: '✨',
-  Colorless: '⭐',
-}
-
-function typeText(type: string): string {
-  return `${TYPE_ICON[type] ?? '•'} ${type}`
 }
 
 function isBasicPokemon(card: TcgBattleCard): boolean {
@@ -110,7 +94,9 @@ function canPayUnits(cost: string[], units: string[][]): boolean {
     if (needIndex >= needs.length) return true
     const need = needs[needIndex]
     for (let i = 0; i < units.length; i++) {
-      if (used[i] || !units[i].includes(need)) continue
+      if (used[i]) continue
+      // Colorless is paid by any Energy unit. A colored cost needs that type.
+      if (need !== 'Colorless' && !units[i].includes(need)) continue
       used[i] = true
       if (match(needIndex + 1)) return true
       used[i] = false
@@ -149,15 +135,133 @@ function EnergyChips({ energy, cards }: { energy: string[]; cards: Record<string
   return (
     <div className="tcg-energy">
       {energy.map((id, index) => {
-        const type = cards[id]?.types[0] ?? 'Colorless'
+        const card = cards[id]
+        const type = card?.types[0] ?? 'Colorless'
+        const label = card && !isBasicEnergy(card) && card.name ? card.name : `${type} Energy`
         return (
-          <span className={`tcg-energy-chip type-${type.toLowerCase()}`} key={`${id}-${index}`} title={`${type} Energy`}>
-            {TYPE_ICON[type] ?? '•'}
+          <span className={`tcg-energy-chip type-${type.toLowerCase()}`} key={`${id}-${index}`} title={label}>
+            <EnergyIcon type={type} size="100%" />
           </span>
         )
       })}
     </div>
   )
+}
+
+function AttackCost({ cost }: { cost: string[] }) {
+  if (cost.length === 0) return <span className="tcg-attack-free">Free</span>
+  return (
+    <span className="tcg-attack-cost">
+      {cost.map((type, index) => (
+        <EnergyIcon key={`${type}-${index}`} type={type} size={14} title={`${type} Energy`} />
+      ))}
+    </span>
+  )
+}
+
+// Battle animations. The server log says what happened; this picks one card
+// or table effect to play for the newest action.
+type FxKind = 'attack' | 'attach' | 'play' | 'evolve' | 'draw' | 'ko' | 'prize' | 'retreat' | 'trainer' | 'ability'
+
+type BattleFx = {
+  seq: number
+  kind: FxKind
+  side: 'player' | 'opponent'
+  text?: string
+  damage?: number
+  cardId?: string
+  targetInstance?: string
+}
+
+const FX_RANK: Record<string, number> = {
+  attack: 1,
+  'mimic-attack': 1,
+  knockout: 2,
+  evolve: 3,
+  attach: 4,
+  'attach-energy': 4,
+  'ability-attach': 4,
+  trainer: 5,
+  stadium: 5,
+  tool: 5,
+  basic: 6,
+  promote: 7,
+  retreat: 8,
+  switch: 8,
+  ability: 9,
+  prize: 10,
+  draw: 11,
+  'draw-many': 11,
+  'mulligan-bonus': 11,
+}
+
+function findInstanceId(battle: TcgBattleView, side: 'player' | 'opponent', cardId: unknown, activeOnly = false): string | undefined {
+  if (typeof cardId !== 'string' || !cardId) return undefined
+  const sideView = side === 'player' ? battle.player : battle.opponent
+  if (activeOnly) return sideView.active?.cardId === cardId ? sideView.active.instanceId : sideView.active?.instanceId
+  const all = [...(sideView.active ? [sideView.active] : []), ...sideView.bench]
+  return all.find((pokemon) => pokemon.cardId === cardId)?.instanceId ?? all[all.length - 1]?.instanceId
+}
+
+function fxForEntries(entries: TcgBattleLogEntry[], battle: TcgBattleView): Omit<BattleFx, 'seq'> | null {
+  let best: { rank: number; entry: TcgBattleLogEntry } | null = null
+  for (const entry of entries) {
+    const rank = FX_RANK[entry.type]
+    if (!rank) continue
+    if (!best || rank <= best.rank) best = { rank, entry }
+  }
+  if (!best) return null
+  const entry = best.entry
+  const side: 'player' | 'opponent' = entry.side === 'opponent' ? 'opponent' : 'player'
+  const textOf = (value: unknown) => (typeof value === 'string' ? value : undefined)
+  const idOf = (value: unknown) => (typeof value === 'string' ? value : undefined)
+  const numOf = (value: unknown) => (typeof value === 'number' ? value : Number(value) || 0)
+  switch (entry.type) {
+    case 'attack':
+    case 'mimic-attack':
+      return {
+        kind: 'attack',
+        side,
+        text: textOf(entry.attack),
+        damage: numOf(entry.damage),
+        cardId: idOf(entry.defenderId),
+      }
+    case 'knockout':
+      return { kind: 'ko', side, text: textOf(entry.name), cardId: idOf(entry.knockout) }
+    case 'evolve':
+      return { kind: 'evolve', side, cardId: idOf(entry.toId), targetInstance: findInstanceId(battle, side, entry.toId) }
+    case 'attach':
+    case 'attach-energy':
+    case 'ability-attach':
+      return {
+        kind: 'attach',
+        side,
+        cardId: idOf(entry.cardId),
+        targetInstance: idOf(entry.targetInstance) ?? findInstanceId(battle, side, entry.target ?? entry.pokemon ?? entry.cardId),
+      }
+    case 'trainer':
+    case 'stadium':
+    case 'tool':
+      return { kind: 'trainer', side, cardId: idOf(entry.cardId) ?? idOf(entry.supporter), text: textOf(entry.name) }
+    case 'basic':
+      return {
+        kind: 'play',
+        side,
+        cardId: idOf(entry.cardId),
+        targetInstance: idOf(entry.targetInstance) ?? findInstanceId(battle, side, entry.cardId),
+      }
+    case 'promote':
+      return { kind: 'play', side, cardId: idOf(entry.cardId), targetInstance: findInstanceId(battle, side, entry.cardId, true) }
+    case 'retreat':
+    case 'switch':
+      return { kind: 'retreat', side }
+    case 'ability':
+      return { kind: 'ability', side, text: textOf(entry.name), targetInstance: findInstanceId(battle, side, entry.target) }
+    case 'prize':
+      return { kind: 'prize', side }
+    default:
+      return { kind: 'draw', side }
+  }
 }
 
 function Pile({
@@ -217,6 +321,8 @@ function PokemonSlot({
   onHoverCard,
   hidden,
   dropZone,
+  fxKind,
+  onInspect,
 }: {
   pokemon: TcgBattlePokemon | null
   card: TcgBattleCard | null
@@ -231,6 +337,8 @@ function PokemonSlot({
   onHoverCard?: (card: TcgBattleCard | null) => void
   hidden?: boolean
   dropZone?: string
+  fxKind?: string | null
+  onInspect?: (card: TcgBattleCard) => void
 }) {
   const openCard = useStore((s) => s.openCard)
   if (!pokemon || !card) {
@@ -250,6 +358,7 @@ function PokemonSlot({
   const click = (event: React.MouseEvent) => {
     event.stopPropagation()
     if (onClick) onClick()
+    else if (onInspect) onInspect(card)
     else void openCard(card.id)
   }
   if (hidden) {
@@ -267,7 +376,7 @@ function PokemonSlot({
   }
   return (
     <div
-      className={`tcg-slot has-mon${active ? ' active' : ''}${targetable ? ' targetable' : ''}${highlight ? ' highlight' : ''}${own ? ' own' : ' opp'}`}
+      className={`tcg-slot has-mon${active ? ' active' : ''}${targetable ? ' targetable' : ''}${highlight ? ' highlight' : ''}${own ? ' own' : ' opp'}${fxKind ? ` fx-${fxKind}` : ''}`}
       data-drop-zone={dropZone}
       onMouseEnter={() => onHoverCard?.(card)}
       onMouseLeave={() => onHoverCard?.(null)}
@@ -281,7 +390,7 @@ function PokemonSlot({
           noZoom
           wrapProps={{ onClick: click }}
         />
-        <span className="tcg-hp-pill" title={`${pokemon.hp} / ${pokemon.maxHp} HP`}><b>{pokemon.hp}</b><i>{TYPE_ICON[card.types[0]] ?? '•'}</i></span>
+        <span className="tcg-hp-pill" title={`${pokemon.hp} / ${pokemon.maxHp} HP`}><b>{pokemon.hp}</b><EnergyIcon type={card.types[0] ?? 'Colorless'} size={13} title={`${card.types[0] ?? 'Colorless'} type`} /></span>
         {damage > 0 && <span className="tcg-damage-badge" title={`${damage} damage`}>{damage}</span>}
         {pokemon.under.length > 0 && (
           <span className="tcg-evo-badge" title={`Evolved from ${pokemon.under.map((id) => cards[id]?.name ?? id).join(' → ')}`}>
@@ -342,7 +451,9 @@ export function BattleBoard({
   const [menuOpen, setMenuOpen] = useState(false)
   const [banner, setBanner] = useState('')
   const [bannerQueue, setBannerQueue] = useState<string[]>([])
-  const [fx, setFx] = useState('')
+  const [fx, setFx] = useState<BattleFx | null>(null)
+  const fxSeqRef = useRef(0)
+  const fxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const setupCoin = setup?.coin ?? null
   const coinKey = setupCoin ? `${battle.sessionId}:${setupCoin.caller}:${setupCoin.call}:${setupCoin.result}` : ''
   const [coinStage, setCoinStage] = useState<'flip' | 'result' | 'done'>(setupCoin && setupPhase === 'first' ? 'flip' : 'done')
@@ -350,7 +461,6 @@ export function BattleBoard({
   const coinAutoResolvedRef = useRef('')
   const shownCoinStage = setupCoin && setupPhase === 'first' && coinAnimatedRef.current !== coinKey ? 'flip' : coinStage
   const lastLogLen = useRef(battle.log.length)
-  const lastFxAt = useRef(0)
   const lastTurnKey = useRef('')
   const onBattleUpdateRef = useRef(onBattleUpdate)
   onBattleUpdateRef.current = onBattleUpdate
@@ -358,6 +468,20 @@ export function BattleBoard({
   onActionRef.current = onAction
   const toastRef = useRef(toast)
   toastRef.current = toast
+
+  // Clear the previous effect first, then set the new one on the next frame so
+  // repeating the same action restarts its CSS animation.
+  const showFx = (next: Omit<BattleFx, 'seq'>) => {
+    if (fxTimerRef.current) clearTimeout(fxTimerRef.current)
+    setFx(null)
+    const seq = ++fxSeqRef.current
+    window.setTimeout(() => {
+      setFx({ ...next, seq })
+      fxTimerRef.current = setTimeout(() => setFx(null), 1300)
+    }, 16)
+  }
+
+  useEffect(() => () => { if (fxTimerRef.current) clearTimeout(fxTimerRef.current) }, [])
 
   useEffect(() => {
     setSelectedHand(null)
@@ -408,20 +532,8 @@ export function BattleBoard({
       .map((entry) => describeBattleLog(entry, cards, battle.opponentName || OPPONENT_NAME))
       .filter(Boolean)
     if (texts.length > 0) setBannerQueue((prev) => [...prev, ...texts])
-    const now = Date.now()
-    let fxTimer: ReturnType<typeof setTimeout> | undefined
-    if (now - lastFxAt.current > 250) {
-      lastFxAt.current = now
-      let nextFx = ''
-      if (fresh.some((entry) => entry.type === 'attack' || entry.type === 'mimic-attack')) nextFx = 'attack'
-      else if (fresh.some((entry) => entry.type === 'attach' || entry.type === 'attach-energy')) nextFx = 'attach'
-      else if (fresh.some((entry) => entry.type === 'knockout' || entry.type === 'prize' || entry.type === 'promote')) nextFx = 'prize'
-      if (nextFx) {
-        setFx(nextFx)
-        fxTimer = setTimeout(() => setFx(''), 1050)
-      }
-    }
-    return () => { if (fxTimer) clearTimeout(fxTimer) }
+    const nextFx = fxForEntries(fresh, battle)
+    if (nextFx) showFx(nextFx)
   }, [battle.log.length])
 
   useEffect(() => {
@@ -781,11 +893,14 @@ export function BattleBoard({
   const retreatCost = playerActiveCard
     ? Math.max(0, (playerActiveCard.retreat ?? 0) - (battle.stadium?.cardId === 'sv1-167' ? 1 : 0))
     : 0
+  const playerActiveUnits = playerActive && playerActiveCard
+    ? playerActive.energy.flatMap((id) => energyUnits(cards[id], playerActiveCard)).length
+    : 0
   const canRetreat =
     playerTurn &&
     !busy &&
     !battle.flags.retreated &&
-    Boolean(playerActive && playerActiveCard && player.bench.length > 0 && !playerActive.retreatLockNext && playerActive.energy.length >= retreatCost)
+    Boolean(playerActive && playerActiveCard && player.bench.length > 0 && !playerActive.retreatLockNext && playerActiveUnits >= retreatCost)
   const cannotAttackReason = (): string | null => {
     if (!playerTurn) return 'Not your turn.'
     if (battle.finished) return 'Battle finished.'
@@ -807,6 +922,7 @@ export function BattleBoard({
 
   const activeTarget: TcgBattleTarget = { zone: 'active' }
   const previewCard = hoverCard ?? selectedCard
+  const slotFx = (instanceId?: string) => (fx && fx.targetInstance && instanceId === fx.targetInstance ? fx.kind : null)
   const setupActivePlace = isSetup && setupPhase === 'active' && !player.active
   const setupBenchPrompt = player.hand.some((id) => {
     const c = cards[id]
@@ -921,7 +1037,7 @@ export function BattleBoard({
         </div>
       )}
 
-      <div className={`tcg-stage${playerTurn ? ' turn-player' : ' turn-opponent'}${isSetup ? ' is-setup' : ''}${selectedCard ? ' has-selection' : ''}${fx ? ` fx-${fx}` : ''}`}>
+      <div className={`tcg-stage${playerTurn ? ' turn-player' : ' turn-opponent'}${isSetup ? ' is-setup' : ''}${selectedCard ? ' has-selection' : ''}${fx ? ` fx-${fx.kind} fx-side-${fx.side}` : ''}`}>
         <div className="tcg-arena">
           <div className="tcg-stage-head">
             <span className="tcg-stage-name">{battle.deckName}</span>
@@ -966,7 +1082,22 @@ export function BattleBoard({
               )}
             </div>
           )}
-          <div className={`tcg-fx-layer${fx ? ` fx-${fx}` : ''}`} aria-hidden />
+          <div key={fx ? `fx-${fx.seq}` : 'fx'} className={`tcg-fx-layer${fx ? ` fx-${fx.kind} fx-side-${fx.side}` : ''}`} aria-hidden />
+          {fx && fx.kind === 'attack' && (
+            <div key={`attack-${fx.seq}`} className={`tcg-fx-attack fx-side-${fx.side}`} aria-hidden>
+              <span className="tcg-fx-slash" />
+              {fx.text && <span className="tcg-fx-attack-name">{fx.text}</span>}
+              {fx.damage ? <span className={`tcg-fx-damage to-${fx.side === 'player' ? 'opponent' : 'player'}`}>-{fx.damage}</span> : null}
+            </div>
+          )}
+          {fx && fx.kind === 'ko' && fx.text && (
+            <div key={`ko-${fx.seq}`} className="tcg-fx-ko" aria-hidden>{fx.text} Knocked Out!</div>
+          )}
+          {fx && fx.kind === 'trainer' && fx.cardId && cards[fx.cardId]?.imageSmall && (
+            <div key={`trainer-${fx.seq}`} className={`tcg-fx-playcard side-${fx.side}`} aria-hidden>
+              <CardImg src={cards[fx.cardId].imageSmall} alt="" cardId={fx.cardId} rarity={cards[fx.cardId].rarity} noZoom />
+            </div>
+          )}
           <button
             className="tcg-end-turn"
             disabled={busy || !playerTurn}
@@ -997,6 +1128,8 @@ export function BattleBoard({
                         hidden={isSetup}
                         label={`Bench ${index + 1}`}
                         onHoverCard={setHoverCard}
+                        onInspect={(c) => setInspectCard(c)}
+                        fxKind={slotFx(pokemon?.instanceId)}
                       />
                     )
                   })}
@@ -1011,6 +1144,8 @@ export function BattleBoard({
                     hidden={isSetup}
                     label="Active Spot"
                     onHoverCard={setHoverCard}
+                    onInspect={(c) => setInspectCard(c)}
+                    fxKind={slotFx(opponent.active?.instanceId)}
                   />
                 </div>
               </div>
@@ -1060,6 +1195,7 @@ export function BattleBoard({
                     own
                     label="Active Spot"
                     dropZone="active"
+                    fxKind={slotFx(player.active?.instanceId)}
                     emptyHint={setupActivePlace ? 'Drag a Basic Pokémon here' : undefined}
                     targetable={player.active ? isTargetableOwn(activeTarget, player.active, true) : Boolean(setupActivePlace && basicSelected)}
                     onClick={
@@ -1076,7 +1212,13 @@ export function BattleBoard({
                       <>
                         <div className="tcg-active-title">
                           <b>{playerActiveCard.name}</b>
-                          <span className="faint small">{playerActiveCard.types.map(typeText).join(' · ') || 'No type'}</span>
+                          <span className="faint small tcg-type-row">
+                            {playerActiveCard.types.length === 0
+                              ? 'No type'
+                              : playerActiveCard.types.map((type) => (
+                                <span key={type} className="tcg-type-tag"><EnergyIcon type={type} size={13} /> {type}</span>
+                              ))}
+                          </span>
                         </div>
                         <div className="tcg-attacks">
                           {playerActiveCard.attacks.length === 0 && <span className="faint small">No attacks.</span>}
@@ -1090,9 +1232,10 @@ export function BattleBoard({
                             return (
                               <div className="tcg-attack" key={attack.index}>
                                 <div className="grow">
-                                  <div className="small">
+                                  <div className="small tcg-attack-line">
                                     <b>{attack.name}</b>{' '}
-                                    <span className="faint">· {attack.cost.map(typeText).join(' + ') || 'Free'} · {attack.baseDamage ?? '—'} damage</span>
+                                    <AttackCost cost={attack.cost} />
+                                    <span className="faint"> · {attack.baseDamage ?? '—'} damage</span>
                                   </div>
                                   {attack.effect && <div className="faint small">{attack.effect}</div>}
                                 </div>
@@ -1169,6 +1312,7 @@ export function BattleBoard({
                         active={false}
                         own
                         dropZone={`bench-${index}`}
+                        fxKind={slotFx(pokemon?.instanceId)}
                         label={pokemon ? `Bench ${index + 1}` : canPlayBasicHere ? `Play ${selectionCard?.name ?? 'Basic'} here` : `Bench ${index + 1}`}
                         emptyHint={canPlayBasicHere ? 'Click to play' : undefined}
                         targetable={
@@ -1241,6 +1385,20 @@ export function BattleBoard({
                 <div className="tcg-card-rules">
                   {selectedCard.rulesNote && <b>{selectedCard.rulesNote}</b>}
                   {selectedCard.effect?.trim() && <span>{selectedCard.effect}</span>}
+                </div>
+              )}
+              {selectedCard.supertype === 'Pokémon' && selectedCard.attacks.length > 0 && (
+                <div className="tcg-card-attacks">
+                  {selectedCard.attacks.map((attack) => (
+                    <div className="tcg-card-attack" key={attack.index}>
+                      <div className="tcg-card-attack-head">
+                        <AttackCost cost={attack.cost} />
+                        <b>{attack.name}</b>
+                        <span className="tcg-card-attack-dmg">{attack.baseDamage ?? '—'}</span>
+                      </div>
+                      {attack.effect && <span className="tcg-card-attack-effect">{attack.effect}</span>}
+                    </div>
+                  ))}
                 </div>
               )}
               <div className="tcg-selected-bar-actions">
@@ -1369,13 +1527,53 @@ export function BattleBoard({
       )}
       {inspectCard && (
         <div className="tcg-inspect-overlay" role="dialog" aria-modal="true" aria-label={inspectCard.name} onClick={() => setInspectCard(null)}>
-          <div className="tcg-inspect-card" onClick={(event) => event.stopPropagation()}>
+          <div className={`tcg-inspect-card${inspectCard.supertype === 'Pokémon' ? ' with-attacks' : ''}`} onClick={(event) => event.stopPropagation()}>
             <CardImg src={inspectCard.imageSmall} alt={inspectCard.name} cardId={inspectCard.id} rarity={inspectCard.rarity} noZoom />
-            {(inspectCard.effect?.trim() || inspectCard.rulesNote) && (
-              <div className="tcg-inspect-rules">
-                {inspectCard.rulesNote && <b>{inspectCard.rulesNote}</b>}
-                {inspectCard.effect?.trim() && <span>{inspectCard.effect}</span>}
+            {inspectCard.supertype === 'Pokémon' ? (
+              <div className="tcg-inspect-attacks">
+                {inspectCard.attacks.length === 0 && <div className="tcg-inspect-noattack">No attacks.</div>}
+                {inspectCard.attacks.map((attack) => (
+                  <div className="tcg-inspect-attack" key={attack.index}>
+                    <div className="tcg-inspect-attack-head">
+                      <AttackCost cost={attack.cost} />
+                      <b>{attack.name}</b>
+                      <span className="tcg-inspect-attack-dmg">{attack.baseDamage ?? '—'}</span>
+                    </div>
+                    {attack.effect && <div className="tcg-inspect-attack-effect">{attack.effect}</div>}
+                  </div>
+                ))}
+                <div className="tcg-inspect-stats">
+                  <span>
+                    weakness{' '}
+                    {inspectCard.weaknesses.length === 0
+                      ? '—'
+                      : inspectCard.weaknesses.map((weak, index) => (
+                        <span key={index} className="tcg-stat"><EnergyIcon type={weak.type} size={13} /> {weak.value}</span>
+                      ))}
+                  </span>
+                  <span>
+                    resistance{' '}
+                    {inspectCard.resistances.length === 0
+                      ? '—'
+                      : inspectCard.resistances.map((resist, index) => (
+                        <span key={index} className="tcg-stat"><EnergyIcon type={resist.type} size={13} /> {resist.value}</span>
+                      ))}
+                  </span>
+                  <span>
+                    retreat{' '}
+                    {(inspectCard.retreat ?? 0) === 0
+                      ? '—'
+                      : <AttackCost cost={Array.from({ length: Math.max(0, inspectCard.retreat ?? 0) }, () => 'Colorless')} />}
+                  </span>
+                </div>
               </div>
+            ) : (
+              (inspectCard.effect?.trim() || inspectCard.rulesNote) && (
+                <div className="tcg-inspect-rules">
+                  {inspectCard.rulesNote && <b>{inspectCard.rulesNote}</b>}
+                  {inspectCard.effect?.trim() && <span>{inspectCard.effect}</span>}
+                </div>
+              )
             )}
             <button className="tcg-inspect-close" onClick={() => setInspectCard(null)} title="Close card preview">✕</button>
           </div>

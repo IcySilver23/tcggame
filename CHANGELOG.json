@@ -1,13 +1,31 @@
 {
  "entries": [
   {
+   "version": "0.113.0",
+   "date": "2026-12-18",
+   "title": "Real energy logos, attack panels and battle animations",
+   "highlights": [
+    "Attached Energy, attack costs and HP pills now show each type's real energy logo instead of emoji or plain dots.",
+    "Click any Pokémon in play to open its attacks over the card, with Energy cost logos, damage, effect text, Weakness, Resistance and Retreat Cost.",
+    "Battles now animate attacks, hits, damage numbers, played cards, evolutions, Energy attachments, draws and knockouts.",
+    "Colorless attack costs are now paid by any Energy type, as in the real card game.",
+    "New battles shuffle both decks again right before dealing, so your starting hand is random every time."
+   ],
+   "features": [
+    "Attached Energy chips on each Pokémon, attack cost rows and the HP type icon now draw a small logo for their energy type: flame for Fire, drop for Water, leaf for Grass, bolt for Lightning, eye for Psychic, fist for Fighting, crescent for Darkness, nut for Metal, talons for Dragon, sparkle for Fairy and a star for Colorless. Special Energy chips show the Energy card name on hover.",
+    "Clicking any Pokémon in play now opens a TCG Live style card view: the zoomed card carries an attack panel with each attack's Energy cost logos, name, damage and effect text, plus a footer for Weakness, Resistance and Retreat Cost. Clicking an opponent Pokémon opens the same view instead of the collection card page. Trainers and Energy keep their rules text panel.",
+    "Selecting a Pokémon card in your hand also lists its attacks in the action bar with the same cost logos, damage and effect text.",
+    "Battle animations now play for actions in the log: the attacker lunges, a slash and attack name banner cross the table, the defender shakes and a floating damage number shows the damage dealt; a played Pokémon drops onto its spot, a Trainer card flies into the centre, an evolution flashes, an attached Energy chip pops, drawing slides the hand, and a knockout shows a Knocked Out banner. Each response plays one main effect for the latest notable action, and reduced-motion settings hide the overlays and animations.",
+    "Colorless attack costs were rejected by the battle screen: the Attack button checked that an attached Energy card itself was Colorless, even though the rules and the server allow any Energy type. The screen now treats each Colorless symbol as paid by any unused Energy unit, so attacks like a single Colorless cost work with a Grass, Fire or any other Energy attached. The Retreat button also counts the Energy units a special Energy provides.",
+    "The manual setup now shuffles both decks again right before drawing the opening hands, on top of the per-battle random seed. A check that starts eight loaner battles in a row got eight different opening hands, so every battle deals a fresh hand. The animation effects are this build's own CSS drawings, not card artwork."
+   ]
+  },
+  {
    "version": "0.112.9",
    "date": "2026-12-18",
    "title": "Drag cards without the browser taking over",
    "highlights": [
-    "Dragging a hand card no longer starts the browser's own image drag, so you can drop cards on the Active Spot, the Bench and your Pokémon again.",
-    "Drops reach the right target even when a fixed prompt bar sits over the Active Spot or the Bench, such as on a phone screen.",
-    "Card images across the app no longer start a browser image drag when you press and move them."
+    "Dragging a hand card no longer starts the browser's own image drag, so you can drop cards on the Active Spot, the Bench and your Pokémon again."
    ],
    "features": [
     "Pressing a hand card in a TCG battle and moving the mouse no longer starts the browser's native image drag, which cancelled the battle's pointer drag and made the drop fail. Card images now opt out of native dragging and the hand card blocks drag start.",
