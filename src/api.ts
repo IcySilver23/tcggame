@@ -333,6 +333,8 @@ export const api = {
     post<TcgEventStartResult>('/api/tcg/events/start', { deckId, eventId }),
   tcgValidateDeck: (cards: string[], format: TcgFormat) =>
     post<TcgDeckValidation>('/api/tcg/decks/validate', { cards, format }),
+  tcgImportDeck: (text: string) =>
+    post<TcgDeckImportResult>('/api/tcg/decks/import', { text }),
   tcgSaveDeck: (name: string, cards: string[], format: TcgFormat) =>
     post<{ ok: true; deck: TcgSavedDeck } | { ok: false; reasons: string[] }>('/api/tcg/decks', { name, cards, format }),
   tcgDeleteDeck: (id: number) => del<{ ok: boolean }>(`/api/tcg/decks/${id}`),
@@ -2625,8 +2627,19 @@ export type TcgOwnedCard = {
 export type TcgDeckValidation = {
   ok: boolean
   reasons: string[]
+  saveOk?: boolean
   count: number
   format: TcgFormat
+}
+
+export type TcgDeckImportResult = {
+  ok: boolean
+  cards: string[]
+  cardInfo: Record<string, TcgOwnedCard>
+  unresolved: string[]
+  name?: string
+  sourceUrl?: string
+  error?: string
 }
 
 export type TcgSavedDeck = {
@@ -2651,6 +2664,8 @@ export type TcgCasualOpponent = {
 export type TcgDecksResponse = {
   decks: TcgSavedDeck[]
   owned: TcgOwnedCard[]
+  /** Metadata for every card in saved decks, including unowned cards. */
+  cardInfo?: Record<string, TcgOwnedCard>
   casualOpponents: TcgCasualOpponent[]
   starterDeck?: { name: string; format: TcgFormat; cards: string[]; description: string }
 }

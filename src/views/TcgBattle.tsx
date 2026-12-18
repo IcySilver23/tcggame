@@ -1255,7 +1255,7 @@ function RankedPanel({
 }
 
 export function TcgBattleTab() {
-  const { toast, refreshState } = useStore()
+  const { toast, refreshState, openCard, detailCardId } = useStore()
   const [data, setData] = useState<TcgDecksResponse | null>(null)
   const [history, setHistory] = useState<TcgBattleHistoryRow[]>([])
   const [ranked, setRanked] = useState<TcgRankedState | null>(null)
@@ -1273,6 +1273,12 @@ export function TcgBattleTab() {
   const [saving, setSaving] = useState(false)
   const [cardQuery, setCardQuery] = useState('')
   const [playableOnly, setPlayableOnly] = useState(true)
+  const [importText, setImportText] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importMessage, setImportMessage] = useState<{ kind: 'good' | 'bad' | 'info'; text: string } | null>(null)
+  const [importUnresolved, setImportUnresolved] = useState<string[]>([])
+  const [extraCards, setExtraCards] = useState<Record<string, TcgOwnedCard>>({})
+  const detailWasOpen = useRef(false)
 
   const load = useCallback(async () => {
     try {
@@ -1283,6 +1289,7 @@ export function TcgBattleTab() {
         api.tcgRanked(),
       ])
       setData(decksRes)
+      setExtraCards((prev) => ({ ...prev, ...(decksRes.cardInfo ?? {}) }))
       setHistory(hist)
       setRanked(rankedRes)
       setBattle(activeRes.battle)
@@ -1295,6 +1302,19 @@ export function TcgBattleTab() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  // A purchase in the card detail modal changes owned copies. Reload the
+  // builder data after the modal closes so gray missing cards update.
+  useEffect(() => {
+    if (detailCardId) {
+      detailWasOpen.current = true
+      return
+    }
+    if (detailWasOpen.current) {
+      detailWasOpen.current = false
+      void load()
+    }
+  }, [detailCardId, load])
 
   const refreshHistory = useCallback(async () => {
     try { setHistory(await api.tcgBattleHistory()) } catch { /* keep the old list */ }
@@ -1317,10 +1337,15 @@ export function TcgBattleTab() {
         .finally(() => { if (!cancelled) setValidating(false) })
     }, 120)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [builderOpen, deckCards, deckFormat])
+  }, [builderOpen, deckCards, deckFormat, data])
 
   const owned = data?.owned ?? []
-  const ownedById = useMemo(() => new Map(owned.map((card) => [card.cardId, card])), [owned])
+  const cardInfoById = useMemo(() => {
+    const map = new Map<string, TcgOwnedCard>()
+    for (const [cardId, card] of Object.entries(extraCards)) map.set(cardId, card)
+    for (const card of owned) map.set(card.cardId, card)
+    return map
+  }, [extraCards, owned])
   const deckCounts = useMemo(() => {
     const counts = new Map<string, number>()
     for (const id of deckCards) counts.set(id, (counts.get(id) ?? 0) + 1)
@@ -1337,12 +1362,12 @@ export function TcgBattleTab() {
   const deckGroups = useMemo(() => {
     const counts = new Map<string, number>()
     for (const id of deckCards) counts.set(id, (counts.get(id) ?? 0) + 1)
-    return [...counts.entries()].map(([cardId, count]) => ({
-      cardId,
-      count,
-      card: ownedById.get(cardId) ?? null,
-    }))
-  }, [deckCards, ownedById])
+    return [...counts.entries()].map(([cardId, count]) => {
+      const card = cardInfoById.get(cardId) ?? null
+      const ownedCopies = card?.owned ?? 0
+      return { cardId, count, card, ownedCopies, missing: Math.max(0, count - ownedCopies) }
+    })
+  }, [deckCards, cardInfoById])
 
   const startBattle = async (deckId: number, mode: 'casual' | 'ranked' = 'casual', opponentId?: string) => {
     setBusy(true)
@@ -1428,6 +1453,8 @@ export function TcgBattleTab() {
     setDeckFormat(deck.format)
     setValidation(deck.validation ?? null)
     setSelectedDeckId(deck.id)
+    setImportMessage(null)
+    setImportUnresolved([])
     setBuilderOpen(true)
   }
 
@@ -1436,6 +1463,8 @@ export function TcgBattleTab() {
     setDeckCards([])
     setDeckFormat('unlimited')
     setValidation(null)
+    setImportMessage(null)
+    setImportUnresolved([])
     setBuilderOpen(true)
   }
 
@@ -1456,6 +1485,44 @@ export function TcgBattleTab() {
     })
   }
 
+  const importDeck = async () => {
+    const text = importText.trim()
+    if (!text) {
+      toast('Paste a deck list or a Limitless TCG deck link first.', 'bad')
+      return
+    }
+    setImporting(true)
+    setImportMessage(null)
+    setImportUnresolved([])
+    try {
+      const res = await api.tcgImportDeck(text)
+      if (!res.ok) {
+        const message = res.error ?? 'Could not import that deck list.'
+        setImportMessage({ kind: 'bad', text: message })
+        toast(message, 'bad')
+        return
+      }
+      setExtraCards((prev) => ({ ...prev, ...res.cardInfo }))
+      if (res.cards.length > 0) setDeckCards(res.cards)
+      if (res.name) setDeckName(res.name)
+      else if (!deckName.trim()) setDeckName('Imported Deck')
+      setImportUnresolved(res.unresolved)
+      const sourceNote = res.sourceUrl ? ' from Limitless TCG' : ''
+      const unresolvedNote = res.unresolved.length > 0
+        ? ` ${res.unresolved.length} line${res.unresolved.length === 1 ? '' : 's'} could not be matched.`
+        : ''
+      const message = `Imported ${res.cards.length} card${res.cards.length === 1 ? '' : 's'}${sourceNote}.${unresolvedNote}`
+      setImportMessage({ kind: res.unresolved.length > 0 ? 'info' : 'good', text: message })
+      toast(message, res.unresolved.length > 0 ? 'info' : 'good')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not import that deck list.'
+      setImportMessage({ kind: 'bad', text: message })
+      toast(message, 'bad')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const saveDeck = async () => {
     setSaving(true)
     try {
@@ -1466,7 +1533,9 @@ export function TcgBattleTab() {
         setBuilderOpen(false)
         await load()
       } else {
-        setValidation({ ok: false, reasons: res.reasons, count: deckCards.length, format: deckFormat })
+        if (res.reasons.some((reason) => reason !== 'deck name is required')) {
+          setValidation({ ok: false, saveOk: false, reasons: res.reasons, count: deckCards.length, format: deckFormat })
+        }
         toast(res.reasons[0] ?? 'Deck is not legal.', 'bad')
       }
     } catch (error) {
@@ -1545,7 +1614,9 @@ export function TcgBattleTab() {
             <div className="panel tcg-builder">
               <div className="home-sec-head">
                 <b className="small">🛠 Build a deck</b>
-                <span className="faint small">{validating ? 'Checking deck…' : validation?.ok ? 'Legal deck' : 'Not legal yet'}</span>
+                <span className="faint small">
+                  {validating ? 'Checking deck…' : validation?.ok ? 'Legal deck' : validation?.saveOk ? 'Missing cards' : 'Not legal yet'}
+                </span>
               </div>
               <div className="tcg-builder-top">
                 <label className="tcg-field">
@@ -1561,14 +1632,53 @@ export function TcgBattleTab() {
                   </select>
                 </label>
                 <div className="tcg-count"><span className="faint small">Cards</span><b>{deckCards.length} / 60</b></div>
-                <button className="primary small" disabled={saving || validating || !validation?.ok} onClick={saveDeck}>
+                <button className="primary small" disabled={saving || validating || !(validation?.saveOk ?? validation?.ok)} onClick={saveDeck}>
                   {saving ? 'Saving…' : 'Save deck'}
                 </button>
+              </div>
+
+              <div className="tcg-import">
+                <b className="small">⬇️ Import a deck</b>
+                <div className="faint small" style={{ marginTop: 2 }}>
+                  Paste a Limitless TCG deck link, or copy a deck list from Limitless TCG, Pokémon TCG Live or another card site.
+                </div>
+                <textarea
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder={'https://limitlesstcg.com/decks/list/30015\nor\n4 Riolu SVI 112\n4 Dreepy TWM 128'}
+                  aria-label="Deck list or Limitless TCG link"
+                />
+                <div className="tcg-import-actions">
+                  <button className="small primary" disabled={importing || !importText.trim()} onClick={importDeck}>
+                    {importing ? 'Importing…' : 'Import deck'}
+                  </button>
+                  <span className="faint small">Cards you do not own appear gray. Click one to open its card page and buy it.</span>
+                </div>
+                {importMessage && (
+                  <div className={`tcg-import-msg ${importMessage.kind}`}>
+                    {importMessage.text}
+                    {importUnresolved.length > 0 && (
+                      <ul className="tcg-import-unresolved">
+                        {importUnresolved.map((line, index) => <li key={`${line}-${index}`}>{line}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
 
               {validation && (
                 validation.ok ? (
                   <div className="tcg-ok">✓ Legal deck — ready to battle.</div>
+                ) : validation.saveOk ? (
+                  <div className="tcg-reasons">
+                    <b className="small">Cards you are missing</b>
+                    <ul>
+                      {validation.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                    </ul>
+                    <div className="faint small" style={{ marginTop: 5 }}>
+                      Click a gray card in the deck list to open it and buy it. You can save this deck and finish buying later.
+                    </div>
+                  </div>
                 ) : (
                   <div className="tcg-reasons">
                     <b className="small">Why this deck is illegal</b>
@@ -1628,12 +1738,43 @@ export function TcgBattleTab() {
                     <div className="home-mini" style={{ marginTop: 6 }}>Add cards from your binder.</div>
                   ) : (
                     <div className="tcg-deck-list">
-                      {deckGroups.map(({ cardId, count, card }) => (
-                        <div className="row" key={cardId} style={{ gap: 8 }}>
-                          <span className="grow small">{card?.name ?? cardId} <span className="faint">× {count}</span></span>
-                          <button className="small ghost" onClick={() => removeCard(cardId)} aria-label={`Remove one ${card?.name ?? cardId}`}>−</button>
-                        </div>
-                      ))}
+                      {deckGroups.map(({ cardId, card, count, ownedCopies, missing }) => {
+                        const name = card?.name ?? cardId
+                        const meta = `${card?.setId ? `${card.setId.toUpperCase()} ` : ''}${card?.number ?? ''}`.trim()
+                        const status = missing > 0
+                          ? ownedCopies === 0
+                            ? `You do not own this · need ${missing} · click to buy`
+                            : `You own ${ownedCopies} · need ${missing} more · click to buy`
+                          : meta || 'Owned'
+                        return (
+                          <div
+                            className={`tcg-deck-item${missing > 0 ? (ownedCopies === 0 ? ' missing' : ' short') : ''}`}
+                            key={cardId}
+                          >
+                            <button
+                              type="button"
+                              className="tcg-deck-open"
+                              title={missing > 0 ? `Open ${name} to buy it` : `Open ${name}`}
+                              onClick={() => void openCard(cardId)}
+                            >
+                              <span className="tcg-deck-art">
+                                <CardImg
+                                  src={card?.imageSmall}
+                                  alt={name}
+                                  cardId={cardId}
+                                  rarity={card?.rarity}
+                                  noZoom
+                                />
+                              </span>
+                              <span className="tcg-deck-text">
+                                <span className="small"><b>{name}</b> <span className="faint">× {count}</span></span>
+                                <span className="faint small">{status}</span>
+                              </span>
+                            </button>
+                            <button className="small ghost" onClick={() => removeCard(cardId)} aria-label={`Remove one ${name}`}>−</button>
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                 </div>

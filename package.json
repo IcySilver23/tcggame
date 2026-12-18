@@ -1,7 +1,7 @@
 {
   "name": "tcg-life",
   "private": true,
-  "version": "0.111.3",
+  "version": "0.112.0",
   "description": "TCG Life — a collector-life simulator built on the real Pokémon TCG. Real card data from pokemontcg.io, real TCGplayer USD market prices, official card imagery.",
   "type": "module",
   "scripts": {
@@ -34,6 +34,7 @@
     "check:tcg": "tsx tmp/check-tcg-hub.ts",
     "check:tcg-events": "tsx tmp/check-tcg-events.ts",
     "check:tcg-limitless": "tsx tmp/check-tcg-limitless.ts",
+    "check:tcg-import": "tsx tmp/check-tcg-import.ts",
     "import:limitless": "tsx scripts/limitless-decks.ts",
     "check:tcg-ranked": "tsx tmp/check-tcg-ranked.ts",
     "check:tcg-tournaments": "tsx tmp/check-tcg-tournaments.ts",

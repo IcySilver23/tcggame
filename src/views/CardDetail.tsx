@@ -99,8 +99,8 @@ export function CardDetailModal() {
       } else {
         await api.buyCardDirect(detail.card.id, detail.card.price?.usd ?? 0)
         toast(`Bought ${detail.card.name} at market`, 'good')
-        await refresh()
       }
+      await refresh()
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Purchase failed', 'bad')
     } finally {

@@ -1,13 +1,28 @@
 {
  "entries": [
   {
+   "version": "0.112.0",
+   "date": "2026-12-18",
+   "title": "Import decks and buy missing cards from the builder",
+   "highlights": [
+    "Paste a Limitless TCG deck link or a deck list from Limitless, Pokémon TCG Live or another site to fill the deck builder.",
+    "Cards you do not own enough copies of show gray in the deck list; click one to open its card page and buy it.",
+    "Imported decks with missing cards can be saved, but battles still wait until every copy is owned."
+   ],
+   "features": [
+    "The TCG deck builder now has an Import a deck box. Paste a Limitless TCG deck list URL, or paste a text deck list copied from Limitless TCG, Pokémon TCG Live or another card site. The importer reads quantity, card name, set code and collector number lines, ignores section headers such as Pokémon, Trainer, Energy and Total Cards, and accepts direct local card ids.",
+    "Card lines resolve against the local catalogue by set code and number, including basic Energy printed under MEE or {G}-style names, which use the matching SVE basic Energy card. Lines that cannot be matched are listed so the player can fix or replace them.",
+    "Imported and saved decks can include cards the player does not own yet. The deck list shows those cards gray with the owned and needed counts, and clicking one opens the card detail modal where BUY is available. Buying a card refreshes the builder so the missing count updates.",
+    "Saving now accepts a structurally legal deck while copies are still missing, so an imported list can be kept and completed later. Ownership is still checked before a battle starts, and saved-deck card metadata keeps unowned cards visible when the deck is edited.",
+    "The deck checks now cover pasted Limitless and PTCGL-style lists, MEE basic Energy mapping, unowned imported saves, the battle block for missing cards, direct ids and unknown card lines."
+   ]
+  },
+  {
    "version": "0.111.3",
    "date": "2026-12-17",
    "title": "More attack clauses and Mist Energy coverage",
    "highlights": [
-    "Unfezant's 2-Energy return and Mimikyu's 7 damage counters now work, and Mist Energy prevents their effects on its holder.",
-    "Fixed damage-counter attacks now target the Active, one Pokémon, the Bench, or spread counters across the opponent's side.",
-    "More attacks now return 1 or 2 Energy from the opponent's Active to their hand, with Mist Energy blocking the return."
+    "Unfezant's 2-Energy return and Mimikyu's 7 damage counters now work, and Mist Energy prevents their effects on its holder."
    ],
    "features": [
     "Attack text that returns Energy from the opponent's Active Pokémon into their hand now handles both an Energy and 2 Energy, optional or mandatory. This covers Unfezant's Opposing Winds, Slowking's Wash the Slate Clean, Meowscarada's Trick Cape, Omanyte's Tentacular Return and other cards with the same wording.",

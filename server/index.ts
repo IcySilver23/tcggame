@@ -64,6 +64,7 @@ import { netWorthSeries, backfillNetWorthHistory, recordSnapshot } from './servi
 import { collectorStats } from './services/collector-stats'
 import * as packbattles from './services/packbattles'
 import * as tcgdecks from './services/tcgdecks'
+import * as tcgdeckimport from './services/tcgdeckimport'
 import * as tcgbattlehub from './services/tcgbattlehub'
 import * as tcgranked from './services/tcgranked'
 import * as tcgtournaments from './services/tcgtournaments'
@@ -2544,7 +2545,15 @@ app.get('/api/tcg/decks', (c) => {
     ...deck,
     validation: tcgdecks.validateDeck(deck.cards, deck.format),
   }))
-  return c.json({ decks, owned: tcgdecks.ownedCards(), casualOpponents: tcgbattlehub.casualOpponents(), starterDeck: tcgdecks.starterDeckInfo() })
+  const cardInfo = tcgdecks.cardInfo(decks.flatMap((deck) => deck.cards))
+  return c.json({ decks, owned: tcgdecks.ownedCards(), cardInfo, casualOpponents: tcgbattlehub.casualOpponents(), starterDeck: tcgdecks.starterDeckInfo() })
+})
+
+app.post('/api/tcg/decks/import', async (c) => {
+  const body = await c.req.json<{ text?: unknown }>().catch(() => ({}) as { text?: unknown })
+  const text = typeof body.text === 'string' ? body.text : ''
+  const result = await tcgdeckimport.importDeckList(text)
+  return c.json(result, result.ok ? 200 : 400)
 })
 
 app.post('/api/tcg/decks/validate', async (c) => {
