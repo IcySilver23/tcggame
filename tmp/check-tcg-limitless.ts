@@ -3,6 +3,7 @@
 // piloted by the AI. Gold+ ranked uses a rotating Limitless deck.
 //
 //   npm run check:tcg-limitless
+import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import path from 'node:path'
 import { copySave } from './save-copy.mjs'
@@ -28,6 +29,18 @@ async function main() {
   const limitless = await import('../server/services/tcglimitless')
 
   const all = limitless.LIMITLESS_DECKS
+  const seed = new Database(path.resolve('data/catalog-seed.db'), { readonly: true })
+  const seedCombat = new Set(
+    (seed.prepare('SELECT card_id FROM card_combat').all() as { card_id: string }[]).map((row) => row.card_id),
+  )
+  const seedCombatCols = seed.prepare('PRAGMA table_info(card_combat)').all() as { name: string }[]
+  seed.close()
+  const devCombat = (db.prepare('SELECT card_id FROM card_combat').all() as { card_id: string }[]).map((row) => row.card_id)
+  const seedMissing = devCombat.filter((id) => !seedCombat.has(id))
+  check(seedMissing.length === 0, `catalog seed carries every combat row (${seedCombat.size}/${devCombat.length})`)
+  check(seedCombatCols.some((col) => col.name === 'abilities'), 'catalog seed keeps ability data')
+  const limitlessMissing = [...new Set(all.flatMap((deck) => deck.deck))].filter((id) => !seedCombat.has(id))
+  check(limitlessMissing.length === 0, `every Limitless deck card has combat data in the catalog seed (${limitlessMissing.length} missing)`)
   check(limitless.LIMITLESS_SOURCE_URL === 'https://limitlesstcg.com/decks', 'the library names the Limitless TCG deck source')
   check(!Number.isNaN(Date.parse(limitless.LIMITLESS_FETCHED_AT)), 'the library records a valid fetch date')
   check(all.length >= 20, `the library has at least 20 real Limitless decks (got ${all.length})`)

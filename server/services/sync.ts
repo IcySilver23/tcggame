@@ -80,20 +80,37 @@ export function applyCatalogSeed(): SeedResult {
 
     // Combat data is catalog data too. Older seeds have no card_combat table;
     // keep them usable and top up only when the seed carries the table.
-    const seedHasCombat =
-      (db.prepare(`SELECT COUNT(*) AS n FROM seed.sqlite_master WHERE type = 'table' AND name = 'card_combat'`).get() as { n: number }).n > 0
-    if (seedHasCombat) {
+    const seedCombatCols = (
+      db.prepare(`PRAGMA seed.table_info(card_combat)`).all() as { name: string }[]
+    ).map((col) => col.name)
+    if (seedCombatCols.length > 0) {
+      const copyAbilities = seedCombatCols.includes('abilities')
       db.exec(`
         INSERT OR IGNORE INTO card_combat (
           card_id, source, source_id, source_url, fetched_at, stage, evolves_from,
           hp, types, weaknesses, resistances, retreat, attacks, effect,
-          legal_standard, legal_expanded
+          legal_standard, legal_expanded${copyAbilities ? ', abilities' : ''}
         )
         SELECT card_id, source, source_id, source_url, fetched_at, stage, evolves_from,
           hp, types, weaknesses, resistances, retreat, attacks, effect,
-          legal_standard, legal_expanded
+          legal_standard, legal_expanded${copyAbilities ? ', abilities' : ''}
         FROM seed.card_combat;
       `)
+      // Existing saves seeded before the abilities column existed keep their
+      // rows on INSERT OR IGNORE, so fill a missing abilities value from the seed.
+      if (copyAbilities) {
+        db.exec(`
+          UPDATE card_combat SET abilities = (
+            SELECT s.abilities FROM seed.card_combat s WHERE s.card_id = card_combat.card_id
+          )
+          WHERE (abilities IS NULL OR abilities = '' OR abilities = '[]')
+            AND EXISTS (
+              SELECT 1 FROM seed.card_combat s
+              WHERE s.card_id = card_combat.card_id
+                AND s.abilities IS NOT NULL AND s.abilities <> '' AND s.abilities <> '[]'
+            );
+        `)
+      }
     }
 
     // Refresh each seed-known set's canonical fields and stamp sets with a

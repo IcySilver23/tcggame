@@ -1,14 +1,26 @@
 {
  "entries": [
   {
+   "version": "0.112.3",
+   "date": "2026-12-18",
+   "title": "Every card ready to battle",
+   "highlights": [
+    "Fresh installs now carry combat data for every imported card, so AI Limitless decks start without the opponent deck is not legal error.",
+    "The deck builder now sees every card with combat data instead of only the first Scarlet & Violet set.",
+    "Cards keep their Abilities when the offline catalogue seed loads into a new or existing save."
+   ],
+   "features": [
+    "The offline catalogue seed shipped with the game only carried combat rows for the 258 Scarlet & Violet cards. A fresh save therefore had no attacks, types, Weakness, Retreat or Abilities for the other 20,551 imported cards, so Limitless AI decks failed validation with \"no combat row\" and most owned cards could not enter a deck. The seed now contains all 20,809 combat rows from the catalogue, including the abilities column.",
+    "The boot seed merge now copies Abilities as well as attacks and the other combat fields. On an older save that already has the 258 starter rows, missing Abilities are filled from the seed without replacing existing data.",
+    "The Limitless deck check now verifies that the tracked catalogue seed carries every combat row in the dev save, keeps ability data, and includes every card used by a Limitless deck."
+   ]
+  },
+  {
    "version": "0.112.2",
    "date": "2026-12-18",
    "title": "Finish conditional damage-counter attacks",
    "highlights": [
-    "Attacks that place extra damage counters for a condition, such as being Poisoned, having more Energy, or facing a damaged target, now use the correct bonus.",
-    "Delayed attacks like Glaceon's Permeating Chill and Victreebel's Slow-Acting Acid now place their damage counters at the end of the opponent's next turn.",
-    "Conditional counter attacks such as Mismagius's Assassin's Magic, Sinistcha's Matcha Spin and Sinistcha ex's Re-Brew now work, including Mist Energy prevention.",
-    "Poison and Confusion counter bonuses now apply at Pokémon Checkup and on Confusion flips, and the battle log describes delayed counters and shuffled Grass Energy."
+    "Attacks that place extra damage counters for a condition, such as being Poisoned, having more Energy, or facing a damaged target, now use the correct bonus."
    ],
    "features": [
     "Damage-counter attacks with an 'instead' bonus now evaluate their condition. This covers targets that already have damage counters or a Poké-Power, Pokémon-ex and δ cards, React Energy and extra Energy attached to the attacker, remaining Prize counts, and Acerola's Premonition played this turn. Cards include Duskull's Silhouette, Shedinja's Extra Curse, Gengar's Shadow Room, Lickitung δ's Delta Mind, Gengar's Cursed Reaction, Registeel ★'s Final Laser, Blacephalon's Fireworks Bomb, Espeon & Deoxys-GX's Cross Division GX and Mimikyu VMAX's Ominous Numbers.",
