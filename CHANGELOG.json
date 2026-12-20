@@ -1,14 +1,29 @@
 {
  "entries": [
   {
+   "version": "1.0.1",
+   "date": "2026-12-20",
+   "title": "Promo products open again",
+   "highlights": [
+    "Bug Fix: Promo-only sealed products such as the Black Star Promo collections now open and hand over their promo card instead of failing.",
+    "Inventory now sits inside Collection, and Business opens on Grading. Market opens on the Pack Shop first.",
+    "The remade welcome tutorial walks new players through the 1.0 layout, and older saves remove all Chinese sets."
+   ],
+   "features": [
+    "Bug Fixes: Promo-only sealed products such as the Black Star Promo collections now open and hand over their promo card instead of failing on a missing pull table, and old saves clear stale half-open boxes left by failed tries.",
+    "Starting the game on a save that has not claimed the 1.0 gift shows a special thank-you pop-up that celebrates the official 1.0 release and thanks beta players for helping shape TCG Life. Pressing Claim adds a one-time $10,000 Founder's Gift to your cash, confirms the reward in the pop-up, updates your balance, and logs the gift in your activity feed. The gift is saved with your game, cannot be claimed twice, and stays hidden after it has been claimed.",
+    "Every Chinese set is gone: the old Simplified Chinese sets, packs and cards — Gem Pack Vol. 1-7, Black Bolt, White Flare and Collection 151 — are removed from the game, and older saves that still held them are cleaned on start, along with owned copies, shop listings, auctions, live shows and pull records for those cards.",
+    "Opening Market now lands on the Pack Shop first, and Pack Shop is the first item in the Market menu; Marketplace, Auction House and Buylist stay one click away.",
+    "The welcome tutorial is remade for 1.0: it walks through the new rail and collector-room Home, the Pack Shop-first Market, Collection, Grading, Business, Play and Town, and ends with clear first moves for a new player.",
+    "Inventory is now inside Collection, beside Cards, Binders, Sets, Wishlist and Portfolio; Business opens on Grading and keeps Storage & Auctions, My Card Shop, Resale Desk and Stream."
+   ]
+  },
+  {
    "version": "1.0.0",
    "date": "2026-12-20",
    "title": "A new look, a fairer game",
    "highlights": [
-    "TCG Life has a new look: a painted collector room Home, a card gallery with full-screen inspection, a new Pack Shop, Grading lab, Trading Post, Town, arena and studio.",
-    "Inventory is calmer: identical copies group into stacks and show as card tiles, while long shelves and lists page in smaller slices with compact phone views.",
-    "New comfort controls include Reduce motion, a header sound switch, keyboard-friendly navigation and a full-screen mode for battles and pack opening.",
-    "Bug Fixes: Market prices, pack pricing, cash history, portfolio returns, card-show profit, stream refunds, grading counts, casual AI, mobile layout, theme contrast and more are corrected."
+    "TCG Life has a new look: a painted collector room Home, a card gallery with full-screen inspection, a new Pack Shop, Grading lab, Trading Post, Town, arena and studio."
    ],
    "features": [
     "TCG Life has a new look across the whole game: local fonts, clean icons, calm panels, a compact navigation bar with sub-menus, and a top bar with cash, net worth, game day and clock, notifications, theme and settings.",

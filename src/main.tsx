@@ -34,6 +34,7 @@ import './styles/tcg.css'
 import './styles/tcg-battle.css'
 import './styles/pack-battles.css'
 import './styles/stream.css'
+import './styles/release-gift.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -168,6 +168,7 @@ type ApiSet = {
   id: string
   name: string
   series: string
+  language?: string
   printedTotal: number
   total: number
   ptcgoCode?: string
@@ -260,6 +261,14 @@ export async function syncSets(): Promise<number> {
       total=excluded.total, ptcgo_code=excluded.ptcgo_code, release_date=excluded.release_date,
       symbol_url=excluded.symbol_url, logo_url=excluded.logo_url
   `)
+  // The catalogue is English-only; never let an upstream refresh add a
+  // Chinese set back to a save.
+  const rows = data.data.filter(
+    (s) =>
+      !/^(cbb|csv|cs\d)/i.test(s.id) &&
+      !/^zh/i.test(s.language ?? '') &&
+      !/chinese/i.test(s.series ?? ''),
+  )
   const tx = db.transaction((rows: ApiSet[]) => {
     for (const s of rows) {
       upsert.run({
@@ -275,10 +284,10 @@ export async function syncSets(): Promise<number> {
       })
     }
   })
-  tx(data.data)
+  tx(rows)
   setMeta('setsLastSyncedAt', nowIso())
-  console.log(`[sync] sets: ${data.data.length} upserted`)
-  return data.data.length
+  console.log(`[sync] sets: ${rows.length} upserted`)
+  return rows.length
 }
 
 // ---------------------------------------------------------------------------

@@ -56,6 +56,7 @@ import * as pawn from './services/pawn'
 import * as yardsale from './services/yardsale'
 import * as estatebuyout from './services/estatebuyout'
 import { applyReleaseLines, backfillSetRegions, reapplyLadderTables } from './services/localcatalog'
+import { removeLegacyChineseSets } from './services/chineseSetRemoval'
 import * as forum from './services/forum'
 import * as wishlistAgents from './services/wishlistagents'
 import * as psarush from './services/psarush'
@@ -99,6 +100,7 @@ import * as breaks from './services/breaks'
 import * as savebackup from './services/savebackup'
 import * as savereset from './services/savereset'
 import * as academy from './services/academy'
+import * as releaseGift from './services/releaseGift'
 import * as updater from './services/updater'
 import * as fleamarket from './services/fleamarket'
 import * as today from './services/today'
@@ -650,6 +652,15 @@ app.post('/api/tutorials/start/done', (c) => {
 app.post('/api/tutorials/start/replay', (c) => {
   setMeta('tut:start', '')
   return c.json({ ok: true })
+})
+
+// The one-time 1.0 beta thank-you gift. GET reports whether this save has
+// claimed it; POST pays the cash and writes the claim flag in one transaction.
+app.get('/api/release-gift', (c) => c.json(releaseGift.releaseGiftState()))
+app.post('/api/release-gift/claim', (c) => {
+  const r = releaseGift.claimReleaseGift()
+  if (!r.ok) return c.json(r, 400)
+  return c.json(r)
 })
 
 // The Collector's Academy — the optional advanced course, now a checklist of
@@ -3340,6 +3351,10 @@ if (process.env.TCGLIFE_PARENT_PID) {
 ensureGameState()
 migratePerDayCostsTo12hClock()
 ensureDefaultBinder()
+// The catalogue is English-only; clean any leftover Chinese sets, cards and
+// products from an older save before the catalog builders inspect the sets.
+const chineseSetsRemoved = removeLegacyChineseSets()
+if (chineseSetsRemoved > 0) console.log(`[boot] removed ${chineseSetsRemoved} legacy Chinese set(s)`)
 // Products must exist before any boot repair rebuilds a pull table. A seed
 // catalogue can hold a set's cards without its pack_products rows, and the
 // repair's inserts would fail the foreign key on `<set>-booster`. The full

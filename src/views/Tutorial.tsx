@@ -4,12 +4,13 @@ import { useStore } from '../store'
 import { Icon, type IconName } from '../ui/icons'
 
 /**
- * The starting tutorial — a six-step welcome walkthrough for brand-new
- * saves. Gated server-side: only saves with no play history (no sales, no
- * inventory) are offered it, veterans never see it, and finishing (or
- * skipping) flips the `tut:start` flag so it never nags again. Settings can
- * replay it any time. Step position survives a reload via localStorage, but
- * the "seen" state is per-save server truth, like every other tutorial flag.
+ * The starting tutorial — an eight-step welcome walkthrough for brand-new
+ * saves, rebuilt for the 1.0 layout and its new screens. Gated server-side:
+ * only saves with no play history (no sales, no inventory) are offered it,
+ * veterans never see it, and finishing (or skipping) flips the `tut:start`
+ * flag so it never nags again. Settings can replay it any time. Step position
+ * survives a reload via localStorage, but the "seen" state is per-save server
+ * truth, like every other tutorial flag.
  */
 
 type Step = {
@@ -21,96 +22,142 @@ type Step = {
 const STEPS: Step[] = [
   {
     icon: 'sparkles',
-    title: 'Welcome to TCG Life',
+    title: 'Welcome to TCG Life 1.0',
     body: (
       <>
         <p>
-          You've got <b>$1,000</b> and a hobby. This town runs on <b>real card prices</b> — every
-          dollar in the game, from a junk common to a grail slab, anchors to live market data.
+          You start with <b>$1,000</b> and a hobby. Every card and sealed product in the game is
+          tied to <b>real market prices</b>, from a junk common to a grail slab.
         </p>
-        <p className="faint">60-second tour. Six stops. Then it's your collection.</p>
-      </>
-    ),
-  },
-  {
-    icon: 'grid',
-    title: 'Collect: the loop',
-    body: (
-      <>
-        <p>
-          Cards come from <b>opening packs</b> (real pull tables from the actual catalog),{' '}
-          <b>hunting the Market</b> for underpriced NPC listings, and the deal surfaces below.
-        </p>
-        <p>
-          The <b>Pack Shop</b> rings every purchase up <b>sealed</b> — open it from{' '}
-          <b>Inventory → Sealed</b> whenever you like, one product at a time.
-        </p>
-        <p>
-          <b>Hover any card art</b> for a zoom, <b>click it</b> for the full detail sheet — market
-          price, your copies, grading advice.
+        <p className="faint">
+          Eight quick stops. About a minute. Then the town is yours.
         </p>
       </>
     ),
   },
   {
-    icon: 'scale',
-    title: 'Grade: turn NM into gold',
+    icon: 'home',
+    title: 'Home and the new layout',
     body: (
       <>
         <p>
-          Two "NM" copies are never the same card. <b><Icon name="eye" size={13} /> Inspect</b> your copies to read the hidden
-          tells — centering, whitening, corners — then send the right ones to <b>PSA, BGS, or CGC</b>.
+          Your <b>Home</b> is a collector room. Click the <b>Desk</b> for the Pack Shop, the{' '}
+          <b>Computer</b> for the Marketplace, the <b>Shelves</b> for your inventory and sealed
+          stock, the <b>Mail</b> for deliveries and grading returns, and the <b>Calendar</b> for
+          events. The panel beside it shows what is happening today.
         </p>
         <p>
-          CGC's <b>Pristine 10</b> is the gold label: it needs near-perfect centering, clean edges and
-          sharp corners, so inspect before you pay the fee. The copy's hidden traits <i>are</i> the odds.
-        </p>
-        <p className="faint">A whitening-disaster NM grades a 6. A dead-centered one is a gem machine. The eye can be trained.</p>
-      </>
-    ),
-  },
-  {
-    icon: 'cart',
-    title: 'Hunt: the deals are everywhere',
-    body: (
-      <>
-        <p>
-          <b>BidBay</b> — NPC sellers and rival snipers. <b>Pawn Shop</b> — 40¢ fire sales and
-          collateral loans. <b>Yard Sales</b> and <b>Flea Markets</b> — driveway tables and flat-price
-          dig bins. <b>Local Deals</b> — parking-lot meetups. <b>Estate Buyouts</b> — a whole
-          collection, sight unseen.
-        </p>
-        <p>
-          And <b><Icon name="tv" size={13} /> Live Shopping</b> — Whatnot-style streams with $1 sudden deaths and
-          rip-it-or-ship-it. Blind lockers wait under <b>Inventory → Storage</b>, and the{' '}
-          <b><Icon name="calendar" size={13} /> Calendar</b> tells you when the scene happens.
+          On desktop, the left rail opens the seven main doors: <b>Home, Town, Collection, Market,
+          Business, Play</b> and <b>Profile</b>. On a phone, the same doors sit along the bottom.
+          The top bar keeps your cash, net worth, game day clock, notifications, theme, sound and
+          settings in reach.
         </p>
       </>
     ),
   },
   {
     icon: 'store',
-    title: 'Build: from binder to empire',
+    title: 'Market opens at the Pack Shop',
     body: (
       <>
         <p>
-          When you're ready: a <b><Icon name="store" size={13} /> Card Shop</b> with cases and staff, a second store, a third —
-          managers, a rival across the street, your own card shows, your own stream.
+          <b>Market</b> opens on the <b>Pack Shop</b> first. Every purchase is sealed and rings up
+          at the shelf price. On a shelf tag, <b>TYP</b> is the typical (median) rip as a share of
+          the price; <b>QUOTE</b> is a published market price, and <b>MODEL</b> is estimated from the
+          packs inside. Daily deals and the till gift sit above the shelves.
         </p>
-        <p className="faint">The accountant watches the books. The tax man is real. Good luck.</p>
+        <p>
+          Open what you buy from <b>Collection → Inventory → Sealed</b>. The rest of the Market menu
+          is one click away: <b>Marketplace</b> for singles, <b>Auction House</b> for lots,{' '}
+          <b>Buylist</b> for selling dupes, <b>Deals</b> for the bargain venues, <b>Trading Post</b>{' '}
+          and <b>Community</b>.
+        </p>
+      </>
+    ),
+  },
+  {
+    icon: 'layers',
+    title: 'Collection: packs become a collection',
+    body: (
+      <>
+        <p>
+          Opened cards land in <b>Collection</b>. Its menu holds <b>Cards</b> (grouped into stacks
+          and tiles), <b>Binders</b>, <b>Sets</b>, <b>Wishlist</b> and <b>Portfolio</b>.
+        </p>
+        <p>
+          Click a card for its full details, or hover the art for a quick look. Use{' '}
+          <b>Wishlist</b> to set a target price and let an agent watch the market for you.
+        </p>
+      </>
+    ),
+  },
+  {
+    icon: 'scale',
+    title: 'Grade the right copy',
+    body: (
+      <>
+        <p>
+          Two "NM" copies are never the same card. Use the eye button to <b>inspect</b> a copy and
+          read its hidden tells — centering, whitening, edges and corners. Then take the good ones
+          to <b>Business → Grading</b> and submit to <b>PSA, BGS or CGC</b>.
+        </p>
+        <p>
+          Grading costs a real fee and takes game days. CGC's <b>Pristine 10</b> is the gold label,
+          so inspect first and do not grade cheap cards. The copy's own traits decide its odds.
+        </p>
+      </>
+    ),
+  },
+  {
+    icon: 'briefcase',
+    title: 'Business: sell, flip and grow',
+    body: (
+      <>
+        <p>
+          <b>Collection → Inventory</b> is your stockroom: raw cards, listings, grading, incoming
+          mail, supplies, authentication and sealed stock. <b>Business</b> holds <b>Grading</b>,{' '}
+          <b>Storage & Auctions</b> for lockers and space, <b>My Card Shop</b>, <b>Resale Desk</b> and{' '}
+          <b>Stream</b>. Sell singles in the <b>Marketplace</b>, dump bulk at the <b>Buylist</b>, or
+          flip lots at the <b>Resale Desk</b>.
+        </p>
+        <p>
+          Your first three sales unlock <b>Deals</b> — Pawn Shop, Yard Sales, Local Deals, Flea
+          Markets, BidBay, Estate Buyouts and Live Shopping. Later, lease <b>My Card Shop</b> and
+          run your own <b>Stream</b>.
+        </p>
+      </>
+    ),
+  },
+  {
+    icon: 'gamepad',
+    title: 'Play, trade and explore town',
+    body: (
+      <>
+        <p>
+          <b>Play</b> has <b>TCG Battle</b>, <b>TCG Events</b>, <b>Tournament</b>, <b>Pack Battles</b>{' '}
+          and the <b>Event Calendar</b>, with <b>Conventions</b> and <b>Card Shows</b> when your
+          collection is ready. <b>Town</b> gives you another way into those places.
+        </p>
+        <p>
+          Swap cards at the <b>Trading Post</b>, talk shop in <b>Community</b>, and check{' '}
+          <b>Profile</b> for achievements, pull history, the optional <b>Academy</b> course and
+          Settings. You can replay this tour from Settings at any time.
+        </p>
       </>
     ),
   },
   {
     icon: 'zap',
-    title: 'First moves',
+    title: 'Your first moves',
     body: (
       <>
-        <p>Suggested opening:</p>
         <p>
-          Purchase a pack at the Pack Shop and open it in Inventory → Sealed · take the dupes
-          to the Buylist — the first three sales unlock Deals · scan the Market for a deal ·
-          wishlist a grail and let the notification bell watch it for you · check the Calendar for what's happening this week
+          Buy a pack at the <b>Pack Shop</b>, then open it in <b>Collection → Inventory → Sealed</b>.
+          Sell your dupes at the <b>Buylist</b> — the first three sales unlock <b>Deals</b>.
+        </p>
+        <p>
+          Browse the <b>Marketplace</b> and <b>Auction House</b> for a bargain, put a grail on your{' '}
+          <b>Wishlist</b>, and check the <b>Calendar</b> for what is happening this week.
         </p>
         <p className="faint">Everything else waits for you. Welcome to the hobby.</p>
       </>
@@ -137,7 +184,7 @@ export function StartingTutorial() {
     await refreshState()
     toast(
       completed
-        ? "Welcome in — purchase a pack, open it in Inventory → Sealed, then take what you don't keep to the Buylist."
+        ? "Welcome in — Market opens at the Pack Shop. Buy a pack, open it in Collection → Inventory → Sealed, then take what you don't keep to the Buylist."
         : 'Tutorial skipped — Settings can replay it any time',
       completed ? 'good' : 'info',
     )
@@ -150,16 +197,19 @@ export function StartingTutorial() {
 
   return (
     <div className="tut-backdrop">
-      <div className="tut-card">
+      <div className="tut-card" role="dialog" aria-modal="true" aria-labelledby="tut-title">
         <div className="tut-tag"><Icon name={s.icon} size={30} /></div>
-        <h2>{s.title}</h2>
+        <div className="tut-kicker">Step {step + 1} of {STEPS.length}</div>
+        <h2 id="tut-title">{s.title}</h2>
         <div className="tut-body">{s.body}</div>
         <div className="tut-dots">
-          {STEPS.map((_, i) => (
+          {STEPS.map((dot, i) => (
             <button
               key={i}
               className={i === step ? 'dot on' : 'dot'}
-              aria-label={`Step ${i + 1}`}
+              aria-label={`Step ${i + 1}: ${dot.title}`}
+              aria-current={i === step ? 'step' : undefined}
+              title={dot.title}
               onClick={() => setStep(i)}
             />
           ))}

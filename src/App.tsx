@@ -12,6 +12,7 @@ import { NotificationBell } from './views/Notifications'
 import { Icon, type IconName } from './ui/icons'
 import { Button, EmptyState, IconButton, ProgressBar, Tooltip } from './ui/components'
 import { ToastStack } from './ui/ToastStack'
+import { ReleaseGift } from './views/ReleaseGift'
 
 // Route-level code splitting (roadmap 16.0): each screen is its own chunk, so
 // the shell, sidebar and day clock paint without waiting on the market, the
@@ -146,6 +147,7 @@ const PRIMARY_NAV: PrimaryDef[] = [
     id: 'collection', label: 'Collection', icon: 'library', route: 'collection',
     sub: [
       { id: 'cards', label: 'Cards', icon: 'grid', hash: '#/collection/cards', view: 'collection', param: 'cards', aliases: ['cards', ''] },
+      { id: 'inventory', label: 'Inventory', icon: 'boxes', hash: '#/inventory/cards', view: 'inventory', param: 'cards', aliases: ['cards', ''] },
       { id: 'binders', label: 'Binders', icon: 'book', hash: '#/collection/binders', view: 'collection', param: 'binders' },
       { id: 'sets', label: 'Sets', icon: 'layers', hash: '#/collection/sets', view: 'collection', param: 'sets' },
       { id: 'wishlist', label: 'Wishlist', icon: 'star', hash: '#/collection/wishlist', view: 'collection', param: 'wishlist' },
@@ -153,23 +155,22 @@ const PRIMARY_NAV: PrimaryDef[] = [
     ],
   },
   {
-    id: 'market', label: 'Market', icon: 'store', route: 'market',
+    id: 'market', label: 'Market', icon: 'store', route: 'packs',
     sub: [
+      { id: 'packs', label: 'Pack Shop', icon: 'package', hash: '#/packs', view: 'packs' },
       { id: 'feed', label: 'Marketplace', icon: 'tag', hash: '#/market/feed', view: 'market', param: 'feed', aliases: ['feed', ''] },
       { id: 'auctions', label: 'Auction House', icon: 'hammer', hash: '#/market/auctions', view: 'market', param: 'auctions' },
       { id: 'buylist', label: 'Buylist', icon: 'clipboard', hash: '#/market/buylist', view: 'market', param: 'buylist' },
       { id: 'deals', label: 'Deals', icon: 'handshake', hash: '#/deals', view: 'deals' },
       { id: 'trade', label: 'Trading Post', icon: 'repeat', hash: '#/trade', view: 'trade' },
       { id: 'forum', label: 'Community', icon: 'users', hash: '#/forum', view: 'forum' },
-      { id: 'packs', label: 'Pack Shop', icon: 'package', hash: '#/packs', view: 'packs' },
     ],
   },
   {
-    id: 'business', label: 'Business', icon: 'briefcase', route: 'inventory',
+    id: 'business', label: 'Business', icon: 'briefcase', route: 'grading',
     sub: [
-      { id: 'inventory', label: 'Inventory', icon: 'boxes', hash: '#/inventory/cards', view: 'inventory', param: 'cards', aliases: ['cards', ''] },
-      { id: 'storage', label: 'Storage & Auctions', icon: 'warehouse', hash: '#/inventory/storage', view: 'inventory', param: 'storage' },
       { id: 'grading', label: 'Grading', icon: 'clipboard', hash: '#/grading', view: 'grading' },
+      { id: 'storage', label: 'Storage & Auctions', icon: 'warehouse', hash: '#/inventory/storage', view: 'inventory', param: 'storage' },
       { id: 'shop', label: 'My Card Shop', icon: 'store', hash: '#/shop', view: 'shop' },
       { id: 'resale', label: 'Resale Desk', icon: 'briefcase', hash: '#/resale', view: 'resale' },
       { id: 'stream', label: 'Stream', icon: 'radio', hash: '#/stream', view: 'stream' },
@@ -204,7 +205,7 @@ const PRIMARY_OF: Record<ViewId, string> = {
   home: 'home', town: 'town',
   collection: 'collection', portfolio: 'collection', set: 'collection', binder: 'collection',
   market: 'market', deals: 'market', trade: 'market', forum: 'market', packs: 'market', opening: 'market',
-  inventory: 'business', grading: 'business', shop: 'business', resale: 'business', stream: 'business',
+  inventory: 'collection', grading: 'business', shop: 'business', resale: 'business', stream: 'business',
   tcg: 'play', battles: 'play', events: 'play',
   profile: 'profile', settings: 'profile', 'pulls-history': 'profile', achievements: 'profile', academy: 'profile',
 }
@@ -509,6 +510,9 @@ export default function App() {
   const [whatsNewCount, refreshWhatsNew] = useWhatsNewBadge()
   const mainRef = useRef<HTMLElement | null>(null)
   const [showChangelog, setShowChangelog] = useState(false)
+  // The 1.0 thank-you pop-up checks the save on startup. StartingTutorial and
+  // the update prompt wait until it is done, and while it is open.
+  const [releaseGift, setReleaseGift] = useState<{ checked: boolean; open: boolean }>({ checked: false, open: false })
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
   const [updateBusy, setUpdateBusy] = useState(false)
   // Dismissing is per version: "Later" on 0.77.68 must not hide 0.78.0.
@@ -690,7 +694,11 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey)
   }, [immersive])
 
-  const activePrimary = unknownView ? 'home' : PRIMARY_OF[view] ?? 'home'
+  const activePrimary = unknownView
+    ? 'home'
+    : view === 'inventory' && routeParam === 'storage'
+      ? 'business'
+      : PRIMARY_OF[view] ?? 'home'
   const activePrimaryDef = PRIMARY_NAV.find((p) => p.id === activePrimary) ?? PRIMARY_NAV[0]
   const badgeFor = (id: string) => {
     if (id === 'business') return (state?.counters?.authVerdicts ?? 0) + (state?.counters?.gradingReady ?? 0)
@@ -921,7 +929,7 @@ export default function App() {
       <Suspense fallback={null}>
         {detailCardId && <CardDetailModal />}
         {showChangelog && <ChangelogModal onClose={() => { setShowChangelog(false); refreshWhatsNew() }} />}
-        {update?.available && updateDismissed !== update.version && !showChangelog && (
+        {update?.available && updateDismissed !== update.version && !showChangelog && releaseGift.checked && !releaseGift.open && (
           <div className="modal-backdrop">
             <div className="modal" style={{ width: 'min(470px, 94vw)' }}>
               <div className="modal-head">
@@ -956,8 +964,9 @@ export default function App() {
             </div>
           </div>
         )}
-        <StartingTutorial />
+        {releaseGift.checked && !releaseGift.open && <StartingTutorial />}
       </Suspense>
+      <ReleaseGift onStatus={(checked, open) => setReleaseGift({ checked, open })} />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   )

@@ -293,7 +293,7 @@ export type MiniSequinOdds = {
 }
 
 export type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; name?: string; /** Zero copies owned before this rip — first copy only. */ isNew?: boolean }
-export type OpenSession = { sessionId: string; cards: OpenedCard[]; totalValue: number; spent: number }
+export type OpenSession = { sessionId: string; cards: OpenedCard[]; totalValue: number; spent: number; promoOnly?: boolean }
 
 /** The promo card sealed beside a box's packs — it lands before any wrapper. */
 export type BoxPromo = { cardId: string; name: string; image: string | null; value: number }

@@ -262,6 +262,7 @@ export function PackOpeningView() {
         if (boxPromos.length > 0) {
           setPreviousBest(prevBest)
           setPrevBestPack(prevPack ?? 0)
+          if (!asBox.boxId || !asBox.packsTotal) setBox(null)
           setPromo(boxPromos)
           setPromoThen({ s, product, prevBest, prevPack })
           setPhase('promo')
@@ -497,6 +498,19 @@ export function PackOpeningView() {
     if (p) runCeremony(p.s, p.product, p.prevBest, p.prevPack)
   }
 
+  // A promo-only product hands over its card and nothing else; there are no
+  // wrappers and no cards to reveal after the promo screen.
+  const finishPromoOnly = () => {
+    setPromo([])
+    setPromoThen(null)
+    setSession(null)
+    setQueue([])
+    setBox(null)
+    setPhase('idle')
+    loadSealed()
+    refreshState()
+  }
+
   // A bulk rip can hand the same promo out of every unit, so the screen counts
   // copies instead of stacking identical cards side by side; the value is the
   // whole group's, which is what actually landed in the binder.
@@ -515,6 +529,7 @@ export function PackOpeningView() {
   const promoUnits = Math.max(1, bulk?.units ?? 1)
   const bulkPacks = bulk?.packsOpened ?? 0
   const bulkName = promoThen?.product?.name ?? 'That product'
+  const promoOnly = !box && Boolean(promoThen?.s.promoOnly || promoThen?.product?.kind === 'promo')
 
   // Did this session's best beat the pre-session record?
   const sessionBest = useMemo(() => session?.cards.reduce((a, c) => (c.value > a.value ? c : a), session.cards[0]) ?? null, [session])
@@ -555,6 +570,10 @@ export function PackOpeningView() {
       const best = await api.pullsBest().catch(() => ({ value: 0, bestPackTotal: 0 }))
       const first = await api.openBox(productId)
       ensureProducts().catch(() => products).then((rows) => {
+        if (first.promoOnly || !first.boxId) {
+          beginCeremony(first, productId, best.value, best.bestPackTotal ?? 0)
+          return
+        }
         beginBox(first, rows.find((x) => x.id === productId), best.value, best.bestPackTotal ?? 0)
       })
       loadSealed()
@@ -914,6 +933,11 @@ export function PackOpeningView() {
                   promo.length === 1 ? ' It is already in your binder — the wrappers come next.' : ' They are already in your binder — the wrappers come next.'
                 }
               </>
+            ) : promoOnly ? (
+              <>
+                {promoUnits > 1 ? `${bulkName} ×${promoUnits}` : bulkName} holds no packs. Its promo{' '}
+                {promo.length === 1 ? 'card is' : 'cards are'} already in your binder.
+              </>
             ) : (
               <>
                 {promoUnits > 1 ? `${bulkName} ×${promoUnits}` : bulkName} came with{' '}
@@ -928,11 +952,15 @@ export function PackOpeningView() {
             ))}
           </div>
           <div className="po-actions">
-            <button className="primary" onClick={dismissPromo}>
-              {box
-                ? `OPEN PACK 1 OF ${box.packsTotal}`
-                : `SHOW THE CARDS${bulkPacks > 0 ? ` · ${bulkPacks} PACKS` : ''}`}
-            </button>
+            {promoOnly ? (
+              <button className="primary" onClick={finishPromoOnly}>DONE</button>
+            ) : (
+              <button className="primary" onClick={dismissPromo}>
+                {box
+                  ? `OPEN PACK 1 OF ${box.packsTotal}`
+                  : `SHOW THE CARDS${bulkPacks > 0 ? ` · ${bulkPacks} PACKS` : ''}`}
+              </button>
+            )}
             {box && box.packsLeft > 0 && (
               <button className="ghost" disabled={busy === 'skip'} onClick={skipRemainingPacks}>
                 {busy === 'skip' ? 'OPENING ALL…' : `SKIP TO END · REVEAL ALL ${box.packsTotal} PACKS`}

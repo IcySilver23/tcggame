@@ -12,7 +12,7 @@
 //   node ./node_modules/tsx/dist/cli.mjs tmp/check-sealed-audit-failure.ts
 import Database from 'better-sqlite3'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const root = process.cwd()
@@ -25,15 +25,20 @@ const scratch = join(root, 'tmp', 'sealed-audit-fixture')
 rmSync(scratch, { recursive: true, force: true })
 mkdirSync(scratch, { recursive: true })
 
-// The fixture audits a catalogue, so its home needs one. This used to point at an
-// empty scratch home, which made both runs find no products, report no rip-positive
-// and exit 0 — the failure path was never exercised. Seed the home with a copy of the
-// live save (VACUUM INTO writes one consistent file with no WAL to carry over).
-const live = join(root, 'data', 'tcglife.db')
+// The fixture audits a catalogue, so its home needs one. The suite passes the
+// prepared audit home in SEALED_AUDIT_HOME, and a clean checkout has no
+// data/tcglife.db — so keep that database when it is already there. Only fall
+// back to the dev save (VACUUM INTO writes one consistent file) when the home
+// has no catalogue of its own.
 const seeded = join(home, 'data', 'tcglife.db')
-mkdirSync(join(home, 'data'), { recursive: true })
-for (const suffix of ['', '-wal', '-shm']) rmSync(`${seeded}${suffix}`, { force: true })
-{
+if (!existsSync(seeded)) {
+  const live = join(root, 'data', 'tcglife.db')
+  if (!existsSync(live)) {
+    console.error(`sealed audit failure fixture: no database at ${seeded} and no dev save at ${live}`)
+    process.exit(1)
+  }
+  mkdirSync(join(home, 'data'), { recursive: true })
+  for (const suffix of ['', '-wal', '-shm']) rmSync(`${seeded}${suffix}`, { force: true })
   const src = new Database(live, { readonly: true })
   try {
     src.prepare('VACUUM INTO ?').run(seeded)

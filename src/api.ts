@@ -580,6 +580,9 @@ export const api = {
 
   tutorialDone: () => post<{ ok: boolean }>('/api/tutorials/start/done'),
   tutorialReplay: () => post<{ ok: boolean }>('/api/tutorials/start/replay'),
+  /** The one-time 1.0 beta thank-you gift shown after the game starts. */
+  releaseGift: () => req<ReleaseGiftState>('/api/release-gift'),
+  claimReleaseGift: () => post<{ ok: true; cash: number; state: ReleaseGiftState }>('/api/release-gift/claim', {}),
   /** The optional Collector's Academy — chapters, progress and the one-time pay. */
   academy: () => req<import('./types').AcademyState>('/api/academy'),
   academyChapter: (id: string) =>
@@ -609,6 +612,14 @@ export const api = {
     post<{ ok: boolean; error?: string; postage?: number }>('/api/shipments/ship', { kind, id, method, pack, photos }),
   resolveDispute: (kind: string, id: number) =>
     post<{ ok: boolean; error?: string; outcome?: 'won' | 'lost'; message?: string }>('/api/shipments/dispute', { kind, id }),
+}
+
+export type ReleaseGiftState = {
+  version: string
+  title: string
+  cash: number
+  claimed: boolean
+  claimedAt: string | null
 }
 
 export type ChangelogEntry = {

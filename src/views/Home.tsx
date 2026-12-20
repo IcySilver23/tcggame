@@ -68,6 +68,7 @@ const KIND_ICON: Record<string, IconName> = {
   insurance: 'clipboard',
   tcg_battle: 'swords',
   tcg_tournament: 'trophy',
+  gift: 'gift',
 }
 
 const kindIcon = (kind: string): IconName => KIND_ICON[kind] ?? 'sparkles'
@@ -230,6 +231,14 @@ export function HomePage() {
     window.addEventListener('tcglife:notifications-changed', onChanged)
     return () => window.removeEventListener('tcglife:notifications-changed', onChanged)
   }, [loadNotifications])
+
+  // The 1.0 thank-you gift lands while Home is underneath the pop-up; refresh
+  // the ledger, activity and trophies so they show the new cash at once.
+  useEffect(() => {
+    const onGiftClaimed = () => { loadDashboard() }
+    window.addEventListener('tcglife:release-gift-claimed', onGiftClaimed)
+    return () => window.removeEventListener('tcglife:release-gift-claimed', onGiftClaimed)
+  }, [loadDashboard])
 
   // Keep the watchlist prices, side panel's clock, offers, mail and grading
   // returns fresh.

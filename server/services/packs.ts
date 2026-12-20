@@ -45,6 +45,17 @@ db.exec(
       OR substr(session_id, 1, 6) = 'break_'`,
 )
 
+// A promo product has no wrappers. Older builds sent it down the box path,
+// which left a sealed_box_open row behind and then failed looking for a pull
+// table. The promo card was already granted and the stock consumed, so those
+// stale rows are cleared on boot.
+try {
+  const stale = db
+    .prepare(`DELETE FROM sealed_box_open WHERE product_id IN (SELECT id FROM pack_products WHERE kind = 'promo')`)
+    .run()
+  if (stale.changes > 0) console.log('[packs] cleared', stale.changes, 'stale promo box row(s)')
+} catch { /* sealed_box_open is not ready on a fresh seed */ }
+
 // Pre-split tournaments wrote plain tourney_<timestamp> session ids — no side
 // marker — so the generic backfill leaves them 'player' and an old save's
 // tournament history pollutes the records with NPC rips (40 of 60 rows on the
@@ -1820,6 +1831,24 @@ export function beginBox(productId: string) {
   // The custom till pack opens in one ceremony and leaves no box row behind.
   if (product.id === tillgift.TILL_PACK_PRODUCT) return openTillPack(row, product)
 
+  // A promo product holds no packs: it hands over its recorded promo card and
+  // nothing else, through the same path as openSealed(). There is no box row
+  // to resume, so the ceremony shows the promo and stops there.
+  if (product.kind === 'promo') {
+    const opened = openSealed(productId)
+    return {
+      ...opened,
+      boxId: 0,
+      productId: product.id,
+      productName: product.name,
+      promoOnly: true,
+      packIndex: 0,
+      packsTotal: 0,
+      packsLeft: 0,
+      done: true,
+    }
+  }
+
   const packsInBox = product.kind === 'booster' || !product.packs ? 1 : Math.max(1, product.packs)
   const perPackCost = round2(row.cost / packsInBox)
 
@@ -1888,6 +1917,7 @@ export function openBoxes() {
     .prepare(
       `SELECT b.id, b.product_id, b.packs_left, b.packs_total, p.name
        FROM sealed_box_open b LEFT JOIN pack_products p ON p.id = b.product_id
+       WHERE COALESCE(p.kind, '') <> 'promo'
        ORDER BY b.created_at ASC`,
     )
     .all() as { id: number; product_id: string; packs_left: number; packs_total: number; name: string | null }[]
