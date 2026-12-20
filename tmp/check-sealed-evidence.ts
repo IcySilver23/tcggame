@@ -260,7 +260,14 @@ for (const [id, want] of Object.entries(VARIANT_DISPLAYS)) {
   check((m.promos.value ?? []).map((p) => p.name).join('|') === want.promos.join('|'), `${id}: promo list drifted`)
   const price = priceDetail(id)
   if (want.shelf != null) {
-    check(price.market === want.shelf && price.source === 'tcgplayer', `${id}: shelf price is $${price.market} (${price.source}), not the quoted $${want.shelf}`)
+    // Since ECO-2 a quoted display is raised to its full pack-average return
+    // when that is higher, so the quote is the base and the EV is the floor.
+    const evFloor = Math.round(expectedPackValue(want.setId) * want.packs * 100) / 100
+    const expected = Math.max(want.shelf, evFloor)
+    check(
+      price.market === expected && price.source === 'tcgplayer',
+      `${id}: shelf price is $${price.market} (${price.source}), not the quote/EV floor $${expected} (quote $${want.shelf}, pack EV $${evFloor})`,
+    )
   }
   // It must be buyable in the shop and it must battle the packs it actually holds.
   check(sellsProduct(id, want.setId), `${id}: display variant is refused for sale`)
