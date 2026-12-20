@@ -1,3 +1,5 @@
+import type { IconName } from './ui/icons'
+
 // Route metadata shared by the app shell and the hub screens.
 //
 // The shell needs a screen's label (breadcrumb), its nav gate and its legacy
@@ -42,19 +44,18 @@ export function isMarketMode(id?: string): id is MarketModeId {
 }
 
 export type InventoryModeId = 'cards' | 'storage'
-export type InventoryModeMeta = { id: InventoryModeId; label: string; icon: string; verb: string }
-
+export type InventoryModeMeta = { id: InventoryModeId; label: string; icon: IconName; verb: string }
 export const INVENTORY_MODES_META: InventoryModeMeta[] = [
   {
     id: 'cards',
     label: 'Inventory',
-    icon: '🗃',
+    icon: 'boxes',
     verb: 'Raw cards, listings, sealed stock, grading, supplies and the sales log — with cost basis on everything',
   },
   {
     id: 'storage',
     label: 'Storage & Auctions',
-    icon: '🗝️',
+    icon: 'warehouse',
     verb: 'Shelf capacity, lockers, overflow rules, the vault rider and delinquent-locker auctions',
   },
 ]
@@ -75,6 +76,11 @@ export const EVENTS_MODES_META: EventsModeMeta[] = [
   { id: 'conventions', label: 'Conventions', icon: '🎪', verb: 'Walk the floor: vendor tables, deal bins, haggling across the aisle, the back-room buyouts' },
   { id: 'shows', label: 'Card Shows', icon: '🏟', verb: 'Run your own: book a hall, price the gate, sell dealer tables, work a booth of your stock' },
 ]
+
+/** TCG tab headings, shared by the screen title and the shell breadcrumb. */
+export function tcgHeading(tab?: string): string {
+  return tab === 'events' ? 'TCG Events' : tab === 'tournament' ? 'TCG Tournament' : 'TCG Battle'
+}
 
 export function eventsModeLabel(id?: string): string | undefined {
   return EVENTS_MODES_META.find((m) => m.id === id)?.label
@@ -118,6 +124,16 @@ export const DEAL_VENUE_META: DealVenueMeta[] = [
   { id: 'estate', label: 'Estate Buyouts', icon: '📑', gate: 10, hint: 'Make 10 sales', verb: 'Buy a whole collection sight unseen and find out what you actually got' },
   { id: 'live', label: 'Live Shopping', icon: '📺', gate: 12, hint: 'Make 12 sales', verb: 'Pounce in a live room — six formats, a clock that does not wait' },
 ]
+
+export const DEAL_VENUE_ICON: Record<DealVenueId, IconName> = {
+  pawn: 'disc',
+  yard: 'tag',
+  local: 'pin',
+  flea: 'cart',
+  bidbay: 'package',
+  estate: 'library',
+  live: 'tv',
+}
 
 /** Earliest venue gate — also the hub's own gate in the sidebar. */
 export const DEALS_GATE = Math.min(...DEAL_VENUE_META.map((v) => v.gate))

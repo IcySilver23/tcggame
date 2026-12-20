@@ -431,5 +431,6 @@ export function status() {
 }
 
 function fmt(n: number): string {
-  return `$${round2(n).toFixed(2)}`
+  const value = round2(n)
+  return `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`
 }

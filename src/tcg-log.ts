@@ -19,6 +19,7 @@ export function describeBattleLog(
   opponentName: string,
 ): string {
   const who = entry.side === 'player' ? 'You' : opponentName
+  const whose = entry.side === 'player' ? 'Your' : `${opponentName}'s`
   switch (entry.type) {
     case 'setup': {
       const mulligans = Number(entry.mulligans ?? 0)
@@ -56,24 +57,24 @@ export function describeBattleLog(
     case 'tool':
       return `${who} attached ${textValue(entry.name) || cardName(cards, entry.cardId)} to ${cardName(cards, entry.target)}.`
     case 'ability':
-      if (entry.passive) return `${who}'s ${textValue(entry.name)} is active.`
+      if (entry.passive) return `${whose} ${textValue(entry.name)} is active.`
       return `${who} used ${textValue(entry.name)}${entry.target ? ` on ${cardName(cards, entry.target)}` : ''}.`
     case 'ability-passive':
-      return `${who}'s ${textValue(entry.name)} is active.`
+      return `${whose} ${textValue(entry.name)} is active.`
     case 'trainer':
     case 'stadium':
       return `${who} played ${textValue(entry.name) || cardName(cards, entry.cardId)}.`
     case 'trainer-effect':
       return `${who} resolved ${textValue(entry.name) || cardName(cards, entry.cardId)}.`
     case 'stadium-replaced':
-      return `${who}'s Stadium was replaced.`
+      return `${whose} Stadium was replaced.`
     case 'stadium-discarded':
       return `${who} discarded the Stadium in play.`
     case 'attack': {
       const weakness = entry.weakness ? ' Weakness applied.' : ''
       const resistance = entry.resistance ? ' Resistance applied.' : ''
       const coins = entry.coins != null ? ` (${textValue(entry.coins)} heads)` : ''
-      return `${who}'s ${textValue(entry.attacker) || cardName(cards, entry.attackerId)} used ${textValue(entry.attack)} for ${textValue(entry.damage)} damage${coins}.${weakness}${resistance}`
+      return `${whose} ${textValue(entry.attacker) || cardName(cards, entry.attackerId)} used ${textValue(entry.attack)} for ${textValue(entry.damage)} damage${coins}.${weakness}${resistance}`
     }
     case 'coin':
       return `${who} flipped ${textValue(entry.reason) || 'a coin'}: ${entry.heads ? 'Heads' : 'Tails'}.`
@@ -128,9 +129,9 @@ export function describeBattleLog(
     case 'ability-attach':
       return `${who} used ${textValue(entry.name)} to attach ${cardName(cards, entry.energyId)} to ${cardName(cards, entry.target)}.`
     case 'ability-damage':
-      return `${who}'s ${textValue(entry.source)} did ${textValue(entry.damage)} damage to ${cardName(cards, entry.target)}.`
+      return `${whose} ${textValue(entry.source)} did ${textValue(entry.damage)} damage to ${cardName(cards, entry.target)}.`
     case 'ability-heal':
-      return `${who}'s ${textValue(entry.source)} healed ${textValue(entry.amount)} damage from ${cardName(cards, entry.target)}.`
+      return `${whose} ${textValue(entry.source)} healed ${textValue(entry.amount)} damage from ${cardName(cards, entry.target)}.`
     case 'heal': {
       const source = textValue(entry.source)
       return `${who} healed ${textValue(entry.amount)} damage from ${cardName(cards, entry.target)}${source ? ` with ${source}` : ''}.`
@@ -142,11 +143,11 @@ export function describeBattleLog(
     case 'energy-effect': {
       const name = textValue(entry.name) || 'Energy'
       const target = cardName(cards, entry.target)
-      if (entry.drawn != null) return `${who}'s ${name} made ${target} draw ${textValue(entry.drawn)} cards.`
-      if (entry.hp != null) return `${who}'s ${name} healed ${textValue(entry.hp)} damage from ${target}.`
-      if (entry.cured) return `${who}'s ${name} cured ${target}.`
-      if (Array.isArray(entry.benched)) return `${who}'s ${name} moved ${target} to the Bench.`
-      return `${who}'s ${name} affected ${target}.`
+      if (entry.drawn != null) return `${whose} ${name} made ${target} draw ${textValue(entry.drawn)} cards.`
+      if (entry.hp != null) return `${whose} ${name} healed ${textValue(entry.hp)} damage from ${target}.`
+      if (entry.cured) return `${whose} ${name} cured ${target}.`
+      if (Array.isArray(entry.benched)) return `${whose} ${name} moved ${target} to the Bench.`
+      return `${whose} ${name} affected ${target}.`
     }
     case 'energy-return': {
       const energy = typeof entry.energyId === 'string' && entry.energyId ? cardName(cards, entry.energyId) : 'an Energy'
@@ -263,7 +264,7 @@ export function describeBattleLog(
     case 'mimic-attack':
       return `${who} copied ${textValue(entry.attack)} for ${textValue(entry.damage)} damage.`
     case 'turn-end-by-ability':
-      return `${who}'s ${textValue(entry.ability)} ended the turn.`
+      return `${whose} ${textValue(entry.ability)} ended the turn.`
     case 'pass':
       return `${who} passed the turn.`
     case 'ai-skip':

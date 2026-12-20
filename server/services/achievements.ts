@@ -199,7 +199,7 @@ export const DEFS: AchievementDef[] = [
     desc: `Reach ${t.label} net worth.`,
     group: 'business' as const,
     tier: t.tier,
-    progress: () => ({ pct: Math.min(1, netWorth() / t.at), label: `$${Math.round(netWorth()).toLocaleString()} / ${t.label}` }),
+    progress: () => ({ pct: Math.min(1, netWorth() / t.at), label: `${netWorth() < 0 ? '-' : ''}$${Math.abs(Math.round(netWorth())).toLocaleString()} / ${t.label}` }),
   })),
   ...SALES_TIERS.map((t) => ({
     id: t.id,

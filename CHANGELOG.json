@@ -1,13 +1,60 @@
 {
  "entries": [
   {
+   "version": "1.0.0",
+   "date": "2026-12-20",
+   "title": "A new look, a fairer game",
+   "highlights": [
+    "TCG Life has a new look: a painted collector room Home, a card gallery with full-screen inspection, a new Pack Shop, Grading lab, Trading Post, Town, arena and studio.",
+    "Inventory is calmer: identical copies group into stacks and show as card tiles, while long shelves and lists page in smaller slices with compact phone views.",
+    "New comfort controls include Reduce motion, a header sound switch, keyboard-friendly navigation and a full-screen mode for battles and pack opening.",
+    "Bug Fixes: Market prices, pack pricing, cash history, portfolio returns, card-show profit, stream refunds, grading counts, casual AI, mobile layout, theme contrast and more are corrected."
+   ],
+   "features": [
+    "TCG Life has a new look across the whole game: local fonts, clean icons, calm panels, a compact navigation bar with sub-menus, and a top bar with cash, net worth, game day and clock, notifications, theme and settings.",
+    "Home is now a painted collector room. Click the desk, bookshelf, display cabinet, sealed shelves, computer, mail, trophies or calendar to open them. The cabinet shows real favorite, graded and top-value cards, and the side panel shows today, upcoming events, offers and deliveries.",
+    "Collection is now a card gallery with a showcase shelf and a full-screen inspector that browses cards with the arrow keys. Binders open as a book with page turns, drag and tap-to-move, covers and a card picker. Sets, Set detail and Wishlist have new gallery layouts, and Card details opens as a wide sheet.",
+    "Pack Shop and Pack Opening have a new counter and rip-room layout with product art fallbacks, shelf filters, restyled tear, reveal, promo and summary stages, reduced-motion support and phone layouts.",
+    "Grading is now a lab workstation with candidate odds, service ROI, grade distribution and graded sales. The Trading Post is a face-to-face negotiation table with offer cards, a fairness meter, haggle slider, trader rosters and a binder browser.",
+    "Town, the Deals hub and every venue, Marketplace, Auction House, Buylist, Community, Events, Calendar, Conventions and Card Shows have new scene layouts with readable cards, progress bars and shared tabs.",
+    "Inventory, Storage, Card Shop, Resale Desk and Ship Bay have new stockroom and back-office layouts. Inventory groups identical copies into stacks and shows raw cards as tiles; the other rooms add shelf capacity meters, locker and vault panels, storefront tabs and office ledgers.",
+    "The TCG lobby, full-screen battle arena, events, tournaments, Pack Battles and streaming studio share the new arena and studio look, with typed avatars, a two-step Pack Battle setup, a broadcast desk, a live bar and restyled ceremonies.",
+    "New comfort controls: the Reduce motion switch in Settings follows your system until you choose, the header has a quick sound switch, and a Skip to main content link, keyboard-friendly theme and pace buttons, route focus and scroll reset, and a full-screen mode for battles and pack opening are in place.",
+    "Long lists page in slices: Pack Shop shows a few packs per aisle with a Show more button, Pull History pages through every pull, Inventory keeps compact and list views on phones, and Buylist groups identical copies into one row with a quantity stepper.",
+    "Pack Shop purchases of $250 or more now ask for confirmation first. The dialog shows the product, price, quantity and typical return, and low-return high-price items show a LOW TYP badge.",
+    "Polish: every main screen has one clear title, TCG headings follow their tabs, decorative emoji in screens, activity and notifications are replaced with typed icons, and old saves clean their old emoji text.",
+    "The final walk-through opened every screen, every Deals venue, the Base set sheet, a card inspection sheet and the Home card-detail dialog on save copies at desktop and phone widths. No page errors, broken images or sideways scrolling appeared.",
+    "Bug Fixes: Market-wide weather now moves once per game day instead of every market tick, so prices and net worth no longer swing by tens of percent in minutes.",
+    "Bug Fixes: Pack prices now cover each product's full average return, including General Mills mini packs, so opening packs is no longer a guaranteed money loop. Daily deals remain a one-per-game-day exception.",
+    "Bug Fixes: Opening a pack no longer records a second cash outflow. Old saves repair backfilled net-worth weeks so the weekly wealth chart matches your real cash.",
+    "Bug Fixes: Portfolio now shows return on cost, uses the same deployed capital for the S&P comparison, and lists storage rent and vault fees under holding costs instead of negative income.",
+    "Bug Fixes: Home and Portfolio say “up” only for real price moves. Pack hits show dollar gains and a pack-hit label, and Records ranks biggest paper gains by dollars.",
+    "Bug Fixes: Negative amounts now show as -$39,538.32 instead of $-39,538.32 on every screen.",
+    "Bug Fixes: Market Watch and Records use the same resolved card price as the card sheet, and Market Watch shows a real 7-day move or no percentage instead of 0.0% on every row.",
+    "Bug Fixes: The weekly digest compares every card with real quotes one week apart in the same printing, keeps gainers and drops apart, and ignores simulated prices.",
+    "Bug Fixes: Pull History shows your real total of pulls, pages in smaller chunks, and runs search, filters and sorts across every pull instead of only the newest 400.",
+    "Bug Fixes: Locked screens now explain themselves. Deep links go Home with the reason, and locked Card Shop and Resale Desk show their own requirements page with your progress and next step.",
+    "Bug Fixes: Pack opening activity no longer repeats the pack count when the product name already includes it.",
+    "Bug Fixes: Home, Settings and Pull History no longer scroll sideways at phone width.",
+    "Bug Fixes: Trade-offer notices now show one live line per trader instead of a stack of old notices, and update or disappear when the offer is answered or expires.",
+    "Bug Fixes: Card-show profit now subtracts the venue deposit paid at booking and adds only the refunded part, including missed-floor and cancelled shows.",
+    "Bug Fixes: Ending a stream early now refunds unopened queued packs to cash. Break streams are unchanged.",
+    "Bug Fixes: Grading stats count every graded slab consistently, sold slabs no longer make the held count go negative, and a sold slab with no grade shows “no grade on file” instead of “no results”.",
+    "Bug Fixes: Casual AI now puts Energy where it can pay for attacks, stops stranding Energy on the Bench when its Active cannot act, saves discard costs when it can, prefers evolution basics, and uses Explorer's Guidance and Prime Catcher.",
+    "Bug Fixes: Resale partial lots check shelf space before purchase, show how many cards fit and the real charge, ask for confirmation, disable Buy when nothing fits, and split the cost across admitted cards.",
+    "Bug Fixes: Settings save backups now show the last automatic snapshot as a readable UTC date and time instead of “Invalid Date”.",
+    "Bug Fixes: The battle log says “Your Sandile”, not “You's Sandile”; tables write “1 unit out”; money in shop and resale activity uses a dollar sign in the right place.",
+    "Bug Fixes: Inventory keeps the Authentication tab visible when the lab is empty, so the toolkit and lab history stay reachable before the first submission and after a verdict.",
+    "Bug Fixes: All themes now pass text-contrast checks. Light themes use darker accent and faint text, Midnight and Tide use lighter faint text, and low-contrast badges, flags, the Grading “Edge” label and several buttons were corrected.",
+    "Bug Fixes: The top-bar clock and Home now say “Game day” and the Home ledger tile says “Active days”, so the two day counts are no longer easy to confuse."
+   ]
+  },
+  {
    "version": "0.113.4",
    "date": "2026-12-18",
    "title": "Promo card art is back",
    "highlights": [
-    "Fixed 50 promo cards showing a card back instead of their art.",
-    "Fixed the McDonald's promo sets and two other promo cards.",
-    "Card art now tries a second image source if the first one fails."
+    "Fixed 50 promo cards showing a card back instead of their art."
    ],
    "features": [
     "Fixed promo card art missing for 48 McDonald's Collection cards, Tropical Tidal Wave and SVP 102. Their old image links returned an error, so the game showed a card back. They now load real art, and card images fall back to a second image source when the first fails."

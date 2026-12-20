@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useStore } from '../store'
 import { fmtUsd } from '../format'
 import type { AcademyState } from '../types'
+import { Icon, type IconName } from '../ui/icons'
 
 /**
  * The Collector's Academy — the optional long course. The starting tutorial
@@ -42,7 +43,7 @@ import type { AcademyState } from '../types'
  */
 
 type Prose = {
-  icon: string
+  icon: IconName
   lede: string
   points: string[]
   numbers?: string
@@ -51,7 +52,7 @@ type Prose = {
 
 const PROSE: Record<string, Prose> = {
   economy: {
-    icon: '💵',
+    icon: 'banknote',
     lede:
       'Every dollar in TCG Life is anchored to a real card. The catalogue holds the actual Pokémon TCG, and each printing carries its TCGplayer USD market price, so a junk common is worth cents because it really is, and a grail slab is worth thousands for the same reason.',
     points: [
@@ -64,7 +65,7 @@ const PROSE: Record<string, Prose> = {
     where: 'Cash and net worth sit in the top bar; Home, Portfolio and Inventory break them down.',
   },
   packs: {
-    icon: '📦',
+    icon: 'package',
     lede:
       'Packs are the hobby’s engine, and they are not a slot machine with made-up odds: each set has a pull table built from its real rarity structure — commons, uncommons, the reverse slot, and a rare slot that can upgrade into a hit.',
     points: [
@@ -78,20 +79,20 @@ const PROSE: Record<string, Prose> = {
     where: 'Pack Shop → any product; Inventory → Sealed to open it; Pull History for the receipts.',
   },
   condition: {
-    icon: '⚖',
+    icon: 'scale',
     lede:
       'Two copies of the same card are never the same object. Every copy carries hidden traits — centering, edge whitening, corner sharpness — and those traits, not luck alone, decide what a grader says about it.',
     points: [
-      'Inspect a copy (👁 on the inventory row) before you spend anything on it. The tells are readable: a dead-centred, clean-edged copy is a gem candidate; a whitening disaster will grade a 6 no matter which lab you pay.',
+      'Inspect a copy (the eye button on the inventory row) before you spend anything on it. The tells are readable: a dead-centred, clean-edged copy is a gem candidate; a whitening disaster will grade a 6 no matter which lab you pay.',
       'Cards wear over time while they sit unprotected. A sleeve or toploader stops the wear clock; it does not restore damage already done.',
       'Grading is a real submission with a real fee and a real wait. PSA Standard $18 (3–6 days), PSA Express $45 (1–2 days, better handling), PSA Premium $190 for grails, Beckett BGS $60 for subgrades and the Black Label chase, CGC $20 for the strictest centering and the only route to a CGC Pristine 10. Every service prints a minimum raw value — do not grade a $3 card.',
       'Slabs come back priced from real graded comps, so the uplift is the market’s, not the game’s guess: a PSA 10 can multiply a card that a PSA 8 barely moves.',
     ],
     numbers: 'Fees run $18–$190 a card; turnaround 1–10 game days. The value pick is usually PSA Standard on a clean $20–$60 card.',
-    where: 'Grading screen for submissions; 👁 Inspect on any inventory row for the hidden tells.',
+    where: 'Grading screen for submissions; Inspect on any inventory row for the hidden tells.',
   },
   buying: {
-    icon: '🛒',
+    icon: 'cart',
     lede:
       'There are two ways to buy: at the market price from the feed, or from somebody who does not know what they have. The second is the game.',
     points: [
@@ -105,7 +106,7 @@ const PROSE: Record<string, Prose> = {
     where: 'Market (three modes) and Deals (seven venues, each a tab).',
   },
   selling: {
-    icon: '🏷',
+    icon: 'tag',
     lede:
       'Every exit has a different price and a different speed, and the difference between them is the whole trading game.',
     points: [
@@ -119,7 +120,7 @@ const PROSE: Record<string, Prose> = {
     where: 'Market, Buylist, Trading Post, and the Card Shop’s cases.',
   },
   storage: {
-    icon: '🗝️',
+    icon: 'key',
     lede:
       'A collection is also a space problem. The free shelf holds 100 raw cards and 2 slabs; after that you are paying rent on your own hobby.',
     points: [
@@ -133,7 +134,7 @@ const PROSE: Record<string, Prose> = {
     where: 'Inventory → Storage & Auctions; bulk boxes and supplies sit on the inventory tabs.',
   },
   collecting: {
-    icon: '📔',
+    icon: 'book',
     lede:
       'The collection is the point, and there are four ways to look at it: the grid, the binder, the set, and the want list.',
     points: [
@@ -147,7 +148,7 @@ const PROSE: Record<string, Prose> = {
     where: 'Collection (four modes), Set Detail, Wishlist agents, Achievements.',
   },
   events: {
-    icon: '🎪',
+    icon: 'tent',
     lede:
       'The hobby has a social calendar, and the best prices in the game are usually on a folding table at a convention rather than on a screen.',
     points: [
@@ -160,7 +161,7 @@ const PROSE: Record<string, Prose> = {
     where: 'Events (three modes: Calendar, Conventions, Card Shows).',
   },
   business: {
-    icon: '🏪',
+    icon: 'store',
     lede:
       'Past a certain point the hobby becomes a storefront. This is where the game stops being about pull luck and starts being about margin, payroll and the tax man.',
     points: [
@@ -174,7 +175,7 @@ const PROSE: Record<string, Prose> = {
     where: 'Card Shop (cases, staff, building), Resale Desk, Inventory → Storage for futures, the accountant in the shop screens.',
   },
   showbiz: {
-    icon: '📡',
+    icon: 'radio',
     lede: 'The last layer is the audience — and the fact that not every card in circulation is real.',
     points: [
       'Stream earns followers by putting your rips and your stock on camera. The channel grows from what you actually do, and stream revenue is its own line in the books.',
@@ -189,7 +190,7 @@ const PROSE: Record<string, Prose> = {
 }
 
 const FALLBACK: Prose = {
-  icon: '📘',
+  icon: 'book',
   lede: 'This chapter is new — its page is still being written.',
   points: [],
   where: 'The rest of the course is unaffected; read the chapters either side of it.',
@@ -405,7 +406,7 @@ export function AcademyView() {
 
       {state.allDone && (
         <div className="academy-graduated">
-          <span className="ico">🎓</span>
+          <span className="ico"><Icon name="academy" size={22} /></span>
           <div>
             <b>Course complete.</b>{' '}
             {state.bonusClaimed ? `The ${fmtUsd(state.bonus)} graduation bonus is in your cash.` : ''} You know the whole
@@ -416,7 +417,7 @@ export function AcademyView() {
 
       {state.newSinceGraduation > 0 && !state.allDone && (
         <div className="academy-graduated">
-          <span className="ico">🎓</span>
+          <span className="ico"><Icon name="academy" size={22} /></span>
           <div>
             <b>
               {state.newSinceGraduation} chapter{state.newSinceGraduation === 1 ? '' : 's'} since you graduated.
@@ -438,7 +439,7 @@ export function AcademyView() {
                 title={isDone ? `${c.title} — done` : `${c.title} — ${fmtUsd(c.reward)} for the work`}
               >
                 <span className="num">{String(i + 1).padStart(2, '0')}</span>
-                <span className="ico">{PROSE[c.id]?.icon ?? FALLBACK.icon}</span>
+                <span className="ico"><Icon name={PROSE[c.id]?.icon ?? FALLBACK.icon} size={14} /></span>
                 <span className="label">
                   {c.fresh && <span className="academy-new" title="Added to the course after you graduated">new</span>}
                   {c.title}

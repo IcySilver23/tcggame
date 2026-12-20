@@ -190,19 +190,24 @@ for (const p of SPECIAL_PRODUCTS) {
   check(p.promoIds?.length === p.promos.length, `${p.id}: every named promo should map to its printing`)
 }
 
-// A published quote for the product itself is the shelf price, and no model
-// (pack EV included) is allowed to override it; a product without one still
-// prices from its MSRP plus the promo.
+// A published quote for the product itself is the base shelf price; since ECO-2
+// it is raised to the full average return when that is higher, so no quoted
+// blister can be a money printer. A product without a quote still prices from
+// its MSRP plus the promo.
 {
   const single = priceDetail('me6-single-blister')
   const triple = priceDetail('me6-triple-blister')
   // These are the dated shelf reads on the evidence rows — $8.99 and $22.46 on
   // 13 November 2026, cross-checked 22 November at $9.51 and $21.17 by the tcgcsv
-  // mirror. A blister sells at its own listing, not at pack MSRP plus a promo, so
-  // the shelf price is whatever that listing said on the date the row records.
+  // mirror. The single is above its pack EV and sells at its quote; the triple's
+  // three packs are worth more than its quote, so its shelf price is floored at
+  // that average return.
   check(single.market === 8.99, `me6-single-blister: shelf price is $${single.market}, not the recorded $8.99`)
   check(single.source === 'tcgplayer', `me6-single-blister: shelf price source is ${single.source}`)
-  check(triple.market === 22.46, `me6-triple-blister: shelf price is $${triple.market}, not the recorded $22.46`)
+  check(
+    triple.market >= 22.46 && triple.market >= expectedPackValue('me6') * 3 - 0.01,
+    `me6-triple-blister: shelf price $${triple.market} is not at or above its quote/EV floor ($22.46 / $${(expectedPackValue('me6') * 3).toFixed(2)})`,
+  )
   check(triple.source === 'tcgplayer', `me6-triple-blister: shelf price source is ${triple.source}`)
   // The read is dated too: a quote re-read without anyone looking at this number is
   // how a shelf silently moves, so the date is an expectation and not a footnote.

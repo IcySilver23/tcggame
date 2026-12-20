@@ -1,4 +1,4 @@
-import { db, nowIso, logActivity } from '../lib/db'
+import { db, nowIso, logActivity, stripEmoji } from '../lib/db'
 import { round2, valueOf } from './market'
 import { rollPack } from './packs'
 import { priceOf as sealedPriceOf, sellsProduct } from './sealed'
@@ -324,7 +324,7 @@ function pushChat(showId: number, lines: { who: string; avatar: string; text: st
   if (!row) return
   const arr = JSON.parse(row.chat) as { at: number; who: string; avatar: string; text: string }[]
   const at = Date.now()
-  for (const l of lines) arr.push({ at, who: l.who, avatar: l.avatar, text: l.text })
+  for (const l of lines) arr.push({ at, who: l.who, avatar: l.avatar, text: stripEmoji(l.text) })
   while (arr.length > 140) arr.shift()
   db.prepare('UPDATE live_shows SET chat = ? WHERE id = ?').run(JSON.stringify(arr), showId)
 }
@@ -354,7 +354,7 @@ function eruptHits(showId: number, h: { name: string; avatar: string } | undefin
   }
   const lines: { who: string; avatar: string; text: string }[] = []
   for (const hit of out) {
-    lines.push({ who: h?.name ?? 'host', avatar: h?.avatar ?? '📺', text: `🔥 THE HIT — ${hit.name}! Market says ${fmtMoney(hit.value)}!` })
+    lines.push({ who: h?.name ?? 'host', avatar: h?.avatar ?? '📺', text: `THE HIT — ${hit.name}! Market says ${fmtMoney(hit.value)}!` })
     const viewers = 3 + Math.floor(Math.random() * 3)
     for (let i = 0; i < viewers; i++) {
       lines.push({ who: pick(['slabseeker', 'wagie_gradr', 'holo_hannah', 'dextright', 'packripper88', 'casechaser']), avatar: pick(VIEWER_AVATARS), text: pick(HIT) })
@@ -527,7 +527,7 @@ export function closeShow(showId: number, reason: 'natural' | 'hard-stop'): void
 }
 
 function fmtMoney(n: number): string {
-  return `$${n.toFixed(2)}`
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
 }
 
 type ShowRow = { id: number; host_id: number; status: string; start_at: string; end_at: string; product_id: string; product_name: string; product_cost: number; rips_done: number; rips_planned: number; peak_viewers: number; chat: string; last_rip_at: string | null; last_npc_bid_at: string | null; proceeds: number; best_card_id: string | null; best_card_name: string; best_card_value: number | null }

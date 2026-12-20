@@ -3,7 +3,9 @@ import { api } from '../api'
 import { gameDayEtaFor } from '../lib/gameday'
 import type { GradingReveal, GradingService, GradingStats } from '../api'
 import { useStore } from '../store'
-import { byNum, byStr, CardImg, EmptyState, fmtUsd, GRADE_BADGE, GradeRevealModal, matchesQuery, SearchInput, SlabCard, SortSelect } from '../components'
+import { byNum, byStr, CardImg, fmtUsd, GRADE_BADGE, GradeRevealModal, matchesQuery, SearchInput, SlabCard, SortSelect } from '../components'
+import { Button } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
 // Grading — the lab.
@@ -18,7 +20,7 @@ import { byNum, byStr, CardImg, EmptyState, fmtUsd, GRADE_BADGE, GradeRevealModa
 // So the shape is now: what the operation has made (one hero), what is worth
 // grading right now (rows with the GRADE button attached), what is in the lab,
 // what each service returns, and what sold. Same endpoints, same maths, same
-// reveal ceremony.
+// reveal ceremony. Phase 5 rebuilds the surface as a themed workstation.
 // ---------------------------------------------------------------------------
 
 const SERVICE_NAME: Record<string, string> = {
@@ -27,7 +29,20 @@ const SERVICE_NAME: Record<string, string> = {
   premium: 'PSA Premium Grading',
   beckett: 'Beckett Grading (BGS)',
   cgc: 'CGC Cards Grading',
-  psa_special: '🏷️ PSA Special',
+  psa_special: 'PSA Special',
+}
+
+function BenchHead({ icon, title, meta, sub }: { icon: IconName; title: string; meta?: string; sub?: string }) {
+  return (
+    <div className="gd-sec-head">
+      <div className="gd-sec-title">
+        <span className="gd-sec-ico"><Icon name={icon} size={16} /></span>
+        <h2>{title}</h2>
+        {meta && <span className="gd-sec-meta">{meta}</span>}
+      </div>
+      {sub && <p className="gd-sec-sub">{sub}</p>}
+    </div>
+  )
 }
 
 export function GradingView() {
@@ -81,7 +96,7 @@ export function GradingView() {
     }
   }, [rushShortcut, setRushShortcut])
 
-  const roiClass = (roi: number | null) => (roi == null ? 'faint' : roi >= 0 ? 'delta-up' : 'delta-down')
+  const roiTone = (roi: number | null) => (roi == null ? 'is-muted' : roi >= 0 ? 'is-up' : 'is-down')
 
   const submit = async (c: { inventoryId: number; serviceId: string; serviceName: string; taxSavings: { honest: number } }) => {
     setSubmitting(c.inventoryId)
@@ -124,17 +139,54 @@ export function GradingView() {
 
   const gemRate = stats?.totals.gemRate
   const maxDist = Math.max(1, ...(stats?.distribution ?? []).map((d) => d.n))
-  const held = (stats?.totals.returned ?? 0) - (stats?.totals.soldCount ?? 0)
+  const held = Math.max(0, stats?.totals.heldCount ?? 0)
+  const soldCount = stats?.totals.soldCount ?? 0
+  const net = stats?.totals.net ?? 0
+  const gemsLine = gemRate != null
+    ? <>gem rate <b>{gemRate}%</b></>
+    : soldCount > 0
+      ? `${soldCount} slab${soldCount === 1 ? '' : 's'} sold · no grade on file`
+      : 'no results back yet'
 
   return (
-    <div>
-      <div className="page-head desk">
-        <div className="ph-id">
-          <span className="ph-mark" aria-hidden>🔬</span>
-          <div style={{ minWidth: 0 }}>
-            <h1>Grading</h1>
-            <div className="sub">Your grading operation — what's worth slabbing, what's in the queue, and what the lab has actually been worth.</div>
-          </div>
+    <div className="gd">
+      <header className="gd-hero">
+        <div className="gd-hero-main">
+          <span className="gd-kicker"><Icon name="microscope" size={14} /> Grading lab · Workstation</span>
+          <h1>Grading</h1>
+          <p>Your grading operation — what's worth slabbing, what's in the queue, and what the lab has actually been worth.</p>
+        </div>
+        <div className="gd-net">
+          <span className="gd-net-label">Net — profit + held − spent</span>
+          <strong className={net < 0 ? 'is-down' : undefined}>{fmtUsd(stats?.totals.net)}</strong>
+          <span className="gd-net-sub">{gemsLine}</span>
+        </div>
+      </header>
+
+      <div className="gd-stats" role="group" aria-label="Grading totals">
+        <div className="gd-stat">
+          <span className="gd-stat-icon"><Icon name="wallet" size={17} /></span>
+          <span className="gd-stat-lbl">Spent</span>
+          <b className="gd-stat-val">{fmtUsd(stats?.totals.spent)}</b>
+          <span className="gd-stat-note">{stats?.totals.submitted ?? 0} submitted</span>
+        </div>
+        <div className="gd-stat">
+          <span className="gd-stat-icon"><Icon name="banknote" size={17} /></span>
+          <span className="gd-stat-lbl">Realized</span>
+          <b className={`gd-stat-val ${(stats?.totals.profit ?? 0) < 0 ? 'is-down' : 'is-up'}`}>{fmtUsd(stats?.totals.profit)}</b>
+          <span className="gd-stat-note">{stats?.totals.soldCount ?? 0} slab{stats?.totals.soldCount === 1 ? '' : 's'} sold</span>
+        </div>
+        <div className="gd-stat">
+          <span className="gd-stat-icon"><Icon name="layers" size={17} /></span>
+          <span className="gd-stat-lbl">Held</span>
+          <b className="gd-stat-val">{fmtUsd(stats?.totals.unrealized)}</b>
+          <span className="gd-stat-note">{held} slab{held === 1 ? '' : 's'} on the shelf</span>
+        </div>
+        <div className="gd-stat">
+          <span className="gd-stat-icon"><Icon name="microscope" size={17} /></span>
+          <span className="gd-stat-lbl">In the lab</span>
+          <b className="gd-stat-val">{pending.length}</b>
+          <span className="gd-stat-note">{pending.length === 0 ? 'queue clear' : 'waiting on a verdict'}</span>
         </div>
       </div>
 
@@ -143,297 +195,298 @@ export function GradingView() {
         if (!rush || (!rush.active && rush.backlogDays <= 0)) return null
         if (rush.active) {
           return (
-            <div className="panel mb14 lab-rush">
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <b style={{ color: 'var(--gold)' }}>🏷️ PSA SPECIAL — LIVE</b>
-                <span className="badge hit">slabs +{Math.round((rush.slabPremium - 1) * 100)}%</span>
+            <div className="gd-rush">
+              <div className="gd-rush-head">
+                <span className="gd-rush-title"><Icon name="tag" size={15} /> PSA Special — live</span>
+                <span className="gd-pill is-accent">slabs +{Math.round((rush.slabPremium - 1) * 100)}%</span>
                 {rush.specialOpen
-                  ? <span className="badge live">quota {rush.quotaUsed}/{rush.quotaTotal} · {Math.max(0, rush.quotaUsed - (rush.npcUsed ?? 0))} yours</span>
-                  : <span className="badge" style={{ borderColor: 'var(--red)', color: 'var(--red)' }}>quota GONE</span>}
+                  ? <span className="gd-pill is-good"><Icon name="timer" size={12} /> quota {rush.quotaUsed}/{rush.quotaTotal} · {Math.max(0, rush.quotaUsed - (rush.npcUsed ?? 0))} yours</span>
+                  : <span className="gd-pill is-bad">quota gone</span>}
               </div>
-              <div className="home-mini" style={{ marginTop: 6 }}>
+              <p className="gd-rush-copy">
                 $10 a card, and the whole scene is in line. Slabs you already own sell into the premium; cards submitted now wait
                 ~{rush.backlogDays}d in the same queue that ends the party. Ends {new Date(rush.endsAt ?? Date.now()).toLocaleDateString()}.
-              </div>
+              </p>
             </div>
           )
         }
         return (
-          <div className="panel mb14 lab-rush">
-            <div className="small">
-              🏷️ <b>Backlog hangover</b> — the rush is over, the queue isn't: ~<b>{rush.backlogDays}</b> extra game-days on every
-              submission, and slab prices still carry +{Math.round((rush.slabPremium - 1) * 100)}% while the scene waits it out.
+          <div className="gd-rush is-backlog">
+            <div className="gd-rush-head">
+              <span className="gd-rush-title"><Icon name="clock" size={15} /> Backlog hangover</span>
             </div>
+            <p className="gd-rush-copy">
+              The rush is over, the queue isn't: ~<b>{rush.backlogDays}</b> extra game-days on every
+              submission, and slab prices still carry +{Math.round((rush.slabPremium - 1) * 100)}% while the scene waits it out.
+            </p>
           </div>
         )
       })()}
 
-      <div className="panel">
-        <div className="home-kicker">Net — profit + held − spent</div>
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
-          <div className="pf-big" style={{ color: (stats?.totals.net ?? 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>
-            {fmtUsd(stats?.totals.net)}
-          </div>
-          <div className="right small">
-            {gemRate != null ? <>gem rate <b>{gemRate}%</b></> : <span className="faint">no results back yet</span>}
-          </div>
-        </div>
-        <div className="pf-stats">
-          <div className="pf-stat">
-            <div className="lbl">Spent</div>
-            <div className="val">{fmtUsd(stats?.totals.spent)}</div>
-            <div className="note">{stats?.totals.submitted ?? 0} submitted</div>
-          </div>
-          <div className="pf-stat">
-            <div className="lbl">Realized</div>
-            <div className="val" style={{ color: (stats?.totals.profit ?? 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>{fmtUsd(stats?.totals.profit)}</div>
-            <div className="note">{stats?.totals.soldCount ?? 0} slabs sold</div>
-          </div>
-          <div className="pf-stat">
-            <div className="lbl">Held</div>
-            <div className="val">{fmtUsd(stats?.totals.unrealized)}</div>
-            <div className="note">{held} slab{held === 1 ? '' : 's'} on the shelf</div>
-          </div>
-          <div className="pf-stat">
-            <div className="lbl">In the lab</div>
-            <div className="val">{pending.length}</div>
-            <div className="note">{pending.length === 0 ? 'queue clear' : 'waiting on a verdict'}</div>
-          </div>
-        </div>
-      </div>
-
       {(stats?.candidates ?? []).length > 0 ? (
-        <div className="panel mt14">
-          <div className="home-sec-head">
-            <b className="small">⚖ Worth grading now</b>
-            <span className="faint small">{shownCandidates.length} of {(stats?.candidates ?? []).length}</span>
-          </div>
-          <div className="home-mini" style={{ marginBottom: 9 }}>
-            Expected graded value uses your grade odds per condition and real graded comps, minus the 10% sale fee and the grading
-            fee — compared against selling the card raw.
-          </div>
-          <div className="filter-row" style={{ marginBottom: 10 }}>
-            <SearchInput value={candQ} onChange={setCandQ} placeholder="Search gradeable cards…" />
-            <SortSelect
-              value={candSort}
-              onChange={setCandSort}
-              options={[
-                { value: 'edge_desc', label: 'Sort: Best grading edge' },
-                { value: 'profit_desc', label: 'Sort: Expected profit' },
-                { value: 'gem_desc', label: 'Sort: Gem chance' },
-                { value: 'raw_desc', label: 'Sort: Priciest raw cards' },
-                { value: 'raw_asc', label: 'Sort: Cheapest raw cards' },
-                { value: 'name_asc', label: 'Sort: Name A→Z' },
-              ]}
-            />
+        <section className="gd-panel">
+          <BenchHead
+            icon="scale"
+            title="Worth grading now"
+            meta={`${shownCandidates.length} of ${(stats?.candidates ?? []).length}`}
+            sub="Expected graded value uses your grade odds per condition and real graded comps, minus the 10% sale fee and the grading fee — compared against selling the card raw."
+          />
+          <div className="gd-tools">
+            <div className="gd-search">
+              <Icon name="search" size={15} />
+              <SearchInput value={candQ} onChange={setCandQ} placeholder="Search gradeable cards…" />
+            </div>
+            <div className="gd-sort">
+              <SortSelect
+                value={candSort}
+                onChange={setCandSort}
+                options={[
+                  { value: 'edge_desc', label: 'Sort: Best grading edge' },
+                  { value: 'profit_desc', label: 'Sort: Expected profit' },
+                  { value: 'gem_desc', label: 'Sort: Gem chance' },
+                  { value: 'raw_desc', label: 'Sort: Priciest raw cards' },
+                  { value: 'raw_asc', label: 'Sort: Cheapest raw cards' },
+                  { value: 'name_asc', label: 'Sort: Name A→Z' },
+                ]}
+              />
+            </div>
           </div>
           {stats?.rush?.active && (
             <button
-              className={`small${rushOnly ? ' primary' : ''}`}
-              style={{ marginBottom: 10 }}
+              type="button"
+              className={`gd-rush-filter${rushOnly ? ' is-on' : ''}`}
+              aria-pressed={rushOnly}
               onClick={() => setRushOnly((v) => !v)}
               title={`Cards where the $10 special is the best play — it accepts raw ≥ ${fmtUsd(stats.rush.minRawValue)}; quota ${stats.rush.quotaUsed}/${stats.rush.quotaTotal}`}
             >
-              🏷 rush-eligible only {rushOnly ? '✓' : ''}
+              <Icon name="tag" size={13} /> Rush-eligible only {rushOnly && <Icon name="check" size={13} />}
             </button>
           )}
 
           {shownCandidates.length === 0 ? (
-            <div className="home-mini">Nothing matches — clear the search{rushOnly ? ' or the rush filter' : ''}.</div>
+            <p className="gd-empty-copy">Nothing matches — clear the search{rushOnly ? ' or the rush filter' : ''}.</p>
           ) : (
-            <div className="lab-list">
-              {shownCandidates.map((c) => (
-                <div key={c.inventoryId} className="lab-cand">
-                  <div className="lab-art" onClick={() => openCard(c.cardId)}>
-                    <CardImg src={c.image} alt={c.name} cardId={c.cardId} />
-                  </div>
-                  <div className="lab-body">
-                    <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-                      <b className="lab-name" onClick={() => openCard(c.cardId)}>{c.name}</b>
-                      <b className="small" style={{ color: 'var(--green)', flex: 'none', fontVariantNumeric: 'tabular-nums' }}>+{fmtUsd(c.edge)}</b>
+            <div className="gd-cand-list">
+              {shownCandidates.map((c) => {
+                const pristineNote = c.serviceId === 'cgc' && c.pristineChance == null
+                  ? 'inspect for Pristine odds'
+                  : c.pristineChance != null && c.pristineChance > 0
+                    ? `${c.pristineChance}% ${c.serviceId === 'cgc' ? 'Pristine' : 'Black Label'}`
+                    : null
+                return (
+                  <article key={c.inventoryId} className="gd-cand">
+                    <button type="button" className="gd-cand-art" onClick={() => openCard(c.cardId)} aria-label={`Open ${c.name}`}>
+                      <CardImg src={c.image} alt={c.name} cardId={c.cardId} />
+                    </button>
+                    <div className="gd-cand-body">
+                      <div className="gd-cand-top">
+                        <div className="gd-cand-title">
+                          <button type="button" className="gd-cand-name" onClick={() => openCard(c.cardId)}>{c.name}</button>
+                          <div className="gd-cand-meta">
+                            <span>{c.set}</span>
+                            <span className="gd-cond">{c.condition}</span>
+                          </div>
+                        </div>
+                        <div className="gd-edge" title="Expected edge over selling raw, after fees">
+                          <span>Edge</span>
+                          <b>{c.edge >= 0 ? '+' : ''}{fmtUsd(c.edge)}</b>
+                        </div>
+                      </div>
+
+                      <div className="gd-cand-service">
+                        <span>raw {fmtUsd(c.rawValue)}</span>
+                        <span aria-hidden>·</span>
+                        <b>{c.serviceName}</b>
+                        <span>({fmtUsd(c.cost)})</span>
+                      </div>
+
+                      <div className="gd-metrics">
+                        <div className="gd-metric">
+                          <span>Gem chance</span>
+                          <b>{c.gemChance}% gem</b>
+                        </div>
+                        <div className="gd-metric">
+                          <span>Profit</span>
+                          <b>{fmtUsd(c.expectedProfit)}</b>
+                        </div>
+                        <div className="gd-metric">
+                          <span>If top grade</span>
+                          <b>{fmtUsd(c.upside)}</b>
+                        </div>
+                      </div>
+                      {pristineNote && <div className="gd-pristine">{pristineNote}</div>}
+
+                      <div className="gd-cand-foot">
+                        <span
+                          className={`gd-tax-note${c.taxSavings.honest > 0 ? ' has-benefit' : ''}`}
+                          title={`Grading fees are deductible: saves ~${fmtUsd(c.taxSavings.honest)} at your ${Math.round(c.taxSavings.bracketRate * 100)}% bracket`}
+                        >
+                          <Icon name="receipt" size={13} />
+                          {c.taxSavings.honest > 0 ? `−${fmtUsd(c.taxSavings.honest)} tax` : 'no tax benefit'}
+                        </span>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon="scale"
+                          disabled={submitting === c.inventoryId}
+                          onClick={() => submit(c)}
+                        >
+                          {submitting === c.inventoryId ? 'Submitting…' : 'Grade'}
+                        </Button>
+                      </div>
                     </div>
-                    <div className="faint small">{c.set} · {c.condition}</div>
-                    <div className="lab-facts">
-                      {/* Two deliberate lines instead of a dot-joined run: at
-                          this width the separators wrapped to line starts. */}
-                      <span>raw {fmtUsd(c.rawValue)} · {c.serviceName} ({fmtUsd(c.cost)})</span>
-                      <span>
-                        {c.gemChance}% gem
-                        {c.serviceId === 'cgc' && c.pristineChance == null
-                          ? ' · inspect for Pristine odds'
-                          : c.pristineChance != null && c.pristineChance > 0
-                            ? ` · ${c.pristineChance}% ${c.serviceId === 'cgc' ? 'Pristine' : 'Black Label'}`
-                            : ''}
-                        {' · profit '}{fmtUsd(c.expectedProfit)}{' · if top grade '}{fmtUsd(c.upside)}
-                      </span>
-                    </div>
-                    <div className="lab-foot">
-                      <span className="faint small" title={`Grading fees are deductible: saves ~${fmtUsd(c.taxSavings.honest)} at your ${Math.round(c.taxSavings.bracketRate * 100)}% bracket`}>
-                        {c.taxSavings.honest > 0 ? `🧾 −${fmtUsd(c.taxSavings.honest)} tax` : '🧾 no tax benefit'}
-                      </span>
-                      <button className="small primary" disabled={submitting === c.inventoryId} onClick={() => submit(c)}>
-                        ⚖ Grade
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                  </article>
+                )
+              })}
             </div>
           )}
-        </div>
+        </section>
       ) : stats && (stats.ownedRaw ?? 0) > 0 ? (
-        <div className="panel mt14">
-          <div className="home-sec-head">
-            <b className="small">⚖ Worth grading now</b>
-            <span className="faint small">0 of {stats.ownedRaw} raw card{stats.ownedRaw === 1 ? '' : 's'} clear the bar</span>
-          </div>
-          <div className="home-mini">
-            {stats.floor
+        <section className="gd-panel">
+          <BenchHead
+            icon="scale"
+            title="Worth grading now"
+            meta={`0 of ${stats.ownedRaw} raw card${stats.ownedRaw === 1 ? '' : 's'} clear the bar`}
+            sub={stats.floor
               ? `${stats.floor.name} costs ${fmtUsd(stats.floor.cost)} and only takes cards worth ${fmtUsd(stats.floor.minRawValue)}+ raw. After that fee and the 10% sale fee, nothing in your binder is worth slabbing yet — sell those raw at the Buylist, and this list fills itself when a pack hands you a card that earns the plastic.`
               : 'After the grading fee and the 10% sale fee, nothing in your binder is worth slabbing yet. Sell those raw at the Buylist, and this list fills itself when a pack hands you a card that earns the plastic.'}
-          </div>
-        </div>
+          />
+        </section>
       ) : null}
 
-      <div className="panel mt14">
-        <div className="home-sec-head">
-          <b className="small">🏭 In the lab ({pending.length})</b>
-          <span className="faint small">{pending.length === 0 ? 'nothing in transit' : 'verdicts pop when they land'}</span>
-        </div>
-        {pending.length === 0 ? (
-          <div className="home-mini">Nothing out for grading. A card has to clear the fee before it appears above as a candidate; once submitted, its verdict waits here for {state?.day?.lengthHours ?? 2}h game-days.</div>
-        ) : (
-          <div className="pf-rows">
-            {pending.map((p) => {
-              const msLeft = new Date(p.grading_due_at).getTime() - Date.now()
-              // Game-days are 12h or 24h per the save's setting — day-scale ETAs, then h/m as the reveal closes.
-              const back = gameDayEtaFor(state?.day?.lengthHours ?? 2, msLeft)
-              return (
-                <div className="pf-row" key={p.id}>
-                  <div className="row" style={{ gap: 9, minWidth: 0, flex: 1, cursor: 'pointer' }} onClick={() => openCard(p.card_id)}>
-                    <div style={{ width: 30, flex: 'none' }}><SlabCard src={p.image_small} alt={p.name} grade={p.grading_service === 'beckett' ? 'BGS10' : p.grading_service === 'cgc' ? 'CGC10' : 'PSA10'} /></div>
-                    <div className="pf-row-main">
-                      <b className="pf-row-name">{p.name}</b>
-                      <div className="faint small">{SERVICE_NAME[p.grading_service ?? ''] ?? p.grading_service ?? '—'}</div>
-                    </div>
-                  </div>
-                  <div className="pf-row-nums">
-                    <b className="small" style={{ fontVariantNumeric: 'tabular-nums' }}>{back}</b>
-                    <div className="faint small">to go</div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
+      <div className="gd-two">
+        <section className="gd-panel">
+          <BenchHead
+            icon="factory"
+            title={`In the lab (${pending.length})`}
+            meta={pending.length === 0 ? 'nothing in transit' : 'verdicts pop when they land'}
+          />
+          {pending.length === 0 ? (
+            <p className="gd-empty-copy">
+              Nothing out for grading. A card has to clear the fee before it appears above as a candidate; once submitted, its verdict waits here for {state?.day?.lengthHours ?? 2}h game-days.
+            </p>
+          ) : (
+            <div className="gd-pending-list">
+              {pending.map((p) => {
+                const msLeft = new Date(p.grading_due_at).getTime() - Date.now()
+                // Game-days are 12h or 24h per the save's setting — day-scale ETAs, then h/m as the reveal closes.
+                const back = gameDayEtaFor(state?.day?.lengthHours ?? 2, msLeft)
+                return (
+                  <button type="button" className="gd-pending" key={p.id} onClick={() => openCard(p.card_id)} title={`Open ${p.name}`}>
+                    <span className="gd-pending-slab" aria-hidden>
+                      <SlabCard src={p.image_small} alt={p.name} grade={p.grading_service === 'beckett' ? 'BGS10' : p.grading_service === 'cgc' ? 'CGC10' : 'PSA10'} />
+                    </span>
+                    <span className="gd-pending-main">
+                      <b className="gd-pending-name">{p.name}</b>
+                      <span className="gd-pending-svc">{SERVICE_NAME[p.grading_service ?? ''] ?? p.grading_service ?? '—'}</span>
+                    </span>
+                    <span className="gd-pending-eta">
+                      <b>{back}</b>
+                      <span>to go</span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
 
-      <div className="panel mt14">
-        <div className="home-sec-head">
-          <b className="small">💰 ROI by service</b>
-          <span className="faint small">profit + held − fees, ÷ fees</span>
-        </div>
-        {(stats?.services ?? []).length === 0 ? (
-          <div className="home-mini">No grading history yet — the first slab writes this table.</div>
-        ) : (
-          <div className="pf-rows">
-            {(stats?.services ?? []).map((s) => (
-              <div className="pf-row" key={s.service ?? 'unknown'}>
-                <div className="pf-row-main">
-                  <b className="pf-row-name">{SERVICE_NAME[s.service ?? ''] ?? s.service ?? 'Unknown'}</b>
-                  <div className="faint small">
-                    {s.submitted} submitted · {s.soldCount} sold · {s.gemRate != null ? `${s.gemRate}% gem (${s.gems}/${s.returned})` : 'no verdicts'} · {fmtUsd(s.spent)} spent
-                  </div>
-                </div>
-                <div className="pf-row-nums">
-                  <b className={`small ${s.profit >= 0 ? 'delta-up' : 'delta-down'}`} style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtUsd(s.profit)}</b>
-                  <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                    <span className="faint small">held {fmtUsd(s.unrealized)}</span>
-                    <span className={`small ${roiClass(s.roi)}`} style={{ fontWeight: 750 }}>
-                      {s.roi != null ? `${s.roi > 0 ? '+' : ''}${s.roi}%` : '—'}
+        <section className="gd-panel">
+          <BenchHead icon="chart" title="ROI by service" meta="profit + held − fees, ÷ fees" />
+          {(stats?.services ?? []).length === 0 ? (
+            <p className="gd-empty-copy">No grading history yet — the first slab writes this table.</p>
+          ) : (
+            <div className="gd-svc-list">
+              {(stats?.services ?? []).map((s) => (
+                <div className="gd-svc" key={s.service ?? 'unknown'}>
+                  <div className="gd-svc-main">
+                    <b className="gd-svc-name">{SERVICE_NAME[s.service ?? ''] ?? s.service ?? 'Unknown'}</b>
+                    <span className="gd-svc-meta">
+                      {s.submitted} submitted · {s.soldCount} sold · {s.gemRate != null ? `${s.gemRate}% gem (${s.gems}/${s.returned})` : s.soldCount > 0 ? 'no grade on file' : 'no verdicts'} · {fmtUsd(s.spent)} spent
                     </span>
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="grid cols2 mt14">
-        <div className="panel" style={{ margin: 0 }}>
-          <div className="home-sec-head">
-            <b className="small">📊 Grade distribution</b>
-            <span className="faint small">{stats?.totals.returned ?? 0} back</span>
-          </div>
-          {(stats?.distribution ?? []).length === 0 ? (
-            <div className="home-mini">No graded cards yet.</div>
-          ) : (
-            <div className="stack">
-              {(stats?.distribution ?? []).map((d) => (
-                <div key={d.grade}>
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <span className="badge hit">{GRADE_BADGE[d.grade] ?? d.grade}</span>
-                    <span className="small">{d.n}</span>
-                  </div>
-                  <div className="bar mt4" style={{ height: 8 }}>
-                    <div className="fill" style={{ width: `${(d.n / maxDist) * 100}%` }} />
+                  <div className="gd-svc-nums">
+                    <b className={s.profit >= 0 ? 'is-up' : 'is-down'}>{fmtUsd(s.profit)}</b>
+                    <div className="gd-svc-sub">
+                      <span>held {fmtUsd(s.unrealized)}</span>
+                      <span className={`gd-svc-roi ${roiTone(s.roi)}`}>
+                        {s.roi != null ? `${s.roi > 0 ? '+' : ''}${s.roi}%` : '—'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
-          <div className="mt14" style={{ borderTop: '1px solid var(--border-soft)', paddingTop: 9 }}>
-            <b className="small">Tiers</b>
-            {services.map((s) => (
-              <div key={s.id} className="pf-row" style={{ alignItems: 'flex-start' }}>
-                <div className="pf-row-main">
-                  <b className="pf-row-name">{s.name}{s.id === 'psa_special' ? ' 🏷️' : ''}</b>
-                  <div className="faint small">{s.desc}</div>
+        </section>
+      </div>
+
+      <div className="gd-two">
+        <section className="gd-panel">
+          <BenchHead icon="chart" title="Grade distribution" meta={`${stats?.totals.returned ?? 0} back`} />
+          {(stats?.distribution ?? []).length === 0 ? (
+            <p className="gd-empty-copy">No graded cards yet.</p>
+          ) : (
+            <div className="gd-dist-list">
+              {(stats?.distribution ?? []).map((d) => (
+                <div className="gd-dist-row" key={d.grade}>
+                  <div className="gd-dist-top">
+                    <span className="gd-grade">{GRADE_BADGE[d.grade] ?? d.grade}</span>
+                    <b>{d.n}</b>
+                  </div>
+                  <div className="gd-dist-bar">
+                    <span style={{ width: `${(d.n / maxDist) * 100}%` }} />
+                  </div>
                 </div>
-                <div className="pf-row-nums">
-                  <b className="small">{fmtUsd(s.cost)}</b>
-                  <div className="faint small">{s.daysMin}–{s.daysMax}d</div>
+              ))}
+            </div>
+          )}
+          <div className="gd-tiers">
+            <h3 className="gd-subhead">Tiers</h3>
+            {services.map((s) => (
+              <div key={s.id} className="gd-tier">
+                <div className="gd-tier-main">
+                  <b>{s.name}{s.id === 'psa_special' && <Icon name="tag" size={13} />}</b>
+                  <span>{s.desc}</span>
+                </div>
+                <div className="gd-tier-nums">
+                  <b>{fmtUsd(s.cost)}</b>
+                  <span>{s.daysMin}–{s.daysMax}d</span>
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        <div className="panel" style={{ margin: 0 }}>
-          <div className="home-sec-head">
-            <b className="small">🧾 Graded sales</b>
-            <span className="faint small">{stats?.totals.soldCount ?? 0} sold</span>
-          </div>
+        <section className="gd-panel">
+          <BenchHead icon="receipt" title="Graded sales" meta={`${stats?.totals.soldCount ?? 0} sold`} />
           {(stats?.history ?? []).length === 0 ? (
-            <div className="home-mini">No graded sales yet — list a slab from your inventory and it lands here with its full ROI.</div>
+            <p className="gd-empty-copy">No graded sales yet — list a slab from your inventory and it lands here with its full ROI.</p>
           ) : (
-            <div className="pf-rows">
+            <div className="gd-sale-list">
               {(stats?.history ?? []).map((h) => {
                 // Profit here already has the grading fee deducted server-side.
                 const totalCost = (h.grading_cost ?? 0) + (h.sale_price - h.fee - h.profit)
                 const roi = totalCost > 0 ? Math.round((h.profit / totalCost) * 100) : null
                 return (
-                  <div className="pf-row" key={h.id}>
-                    <div className="row" style={{ gap: 9, minWidth: 0, flex: 1, cursor: 'pointer' }} onClick={() => openCard(h.card_id)}>
-                      <div style={{ width: 28, flex: 'none' }}><SlabCard src={h.image_small} alt={h.name} grade={h.grade} /></div>
-                      <div className="pf-row-main">
-                        <b className="pf-row-name">{h.name} <span className="badge hit" style={{ fontSize: 9 }}>{GRADE_BADGE[h.grade] ?? h.grade}</span></b>
-                        <div className="faint small">
-                          {SERVICE_NAME[h.service ?? ''] ?? h.service ?? '—'} · {new Date(h.sold_at).toLocaleDateString()}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="pf-row-nums">
-                      <b className={`small ${h.profit >= 0 ? 'delta-up' : 'delta-down'}`} style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtUsd(h.profit)}</b>
-                      <div className="faint small">{roi != null ? `${roi > 0 ? '+' : ''}${roi}% ROI` : fmtUsd(h.sale_price)}</div>
-                    </div>
-                  </div>
+                  <button type="button" className="gd-sale" key={h.id} onClick={() => openCard(h.card_id)} title={`Open ${h.name}`}>
+                    <span className="gd-sale-slab" aria-hidden><SlabCard src={h.image_small} alt={h.name} grade={h.grade} /></span>
+                    <span className="gd-sale-main">
+                      <b>{h.name} <span className="gd-grade">{GRADE_BADGE[h.grade] ?? h.grade}</span></b>
+                      <span className="gd-sale-meta">
+                        {SERVICE_NAME[h.service ?? ''] ?? h.service ?? '—'} · {new Date(h.sold_at).toLocaleDateString()}
+                      </span>
+                    </span>
+                    <span className="gd-sale-nums">
+                      <b className={h.profit >= 0 ? 'is-up' : 'is-down'}>{fmtUsd(h.profit)}</b>
+                      <span>{roi != null ? `${roi > 0 ? '+' : ''}${roi}% ROI` : fmtUsd(h.sale_price)}</span>
+                    </span>
+                  </button>
                 )
               })}
             </div>
           )}
-        </div>
+        </section>
       </div>
 
       {/* The ceremony for verdicts this page's own poll just resolved. */}

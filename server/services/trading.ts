@@ -2,6 +2,7 @@ import { db, nowIso, logActivity, getMeta, setMeta } from '../lib/db'
 import { valueOf, CONDITION_MULT, round2, type Condition } from './market'
 import * as market from './market'
 import * as vault from './vault'
+import { syncTradeOffers } from './notify'
 
 // ---------------------------------------------------------------------------
 // Personality archetypes
@@ -536,6 +537,7 @@ export function acceptCounter(tradeId: number) {
 
 export function declineCounter(tradeId: number) {
   db.prepare(`UPDATE trade_offers SET status = 'rejected' WHERE id = ? AND status = 'pending'`).run(tradeId)
+  syncTradeOffers()
   return { ok: true }
 }
 
@@ -617,6 +619,7 @@ export function offerHaggle(tradeId: number, cashToYou: number): { ok: boolean; 
     addRep(trader.id, -1)
     db.prepare(`UPDATE traders SET walked_away = walked_away + 1 WHERE id = ?`).run(trader.id)
     logActivity('trade', `${trader.name} laughs off your $${Math.abs(cashToYou).toFixed(2)} ${cashToYou >= 0 ? 'ask' : 'sweetener'} and walks.`)
+    syncTradeOffers()
     return { ok: true, result: 'walked', reply: pick([`"That's not a haggle, that's a mugging. We're done." — ${trader.name}`, `"You just priced yourself out of my binder." — ${trader.name}`]) }
   }
   // At or below their current stance → deal. Incoming threads settle at the
@@ -641,6 +644,7 @@ export function offerHaggle(tradeId: number, cashToYou: number): { ok: boolean; 
   const netTxt = netAfter >= 0 ? `$${netAfter.toFixed(2)} your way` : `$${(-netAfter).toFixed(2)} on top`
   const line = `"Best I can do is ${netTxt}. Final-ish." — ${trader.name}`
   db.prepare(`UPDATE trade_offers SET their_cash = ?, rounds = rounds + 1, message = message || ? WHERE id = ?`).run(newTheirCash, ` — ${line}`, tradeId)
+  syncTradeOffers()
   return { ok: true, result: 'countered', reply: line }
 }
 
@@ -703,6 +707,7 @@ function executeTrade(
     )
   })
   tx()
+  syncTradeOffers()
   const gained = theirCards.reduce((a, c) => a + valueOf(c.cardId, c.variant, (c.condition as Condition) || 'NM'), 0) + Math.max(0, cashToMe)
   const gave = mine.reduce((a, m) => a + valueOf(m.card_id, 'normal', (m.condition as Condition) || 'NM'), 0) + Math.max(0, -cashToMe)
   // Relationship moments: the ledger crossing a threshold is felt.
@@ -752,17 +757,6 @@ function saveThread(o: {
   // Every incoming offer counts toward the trader's lifetime accept-rate denominator.
   if (o.direction === 'incoming') {
     db.prepare(`UPDATE traders SET offers_made = offers_made + 1 WHERE id = ?`).run(o.traderId)
-    // An offer that expires unanswered is a real loss, so it wants a badge.
-    const lead = o.theirCards[0]?.name ?? 'a card'
-    const more = o.theirCards.length > 1 ? ` + ${o.theirCards.length - 1} more` : ''
-    void import('./notify')
-      .then((n) => n.push(
-        'trade',
-        '🤝 New trade offer',
-        `${lead}${more} on the table${o.theirCash > 0 ? ` with ${o.theirCash.toFixed(2)}` : ''} — it expires if you sit on it.`,
-        '#/trade',
-      ))
-      .catch(() => {})
   }
   db.prepare(
     `INSERT INTO trade_offers (trader_id, direction, their_cards, their_cash, your_items, your_cash, message, expires_at, status, rounds, created_at)
@@ -779,6 +773,7 @@ function saveThread(o: {
     o.rounds,
     nowIso(),
   )
+  if (o.direction === 'incoming') syncTradeOffers()
 }
 
 /** The three fields a collection or binder row needs to be priced. */
@@ -967,12 +962,14 @@ export function rejectIncoming(tradeId: number) {
     addRep(trader.id, 0.3)
     db.prepare(`UPDATE traders SET walked_away = 0 WHERE id = ?`).run(trader.id)
     logActivity('trade', `${trader.name} sweetened their offer by $${bump.toFixed(2)}.`)
+    syncTradeOffers()
     return { ok: true, improved: true, bump }
   }
   db.prepare(`UPDATE trade_offers SET status = 'rejected' WHERE id = ?`).run(tradeId)
   addRep(trader.id, -1)
   db.prepare(`UPDATE traders SET walked_away = walked_away + 1 WHERE id = ?`).run(trader.id)
   logActivity('trade', `You turned ${trader.name} down — again. Word gets around.`)
+  syncTradeOffers()
   return { ok: true, improved: false }
 }
 
@@ -982,8 +979,9 @@ export function rejectIncoming(tradeId: number) {
 
 export function tradeTick() {
   ensureTraders()
-  // Expire stale threads.
-  db.prepare(`UPDATE trade_offers SET status = 'expired' WHERE status = 'pending' AND expires_at <= ?`).run(nowIso())
+  // Expire stale threads, and drop their bell notices with them.
+  const expired = db.prepare(`UPDATE trade_offers SET status = 'expired' WHERE status = 'pending' AND expires_at <= ?`).run(nowIso())
+  if (expired.changes > 0) syncTradeOffers()
   // Traders slowly earn money back toward their archetype budget.
   db.prepare(`UPDATE traders SET cash = MIN(seed_cash, cash + seed_cash * 0.02)`).run()
   // Relationships fade slowly toward neutral.

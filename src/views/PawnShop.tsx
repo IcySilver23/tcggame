@@ -3,16 +3,18 @@ import { api } from '../api'
 import { gameDayMsFor } from '../lib/gameday'
 import type { LendingDesk as LendingDeskData, PawnSection, PawnQuoteRow } from '../api'
 import { useStore } from '../store'
-import { CardImg, EmptyState, FirstUseTip, fmtUsd, LoadFailure, TipList } from '../components'
+import { CardImg, FirstUseTip, fmtUsd } from '../components'
+import { EmptyState } from '../ui/components'
+import { Icon } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
-// 💠 THE GOLD EXCHANGE — rebuilt as "a counter with a clock" (roadmap 4.0).
+// THE GOLD EXCHANGE — a counter with a clock.
 //
-// The verb here is HOCK: cash now against a card you intend to get back. So
-// the screen's main object is the ticket in your pocket and the clock running
-// on it — the quotes are the counter you walk up to *after* you know what a
-// loan costs. Mechanics are untouched: same /api/pawn payload, same three
-// actions (sell, hock, redeem), same case and history.
+// The verb here is HOCK: cash now against a card you intend to get back. The
+// screen's main object is the ticket in your pocket and the clock running on
+// it; the quotes are the counter you walk up to after you know what a loan
+// costs. Mechanics are untouched: same /api/pawn payload, same three actions
+// (sell, hock, redeem), same case and history.
 // ---------------------------------------------------------------------------
 
 function daysLeft(dueAt: string, hours: 12 | 24 = 12): number {
@@ -47,47 +49,50 @@ function Ticket({
   const used = Math.max(0, Math.min(1, (days - Math.max(0, dl)) / days))
   const perDay = l.principal * rateDaily
   return (
-    <article className={`pw-ticket ${late ? 'late' : soon ? 'soon' : ''}`}>
-      <div className="pw-ticket-stub" aria-hidden>
-        <span className="pw-ticket-no">#{l.id}</span>
-        <span className="pw-ticket-sep" />
-        <span className="pw-ticket-date">{dayLabel(l.issued_at)}</span>
+    <article className={`pn-ticket${late ? ' is-late' : soon ? ' is-soon' : ''}`}>
+      <div className="pn-ticket-stub" aria-hidden>
+        <span className="pn-ticket-no">#{l.id}</span>
+        <span className="pn-ticket-sep" />
+        <span className="pn-ticket-date">{dayLabel(l.issued_at)}</span>
       </div>
 
-      <div className="pw-ticket-body">
-        <div className="pw-ticket-top">
+      <div className="pn-ticket-body">
+        <div className="pn-ticket-top">
           <b title={l.card}>{l.card}</b>
-          <span className={`pw-clock ${late ? 'late' : soon ? 'soon' : ''}`}>
-            {late ? '⚠ due now' : `${dl}d left`}
+          <span className={`pn-clock${late ? ' is-late' : soon ? ' is-soon' : ''}`}>
+            {late ? <><Icon name="alert" size={12} /> due now</> : `${dl}d left`}
           </span>
         </div>
 
         <div
-          className="pw-meter"
+          className="pn-meter"
           title={`${Math.round(used * 100)}% of the ${days}-day window used`}
-          role="img"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(used * 100)}
           aria-label={`${Math.round(used * 100)}% of the loan window used`}
         >
           <i style={{ width: `${used * 100}%` }} />
         </div>
 
-        <div className="pw-ticket-facts">
+        <div className="pn-ticket-facts">
           <span>hocked <b>{fmtUsd(l.principal)}</b></span>
-          <span className="pw-grow">
+          <span className="pn-grow">
             interest <b>+{money(l.interest)}</b>
             <em>≈{money(perDay)}/day</em>
           </span>
-          <span>payoff today <b className="pw-due">{fmtUsd(l.total)}</b></span>
-          <span className="faint">due {dayLabel(l.due_at)}</span>
+          <span>payoff today <b className="pn-due">{fmtUsd(l.total)}</b></span>
+          <span className="pn-dim">due {dayLabel(l.due_at)}</span>
         </div>
       </div>
 
-      <div className="pw-ticket-act">
-        <button className="primary" disabled={busy} onClick={onRedeem} title="Pay principal plus interest — the card goes straight back in the binder">
+      <div className="pn-ticket-act">
+        <button type="button" className="pn-btn pn-btn-primary" disabled={busy} onClick={onRedeem} title="Pay principal plus interest — the card goes straight back in the binder">
           Redeem
         </button>
-        <span className="pw-ticket-pay">{fmtUsd(l.total)}</span>
-        {late && <span className="pw-ticket-warn">It's in the case — buy it back below</span>}
+        <span className="pn-ticket-pay">{fmtUsd(l.total)}</span>
+        {late && <span className="pn-ticket-warn">It's in the case — buy it back below</span>}
       </div>
     </article>
   )
@@ -134,60 +139,79 @@ export function PawnShopView() {
     return needle ? quotes.filter((q) => q.name.toLowerCase().includes(needle)) : quotes
   }, [quotes, filter])
 
-  if (loadState === 'error') return <LoadFailure what="the pawn counter" onRetry={() => load(true)} />
-  if (!data) return <EmptyState icon="💠" text="Opening the counter…" sub="Reading today's buy list and your tickets." />
+  if (loadState === 'error') {
+    return (
+      <div className="pn-page">
+        <EmptyState
+          icon="alert"
+          title="Couldn't load the pawn counter"
+          text="The local server did not answer. Nothing was changed."
+          action={<button type="button" className="pn-btn pn-btn-primary" onClick={() => load(true)}>Try again</button>}
+        />
+      </div>
+    )
+  }
+  if (!data) {
+    return (
+      <div className="pn-page">
+        <EmptyState icon="store" title="Opening the counter…" text="Reading today's buy list and your tickets." />
+      </div>
+    )
+  }
 
   const owedToday = loans.reduce((a, l) => a + l.total, 0)
   const nextDue = loans.length > 0 ? Math.min(...loans.map((l) => daysLeft(l.due_at))) : 0
 
   return (
-    <div className="pw">
-      <div className="page-head">
-        <div>
-          <h1>💠 The Gold Exchange</h1>
-          <div className="sub">Instant cash, no questions. Sell outright, or leave the card as collateral and walk out with a ticket.</div>
+    <div className="pn-page">
+      <section className="pn-hero">
+        <div className="pn-hero-main">
+          <span className="pn-kicker"><Icon name="store" size={13} /> The Gold Exchange · instant cash</span>
+          <h1>Pawn Shop</h1>
+          <p>Instant cash, no questions. Sell outright, or leave the card as collateral and walk out with a ticket.</p>
         </div>
-      </div>
+        <div className="pn-hero-mark" aria-hidden><Icon name="coins" size={30} /></div>
+      </section>
 
       {/* The shop sign — the four numbers every decision on this page is made against. */}
       {terms && (
-        <div className="pw-sign" aria-label="Counter terms">
-          <span><b>{(terms.rateDaily * 100).toFixed(2)}%</b><em>per game-day</em></span>
-          <span><b>{terms.days}</b><em>game-days to pay</em></span>
-          <span><b>40%</b><em>of fire-sale, hocked</em></span>
-          <span><b>{terms.graceDays}</b><em>days grace, then default</em></span>
-          <span><b>{terms.shelfMarkup}×</b><em>if you default</em></span>
+        <div className="pn-terms" role="group" aria-label="Counter terms">
+          <span className="pn-term"><b>{(terms.rateDaily * 100).toFixed(2)}%</b><em>per game-day</em></span>
+          <span className="pn-term"><b>{terms.days}</b><em>game-days to pay</em></span>
+          <span className="pn-term"><b>40%</b><em>of fire-sale, hocked</em></span>
+          <span className="pn-term"><b>{terms.graceDays}</b><em>days grace, then default</em></span>
+          <span className="pn-term"><b>{terms.shelfMarkup}×</b><em>if you default</em></span>
         </div>
       )}
 
       <FirstUseTip surface="pawn">
-        <TipList
-          title="💠 The pawn math is honest — and rough"
-          items={[
-            { icon: '💵', label: 'Sell outright ≈ 30¢', text: <>they value your card at <b>75% of a quick dump</b>, then offer <b>40% of that</b> — cash now</> },
-            { icon: '🔑', label: 'Hock it instead', text: <>leave the card in the case and walk out with a <b>30-game-day loan</b> at <b>0.75% a day, compounded</b></> },
-            { icon: '✅', label: 'Pay on time', text: <>the ticket clears and the card comes home</> },
-            { icon: '⏰', label: 'Miss the date', text: <>it goes in the case at a <b>25% markup</b>, first come first served — you can buy your own card back like any stranger</> },
-            { icon: '🀄', label: 'Bare is cheap', text: <>an unsleeved card is valued under a protected one — the counter pays for how it is stored</> },
-            { icon: '📓', label: 'Off the books', text: <>the loan shows up nowhere on your net worth. Your conscience still knows</> },
-          ]}
-        />
+        <div className="pn-guide">
+          <div className="pn-guide-head"><Icon name="info" size={14} /> The pawn math is honest — and rough</div>
+          <ul className="pn-guide-list">
+            <li><Icon name="banknote" size={14} /><span><b>Sell outright ≈ 30¢</b> — they value your card at <b>75% of a quick dump</b>, then offer <b>40% of that</b> — cash now</span></li>
+            <li><Icon name="lock" size={14} /><span><b>Hock it instead</b> — leave the card in the case and walk out with a <b>30-game-day loan</b> at <b>0.75% a day, compounded</b></span></li>
+            <li><Icon name="check-circle" size={14} /><span><b>Pay on time</b> — the ticket clears and the card comes home</span></li>
+            <li><Icon name="clock" size={14} /><span><b>Miss the date</b> — it goes in the case at a <b>25% markup</b>, first come first served — you can buy your own card back like any stranger</span></li>
+            <li><Icon name="layers" size={14} /><span><b>Bare is cheap</b> — an unsleeved card is valued under a protected one — the counter pays for how it is stored</span></li>
+            <li><Icon name="book" size={14} /><span><b>Off the books</b> — the loan shows up nowhere on your net worth. Your conscience still knows</span></li>
+          </ul>
+        </div>
       </FirstUseTip>
 
       {/* --- THE CLOCK ---------------------------------------------------- */}
-      <section className="pw-clockwall" aria-label="Your pawn tickets">
-        <div className="pw-clockbar">
-          <span className="pw-clockbar-ico" aria-hidden>{loans.length > 0 ? '⏰' : '🎫'}</span>
-          <div className="pw-clockbar-txt">
+      <section className="pn-clockwall" aria-label="Your pawn tickets">
+        <div className="pn-clockbar">
+          <span className="pn-clockbar-ico" aria-hidden><Icon name={loans.length > 0 ? 'timer' : 'ticket'} size={22} /></span>
+          <div className="pn-clockbar-txt">
             <b>{loans.length > 0 ? `${loans.length} ticket${loans.length === 1 ? '' : 's'} in your pocket` : 'No tickets in your pocket'}</b>
-            <span className="faint small">
+            <span className="pn-dim pn-sm">
               {loans.length > 0
                 ? `${fmtUsd(data?.outstanding ?? 0)} borrowed · next due in ${nextDue}d · interest compounds every game-day`
                 : 'Hock a card from the counter and the clock starts — 30 game-days to get it back.'}
             </span>
           </div>
           {loans.length > 0 && (
-            <div className="pw-clockbar-owed">
+            <div className="pn-clockbar-owed">
               <span>owed today</span>
               <b>{fmtUsd(owedToday)}</b>
             </div>
@@ -195,7 +219,7 @@ export function PawnShopView() {
         </div>
 
         {loans.length > 0 && (
-          <div className="pw-tickets">
+          <div className="pn-tickets">
             {loans
               .slice()
               .sort((a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime())
@@ -214,67 +238,68 @@ export function PawnShopView() {
       </section>
 
       {/* --- THE COUNTER -------------------------------------------------- */}
-      <section className="panel mb14 pw-counter" aria-label="The counter">
-        <div className="pw-counter-head">
-          <b>🪙 The counter</b>
-          <label className="pw-filter">
+      <section className="pn-panel pn-counter" aria-label="The counter">
+        <div className="pn-sec-head pn-counter-head">
+          <b className="pn-sec-title"><Icon name="store" size={16} /> The counter</b>
+          <label className="pn-filter">
+            <Icon name="search" size={15} />
             <input
-              className="input"
               placeholder="Find a card to move…"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               aria-label="Filter your cards"
             />
           </label>
-          <span className="small muted">
+          <span className="pn-sm pn-dim pn-count">
             {shown.length === quotes.length ? `${quotes.length} cards on the shelf` : `${shown.length} of ${quotes.length} cards`}
           </span>
         </div>
 
-        <div className="pw-counter-legend">
-          <span className="pw-legend sell">💵 <b>Sell</b> — instant cash on the glass, gone forever · the cut is printed on every card</span>
-          <span className="pw-legend hock">🔑 <b>Hock</b> — up to 40% of fire-sale, {terms?.days ?? 30} days, card comes home</span>
+        <div className="pn-legend-row">
+          <span className="pn-legend is-sell"><Icon name="banknote" size={14} /><span><b>Sell</b> — instant cash on the glass, gone forever · the cut is printed on every card</span></span>
+          <span className="pn-legend is-hock"><Icon name="lock" size={14} /><span><b>Hock</b> — up to 40% of fire-sale, {terms?.days ?? 30} days, card comes home</span></span>
         </div>
 
         {shown.length === 0 ? (
           quotes.length === 0 ? (
-            <EmptyState icon="💠" text="Nothing in your collection to quote" sub="Pull cards, win auctions, or hit the buylist — then walk in." />
+            <EmptyState icon="store" title="Nothing in your collection to quote" text="Pull cards, win auctions, or hit the buylist — then walk in." />
           ) : (
-            <EmptyState icon="🔍" text="No card by that name" sub="The counter quotes everything you own — clear the search to see it all." />
+            <EmptyState icon="search" title="No card by that name" text="The counter quotes everything you own — clear the search to see it all." />
           )
         ) : (
-          <div className="pw-quotes">
+          <div className="pn-quotes">
             {shown.slice(0, 30).map((q: PawnQuoteRow) => {
               const sellPct = q.market > 0 ? Math.round((q.cashNow / q.market) * 100) : 0
               const hockPct = q.market > 0 ? Math.round((q.loanMax / q.market) * 100) : 0
               return (
-                <div key={q.inventoryId} className="pw-quote">
-                  <CardImg src={q.image} alt={q.name} className="pw-quote-img" cardId={q.cardId} />
+                <div key={q.inventoryId} className="pn-quote">
+                  <CardImg src={q.image} alt={q.name} className="pn-quote-img" cardId={q.cardId} />
 
-                  <div className="pw-quote-name">
-                    <b onClick={() => openCard(q.cardId)} title={q.name}>{q.name}</b>
-                    <span className="faint">
+                  <div className="pn-quote-name">
+                    <button type="button" className="pn-card-link" onClick={() => openCard(q.cardId)} title={q.name}>{q.name}</button>
+                    <span className="pn-dim pn-sm">
                       {q.condition}{q.gradedGrade ? ` · ${q.gradedGrade}` : ''} · mkt {fmtUsd(q.market)}
                     </span>
                   </div>
 
-                  <div className="pw-quote-opts">
+                  <div className="pn-quote-opts">
                     <button
-                      className="pw-opt sell"
+                      type="button"
+                      className="pn-opt pn-opt-sell"
                       disabled={busy}
                       title="Cash on the glass — the card leaves your collection for good"
                       onClick={() => run(() => api.pawnSell(q.inventoryId), (r) => `Sold for ${fmtUsd(r.paid ?? 0)} cash — no questions asked.`)}
                     >
-                      <span>Sell now</span>
+                      <span className="pn-opt-label">Sell now</span>
                       <b>{fmtUsd(q.cashNow)}</b>
                       <em>{sellPct}% of market</em>
                     </button>
 
-                    <div className="pw-opt hock">
-                      <span>Hock</span>
-                      <div className="pw-hock-row">
+                    <div className="pn-opt pn-opt-hock">
+                      <span className="pn-opt-label">Hock</span>
+                      <div className="pn-hock-row">
                         <input
-                          className="input"
+                          className="pn-input"
                           inputMode="decimal"
                           placeholder={String(Math.floor(q.loanMax))}
                           value={hockAmt[q.inventoryId] ?? ''}
@@ -282,7 +307,8 @@ export function PawnShopView() {
                           onChange={(e) => setHockAmt((h) => ({ ...h, [q.inventoryId]: e.target.value }))}
                         />
                         <button
-                          className="primary"
+                          type="button"
+                          className="pn-btn pn-btn-primary pn-btn-sm"
                           disabled={busy}
                           title={`Leave the card as collateral for up to ${fmtUsd(q.loanMax)}`}
                           onClick={() => {
@@ -305,27 +331,28 @@ export function PawnShopView() {
 
       {/* --- THE CASE ----------------------------------------------------- */}
       {shelf && shelf.rows.length > 0 && (
-        <section className="panel mb14 pw-case" aria-label="The case">
-          <div className="pw-case-head">
-            <b>🔒 The case</b>
-            <span className="small muted">
+        <section className="pn-panel pn-case" aria-label="The case">
+          <div className="pn-sec-head pn-case-head">
+            <b className="pn-sec-title"><Icon name="lock" size={16} /> The case</b>
+            <span className="pn-sm pn-dim">
               defaulted tickets · {terms?.shelfMarkup ?? 1.25}× what was owed · first come, first served
-              {shelf.mineCount > 0 && <> · <b className="pw-mine">{shelf.mineCount} of them are yours</b></>}
+              {shelf.mineCount > 0 && <> · <b className="pn-mine">{shelf.mineCount} of them are yours</b></>}
             </span>
           </div>
-          <div className="pw-case-grid">
+          <div className="pn-case-grid">
             {shelf.rows.map((r) => (
-              <article key={r.id} className={`pw-case-item ${r.mine ? 'mine' : ''}`}>
-                <div className="pw-case-name">
+              <article key={r.id} className={`pn-case-item${r.mine ? ' is-mine' : ''}`}>
+                <div className="pn-case-name">
                   <b title={r.name}>{r.name}</b>
-                  {r.mine && <span className="badge hit">yours</span>}
+                  {r.mine && <span className="pn-tag is-gold">yours</span>}
                 </div>
-                <div className="pw-case-figs">
-                  <span className="faint">mkt {fmtUsd(r.market)}</span>
+                <div className="pn-case-figs">
+                  <span className="pn-dim">mkt {fmtUsd(r.market)}</span>
                   <b>{fmtUsd(r.ask)}</b>
                 </div>
                 <button
-                  className="primary small"
+                  type="button"
+                  className="pn-btn pn-btn-primary pn-btn-sm"
                   disabled={busy}
                   title={r.mine ? 'Buy your own card back — the house always wins the vig' : 'Anyone can take it at this ask'}
                   onClick={() => run(() => api.pawnBuyBack(r.id), (r2) => `${r.mine ? 'Bought it back' : 'Bought it'} for ${fmtUsd(r2.paid ?? 0)} — out of the case and into the binder.`)}
@@ -340,20 +367,23 @@ export function PawnShopView() {
 
       {/* --- HISTORY ------------------------------------------------------ */}
       {data && data.history.length > 0 && (
-        <section className="panel pw-history" aria-label="Ticket history">
-          <button className="pw-history-head" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
-            <b>🧾 Ticket history</b>
-            <span className="faint small">{data.history.length} records · {showHistory ? 'hide ▴' : 'show ▾'}</span>
+        <section className="pn-panel pn-history" aria-label="Ticket history">
+          <button type="button" className="pn-history-head" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
+            <b className="pn-sec-title"><Icon name="receipt" size={16} /> Ticket history</b>
+            <span className="pn-dim pn-sm">
+              {data.history.length} records · {showHistory ? 'hide' : 'show'}
+              <Icon name={showHistory ? 'chevron-down' : 'chevron-right'} size={14} />
+            </span>
           </button>
           {showHistory && (
-            <div className="pw-history-rows">
+            <div className="pn-history-rows">
               {data.history.slice(0, 20).map((h) => (
-                <div key={h.id} className="pw-history-row">
-                  <span className="faint">{new Date(h.issued_at).toLocaleDateString()}</span>
-                  <span className="pw-history-card">{h.card}</span>
-                  <span className="faint">{fmtUsd(h.principal)} hocked</span>
-                  {h.status === 'repaid' && <span className="pw-ok">redeemed {fmtUsd(h.repaid_amount ?? h.total)}</span>}
-                  {h.status === 'defaulted' && <span className="pw-bad">defaulted at {fmtUsd(h.total)}</span>}
+                <div key={h.id} className="pn-history-row">
+                  <span className="pn-dim pn-when">{new Date(h.issued_at).toLocaleDateString()}</span>
+                  <span className="pn-history-card">{h.card}</span>
+                  <span className="pn-dim">{fmtUsd(h.principal)} hocked</span>
+                  {h.status === 'repaid' && <span className="pn-ok">redeemed {fmtUsd(h.repaid_amount ?? h.total)}</span>}
+                  {h.status === 'defaulted' && <span className="pn-bad">defaulted at {fmtUsd(h.total)}</span>}
                   {h.status === 'active' && <b>live · {fmtUsd(h.total)}</b>}
                 </div>
               ))}
@@ -368,7 +398,7 @@ export function PawnShopView() {
 }
 
 // ---------------------------------------------------------------------------
-// 🏦 THE DESK — the same counter, from behind it. The town borrows against a
+// THE DESK — the same counter, from behind it. The town borrows against a
 // card; you set the rate and either collect the interest or the collateral.
 // ---------------------------------------------------------------------------
 
@@ -403,89 +433,97 @@ function LendingCounter() {
 
   if (!data) {
     return (
-      <section className="panel mb14" aria-label="Lending desk">
-        <b>🏦 The desk</b>
-        <div className="faint small">Reading the walk-in queue…</div>
+      <section className="pn-panel pn-desk" aria-label="Lending desk">
+        <b className="pn-sec-title"><Icon name="banknote" size={16} /> The desk</b>
+        <div className="pn-dim pn-sm">Reading the walk-in queue…</div>
       </section>
     )
   }
 
   const s = data.stats
   return (
-    <section className="panel mb14" aria-label="Lending desk">
-      <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ minWidth: 0 }}>
-          <b>🏦 The desk — lend against collateral</b>
-          <div className="faint small">
+    <section className="pn-panel pn-desk" aria-label="Lending desk">
+      <div className="pn-desk-head">
+        <div className="pn-desk-title">
+          <b className="pn-sec-title"><Icon name="banknote" size={16} /> The desk — lend against collateral</b>
+          <div className="pn-dim pn-sm">
             {data.terms.days} game-days · up to {Math.round(data.terms.maxLtv * 100)}% of market · plain daily interest on what you lend
           </div>
         </div>
-        <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
-          <span className="small">lent out <b>{fmtUsd(s.lentOut)}</b></span>
-          <span className="small">interest earned <b>{fmtUsd(s.interestEarned)}</b></span>
-          <span className="small">collateral <b>{fmtUsd(s.collateralValue)}</b></span>
-          <span className="small">defaults <b>{s.defaulted}</b>{s.defaultRate != null && <em className="faint"> ({Math.round(s.defaultRate * 100)}%)</em>}</span>
+        <div className="pn-desk-stats" role="group" aria-label="Lending statistics">
+          <span>lent out <b>{fmtUsd(s.lentOut)}</b></span>
+          <span>interest earned <b>{fmtUsd(s.interestEarned)}</b></span>
+          <span>collateral <b>{fmtUsd(s.collateralValue)}</b></span>
+          <span>defaults <b>{s.defaulted}</b>{s.defaultRate != null && <em className="pn-dim"> ({Math.round(s.defaultRate * 100)}%)</em>}</span>
         </div>
       </div>
 
       {data.offers.length === 0 ? (
-        <div className="faint small" style={{ marginTop: 10 }}>
+        <div className="pn-dim pn-sm pn-desk-empty">
           Nobody is at the desk right now. Walk-ins arrive on the game-day roll — a borrower with a card worth lending against.
         </div>
       ) : (
-        <div style={{ marginTop: 10 }}>
-          <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span className="small faint">Your rate</span>
-            {data.terms.rates.map((r) => (
-              <button
-                key={r}
-                className={`small ${Math.abs(rate - r) < 1e-9 ? 'primary' : 'ghost'}`}
-                onClick={() => setRate(r)}
-                title="The rate you charge per game-day. Higher rates pay more and get walked away from more often."
-              >
-                {(r * 100).toFixed(2)}%/day
-              </button>
-            ))}
+        <div className="pn-desk-offers">
+          <div className="pn-rate-row">
+            <span className="pn-sm pn-dim">Your rate</span>
+            <div className="pn-rates" role="group" aria-label="Your daily lending rate">
+              {data.terms.rates.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={`pn-rate${Math.abs(rate - r) < 1e-9 ? ' is-on' : ''}`}
+                  onClick={() => setRate(r)}
+                  aria-pressed={Math.abs(rate - r) < 1e-9}
+                  title="The rate you charge per game-day. Higher rates pay more and get walked away from more often."
+                >
+                  {(r * 100).toFixed(2)}%/day
+                </button>
+              ))}
+            </div>
           </div>
 
-          {data.offers.map((o) => {
-            const interest = o.interest[String(rate)] ?? 0
-            return (
-              <div key={o.id} className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '7px 0', borderTop: '1px solid var(--line, #2a2a2a)' }}>
-                <span style={{ minWidth: 0, flex: 1 }}>
-                  <b className="small">{o.card}</b>
-                  <span className="faint small"> · {o.borrower} · {o.condition} · mkt {money2(o.market)}</span>
-                </span>
-                <span className="small">asks <b>{money2(o.ask)}</b></span>
-                <span className="small faint">returns {money2(o.ask + interest)} in {data.terms.days}d</span>
-                <button className="primary small" disabled={busy} onClick={() => write(o.id)} title="Cash leaves the till now; the card is theirs until the loan is not repaid">
-                  Write ticket
-                </button>
-              </div>
-            )
-          })}
+          <div className="pn-offers">
+            {data.offers.map((o) => {
+              const interest = o.interest[String(rate)] ?? 0
+              return (
+                <div key={o.id} className="pn-offer-row">
+                  <span className="pn-offer-main">
+                    <b className="pn-sm">{o.card}</b>
+                    <span className="pn-dim pn-sm"> · {o.borrower} · {o.condition} · mkt {money2(o.market)}</span>
+                  </span>
+                  <span className="pn-sm">asks <b>{money2(o.ask)}</b></span>
+                  <span className="pn-sm pn-dim">returns {money2(o.ask + interest)} in {data.terms.days}d</span>
+                  <button type="button" className="pn-btn pn-btn-primary pn-btn-sm" disabled={busy} onClick={() => write(o.id)} title="Cash leaves the till now; the card is theirs until the loan is not repaid">
+                    Write ticket
+                  </button>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 
       {data.loans.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <b className="small">Tickets in the street</b>
-          {data.loans.map((l) => (
-            <div key={l.id} className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }}>
-              <span style={{ minWidth: 0, flex: 1 }}>
-                <b className="small">{l.card}</b>
-                <span className="faint small"> · {l.borrower} · {(l.rate_daily * 100).toFixed(2)}%/day</span>
-              </span>
-              <span className="small">owed <b>{money2(l.payoff)}</b></span>
-              <span className="small faint">mkt {money2(l.worth)}{l.worth < l.payoff ? ' — underwater' : ''}</span>
-              <span className={`small ${l.daysLeft <= 2 ? 'pw-bad' : 'faint'}`}>{l.daysLeft}d left</span>
-            </div>
-          ))}
+        <div className="pn-street">
+          <b className="pn-sm">Tickets in the street</b>
+          <div className="pn-street-rows">
+            {data.loans.map((l) => (
+              <div key={l.id} className="pn-loan-row">
+                <span className="pn-offer-main">
+                  <b className="pn-sm">{l.card}</b>
+                  <span className="pn-dim pn-sm"> · {l.borrower} · {(l.rate_daily * 100).toFixed(2)}%/day</span>
+                </span>
+                <span className="pn-sm">owed <b>{money2(l.payoff)}</b></span>
+                <span className="pn-sm pn-dim">mkt {money2(l.worth)}{l.worth < l.payoff ? ' — underwater' : ''}</span>
+                <span className={`pn-sm ${l.daysLeft <= 2 ? 'pn-bad' : 'pn-dim'}`}>{l.daysLeft}d left</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
       {data.history.length > 0 && (
-        <div className="faint small" style={{ marginTop: 10 }}>
+        <div className="pn-dim pn-sm pn-desk-note">
           Last {data.history.length}: {data.history.filter((h) => h.status === 'repaid').length} repaid,{' '}
           {data.history.filter((h) => h.status === 'defaulted').length} defaulted
           {s.defaultedValue > 0 && <> · collateral kept, worth {money2(s.defaultedValue)} today</>}.

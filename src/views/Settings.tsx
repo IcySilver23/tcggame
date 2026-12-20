@@ -3,13 +3,15 @@ import { api } from '../api'
 import type { SealedBackfillStatus, SaveBackupRow } from '../api'
 import { THEMES, useStore } from '../store'
 import { EmptyState, fmtDate, fmtUsd, LoadFailure } from '../components'
-import { soundEnabled, setSoundEnabled } from '../audio'
+import { fmtGameDayKey } from '../format'
+import { uiSound } from '../audio'
+import { Icon } from '../ui/icons'
 
 type SettingsData = Awaited<ReturnType<typeof api.settings>>
 type SyncInfo = NonNullable<Awaited<ReturnType<typeof api.syncProgress>>>
 
 export function SettingsView() {
-  const { toast, refreshState, state: st, theme, setTheme } = useStore()
+  const { toast, refreshState, state: st, theme, setTheme, soundOn, setSoundOn, reduceMotion, setReduceMotion } = useStore()
   const current = THEMES.find((t) => t.id === theme) ?? THEMES[0]
   const replayTutorial = async () => {
     await api.tutorialReplay()
@@ -53,7 +55,6 @@ export function SettingsView() {
   const [ebaySecret, setEbaySecret] = useState('')
   const [fx, setFx] = useState('')
   const [sealedBf, setSealedBf] = useState<SealedBackfillStatus | null>(null)
-  const [sound, setSound] = useState(soundEnabled())
   const [backups, setBackups] = useState<SaveBackupRow[] | null>(null)
   const [lastBackupDay, setLastBackupDay] = useState<string | null>(null)
   const [shopInfo, setShopInfo] = useState<{ rent: number; tierLabel: string } | null>(null)
@@ -64,7 +65,7 @@ export function SettingsView() {
   }, [])
   const pace = {
     rent: shopInfo ? `${fmtUsd(shopInfo.rent)}/day at ${shopInfo.tierLabel}` : '',
-    snapshot: lastBackupDay && lastBackupDay.length >= 10 ? lastBackupDay.slice(0, 10) : '',
+    snapshot: lastBackupDay ? fmtGameDayKey(lastBackupDay) : '',
   }
   const [restoring, setRestoring] = useState<string | null>(null)
   const [deltaBusy, setDeltaBusy] = useState(false)
@@ -259,7 +260,7 @@ export function SettingsView() {
   }
 
   if (status === 'error') return <LoadFailure what="your settings" sub="The local server did not answer. Your keys, save and backups were not touched." onRetry={load} />
-  if (!data) return <EmptyState icon="⚙️" text="Reading your settings…" sub="Database counts, price sources, save snapshots and game pace." />
+  if (!data) return <EmptyState iconName="settings" text="Reading your settings…" sub="Database counts, price sources, save snapshots and game pace." />
 
   const bf = data?.backfill
   const fxNum = Number(fx)
@@ -285,7 +286,7 @@ export function SettingsView() {
     <div>
       <div className="page-head desk">
         <div className="ph-id">
-          <span className="ph-mark" aria-hidden>⚙️</span>
+          <span className="ph-mark" aria-hidden><Icon name="settings" size={19} /></span>
           <div>
             <h1>Settings</h1>
             <div className="sub">Data sources, sync management, and save controls.</div>
@@ -309,16 +310,18 @@ export function SettingsView() {
 
         <div className="panel" style={{ margin: 0 }}>
           <h2>Database status</h2>
-          <table className="table">
-            <tbody>
-              <tr><td>Cards</td><td className="num">{(data?.cardCount ?? 0).toLocaleString()}</td></tr>
-              <tr><td>Price records</td><td className="num">{(data?.priceRecordCount ?? 0).toLocaleString()}</td></tr>
-              <tr><td>Sets synced</td><td className="num">{fmtDate(data?.setsSyncedAt)}</td></tr>
-              <tr><td>Cards synced</td><td className="num">{fmtDate(data?.cardsSyncedAt)}</td></tr>
-              <tr><td>Last delta sync</td><td className="num">{fmtDate(data?.delta?.lastRunAt)}</td></tr>
-              <tr><td>Last price snapshot</td><td className="num">{fmtDate(data?.lastSnapshotAt)}</td></tr>
-            </tbody>
-          </table>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Database status">
+            <table className="table">
+              <tbody>
+                <tr><td>Cards</td><td className="num">{(data?.cardCount ?? 0).toLocaleString()}</td></tr>
+                <tr><td>Price records</td><td className="num">{(data?.priceRecordCount ?? 0).toLocaleString()}</td></tr>
+                <tr><td>Sets synced</td><td className="num">{fmtDate(data?.setsSyncedAt)}</td></tr>
+                <tr><td>Cards synced</td><td className="num">{fmtDate(data?.cardsSyncedAt)}</td></tr>
+                <tr><td>Last delta sync</td><td className="num">{fmtDate(data?.delta?.lastRunAt)}</td></tr>
+                <tr><td>Last price snapshot</td><td className="num">{fmtDate(data?.lastSnapshotAt)}</td></tr>
+              </tbody>
+            </table>
+          </div>
           <p className="small muted mt14">
             Every week the game checks pokemontcg.io for new sets and cards and pulls just the delta, so new releases
             appear in the shop and pack pool automatically.
@@ -411,7 +414,7 @@ export function SettingsView() {
             <div style={{ height: 6, background: 'var(--panel-border, #2a2a35)', borderRadius: 3, overflow: 'hidden' }}>
               <div style={{ width: `${bf.total ? Math.round((bf.done / bf.total) * 100) : 0}%`, height: '100%', background: 'var(--accent, var(--blue))', transition: 'width 1s' }} />
             </div>
-            {bf.running && bf.lastError && <div className="small muted mt8">⚠ {bf.lastError}</div>}
+            {bf.running && bf.lastError && <div className="small muted mt8" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Icon name="alert" size={13} /> {bf.lastError}</div>}
           </div>
         )}
         {bf && !bf.running && (data?.unpricedCount ?? 0) > 0 && (
@@ -487,18 +490,20 @@ export function SettingsView() {
           Card text and artwork © Pokémon / Nintendo / Creatures Inc. / GAME FREAK inc. This is a fan-made
           simulator and is not affiliated with or endorsed by The Pokémon Company.
         </p>
-        <table className="table mt8">
-          <thead><tr><th>Source</th><th>Provides</th><th></th></tr></thead>
-          <tbody>
-            {(data?.dataSources ?? []).map((s) => (
-              <tr key={s.name}>
-                <td><b>{s.name}</b></td>
-                <td className="small muted">{s.role}</td>
-                <td className="right"><a href={s.url} target="_blank" rel="noreferrer">visit</a></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll mt8" tabIndex={0} role="region" aria-label="Data sources and attribution">
+          <table className="table">
+            <thead><tr><th>Source</th><th>Provides</th><th></th></tr></thead>
+            <tbody>
+              {(data?.dataSources ?? []).map((s) => (
+                <tr key={s.name}>
+                  <td><b>{s.name}</b></td>
+                  <td className="small muted">{s.role}</td>
+                  <td className="right"><a href={s.url} target="_blank" rel="noreferrer">visit</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="panel mt14">
@@ -515,21 +520,24 @@ export function SettingsView() {
         <h2>Game pace — what one game day means</h2>
         <div className="row small" style={{ gap: 8, alignItems: 'center', marginBottom: 8 }}>
           <span>Game day length:</span>
-          <span
+          <button
+            type="button"
             className={`chip ${dayHours === 2 ? 'on' : ''}`}
+            aria-pressed={dayHours === 2}
             onClick={() => setDayLength(2)}
-            style={{ cursor: 'pointer' }}
-          >2h — twelve game-days per real day</span>
-          <span
+          >2h — twelve game-days per real day</button>
+          <button
+            type="button"
             className={`chip ${dayHours === 12 ? 'on' : ''}`}
+            aria-pressed={dayHours === 12}
             onClick={() => setDayLength(12)}
-            style={{ cursor: 'pointer' }}
-          >12h — two game-days per real day</span>
-          <span
+          >12h — two game-days per real day</button>
+          <button
+            type="button"
             className={`chip ${dayHours === 24 ? 'on' : ''}`}
+            aria-pressed={dayHours === 24}
             onClick={() => setDayLength(24)}
-            style={{ cursor: 'pointer' }}
-          >24h — the classic cadence</span>
+          >24h — the classic cadence</button>
           <span className="faint small">takes effect at the next UTC boundary</span>
         </div>
         <p className="small muted" style={{ marginTop: 0 }}>
@@ -537,20 +545,22 @@ export function SettingsView() {
           boundary. Every daily system below lands at that boundary, and only the real-world data syncs ignore the game
           day (they mirror live market sources on their own schedules).
         </p>
-        <table className="table">
-          <thead><tr><th>System</th><th>Cadence</th><th className="right">When it lands</th></tr></thead>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Game pace schedule">
+          <table className="table">
+            <thead><tr><th>System</th><th>Cadence</th><th className="right">When it lands</th></tr></thead>
           <tbody>
-            <tr><td className="small">🏪 Shop rent + staff payroll</td><td className="small muted">every game day</td><td className="num small">{rollLabel}{pace.rent ? ` — ~${pace.rent}` : ''}</td></tr>
-            <tr><td className="small">🏦 Loan interest</td><td className="small muted">accrues every game day</td><td className="num small">{rollLabel}</td></tr>
-            <tr><td className="small">🀄 Condition wear + 🎲 disaster roll</td><td className="small muted">daily chances</td><td className="num small">rolled through the day, stamped at each boundary</td></tr>
-            <tr><td className="small">💾 Save snapshot</td><td className="small muted">once per game day</td><td className="num small">first tick after each {boundaryLabel} boundary{pace.snapshot ? ` — last: ${pace.snapshot}` : ''}</td></tr>
-            <tr><td className="small">🛡 Insurance, 🗝️ lockers, 🔐 vault</td><td className="small muted">weekly bills</td><td className="num small">their own next-draft clock (see Today panel)</td></tr>
-            <tr><td className="small">⚖ Grading turnaround</td><td className="small muted">Express 1–2 days · Standard 3–6 · Premium 1</td><td className="num small">game-days ({dayHours}h) — express is back overnight</td></tr>
-            <tr><td className="small">🏢 Franchise stores</td><td className="small muted">rent + manager wage every game day</td><td className="num small">{rollLabel}</td></tr>
-            <tr><td className="small">🌅 Day recap</td><td className="small muted">once per rollover</td><td className="num small">first tick after each boundary</td></tr>
-            <tr><td className="small">🌐 Real-world syncs (prices, catalog)</td><td className="small muted muted">daily refresh · weekly delta</td><td className="num small">real-world schedule — NOT game days</td></tr>
-          </tbody>
-        </table>
+            <tr><td className="small"><span className="icon-label"><Icon name="store" size={13} /> Shop rent + staff payroll</span></td><td className="small muted">every game day</td><td className="num small">{rollLabel}{pace.rent ? ` — ~${pace.rent}` : ''}</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="banknote" size={13} /> Loan interest</span></td><td className="small muted">accrues every game day</td><td className="num small">{rollLabel}</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="card" size={13} /> Condition wear + <Icon name="alert" size={13} /> disaster roll</span></td><td className="small muted">daily chances</td><td className="num small">rolled through the day, stamped at each boundary</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="disc" size={13} /> Save snapshot</span></td><td className="small muted">once per game day</td><td className="num small">first tick after each {boundaryLabel} boundary{pace.snapshot ? ` — last: ${pace.snapshot}` : ''}</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="shield-check" size={13} /> Insurance, <Icon name="warehouse" size={13} /> lockers, <Icon name="lock" size={13} /> vault</span></td><td className="small muted">weekly bills</td><td className="num small">their own next-draft clock (see Today panel)</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="scale" size={13} /> Grading turnaround</span></td><td className="small muted">Express 1–2 days · Standard 3–6 · Premium 1</td><td className="num small">game-days ({dayHours}h) — express is back overnight</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="building" size={13} /> Franchise stores</span></td><td className="small muted">rent + manager wage every game day</td><td className="num small">{rollLabel}</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="sun" size={13} /> Day recap</span></td><td className="small muted">once per rollover</td><td className="num small">first tick after each boundary</td></tr>
+            <tr><td className="small"><span className="icon-label"><Icon name="signal" size={13} /> Real-world syncs (prices, catalog)</span></td><td className="small muted muted">daily refresh · weekly delta</td><td className="num small">real-world schedule — NOT game days</td></tr>
+            </tbody>
+          </table>
+        </div>
         <div className="faint small" style={{ marginTop: 6 }}>
           Hover the header day clock any time for today's rolls and the known-out total.
         </div>
@@ -560,15 +570,17 @@ export function SettingsView() {
         <h2>Appearance</h2>
         <div className="row" style={{ alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {THEMES.map((t) => (
-            <span
+            <button
+              type="button"
               key={t.id}
               className={`theme-swatch ${theme === t.id ? 'on' : ''}`}
+              aria-pressed={theme === t.id}
               onClick={() => setTheme(t.id)}
               title={`${t.label} — ${t.blurb}`}
             >
               {t.swatch.map((c) => <i key={c} style={{ background: c }} />)}
               <b>{t.label}</b>
-            </span>
+            </button>
           ))}
         </div>
         <div className="faint small" style={{ marginTop: 8 }}>
@@ -577,15 +589,42 @@ export function SettingsView() {
       </div>
 
       <div className="panel mt14">
-        <h2>Ceremony sound</h2>
-        <div className="row" style={{ alignItems: 'center', gap: 12 }}>
-          <button className={sound ? 'ghost' : 'primary'} onClick={() => { const next = !sound; setSoundEnabled(next); setSound(next) }}>
-            {sound ? '🔇 Mute ceremony sound' : '🔊 Unmute ceremony sound'}
+        <h2>Sound</h2>
+        <div className="row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <button
+            className={`icon-label ${soundOn ? 'ghost' : 'primary'}`}
+            aria-pressed={soundOn}
+            onClick={() => { const next = !soundOn; setSoundOn(next); if (next) uiSound('good') }}
+          >
+            <Icon name={soundOn ? 'volume-x' : 'volume-2'} size={14} /> {soundOn ? 'Mute sound' : 'Unmute sound'}
+          </button>
+          {soundOn && (
+            <button className="ghost icon-label" onClick={() => uiSound('good')}>
+              <Icon name="play" size={13} /> Test sound
+            </button>
+          )}
+          <span className="faint small">
+            {soundOn
+              ? 'On — foil crinkles while you pull, a chime when the rip lands, stingers for big pulls, and soft cues for toasts.'
+              : 'Muted — the game stays visual only (this browser remembers your choice).'}
+          </span>
+        </div>
+      </div>
+
+      <div className="panel mt14">
+        <h2>Motion</h2>
+        <div className="row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <button
+            className={`icon-label ${reduceMotion ? 'primary' : 'ghost'}`}
+            aria-pressed={reduceMotion}
+            onClick={() => setReduceMotion(!reduceMotion)}
+          >
+            <Icon name={reduceMotion ? 'check' : 'activity'} size={14} /> {reduceMotion ? 'Reduced motion on' : 'Reduce motion'}
           </button>
           <span className="faint small">
-            {sound
-              ? 'On — foil crinkles while you pull, a chime when the rip lands, stingers for the pulls that earn them.'
-              : 'Muted — the ceremony stays visual only (this browser remembers your choice).'}
+            {reduceMotion
+              ? 'On — animations and transitions are shortened or turned off.'
+              : 'Off — short animations play as usual. Your system setting is followed until you choose here.'}
           </span>
         </div>
       </div>
@@ -599,42 +638,44 @@ export function SettingsView() {
           parks a safety copy of the current world, so even a restore can be undone.
         </p>
         <div className="row mt8" style={{ gap: 8, alignItems: 'center' }}>
-          <button onClick={backupNow}>📸 Snapshot now</button>
+          <button className="icon-label" onClick={backupNow}><Icon name="camera" size={14} /> Snapshot now</button>
           <span className="faint small">
-            {lastBackupDay ? `Last automatic snapshot: ${fmtDate(lastBackupDay)} (game day)` : 'No automatic snapshot yet — one lands on the first game day you play.'}
+            {lastBackupDay ? `Last automatic snapshot: ${fmtGameDayKey(lastBackupDay)} (game day)` : 'No automatic snapshot yet — one lands on the first game day you play.'}
           </span>
         </div>
-        <table className="table mt14">
-          <thead>
-            <tr><th>Snapshot</th><th>Cash</th><th>Cards</th><th>Sealed</th><th>Size</th><th></th></tr>
-          </thead>
-          <tbody>
-            {(backups ?? []).map((b) => (
-              <tr key={b.file}>
-                <td>
-                  <b>{new Date(b.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b>{' '}
-                  <span className="muted small">{new Date(b.createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
-                </td>
-                <td className="num">{b.cash != null ? fmtUsd(b.cash) : '—'}</td>
-                <td className="num">{b.inventory.toLocaleString()}</td>
-                <td className="num">{b.sealed.toLocaleString()}</td>
-                <td className="num">{(b.bytes / 1024).toFixed(0)} KB</td>
-                <td className="right">
-                  <button
-                    className="danger"
-                    disabled={restoring === b.file}
-                    onClick={() => restore(b)}
-                  >
-                    {restoring === b.file ? 'Restoring…' : 'Restore'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {backups != null && backups.length === 0 && (
-              <tr><td colSpan={6} className="muted small">No snapshots yet — the first lands after a game day passes.</td></tr>
-            )}
-          </tbody>
-        </table>
+        <div className="table-scroll mt14" tabIndex={0} role="region" aria-label="Save backups">
+          <table className="table">
+            <thead>
+              <tr><th>Snapshot</th><th>Cash</th><th>Cards</th><th>Sealed</th><th>Size</th><th></th></tr>
+            </thead>
+            <tbody>
+              {(backups ?? []).map((b) => (
+                <tr key={b.file}>
+                  <td>
+                    <b>{new Date(b.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b>{' '}
+                    <span className="muted small">{new Date(b.createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+                  </td>
+                  <td className="num">{b.cash != null ? fmtUsd(b.cash) : '—'}</td>
+                  <td className="num">{b.inventory.toLocaleString()}</td>
+                  <td className="num">{b.sealed.toLocaleString()}</td>
+                  <td className="num">{(b.bytes / 1024).toFixed(0)} KB</td>
+                  <td className="right">
+                    <button
+                      className="danger"
+                      disabled={restoring === b.file}
+                      onClick={() => restore(b)}
+                    >
+                      {restoring === b.file ? 'Restoring…' : 'Restore'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {backups != null && backups.length === 0 && (
+                <tr><td colSpan={6} className="muted small">No snapshots yet — the first lands after a game day passes.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="panel mt14">

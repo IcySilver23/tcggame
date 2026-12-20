@@ -1,21 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { YardCard, YardOfferResult, YardPickResult, YardSaleRow, YardSection, YardBoxResult } from '../api'
 import { useStore } from '../store'
-import { CardImg, EmptyState, FirstUseTip, fmtUsd, TipList } from '../components'
+import { CardImg, FirstUseTip, fmtUsd } from '../components'
+import { EmptyState, useEscape, useFocusTrap } from '../ui/components'
+import { Icon } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
-// 🛗 YARD SALES — roadmap 6.0: "read the table".
+// YARD SALES — read the table.
 //
 // Sibling to the Flea Market (same in-person-bargain DNA) but the opposite
-// verb: the flea charges one flat price and you DIG, here every pile has its
-// own vibes-priced ask and a one-line PEEK that is the only data you get.
-// So the screen is a driveway — a tablecloth of piles where the peek is the
-// headline, the ask is a hand-written price tag, and haggling happens in a
-// thread with the seller (two counters, then they wave you off).
-//
-// Mechanics are untouched: same /api/yard payload, same rigidity/counter
-// math on the server, same weekend window, same mystery box.
+// verb: the flea charges one flat price and you dig; here every pile has its
+// own vibes-priced ask and a one-line peek that is the only data you get.
+// Mechanics are untouched: same /api/yard payload, same rigidity/counter math
+// on the server, same weekend window, same mystery box.
 // ---------------------------------------------------------------------------
 
 type Say = { kind: 'counter' | 'nah'; amount?: number; text: string }
@@ -27,7 +25,7 @@ function until(target: string, now: number): { text: string; soon: boolean; done
   const h = Math.floor(ms / 3_600_000)
   const m = Math.floor((ms % 3_600_000) / 60_000)
   const s = Math.floor((ms % 60_000) / 1000)
-  if (h > 0) return { text: `${h}h ${String(m).padStart(2, '0')}m left`, soon: h < 1, done: false }
+  if (h > 0) return { text: `${h}h ${String(m).padStart(2, '0')}m left`, soon: false, done: false }
   return { text: `${m}m ${String(s).padStart(2, '0')}s left`, soon: true, done: false }
 }
 
@@ -49,22 +47,22 @@ function Pile({
   offer: string
   say: Say | undefined
   setOffer: (v: string) => void
-  onOffer: (rowId: number, amt: number) => void
+  onOffer: (rowId: number, amount: number) => void
   onBuy: (rowId: number) => void
 }) {
   const myOffer = Number(offer) || 0
   return (
-    <article className="ys-pile">
+    <article className="yd-pile">
       {/* The peek IS the data — no name, no image, no market column. */}
-      <p className="ys-peek">{c.peek}</p>
+      <p className="yd-peek">{c.peek}</p>
 
-      <div className="ys-tag" aria-label={`Asking ${fmtUsd(c.ask)}`}>
-        <span className="ys-tag-cond">{c.condition}{c.qty > 1 ? ` ×${c.qty}` : ''}</span>
-        <b className="ys-tag-ask">{fmtUsd(c.ask)}</b>
+      <div className="yd-tag" aria-label={`Asking ${fmtUsd(c.ask)}`}>
+        <span className="yd-tag-cond">{c.condition}{c.qty > 1 ? ` ×${c.qty}` : ''}</span>
+        <b className="yd-tag-ask">{fmtUsd(c.ask)}</b>
       </div>
 
       {say && (
-        <div className={`ys-say ${say.kind}`}>
+        <div className={`yd-say ${say.kind === 'counter' ? 'is-counter' : 'is-nah'}`}>
           {say.kind === 'counter' ? (
             <>“Best I'll do is <b>{fmtUsd(say.amount ?? 0)}</b>.”</>
           ) : (
@@ -73,9 +71,9 @@ function Pile({
         </div>
       )}
 
-      <div className="ys-haggle">
+      <div className="yd-haggle">
         <input
-          className="ys-offer-in"
+          className="yd-offer-in"
           inputMode="decimal"
           placeholder={`offer ${Math.max(1, Math.round(c.ask * 0.7))}`}
           value={offer}
@@ -85,7 +83,8 @@ function Pile({
           onKeyDown={(e) => { if (e.key === 'Enter' && myOffer > 0) onOffer(c.id, myOffer) }}
         />
         <button
-          className="ys-offer"
+          type="button"
+          className="yd-btn yd-btn-blue"
           disabled={expired || busy || myOffer <= 0}
           title="Talk them down — they counter twice at most, then they wave you off"
           onClick={() => onOffer(c.id, myOffer)}
@@ -93,7 +92,8 @@ function Pile({
           Offer
         </button>
         <button
-          className="ys-sticker"
+          type="button"
+          className="yd-btn yd-btn-sticker"
           disabled={expired || busy}
           title="Pay the sticker — no haggling, nobody gets sore"
           onClick={() => onBuy(c.id)}
@@ -103,7 +103,7 @@ function Pile({
       </div>
 
       {say?.kind === 'counter' && say.amount != null && (
-        <button className="ys-take" disabled={expired || busy} onClick={() => onOffer(c.id, say.amount!)}>
+        <button type="button" className="yd-take" disabled={expired || busy} onClick={() => onOffer(c.id, say.amount!)}>
           Take {fmtUsd(say.amount)}
         </button>
       )}
@@ -130,7 +130,7 @@ function Driveway({
   offers: Record<number, string>
   says: Record<number, Say>
   setOffer: (rowId: number, v: string) => void
-  onOffer: (rowId: number, amt: number) => void
+  onOffer: (rowId: number, amount: number) => void
   onBuy: (rowId: number) => void
   onBox: () => void
 }) {
@@ -139,29 +139,30 @@ function Driveway({
   const counters = s.sellerCounters
 
   return (
-    <section className={`ys-drive ${expired ? 'done' : ''}`} aria-label={`${s.seller}, ${s.neighborhood}`}>
-      <header className="ys-head">
-        <div className="ys-head-main">
-          <div className="ys-seller">🛗 {s.seller}</div>
-          <div className="ys-hood">
+    <section className={`yd-drive${expired ? ' is-done' : ''}`} aria-label={`${s.seller}, ${s.neighborhood}`}>
+      <header className="yd-head">
+        <div className="yd-head-main">
+          <div className="yd-seller"><Icon name="tent" size={16} /> {s.seller}</div>
+          <div className="yd-hood">
             {s.neighborhood} · {s.table.length} pile{s.table.length === 1 ? '' : 's'} on the table
           </div>
         </div>
 
-        <div className="ys-haggle-state" title="Sellers counter twice at most — after that they sour">
-          {counters === 0 ? '🙂 fresh — nobody has haggled yet' : `🗣 ${counters}/2 counters used`}
+        <div className="yd-haggle-state" title="Sellers counter twice at most — after that they sour">
+          <Icon name={counters === 0 ? 'users' : 'messages'} size={13} />
+          {counters === 0 ? 'fresh — nobody has haggled yet' : `${counters}/2 counters used`}
         </div>
 
-        <div className="ys-clock" data-soon={left.soon || undefined}>
-          <span className="ys-clock-num">{left.text}</span>
-          <span className="ys-clock-lbl">{left.done ? 'the table is in the garage' : 'until they bring it in'}</span>
+        <div className="yd-clock" data-soon={left.soon || undefined}>
+          <span className="yd-clock-num">{left.text}</span>
+          <span className="yd-clock-lbl">{left.done ? 'the table is in the garage' : 'until they bring it in'}</span>
         </div>
       </header>
 
       {s.table.length === 0 ? (
-        <p className="ys-bare">🫥 The table's bare — somebody read it before you.</p>
+        <p className="yd-bare"><Icon name="eye" size={15} /> The table's bare — somebody read it before you.</p>
       ) : (
-        <div className="ys-table">
+        <div className="yd-table">
           {s.table.map((c) => (
             <Pile
               key={c.id}
@@ -179,18 +180,18 @@ function Driveway({
       )}
 
       {s.boxAsk != null && !s.boxTaken && !expired && (
-        <div className="ys-box">
-          <div className="ys-box-art" aria-hidden>📦</div>
-          <div className="ys-box-txt">
+        <div className="yd-box">
+          <div className="yd-box-art" aria-hidden><Icon name="package" size={24} /></div>
+          <div className="yd-box-txt">
             <b>Mystery box in the garage</b>
-            <span className="faint small">{s.boxCount} cards, taped shut, no peek — {fmtUsd(s.boxAsk)} takes it</span>
+            <span className="yd-dim yd-sm">{s.boxCount} cards, taped shut, no peek — {fmtUsd(s.boxAsk)} takes it</span>
           </div>
-          <button className="primary" disabled={busy} onClick={onBox}>
+          <button type="button" className="yd-btn yd-btn-primary" disabled={busy} onClick={onBox}>
             Take the box — {fmtUsd(s.boxAsk)}
           </button>
         </div>
       )}
-      {s.boxTaken && <p className="ys-boxgone faint small">📦 the box went home with somebody.</p>}
+      {s.boxTaken && <p className="yd-boxgone yd-dim yd-sm"><Icon name="package" size={14} /> the box went home with somebody.</p>}
     </section>
   )
 }
@@ -209,6 +210,20 @@ export function YardSalesView() {
   // just carry home?" — this is the card, its condition, and what it is worth.
   const [pick, setPick] = useState<YardPickResult | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const pickRef = useRef<HTMLDivElement>(null)
+  const revealRef = useRef<HTMLDivElement>(null)
+  const revealOpen = !!(reveal && reveal.ok && reveal.cards)
+  const restoreYardFocus = () => {
+    const next = document.querySelector<HTMLElement>('.yd-page .yd-btn-sticker:not(:disabled), .yd-page .yd-box button.yd-btn:not(:disabled), .yd-page .yd-take:not(:disabled)')
+    if (next) { next.focus(); return next }
+    const root = document.querySelector<HTMLElement>('.yd-page')
+    if (root) { root.tabIndex = -1; root.focus(); return root }
+    return null
+  }
+  useFocusTrap(!!pick, pickRef, restoreYardFocus)
+  useFocusTrap(revealOpen, revealRef, restoreYardFocus)
+  useEscape(!!pick, () => setPick(null))
+  useEscape(revealOpen, () => setReveal(null))
 
   const load = () => {
     api.yard().then((d) => { setData(d); setErr(false) }).catch(() => setErr(true))
@@ -272,23 +287,27 @@ export function YardSalesView() {
       if (r && r.ok && r.cards) setReveal(r)
     })
 
-  // --- states: failure / loading / closed (roadmap 13.0) -------------------
+  // --- states: failure / loading / closed ----------------------------------
 
   if (err && !data) {
     return (
-      <EmptyState
-        icon="📡"
-        text="Couldn't reach the street"
-        sub="The driveway feed didn't come back. Nothing was spent."
-        action={{ label: 'Try again', onClick: load }}
-      />
+      <div className="yd-page">
+        <EmptyState
+          icon="alert"
+          title="Couldn't reach the street"
+          text="The driveway feed didn't come back. Nothing was spent."
+          action={<button type="button" className="yd-btn yd-btn-primary" onClick={load}>Try again</button>}
+        />
+      </div>
     )
   }
 
   if (!data) {
     return (
-      <div className="ys-loading">
-        {[0, 1, 2, 3, 4, 5].map((i) => <div className="ys-pile skeleton" key={i} />)}
+      <div className="yd-page">
+        <div className="yd-loading" aria-hidden>
+          {[0, 1, 2, 3, 4, 5].map((i) => <div className="yd-pile is-skeleton" key={i} />)}
+        </div>
       </div>
     )
   }
@@ -296,38 +315,40 @@ export function YardSalesView() {
   const sales = data.sales
 
   return (
-    <div className="ys">
-      <div className="page-head">
-        <div>
-          <h1>🛗 Yard Sales</h1>
-          <div className="sub">Saturday-morning driveways. Nobody prices from a database — read the table, make an offer, and grab it before somebody else does.</div>
+    <div className="yd-page">
+      <section className="yd-hero">
+        <div className="yd-hero-main">
+          <span className="yd-kicker"><Icon name="tent" size={13} /> Weekend driveways · read the table</span>
+          <h1>Yard Sales</h1>
+          <p>Saturday-morning driveways. Nobody prices from a database — read the table, make an offer, and grab it before somebody else does.</p>
         </div>
-      </div>
+        <div className="yd-hero-mark" aria-hidden><Icon name="pin" size={30} /></div>
+      </section>
 
       <FirstUseTip surface="yard">
-        <TipList
-          title="🛗 The peek is the whole game"
-          items={[
-            { icon: '📖', label: 'Read the peek', text: <>one line per pile, calibrated around <b>30% of true value</b> — no names, no prices to check against</> },
-            { icon: '🎲', label: 'Vibes pricing', text: <>most households guess wildly: some piles are <b>4× over</b>, a few are <b>near-giveaways</b>, 1 in 8 prices it right</> },
-            { icon: '🗣', label: 'Haggle carefully', text: <>they counter <b>twice at most</b>, then they sour — pay the sticker to stay friendly</> },
-            { icon: '📦', label: 'The box', text: <>some garages run a <b>mystery box</b>: flat price, contents unknown until you pay</> },
-            { icon: '🕗', label: 'Weekends only', text: <>windows last hours — <b>by Sunday evening the driveways are bare</b></> },
-          ]}
-        />
+        <div className="yd-guide">
+          <div className="yd-guide-head"><Icon name="eye" size={14} /> The peek is the whole game</div>
+          <ul className="yd-guide-list">
+            <li><Icon name="book" size={14} /><span><b>Read the peek</b> — one line per pile, calibrated around <b>30% of true value</b> — no names, no prices to check against</span></li>
+            <li><Icon name="sparkles" size={14} /><span><b>Vibes pricing</b> — most households guess wildly: some piles are <b>4× over</b>, a few are <b>near-giveaways</b>, 1 in 8 prices it right</span></li>
+            <li><Icon name="messages" size={14} /><span><b>Haggle carefully</b> — they counter <b>twice at most</b>, then they sour — pay the sticker to stay friendly</span></li>
+            <li><Icon name="package" size={14} /><span><b>The box</b> — some garages run a <b>mystery box</b>: flat price, contents unknown until you pay</span></li>
+            <li><Icon name="clock" size={14} /><span><b>Weekends only</b> — windows last hours — <b>by Sunday evening the driveways are bare</b></span></li>
+          </ul>
+        </div>
       </FirstUseTip>
 
       {data && !data.isWeekend && sales.length > 0 && (
-        <div className="faint small" style={{ marginBottom: 10 }}>
+        <div className="yd-note yd-dim yd-sm">
           It's a weekday — only the stray driveway is out. Real volume comes Saturday and Sunday morning.
         </div>
       )}
 
       {sales.length === 0 ? (
         <EmptyState
-          icon="🛗"
-          text={data.isWeekend ? 'No driveways out right now' : "The street is quiet — it's a weekday"}
-          sub={
+          icon="tent"
+          title={data.isWeekend ? 'No driveways out right now' : "The street is quiet — it's a weekday"}
+          text={
             data.isWeekend
               ? 'Card tables go up in the morning. Check the Calendar for what else is on this weekend.'
               : 'Real volume comes Saturday and Sunday morning — only the stray driveway is out midweek.'
@@ -351,60 +372,60 @@ export function YardSalesView() {
       )}
 
       {pick && (
-        <div className="ys-reveal-back" onClick={() => setPick(null)}>
-          <div className="ys-reveal" role="dialog" aria-label="What you carried home" onClick={(e) => e.stopPropagation()}>
-            <div className="ys-reveal-head">
-              <b>🛗 What you carried home</b>
-              <button className="ghost small" onClick={() => setPick(null)}>close</button>
+        <div className="yd-reveal-back" onClick={() => setPick(null)}>
+          <div ref={pickRef} className="yd-reveal" role="dialog" aria-modal="true" aria-label="What you carried home" onClick={(e) => e.stopPropagation()}>
+            <div className="yd-reveal-head">
+              <b><Icon name="tent" size={17} /> What you carried home</b>
+              <button type="button" className="yd-btn yd-btn-ghost yd-btn-sm" onClick={() => setPick(null)}>close</button>
             </div>
-            <div className="ys-pick">
-              <CardImg src={null} alt={pick.card ?? 'the pile'} cardId={pick.cardId} className="ys-pick-art" />
-              <div className="ys-pick-info">
+            <div className="yd-pick">
+              <CardImg src={null} alt={pick.card ?? 'the pile'} cardId={pick.cardId} className="yd-pick-art" />
+              <div className="yd-pick-info">
                 <b>{pick.card}</b>
-                <span className="faint small">
+                <span className="yd-dim yd-sm">
                   {pick.condition}{pick.qty && pick.qty > 1 ? ` ×${pick.qty}` : ''} · off a driveway table
                 </span>
-                <span className="faint small">Paid at the sticker, no haggling.</span>
+                <span className="yd-dim yd-sm">Paid at the sticker, no haggling.</span>
               </div>
             </div>
-            <div className="ys-reveal-tally">
+            <div className="yd-reveal-tally">
               <span>paid <b>{fmtUsd(pick.paid ?? 0)}</b></span>
               <span>worth <b>{fmtUsd(pick.value ?? 0)}</b></span>
-              <span className={(pick.value ?? 0) >= (pick.paid ?? 0) ? 'pw-ok' : 'pw-bad'}>
+              <span className={(pick.value ?? 0) >= (pick.paid ?? 0) ? 'yd-good' : 'yd-bad'}>
                 {(pick.value ?? 0) >= (pick.paid ?? 0) ? '+' : '−'}
                 {fmtUsd(Math.abs((pick.value ?? 0) - (pick.paid ?? 0)))}
                 {(pick.value ?? 0) >= (pick.paid ?? 0) ? ' under market' : ' over market'}
               </span>
             </div>
-            <div className="faint small">It's in your binder now — acquired at a yard sale.</div>
+            <div className="yd-dim yd-sm">It's in your binder now — acquired at a yard sale.</div>
           </div>
         </div>
       )}
 
       {reveal && reveal.ok && reveal.cards && (
-        <div className="ys-reveal-back" onClick={() => setReveal(null)}>
-          <div className="ys-reveal" role="dialog" aria-label="The box, torn open" onClick={(e) => e.stopPropagation()}>
-            <div className="ys-reveal-head">
-              <b>📦 The box, torn open</b>
-              <button className="ghost small" onClick={() => setReveal(null)}>close</button>
+        <div className="yd-reveal-back" onClick={() => setReveal(null)}>
+          <div ref={revealRef} className="yd-reveal" role="dialog" aria-modal="true" aria-label="The box, torn open" onClick={(e) => e.stopPropagation()}>
+            <div className="yd-reveal-head">
+              <b><Icon name="package" size={17} /> The box, torn open</b>
+              <button type="button" className="yd-btn yd-btn-ghost yd-btn-sm" onClick={() => setReveal(null)}>close</button>
             </div>
-            <div className="ys-reveal-tally">
+            <div className="yd-reveal-tally">
               <span>paid <b>{fmtUsd(reveal.paid ?? 0)}</b></span>
               <span>
                 worth <b>{fmtUsd(reveal.trueTotal ?? 0)}</b>
               </span>
-              <span className={(reveal.trueTotal ?? 0) >= (reveal.paid ?? 0) ? 'pw-ok' : 'pw-bad'}>
+              <span className={(reveal.trueTotal ?? 0) >= (reveal.paid ?? 0) ? 'yd-good' : 'yd-bad'}>
                 {(reveal.trueTotal ?? 0) >= (reveal.paid ?? 0) ? '+' : '−'}
                 {fmtUsd(Math.abs((reveal.trueTotal ?? 0) - (reveal.paid ?? 0)))}
                 {(reveal.trueTotal ?? 0) >= (reveal.paid ?? 0) ? ' under' : ' over'}
               </span>
             </div>
-            <ul className="ys-reveal-list">
+            <ul className="yd-reveal-list">
               {reveal.cards.slice().sort((a, b) => b.value - a.value).map((c, i) => (
                 <li key={i}>
                   <b>{c.name}</b>
-                  <span className="faint">{c.condition}{c.qty > 1 ? ` ×${c.qty}` : ''}</span>
-                  <b className="ys-reveal-val">{fmtUsd(c.value)}</b>
+                  <span className="yd-dim">{c.condition}{c.qty > 1 ? ` ×${c.qty}` : ''}</span>
+                  <b className="yd-reveal-val">{fmtUsd(c.value)}</b>
                 </li>
               ))}
             </ul>

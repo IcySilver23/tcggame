@@ -27,13 +27,13 @@
 // number are different physical printings, and the pack must hand out the
 // Sequin one. Keeping the composition in code keeps the two inseparable.
 //
-// Prices are this build's shelf price for a cereal promo that never had a
-// retail one; it is the Sequin paper's own market band, not a sourced MSRP.
-// Each is set from its own median rip so the shop's typical-return sticker lands
-// in the 70–85% band (`tmp/gm-p50.ts` measures it over 20,000 draws): $3.02 /
-// $2.51 / $14.73 medians against $3.99 / $3.29 / $19.99. The 25th pack's median
-// steps up to $16.75 on some draws, so it is priced from the high side of that
-// step — a flat cereal-box price made it a 169% return, i.e. a money printer.
+// `msrp` is this build's minimum shelf price for a cereal promo that never had
+// a retail one; it is the Sequin paper's own market band, not a sourced MSRP.
+// The actual shelf price is the higher of that sticker and the pack's own
+// three-card average return (see sealed.priceDetail), so a Sequin Pikachu or
+// other chase cannot turn a cereal pack into a repeatable money printer when
+// card prices move. The old fixed stickers ($3.99 / $3.29 / $19.99) were set
+// from the median rip and left average returns of $13.18 / $8.19 / $23.22.
 
 import { SEQUIN_PRINTINGS, SEQUIN_PRODUCTS, SEQUIN_VARIANT } from '../../src/foil/printing-db'
 

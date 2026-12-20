@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Icon } from '../ui/icons'
+import { NotificationList, type NotificationRow as Notify } from '../ui/Notifications'
 
 // ---------------------------------------------------------------------------
 // 🔔 Notifications — the header bell.
@@ -8,27 +11,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // act on it; "Mark all read" clears the badge without hunting each one.
 // ---------------------------------------------------------------------------
 
-type Notify = {
-  id: number
-  kind: string
-  title: string
-  body: string | null
-  href: string | null
-  read_at: string | null
-  created_at: string
-}
-
-const ICON: Record<string, string> = { delivery: '📦', trade: '🤝', sale: '💵', system: '🔔' }
-
-function ago(iso: string): string {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const h = Math.round(mins / 60)
-  if (h < 24) return `${h}h ago`
-  return `${Math.round(h / 24)}d ago`
-}
-
 export function NotificationBell() {
   const [rows, setRows] = useState<Notify[]>([])
   const [open, setOpen] = useState(false)
@@ -37,6 +19,7 @@ export function NotificationBell() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const wrap = useRef<HTMLDivElement | null>(null)
   const bell = useRef<HTMLButtonElement | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
   // The panel is fixed to the viewport (a sidebar scroll container would clip
   // anything absolutely positioned inside it), so its corner is measured from
   // the bell and re-measured whenever the page or the sidebar scrolls. That is
@@ -58,10 +41,20 @@ export function NotificationBell() {
     return () => window.clearInterval(t)
   }, [load])
 
+  // Reading or clearing a notice in the Home Mailbox updates this bell too.
+  useEffect(() => {
+    const onChanged = () => load()
+    window.addEventListener('tcglife:notifications-changed', onChanged)
+    return () => window.removeEventListener('tcglife:notifications-changed', onChanged)
+  }, [load])
+
   // Click-away and Escape close the panel; the bell itself is inside the wrapper.
   useEffect(() => {
     if (!open) return
-    const onDoc = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false) }
+    const onDoc = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (!wrap.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false)
+    }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onKey)
@@ -89,8 +82,7 @@ export function NotificationBell() {
     const onScroll = (e: Event) => {
       const t = e.target
       if (t instanceof Node && wrap.current?.contains(t)) return
-      const panel = wrap.current?.querySelector('.notif-panel')
-      if (t instanceof Node && panel && panel.contains(t)) return
+      if (t instanceof Node && panelRef.current && panelRef.current.contains(t)) return
       place()
     }
     window.addEventListener('scroll', onScroll, true)
@@ -104,7 +96,9 @@ export function NotificationBell() {
   const unread = rows.filter((r) => !r.read_at).length
 
   const markAll = () => {
-    fetch('/api/notifications/read-all', { method: 'POST' }).then(load).catch(() => {})
+    fetch('/api/notifications/read-all', { method: 'POST' })
+      .then(() => window.dispatchEvent(new Event('tcglife:notifications-changed')))
+      .catch(() => {})
   }
 
   const openOne = (n: Notify) => {
@@ -113,7 +107,7 @@ export function NotificationBell() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ id: n.id }),
-      }).then(load).catch(() => {})
+      }).then(() => window.dispatchEvent(new Event('tcglife:notifications-changed'))).catch(() => {})
     }
     if (n.href) window.location.hash = n.href
     setOpen(false)
@@ -123,51 +117,26 @@ export function NotificationBell() {
     <div className="notif-wrap" ref={wrap}>
       <button
         ref={bell}
-        className={`notif-bell nav-item ${unread > 0 ? 'live' : ''} ${open ? 'active' : ''}`}
+        className={`notif-bell ${unread > 0 ? 'live' : ''} ${open ? 'is-active' : ''}`}
         onClick={() => { setOpen((o) => !o); load() }}
         title={unread > 0 ? `${unread} unread notification${unread === 1 ? '' : 's'}` : 'Notifications'}
         aria-label={`Notifications${unread > 0 ? `, ${unread} unread` : ''}`}
       >
-        <span className="ico">🔔</span>
-        <span className="nav-label">Notifications</span>
-        {unread > 0 && <span className="nav-badge">{unread > 9 ? '9+' : unread}</span>}
+        <Icon name="bell" size={18} />
+        {unread > 0 && <span className="notif-count">{unread > 9 ? '9+' : unread}</span>}
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
+          ref={panelRef}
           className="notif-panel"
           role="dialog"
           aria-label="Notifications"
           style={pos ? { top: pos.top, left: pos.left } : { visibility: 'hidden' }}
         >
-          <div className="notif-head">
-            <b>Notifications</b>
-            {unread > 0 && <button className="notif-all" onClick={markAll}>Mark all read</button>}
-          </div>
-          {status === 'error' && rows.length === 0 ? (
-            <div className="notif-empty">
-              Couldn't load notifications — the server did not answer. Nothing was changed.{' '}
-              <button className="notif-all" onClick={load}>Try again</button>
-            </div>
-          ) : status === 'loading' && rows.length === 0 ? (
-            <div className="notif-empty">Checking for new notifications…</div>
-          ) : rows.length === 0 ? (
-            <div className="notif-empty">Nothing yet — deliveries, trade offers and sales land here.</div>
-          ) : (
-            <div className="notif-list">
-              {rows.map((n) => (
-                <button key={n.id} className={`notif-row ${n.read_at ? 'read' : ''}`} onClick={() => openOne(n)}>
-                  <span className="notif-ico" aria-hidden>{ICON[n.kind] ?? '🔔'}</span>
-                  <span className="notif-txt">
-                    <b>{n.title}</b>
-                    {n.body && <em>{n.body}</em>}
-                    <i>{ago(n.created_at)}</i>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+          <NotificationList rows={rows} status={status} onOpen={openOne} onMarkAll={markAll} onRetry={load} />
+        </div>,
+        document.body,
       )}
     </div>
   )

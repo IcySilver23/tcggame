@@ -249,24 +249,24 @@ export function buyTool(toolId: string): { ok: true; toolId: string; name: strin
 const TOOL_READINGS: Record<string, { bad: string[]; good: string[] }> = {
   blacklight: {
     bad: [
-      '🔦 under UV the coating fluoresces the wrong shade — modern fake coating glows dull violet where period stock stays calm',
-      '🔦 the blacklight catches it at arm\u2019s length: the stock glows hot white, and period stock never does',
-      '🔦 under UV the holo layer fluoresces unevenly — genuine coating lays down flat',
+      'Under UV the coating fluoresces the wrong shade — modern fake coating glows dull violet where period stock stays calm',
+      'The blacklight catches it at arm\u2019s length: the stock glows hot white, and period stock never does',
+      'Under UV the holo layer fluoresces unevenly — genuine coating lays down flat',
     ],
     good: [
-      '🔦 under UV the stock fluoresces exactly the way genuine print runs do',
-      '🔦 the blacklight says nothing — the coating glow is period-correct',
+      'Under UV the stock fluoresces exactly the way genuine print runs do',
+      'The blacklight says nothing — the coating glow is period-correct',
     ],
   },
   scale: {
     bad: [
-      '⚖️ the scale reads light — missing grams of the real coating layer',
-      '⚖️ weight comes in under spec, the way cheap stock always does',
-      '⚖️ two reads on the scale disagree with each other — sloppy card stock disagrees with itself',
+      'The scale reads light — missing grams of the real coating layer',
+      'Weight comes in under spec, the way cheap stock always does',
+      'Two reads on the scale disagree with each other — sloppy card stock disagrees with itself',
     ],
     good: [
-      '⚖️ the card sits dead on its weight spec',
-      '⚖️ the scale is boring: exactly spec weight, to the hundredth',
+      'The card sits dead on its weight spec',
+      'The scale is boring: exactly spec weight, to the hundredth',
     ],
   },
 }
@@ -426,17 +426,17 @@ export function deskReadingFor(inventoryId: number): 'vouched' | 'flagged' | 'pa
  */
 export function deskReviewEligibility(inventoryId: number): { eligible: boolean; reason?: string } {
   const owned = TOOLS.filter((t) => getMeta(`auth:tool:${t.id}`) === '1')
-  if (owned.length === 0) return { eligible: false, reason: 'The desk review needs instrument paperwork — buy the toolkit (🔦 $40 / ⚖️ $60) and run the free scan on this card first' }
+  if (owned.length === 0) return { eligible: false, reason: 'The desk review needs instrument paperwork — buy the toolkit (UV blacklight $40 / precision scale $60) and run the free scan on this card first' }
   if (owned.length < TOOLS.length) {
-    const absent = TOOLS.filter((t) => getMeta(`auth:tool:${t.id}`) !== '1').map((t) => `${t.icon} ${t.name}`).join(' and ')
+    const absent = TOOLS.filter((t) => getMeta(`auth:tool:${t.id}`) !== '1').map((t) => t.name).join(' and ')
     return { eligible: false, reason: `The desk fast-tracks the complete kit only — ${absent} is missing from the bench. Half a kit is half a vetting.` }
   }
   const flagged: string[] = []
   const missing: string[] = []
   for (const t of owned) {
     const r = getMeta(`auth:read:${inventoryId}:${t.id}`)
-    if (r === 'bad') flagged.push(`${t.icon} ${t.name}`)
-    else if (r !== 'good') missing.push(`${t.icon} ${t.name}`)
+    if (r === 'bad') flagged.push(t.name)
+    else if (r !== 'good') missing.push(t.name)
   }
   if (flagged.length > 0) return { eligible: false, reason: `${flagged.join(' and ')} flagged this card — the desk won't fast-track paperwork its own readings dispute. Take it to the advanced lab or forensic panel.` }
   if (missing.length > 0) return { eligible: false, reason: `No reading on file from ${missing.join(' and ')} — run the free eye-ball scan on this card first, then the desk will look at it.` }
@@ -828,7 +828,7 @@ export function accusationResolveTick(): void {
 export function guardSell(inventoryId: number): string | null {
   const r = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined
   if (!r) return null
-  return r.fake_revealed || r.is_fake ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → 🛡 Authentication)' : null
+  return r.fake_revealed || r.is_fake ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)' : null
 }
 
 /** Grading guard: the labs won't slab a suspect card — authenticate first.
@@ -843,7 +843,7 @@ export function guardGrading(inventoryId: number): string | null {
   if (r.auth_status === 'authenticated') return null
   const raw = valueOf(r.card_id, r.variant || 'normal', (r.condition as Condition) || 'NM')
   if (raw < AUTH_THRESHOLD) return null
-  return `Worth ~$${raw.toFixed(2)} unvetted — the lab refuses high-value raws without authentication (Inventory → 🛡 Authentication, $15–75)`
+  return `Worth ~$${raw.toFixed(2)} unvetted — the lab refuses high-value raws without authentication (Inventory → Authentication, $15–75)`
 }
 
 /** The lab's mailroom can lose things — expired tickets refund the fee. */

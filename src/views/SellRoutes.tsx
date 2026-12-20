@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
 import { fmtUsd } from '../components'
+import { Icon } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
 // Which door pays most — the four ways to sell one card, side by side, and the
@@ -97,7 +98,7 @@ export function SellRoutes({ inventoryId, compact, onSold }: { inventoryId: numb
             >
               <div className="sr-label">
                 {isBest && <span className="sr-tick" aria-hidden>✓</span>}
-                {r.locked ? '🔒 ' : ''}{r.label}
+                {r.locked && <Icon name="lock" size={12} />} {r.label}
                 <em>{r.locked ?? r.wait}</em>
               </div>
               <div className="sr-bar" aria-hidden>

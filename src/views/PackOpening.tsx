@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
-import { CardImg, EmptyState, fmtUsd, TearPack, glowClass, packHue } from '../components'
+import { CardImg, fmtUsd, TearPack, glowClass, packHue } from '../components'
+import { EmptyState } from '../ui/components'
+import { Icon } from '../ui/icons'
+import { PackArt } from '../ui/PackArt'
 // The official Pokémon card back, bundled into the build (no network, works
 // in the packaged exe) — every reveal turns from this print.
 import cardBack from '../assets/card-back.png'
@@ -118,7 +121,7 @@ function RevealCard({ card, tier, stage, fast, hold, flip, hue }: {
       </div>
       {stage === 'landed' && big && <div className="po-flash" aria-hidden />}
       {stage === 'landed' && big && <div className="po-sheen" aria-hidden />}
-      {stage === 'landed' && card.isNew && <div className="po-new-tag">✨ NEW</div>}
+      {stage === 'landed' && card.isNew && <div className="po-new-tag"><Icon name="sparkles" size={13} /> NEW</div>}
     </div>
   )
 }
@@ -128,7 +131,7 @@ function RevealCard({ card, tier, stage, fast, hold, flip, hue }: {
 // ---------------------------------------------------------------------------
 
 export function PackOpeningView() {
-  const { toast, refreshState } = useStore()
+  const { toast, refreshState, reduceMotion } = useStore()
   const [products, setProducts] = useState<ProductRow[]>([])
   const [phase, setPhase] = useState<Phase>('idle')
   const [queue, setQueue] = useState<OpenedCard[]>([])
@@ -140,7 +143,7 @@ export function PackOpeningView() {
   // The back's face: the pack's hue, kept for the whole ceremony (the card
   // back itself is the official Pokémon print; the hue drives aura/glow).
   const [backArt, setBackArt] = useState<{ hue: number }>({ hue: 215 })
-  const reduced = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true, [])
+  const reduced = reduceMotion
   const [session, setSession] = useState<OpenSession | null>(null)
   const [fast, setFast] = useState(false)
   // Manual is the default: a landed card waits for the player. Auto schedules
@@ -757,106 +760,151 @@ export function PackOpeningView() {
   const sealedProducts = products.filter((p) => sealedStock.some((s) => s.product_id === p.id))
 
   return (
-    <div className={glowClass(beatRecord, beatPackRecord)}>
-      <div className="page-head">
-        <div>
+    <div className={`pk-opening ${glowClass(beatRecord, beatPackRecord)}`}>
+      <header className="pk-opening-head">
+        <div className="pk-opening-title">
+          <span className="pk-kicker"><Icon name="package-open" size={13} /> Rip room</span>
           <h1>Pack Opening</h1>
-          <div className="sub">The ceremony. Cards reveal one at a time — hits get the full treatment.</div>
+          <p>The ceremony. Cards reveal one at a time — hits get the full treatment.</p>
         </div>
-        <div className="chip-row">
-          <span className={`chip ${!autoReveal ? 'on' : ''}`} onClick={() => setAutoReveal(false)}>Manual reveal</span>
-          <span className={`chip ${autoReveal ? 'on' : ''}`} onClick={() => setAutoReveal(true)}>Auto reveal</span>
-          <span className={`chip ${!fast ? 'on' : ''}`} onClick={() => setFast(false)}>Slow reveal</span>
-          <span className={`chip ${fast ? 'on' : ''}`} onClick={() => setFast(true)}>Skip animation</span>
+        <div className="pk-reveal-controls">
+          <div className="pk-seg" role="group" aria-label="Reveal mode">
+            <button type="button" className={!autoReveal ? 'is-on' : ''} aria-pressed={!autoReveal} onClick={() => setAutoReveal(false)}><Icon name="eye" size={14} /> Manual reveal</button>
+            <button type="button" className={autoReveal ? 'is-on' : ''} aria-pressed={autoReveal} onClick={() => setAutoReveal(true)}><Icon name="sparkles" size={14} /> Auto reveal</button>
+          </div>
+          <div className="pk-seg" role="group" aria-label="Reveal speed">
+            <button type="button" className={!fast ? 'is-on' : ''} aria-pressed={!fast} onClick={() => setFast(false)}><Icon name="timer" size={14} /> Slow reveal</button>
+            <button type="button" className={fast ? 'is-on' : ''} aria-pressed={fast} onClick={() => setFast(true)}><Icon name="zap" size={14} /> Skip animation</button>
+          </div>
         </div>
-      </div>
+      </header>
 
       {record && (
-        <div className="po-banner massive" style={{ marginBottom: 12 }}>👑 NEW BEST PULL — {fmtUsd(record.value)}!</div>
+        <div className="po-banner massive" style={{ marginBottom: 12 }}><Icon name="crown" size={18} /> NEW BEST PULL — {fmtUsd(record.value)}!</div>
       )}
 
       {phase === 'idle' && (
-        <div>
-          <div className="panel mb14">
-            <h2>Buy sealed</h2>
-            <div className="faint small" style={{ marginBottom: 8 }}>
-              Purchases land in your sealed inventory. Open one here or in Inventory → Sealed whenever you choose.
-            </div>
-            <div className="grid cols2 mt8">
-              {products.map((p) => (
-                <div key={p.id} className="row" style={{ justifyContent: 'space-between', border: '1px solid var(--border-soft)', borderRadius: 10, padding: '10px 12px' }}>
-                  <div>
-                    <b className="small">{p.name}</b>
-                    <div className="faint small">
-                      {fmtUsd(p.msrp)} · {p.packs} pack{p.packs > 1 ? 's' : ''}
-                      {p.deal?.claimed ? ' · daily deal claimed today' : ''}
-                    </div>
-                  </div>
-                  <button
-                    className="primary small"
-                    disabled={busy === p.id || p.deal?.claimed}
-                    title={p.deal?.claimed ? 'Daily deal claimed for this game day' : undefined}
-                    onClick={() => buySealed(p.id, 1)}
-                  >
-                    {p.deal?.claimed ? 'CLAIMED' : 'BUY SEALED'}
-                  </button>
+        <div className="pk-desk">
+          <div className="pk-desk-main">
+            <section className="pk-desk-panel">
+              <div className="pk-panel-head">
+                <div>
+                  <span className="pk-kicker"><Icon name="package-open" size={13} /> Ready to rip</span>
+                  <h2>Your sealed inventory</h2>
                 </div>
-              ))}
-            </div>
-            {products.length === 0 && <EmptyState icon="📦" text="Shop loading…" sub="Products appear as sets sync." />}
+                {sealedProducts.length > 0 && (
+                  <span className="pk-count">{sealedProducts.length} product{sealedProducts.length === 1 ? '' : 's'}</span>
+                )}
+              </div>
+              {sealedProducts.length > 0 ? (
+                <div className="pk-stock-grid">
+                  {sealedProducts.map((p) => {
+                    const stock = sealedStock.find((s) => s.product_id === p.id)
+                    return (
+                      <article key={p.id} className="pk-stock-card">
+                        <div className="pk-stock-art"><PackArt p={p} /></div>
+                        <div className="pk-stock-main">
+                          <b>{p.name}</b>
+                          <span>
+                            {stock?.quantity ?? 0} sealed · {p.packs} pack{p.packs > 1 ? 's' : ''}
+                            {p.deal?.claimed ? ' · daily deal claimed today' : ''}
+                          </span>
+                        </div>
+                        <button className="primary pk-open-btn" disabled={busy === p.id} onClick={() => openSealedOne(p.id)}>
+                          <Icon name="package-open" size={15} /> {busy === p.id ? 'OPENING…' : 'OPEN 1'}
+                        </button>
+                      </article>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="pk-desk-empty">
+                  <span className="pk-desk-empty-icon"><Icon name="package" size={22} /></span>
+                  <b>No sealed packs yet</b>
+                  <span>Buy sealed below or in the Pack Shop. They land here ready to open.</span>
+                </div>
+              )}
+            </section>
+
+            {openBoxList.length > 0 && (
+              <section className="pk-desk-panel">
+                <div className="pk-panel-head">
+                  <div>
+                    <span className="pk-kicker"><Icon name="boxes" size={13} /> Half-open</span>
+                    <h2>Boxes in progress</h2>
+                  </div>
+                  <span className="pk-count">{openBoxList.length} box{openBoxList.length === 1 ? '' : 'es'}</span>
+                </div>
+                <p className="pk-panel-sub">A box opens one wrapper at a time — these still have packs inside.</p>
+                <div className="pk-box-list">
+                  {openBoxList.map((b) => (
+                    <article key={b.id} className="pk-box-card">
+                      <div className="pk-box-main">
+                        <b>{b.name ?? b.product_id}</b>
+                        <span>{b.packs_left} of {b.packs_total} packs left</span>
+                      </div>
+                      <button className="primary small" disabled={busy === 'resume'} onClick={() => resumeBox(b)}>
+                        {busy === 'resume' ? 'OPENING…' : 'CONTINUE'}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
-          {openBoxList.length > 0 && (
-            <div className="panel mb14">
-              <h2>Boxes in progress</h2>
-              <div className="faint small" style={{ marginBottom: 8 }}>
-                A box opens one wrapper at a time — these still have packs inside.
-              </div>
-              {openBoxList.map((b) => (
-                <div key={b.id} className="row" style={{ justifyContent: 'space-between', border: '1px solid var(--border-soft)', borderRadius: 10, padding: '10px 12px', marginTop: 8 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <b className="small">{b.name ?? b.product_id}</b>
-                    <div className="faint small">{b.packs_left} of {b.packs_total} packs left</div>
-                  </div>
-                  <button className="primary small" disabled={busy === 'resume'} onClick={() => resumeBox(b)}>
-                    {busy === 'resume' ? 'OPENING…' : 'CONTINUE'}
-                  </button>
+          <div className="pk-desk-side">
+            <section className="pk-desk-panel">
+              <div className="pk-panel-head">
+                <div>
+                  <span className="pk-kicker"><Icon name="store" size={13} /> Buy sealed</span>
+                  <h2>Add to your stock</h2>
                 </div>
-              ))}
-            </div>
-          )}
-
-          {sealedProducts.length > 0 && (
-            <div className="panel">
-              <h2>Your sealed inventory</h2>
-              <div className="grid cols2 mt8">
-                {sealedProducts.map((p) => {
-                  const stock = sealedStock.find((s) => s.product_id === p.id)
-                  return (
-                    <div key={p.id} className="row" style={{ justifyContent: 'space-between', border: '1px solid var(--border-soft)', borderRadius: 10, padding: '10px 12px' }}>
-                      <div>
-                        <b className="small">{p.name}</b>
-                        <div className="faint small">{stock?.quantity ?? 0} sealed</div>
-                      </div>
-                      <button className="small" disabled={busy === p.id} onClick={() => openSealedOne(p.id)}>OPEN 1</button>
-                    </div>
-                  )
-                })}
               </div>
-            </div>
-          )}
+              <p className="pk-panel-sub">
+                Purchases land in your sealed inventory. Open one here or in Inventory → Sealed whenever you choose.
+              </p>
+              {products.length > 0 ? (
+                <div className="pk-buy-grid">
+                  {products.map((p) => (
+                    <article key={p.id} className="pk-buy-row">
+                      <div className="pk-buy-art"><PackArt p={p} /></div>
+                      <div className="pk-buy-main">
+                        <b>{p.name}</b>
+                        <span>
+                          {fmtUsd(p.msrp)} · {p.packs} pack{p.packs > 1 ? 's' : ''}
+                          {p.deal?.claimed ? ' · daily deal claimed today' : ''}
+                        </span>
+                      </div>
+                      <button
+                        className="primary small"
+                        disabled={busy === p.id || p.deal?.claimed}
+                        title={p.deal?.claimed ? 'Daily deal claimed for this game day' : undefined}
+                        onClick={() => buySealed(p.id, 1)}
+                      >
+                        {p.deal?.claimed ? 'CLAIMED' : 'BUY SEALED'}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState icon="package" title="Shop loading…" text="Products appear as sets sync." />
+              )}
+            </section>
+          </div>
         </div>
       )}
 
       {phase === 'promo' && promo.length > 0 && (
-        <div className="po-stage po-stage-summary">
+        <div className="po-stage po-stage-summary pk-promo-stage">
           {/* A box hands its promo over before the first wrapper; a bulk rip has
               already opened every wrapper, so the same screen has to say that
               instead of promising packs that are already torn. */}
           <div className="po-banner">
+            <Icon name="star" size={16} />
             {box
-              ? '★ PROMO — SEALED IN THE BOX'
-              : `★ ${promo.length > 1 ? 'PROMOS' : 'PROMO'} — ALREADY IN YOUR BINDER`}
+              ? 'PROMO — SEALED IN THE BOX'
+              : `${promo.length > 1 ? 'PROMOS' : 'PROMO'} — ALREADY IN YOUR BINDER`}
           </div>
           <div className="faint small" style={{ maxWidth: 330, margin: '2px auto 12px', lineHeight: 1.5 }}>
             {box ? (
@@ -895,13 +943,13 @@ export function PackOpeningView() {
       )}
 
       {phase === 'pack' && pendingPack && (
-        <div className="po-stage po-pack-stage" style={{ '--bh': backArt.hue } as CSSProperties}>
+        <div className="po-stage po-pack-stage pk-pack-stage" style={{ '--bh': backArt.hue } as CSSProperties}>
           <div className="po-room" aria-hidden>
             <div className="po-dust">
               {Array.from({ length: 12 }).map((_, i) => <i key={i} style={{ '--d': i } as CSSProperties} />)}
             </div>
           </div>
-          <div className="po-pack-pill">Sealed · {pendingPack.name}</div>
+          <div className="po-pack-pill"><Icon name="package" size={13} /> Sealed · {pendingPack.name}</div>
           <div className="po-pack-hero">
             <TearPack
               /* Key by the pack: without a remount the tear state survived from
@@ -924,7 +972,7 @@ export function PackOpeningView() {
           <div className="po-pack-hint">Swipe across the cut, left to right — or press Enter</div>
           <div className="faint small">{pendingPack.cards} cards inside — {fmtUsd(pendingPack.spent)}</div>
           <div className="po-actions">
-            <button className="small btn-red" onClick={(e) => { e.stopPropagation(); setWantAuto(true) }}>Tear it open</button>
+            <button className="small btn-red" onClick={(e) => { e.stopPropagation(); setWantAuto(true) }}><Icon name="package-open" size={15} /> Tear it open</button>
           </div>
         </div>
       )}
@@ -972,19 +1020,23 @@ export function PackOpeningView() {
                 </div>
               )}
               {landed && current.variant && current.variant.startsWith('1stEdition') && (
-                <div className="po-banner massive ghost-banner">👻 1ST EDITION GHOST PULL — {fmtUsd(current.value)}</div>
+                <div className="po-banner massive ghost-banner"><Icon name="ghost" size={18} /> 1ST EDITION GHOST PULL — {fmtUsd(current.value)}</div>
               )}
               {showHitBanner && !(current.variant && current.variant.startsWith('1stEdition')) && (
                 <div className={`po-banner ${current.value >= 150 ? 'massive' : ''}`}>
-                  {current.value >= 150 ? '🔥 MASSIVE PULL' : current.value >= 60 ? '⭐ HUGE PULL' : '✨ HIT!'}
+                  {current.value >= 150
+                    ? <><Icon name="flame" size={18} /> MASSIVE PULL</>
+                    : current.value >= 60
+                      ? <><Icon name="star" size={18} /> HUGE PULL</>
+                      : <><Icon name="sparkles" size={18} /> HIT!</>}
                 </div>
               )}
             </div>
             {landed && tier !== 'common' && <div className="po-shock" data-tier={tier} aria-hidden />}
           </div>
-          <div className="po-progress">
+          <div className="po-progress" role="img" aria-label={`Card ${idx + 1} of ${queue.length}`}>
             {queue.map((_, i) => (
-              <span key={i} className={`dot ${i < idx || (i === idx && landed) ? (queue[i].isHit ? 'hit-shown' : 'shown') : ''}`} />
+              <span key={i} aria-hidden className={`dot ${i < idx || (i === idx && landed) ? (queue[i].isHit ? 'hit-shown' : 'shown') : ''}`} />
             ))}
           </div>
           <div className="faint small">
@@ -999,14 +1051,14 @@ export function PackOpeningView() {
               : autoReveal ? 'Auto reveal' : 'Swipe or click to reveal'}
           </div>
           <div className="po-actions">
-            <button className="small" onClick={(e) => { e.stopPropagation(); setFast(true) }}>Skip animation</button>
-            <button className="small ghost" onClick={(e) => { e.stopPropagation(); revealAll() }}>Reveal all</button>
+            <button className="small" onClick={(e) => { e.stopPropagation(); setFast(true) }}><Icon name="zap" size={14} /> Skip animation</button>
+            <button className="small ghost" onClick={(e) => { e.stopPropagation(); revealAll() }}><Icon name="layers" size={14} /> Reveal all</button>
           </div>
         </div>
       )}
 
       {phase === 'summary' && session && (
-        <div className="po-stage po-stage-summary">
+        <div className="po-stage po-stage-summary pk-summary-stage">
           <div className="po-banner" style={{ fontSize: 20 }}>
             {box
               ? box.packsLeft === 0
@@ -1021,54 +1073,75 @@ export function PackOpeningView() {
           )}
           {box && bestBoxHit && (
             <div className="po-best-hit">
-              <span className="po-best-hit-label">🏆 BEST HIT</span>
+              <span className="po-best-hit-label"><Icon name="trophy" size={13} /> BEST HIT</span>
               <b>{bestBoxHit.name ?? bestBoxHit.cardId}</b>
               {bestBoxHit.setName && <span className="po-best-hit-set">{bestBoxHit.setName}</span>}
               <em>{fmtUsd(bestBoxHit.value)}</em>
             </div>
           )}
           {beatPackRecord && (
-            <div className="po-banner massive pack-record-banner" style={{ marginBottom: 6 }}>📦 BEST PACK EVER — {fmtUsd(bestPackOfSession)}!</div>
+            <div className="po-banner massive pack-record-banner" style={{ marginBottom: 6 }}><Icon name="package" size={18} /> BEST PACK EVER — {fmtUsd(bestPackOfSession)}!</div>
           )}
-          <div className="row mt8" style={{ gap: 26, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <div className="right"><div className="faint small">CARDS PULLED</div><div className="po-value">{session.cards.length}</div></div>
+          <div className="pk-summary-stats">
+            <div className="pk-summary-stat">
+              <span>Cards pulled</span>
+              <b className="po-value">{session.cards.length}</b>
+            </div>
             {box && (
               <>
-                <div className="right">
-                  <div className="faint small">BOX HITS</div>
-                  <div className="po-value" style={{ color: boxHits > 0 ? 'var(--magenta)' : undefined }}>⚡ {boxHits}</div>
+                <div className="pk-summary-stat">
+                  <span>Box hits</span>
+                  <b className={`po-value${boxHits > 0 ? ' is-magenta' : ''}`}><Icon name="zap" size={16} /> {boxHits}</b>
                 </div>
-                <div className="right" title="Average market value of every HIT card in the box so far">
-                  <div className="faint small">AVG PER HIT</div>
-                  <div className="po-value" style={{ color: boxAvgHit != null ? 'var(--gold)' : undefined }}>
+                <div className="pk-summary-stat" title="Average market value of every HIT card in the box so far">
+                  <span>Avg per hit</span>
+                  <b className={`po-value${boxAvgHit != null ? ' is-accent' : ''}`}>
                     {boxAvgHit == null ? '—' : fmtUsd(boxAvgHit)}
-                  </div>
+                  </b>
                 </div>
-                <div className="right" title="Highest-value single wrapper opened in this box so far">
-                  <div className="faint small">BEST PACK</div>
-                  <div className="po-value" style={{ color: 'var(--gold)' }}>{fmtUsd(bestBoxPack)}</div>
+                <div className="pk-summary-stat" title="Highest-value single wrapper opened in this box so far">
+                  <span>Best pack</span>
+                  <b className="po-value is-accent">{fmtUsd(bestBoxPack)}</b>
                 </div>
               </>
             )}
             {newCount > 0 && (
-              <div className="right"><div className="faint small">NEW TO BINDER</div><div className="po-value" style={{ color: 'var(--green)' }}>✨ {newCount}</div></div>
+              <div className="pk-summary-stat">
+                <span>New to binder</span>
+                <b className="po-value is-green"><Icon name="sparkles" size={16} /> {newCount}</b>
+              </div>
             )}
-            <div className="right"><div className="faint small">TOTAL PULL VALUE</div><div className="po-value" style={{ color: 'var(--gold)' }}><CountUp value={session.totalValue} dur={fast || reduced ? 0 : 900} /></div></div>
-            <div className="right"><div className="faint small">MONEY SPENT</div><div className="po-value">{fmtUsd(session.spent)}</div></div>
+            <div className="pk-summary-stat">
+              <span>Total pull value</span>
+              <b className="po-value is-accent"><CountUp value={session.totalValue} dur={fast || reduced ? 0 : 900} /></b>
+            </div>
+            <div className="pk-summary-stat">
+              <span>Money spent</span>
+              <b className="po-value">{fmtUsd(session.spent)}</b>
+            </div>
             {beatRecord && (
-              <div className="right"><div className="faint small">PREVIOUS BEST</div><div className="po-value" style={{ textDecoration: 'line-through', opacity: 0.65 }}>{fmtUsd(previousBest)}</div></div>
+              <div className="pk-summary-stat is-muted">
+                <span>Previous best</span>
+                <b className="po-value is-struck">{fmtUsd(previousBest)}</b>
+              </div>
             )}
             {beatPackRecord && (
-              <div className="right"><div className="faint small">BEST PACK BEFORE</div><div className="po-value" style={{ textDecoration: 'line-through', opacity: 0.65 }}>{fmtUsd(prevBestPack)}</div></div>
+              <div className="pk-summary-stat is-muted">
+                <span>Best pack before</span>
+                <b className="po-value is-struck">{fmtUsd(prevBestPack)}</b>
+              </div>
             )}
             {!beatPackRecord && prevBestPack > 0 && (
-              <div className="right"><div className="faint small">BEST PACK ON RECORD</div><div className="po-value" style={{ opacity: 0.85 }}>{fmtUsd(prevBestPack)}</div></div>
-            )}
-            <div className="right">
-              <div className="faint small">PACK ROI</div>
-              <div className="po-value" style={{ color: (roi ?? 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>
-                {roi == null ? '—' : `${roi >= 0 ? '+' : ''}${(roi * 100).toFixed(0)}%`}
+              <div className="pk-summary-stat is-muted">
+                <span>Best pack on record</span>
+                <b className="po-value">{fmtUsd(prevBestPack)}</b>
               </div>
+            )}
+            <div className="pk-summary-stat">
+              <span>Pack ROI</span>
+              <b className={`po-value ${(roi ?? 0) >= 0 ? 'is-green' : 'is-red'}`}>
+                {roi == null ? '—' : `${roi >= 0 ? '+' : ''}${(roi * 100).toFixed(0)}%`}
+              </b>
             </div>
           </div>
           {/* The pulls come off the table and into sleeves: the summary is the
@@ -1116,7 +1189,7 @@ export function PackOpeningView() {
                         <b className={hits > 0 ? 'po-pack-hits' : undefined}>{hits} hit{hits === 1 ? '' : 's'}</b>
                         {' '}· {fmtUsd(value)}
                       </span>
-                      <span className="po-pack-group-chevron" aria-hidden>{open ? '▾' : '▸'}</span>
+                      <span className="po-pack-group-chevron" aria-hidden><Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} /></span>
                     </button>
                     {open && (
                       <div className="po-summary-grid" id={cardsId}>
@@ -1156,27 +1229,29 @@ export function PackOpeningView() {
             </div>
             {pageCount > 1 && (
               <div className="po-binder-nav">
-                <button className="ghost small" disabled={pageIndex === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>← Prev page</button>
-                <button className="ghost small" disabled={pageIndex + 1 >= pageCount} onClick={() => setPage((p) => p + 1)}>Next page →</button>
+                <button className="ghost small" disabled={pageIndex === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}><Icon name="chevron-left" size={14} /> Prev page</button>
+                <button className="ghost small" disabled={pageIndex + 1 >= pageCount} onClick={() => setPage((p) => p + 1)}>Next page <Icon name="chevron-right" size={14} /></button>
               </div>
             )}
           </div>
           <div className="po-actions">
-            {box && box.packsLeft === 0 && <button className="ghost" onClick={loadBoxes}>Refresh boxes</button>}
+            {box && box.packsLeft === 0 && <button className="ghost" onClick={loadBoxes}><Icon name="reset" size={15} /> Refresh boxes</button>}
             {box && box.packsLeft > 0 ? (
               <>
                 <button className="primary" disabled={busy === 'next' || busy === 'skip'} onClick={openNextPack}>
+                  <Icon name="package-open" size={15} />
                   {busy === 'next' ? 'TEARING…' : `OPEN PACK ${box.packIndex + 1} OF ${box.packsTotal}`}
                 </button>
                 <button className="ghost" disabled={busy === 'skip' || busy === 'next'} onClick={skipRemainingPacks}>
+                  <Icon name="zap" size={15} />
                   {busy === 'skip' ? 'OPENING ALL…' : `SKIP TO END · OPEN ${box.packsLeft} PACKS`}
                 </button>
               </>
             ) : (
-              <button className="primary" onClick={() => (window.location.hash = '#/packs')}>OPEN MORE</button>
+              <button className="primary" onClick={() => (window.location.hash = '#/packs')}><Icon name="package-open" size={15} /> OPEN MORE</button>
             )}
-            <button className="btn-blue" onClick={() => (window.location.hash = '#/pulls-history')}>View pull history</button>
-            <button className="ghost" onClick={() => (window.location.hash = '#/collection')}>See it in your collection</button>
+            <button className="btn-blue" onClick={() => (window.location.hash = '#/pulls-history')}><Icon name="clock" size={15} /> View pull history</button>
+            <button className="ghost" onClick={() => (window.location.hash = '#/collection')}><Icon name="library" size={15} /> See it in your collection</button>
           </div>
         </div>
       )}
@@ -1188,7 +1263,7 @@ function PromoCell({ cardId, value, count = 1 }: { cardId: string; value: number
   const src = useCardImage(cardId)
   return (
     <div className="po-summary-cell promo-cell">
-      <span className="promo-tag">★ PROMO{count > 1 ? ` ×${count}` : ''}</span>
+      <span className="promo-tag"><Icon name="star" size={11} /> PROMO{count > 1 ? ` ×${count}` : ''}</span>
       <CardImg src={src} alt={cardId} cardId={cardId} />
       <div className="val">{fmtUsd(value)}</div>
     </div>
@@ -1203,9 +1278,9 @@ function SummaryCell({ card, index = 0, fast = false, record }: { card: OpenedCa
       title={record ? 'Your best pull on record' : undefined}
       style={{ '--i': index, '--sd': fast ? '0ms' : undefined } as CSSProperties}
     >
-      {record && <span className="record-tag">👑 BEST</span>}
-      {card.isNew && <span className="new-tag">✨ NEW</span>}
-      {card.variant && card.variant.startsWith('1stEdition') && <span className="ghost-tag">1st</span>}
+      {record && <span className="record-tag"><Icon name="crown" size={11} /> BEST</span>}
+      {card.isNew && <span className="new-tag"><Icon name="sparkles" size={11} /> NEW</span>}
+      {card.variant && card.variant.startsWith('1stEdition') && <span className="ghost-tag"><Icon name="ghost" size={10} /> 1st</span>}
       <CardImg src={src} alt={card.cardId} cardId={card.cardId} variant={card.variant} rarity={card.rarity} />
       <div className="val">{card.isHit ? 'HIT · ' : ''}{fmtUsd(card.value)}</div>
     </div>

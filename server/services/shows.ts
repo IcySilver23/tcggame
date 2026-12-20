@@ -571,7 +571,7 @@ function buildNotes(x: {
   if (x.tablesSold === 0) bits.push('Not one dealer bit — the ask scared the scene off.')
   else if (!x.delivered) bits.push(`Dealers wanted at least ${x.promised} tables filled before the hall refunds anything.`)
   else bits.push('Promised floor delivered — deposit returned.')
-  if (x.tablesSold >= 3 && x.happyDealers) bits.push(`Dealers averaged +${fmtUsdStr(x.dealerProfitPer)} on the day; the scene is buzzing.`)
+  if (x.tablesSold >= 3 && x.happyDealers) bits.push(`Dealers averaged ${x.dealerProfitPer >= 0 ? '+' : ''}${fmtUsdStr(x.dealerProfitPer)} on the day; the scene is buzzing.`)
   if (x.tablesSold >= 3 && !x.happyDealers) bits.push('Dealers moved product but the hall felt thin — word gets around.')
   if (x.hostBooth && x.walkins > 0) bits.push('Your own booth worked the same crowd — the floor was one dealer short, but every sale was yours.')
   if (x.guests.length > 0 && x.walkins > 0) {
@@ -628,9 +628,11 @@ export function status() {
   }
 }
 
-/** True show-day net: gate + table rent + deposit back − rent − deposit − guest fees. */
+/** True show-day net: gate + table rent + deposit back − rent − deposit − guest fees.
+ *  The deposit was paid at booking, so it is always a cost here; a refunded
+ *  deposit adds back only the part the hall returned. */
 function showProfit(r: ShowRow): number {
-  return round2((r.gate_revenue ?? 0) + (r.table_revenue ?? 0) + (r.refund ?? 0) - venueCost(r.venue) - (r.refund ? 0 : (venueById(r.venue)?.deposit ?? 0)) - guestFees(parseGuests(r.guests)))
+  return round2((r.gate_revenue ?? 0) + (r.table_revenue ?? 0) + (r.refund ?? 0) - venueCost(r.venue) - (venueById(r.venue)?.deposit ?? 0) - guestFees(parseGuests(r.guests)))
 }
 
 function venueCost(venueId: string): number {
@@ -649,5 +651,6 @@ export function repTier(rep: number): { label: string; blurb: string; next: numb
 // ---------------------------------------------------------------------------
 
 function fmtUsdStr(n: number): string {
-  return `$${round2(n).toFixed(2)}`
+  const value = round2(n)
+  return `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`
 }

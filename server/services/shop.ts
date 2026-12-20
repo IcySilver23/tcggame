@@ -16,6 +16,9 @@ import { rivalPoachFactor } from './rival'
 import * as seasonal from './seasonal'
 import * as shopstats from './shopstats'
 
+const fmtUsd = (n: number): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
+const signedUsd = (n: number): string => `${n >= 0 ? '+' : ''}${fmtUsd(n)}`
+
 // ---------------------------------------------------------------------------
 // The Card Shop — a permanent storefront (Phase 4). Daily rent, display cases
 // stocked from your own collection, walk-in customers whose traffic follows
@@ -355,7 +358,7 @@ export function closeShop() {
   db.prepare(`DELETE FROM shop WHERE id = 1`).run()
   if (consigned > 0) logActivity('shop', `The counter closed with ${consigned} consigned card${consigned === 1 ? '' : 's'} on it — all handed back to their owners.`, 0)
   const profit = round2(shop.lifetime_revenue - shop.lifetime_cost)
-  logActivity('shop', `Closed ${shop.name}. ${cased.length} card${cased.length === 1 ? '' : 's'} back in the binder. Lifetime: $${shop.lifetime_revenue.toFixed(2)} revenue over ${shop.customer_count} sales (${profit >= 0 ? '+' : ''}$${profit.toFixed(2)} net of goods).`)
+  logActivity('shop', `Closed ${shop.name}. ${cased.length} card${cased.length === 1 ? '' : 's'} back in the binder. Lifetime: ${fmtUsd(shop.lifetime_revenue)} revenue over ${shop.customer_count} sales (${signedUsd(profit)} net of goods).`)
   return { ok: true as const }
 }
 
@@ -423,7 +426,7 @@ export function stock(caseId: number, inventoryId: number, ask: number) {
   // AUTH META: known fakes trade nowhere but the training wall.
   const sf = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined
   if (sf && (sf.fake_revealed || sf.is_fake)) {
-    return { ok: false as const, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → 🛡 Authentication)' }
+    return { ok: false as const, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)' }
   }
   // A card can only live in one display at a time: stocking frees any binder pocket.
   import('./binders').then((b) => b.cleanupSlotsForInventory([inventoryId])).catch(() => {})
@@ -596,7 +599,7 @@ export function shopTick() {
     if (repDelta !== 0) db.prepare(`UPDATE shop SET reputation = reputation + ? WHERE id = 1`).run(repDelta)
     logActivity(
       'shop',
-      `Shop sale: ${r.quantity > 1 ? `${r.quantity}× ` : ''}${name} → ${buyer} for $${proceeds.toFixed(2)} (${profit >= 0 ? '+' : ''}$${profit.toFixed(2)} vs cost${ratio < 0.9 ? ' — word of mouth building' : ratio > 1.2 ? ' — overpriced, rep slipping' : ''})`,
+      `Shop sale: ${r.quantity > 1 ? `${r.quantity}× ` : ''}${name} → ${buyer} for ${fmtUsd(proceeds)} (${signedUsd(profit)} vs cost${ratio < 0.9 ? ' — word of mouth building' : ratio > 1.2 ? ' — overpriced, rep slipping' : ''})`,
       proceeds,
     )
   }

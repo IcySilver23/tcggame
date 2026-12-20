@@ -691,7 +691,8 @@ CREATE TABLE IF NOT EXISTS networth_history (
   listed REAL NOT NULL,
   sealed REAL NOT NULL,
   net_worth REAL NOT NULL,
-  snapshotted_at TEXT NOT NULL
+  snapshotted_at TEXT NOT NULL,
+  backfilled INTEGER NOT NULL DEFAULT 0  -- 1 = reconstructed past week; 0 = live snapshot
 );
 CREATE INDEX IF NOT EXISTS idx_networth_week ON networth_history (week DESC);
 
@@ -763,6 +764,7 @@ CREATE TABLE IF NOT EXISTS resale_deals (
   message TEXT NOT NULL,
   ask REAL NOT NULL,
   true_value REAL NOT NULL,
+  paid REAL,                          -- actual cash paid for the deal; NULL on old rows means ask
   haggled INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'open', -- open | bought | walked | expired
   created_at TEXT NOT NULL,
@@ -785,6 +787,7 @@ CREATE TABLE IF NOT EXISTS streams (
   set_id TEXT NOT NULL,
   kind TEXT NOT NULL,
   price REAL NOT NULL,
+  cost_paid REAL NOT NULL DEFAULT 0,  -- what goLive charged for the stream's product (0 for a break)
   packs_opened INTEGER NOT NULL DEFAULT 0,
   packs_planned INTEGER NOT NULL,
   peak_viewers INTEGER NOT NULL DEFAULT 0,

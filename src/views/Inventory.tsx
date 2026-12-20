@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { gameDayEtaFor } from '../lib/gameday'
 import { confirmRip } from '../lib/rip-warning'
 import type { GradingReveal, GradingService, GradingPendingRow, MarketIncomingRow, SealedStockRow, SuppliesStatus, InsuranceStatus, AuthSection, AuthReveal, SealedFuturesSection } from '../api'
-import { useStore , setOpeningHandoff } from '../store'
-import { byNum, byStr, CardImg, ConditionBadge, BrowseToggle, CapacityStrip, DensityToggle, EmptyState, FirstUseTip, fmtUsd, GRADE_BADGE, GradeRevealModal, LoadFailure, matchesQuery, OverflowMenu, PriceTag, SearchInput, SetSection, SlabCard, SortSelect, SourceBadge, TipList, VirtualGrid } from '../components'
+import { useStore , setOpeningHandoff, storedDensity } from '../store'
+import { byNum, byStr, CardImg, ConditionBadge, BrowseToggle, DensityToggle, FirstUseTip, fmtUsd, GRADE_BADGE, GradeRevealModal, matchesQuery, OverflowMenu, PriceTag, SearchInput, SetSection, SlabCard, SortSelect, VirtualGrid } from '../components'
 import type { MenuItem } from '../components'
 import type { InventoryRow } from '../types'
 import type { SaleRow } from '../api'
 import { variantTag } from '../variant-label'
+import { EmptyState as UiEmpty, StatTile } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 
 /** Wrapper art for a sealed holding: the product photo, then the set logo,
  *  then the set symbol, then a box. The same ladder the Pack Shop shelf uses,
@@ -20,7 +22,7 @@ function SealedThumb({ row, small }: { row?: ThumbArt; small?: boolean }) {
   const sources = [row?.image_url, row?.set_logo, row?.set_symbol].filter((x): x is string => Boolean(x))
   const [i, setI] = useState(0)
   const cls = `inv-seal-thumb${small ? ' sm' : ''}`
-  if (i >= sources.length) return <span className={`${cls} ph`} aria-hidden>📦</span>
+  if (i >= sources.length) return <span className={`${cls} ph`} aria-hidden><Icon name="package" size={small ? 14 : 19} /></span>
   return (
     <img
       className={cls}
@@ -32,14 +34,97 @@ function SealedThumb({ row, small }: { row?: ThumbArt; small?: boolean }) {
   )
 }
 
+const TOOL_ICON: Record<string, IconName> = { blacklight: 'eye', scale: 'scale' }
+const toolIcon = (id: string): IconName => TOOL_ICON[id] ?? 'wrench'
+const SUPPLY_ICON: Record<string, IconName> = { sleeve: 'shield-check', toploader: 'shield-check', one_touch: 'sparkles', mailer: 'mail' }
+const supplyIcon = (kind: string): IconName => SUPPLY_ICON[kind] ?? 'package'
+const INSURANCE_ICON: Record<string, IconName> = { basic: 'shield-check', standard: 'shield-check', museum: 'landmark' }
+const insuranceIcon = (id: string): IconName => INSURANCE_ICON[id] ?? 'shield-check'
+
+/** The shelf is filling up — same rule as the shared CapacityStrip, drawn in
+ *  the stockroom's own icon language. Reads the same capacity endpoint. */
+function StockCapacityStrip() {
+  const [cap, setCap] = useState<import('../api').StorageCapacity | null>(null)
+  useEffect(() => { api.storageCapacity().then(setCap).catch(() => {}) }, [])
+  if (!cap || (cap.rawPct < 0.6 && cap.slabOwned < cap.slabCapacity)) return null
+  const full = cap.rawPct >= 1
+  const slabsFull = cap.slabOwned >= cap.slabCapacity && cap.slabOwned > 0
+  return (
+    <div className={`inv-cap-strip${full ? ' is-full' : ''}`}>
+      <span className="inv-cap-ico"><Icon name={full ? 'alert' : 'package'} size={16} /></span>
+      <div className="inv-cap-text">
+        <b>Shelf {full ? 'full' : 'filling up'} — {cap.rawOwned}/{cap.rawCapacity} raw cards stored.</b>
+        <span>{full ? 'New cards get refused at the door until you make room.' : 'A full rack refuses every delivery — rent before the next haul.'}</span>
+        {slabsFull && <span>Slab rack full ({cap.slabOwned}/{cap.slabCapacity}).</span>}
+      </div>
+      <button className="small inv-btn inv-cap-go" onClick={() => { window.location.hash = '#/inventory/storage' }}>
+        <Icon name="warehouse" size={14} /> Rent a locker
+      </button>
+    </div>
+  )
+}
+
+type RawStack = {
+  key: string
+  rows: InventoryRow[]
+  first: InventoryRow
+  count: number
+  value: number
+  cost: number
+  pl: number
+  recent: string
+}
+
+/** Copies with the same card, printing, condition and status share one row. */
+function stackKey(i: InventoryRow): string {
+  return [
+    i.card_id,
+    i.variant,
+    i.condition,
+    i.graded_grade ?? '',
+    i.protection ?? '',
+    i.authBadge ?? '',
+    i.substatNote ?? '',
+    i.gradingHint?.serviceId ?? '',
+  ].join('|')
+}
+
+const INV_TIP_ICONS: Record<string, IconName> = { sell: 'banknote', dump: 'trash', hold: 'trending' }
+function InvTips({ items }: { items: { key: string; label: string; text: ReactNode }[] }) {
+  return (
+    <div className="inv-tips">
+      {items.map((it) => (
+        <div key={it.key} className="inv-tip-item">
+          <span className="inv-tip-ico"><Icon name={INV_TIP_ICONS[it.key] ?? 'info'} size={15} /></span>
+          <span><b>{it.label}</b> — {it.text}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const MOBILE_LIST_QUERY = '(max-width: 640px)'
+
 export function InventoryView() {
-  const { toast, refreshState, openCard, density, browse, state } = useStore()
+  const { toast, refreshState, openCard, density: storeDensity, browse, state } = useStore()
+  // Phones open Inventory on compact rows unless the player already chose a
+  // density. Other card grids keep their usual comfortable default.
+  const [narrowInventory, setNarrowInventory] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE_LIST_QUERY).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_LIST_QUERY)
+    const sync = () => setNarrowInventory(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+  const density = narrowInventory && !storedDensity() ? 'list' : storeDensity
   const [tab, setTab] = useState<'raw' | 'listed' | 'sealed' | 'grading' | 'incoming' | 'supplies' | 'auth'>('raw')
   const [authData, setAuthData] = useState<AuthSection | null>(null)
   const [authReveal, setAuthReveal] = useState<AuthReveal | null>(null)
   const [items, setItems] = useState<InventoryRow[]>([])
   const [sales, setSales] = useState<SaleRow[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [expandedStacks, setExpandedStacks] = useState<Set<string>>(new Set())
   const [sealed, setSealed] = useState<SealedStockRow[]>([])
   const [futures, setFutures] = useState<SealedFuturesSection | null>(null)
   const [loanAmt, setLoanAmt] = useState<Record<string, string>>({})
@@ -154,6 +239,46 @@ export function InventoryView() {
     }
     return [...out].sort(sorters[invSort] ?? sorters.value_desc)
   }, [raw, invQ, invSort])
+  // Default raw view: collapse identical copies into one stack so 200 cards
+  // read as 85 rows. Sorting applies to the stack totals, not one copy.
+  const rawStacks = useMemo(() => {
+    const m = new Map<string, RawStack>()
+    for (const i of shownRaw) {
+      const key = stackKey(i)
+      const cur = m.get(key)
+      if (cur) {
+        cur.rows.push(i)
+        cur.count += 1
+        cur.value += i.value
+        cur.cost += i.cost_basis
+        cur.pl += i.value - i.cost_basis
+        if (i.acquired_at > cur.recent) cur.recent = i.acquired_at
+      } else {
+        m.set(key, {
+          key,
+          rows: [i],
+          first: i,
+          count: 1,
+          value: i.value,
+          cost: i.cost_basis,
+          pl: i.value - i.cost_basis,
+          recent: i.acquired_at,
+        })
+      }
+    }
+    const groups = [...m.values()]
+    const sorters: Record<string, (a: RawStack, b: RawStack) => number> = {
+      value_desc: (a, b) => b.value - a.value,
+      value_asc: (a, b) => a.value - b.value,
+      pl_desc: (a, b) => b.pl - a.pl,
+      pl_asc: (a, b) => a.pl - b.pl,
+      name_asc: (a, b) => a.first.name.localeCompare(b.first.name),
+      set_asc: (a, b) => a.first.set_name.localeCompare(b.first.set_name) || a.first.name.localeCompare(b.first.name),
+      recent: (a, b) => b.recent.localeCompare(a.recent),
+    }
+    return groups.sort(sorters[invSort] ?? sorters.value_desc)
+  }, [shownRaw, invSort])
+
   // Loan-desk rows name their collateral by product id; the art comes from the
   // sealed holdings the same load already fetched, so there is one source of
   // truth for what a product looks like.
@@ -209,7 +334,7 @@ export function InventoryView() {
   const gradeSelected = () => {
     const eligible = pickedRows.filter((i) => !i.graded_grade && i.gradingHint)
     if (eligible.length === 0) {
-      toast('None of the picked cards are worth grading — the ⚖ badge marks the ones with an edge', 'bad')
+      toast('None of the picked cards are worth grading — the grading badge marks the ones with an edge', 'bad')
       return
     }
     setBulkGradeBusy(false)
@@ -222,6 +347,27 @@ export function InventoryView() {
       const n = new Set(s)
       if (n.has(id)) n.delete(id)
       else n.add(id)
+      return n
+    })
+  }
+
+  const toggleRows = (rows: InventoryRow[]) => {
+    setSelected((s) => {
+      const n = new Set(s)
+      const all = rows.every((r) => n.has(r.id))
+      for (const r of rows) {
+        if (all) n.delete(r.id)
+        else n.add(r.id)
+      }
+      return n
+    })
+  }
+
+  const toggleStack = (key: string) => {
+    setExpandedStacks((s) => {
+      const n = new Set(s)
+      if (n.has(key)) n.delete(key)
+      else n.add(key)
       return n
     })
   }
@@ -277,14 +423,14 @@ export function InventoryView() {
     }]
     if (!i.graded_grade) {
       out.push({
-        label: '⚖ Grade',
+        label: 'Grade',
         hint: gradingSvc.length ? 'Send it to a grading company' : 'No grading service available yet',
         disabled: !gradingSvc.length,
         onClick: () => setGradePick({ item: i }),
       })
       if (i.status === 'collection') {
-        out.push({ label: '🛡 Authenticate', hint: 'USPA panel checks this copy', onClick: () => setAuthPick({ item: i }) })
-        out.push({ label: '🛡 Sleeve / toploader', hint: 'Wear stops while it is stored', onClick: () => setProtectPick({ item: i }) })
+        out.push({ label: 'Authenticate', hint: 'USPA panel checks this copy', onClick: () => setAuthPick({ item: i }) })
+        out.push({ label: 'Sleeve / toploader', hint: 'Wear stops while it is stored', onClick: () => setProtectPick({ item: i }) })
       }
     }
     return out
@@ -419,29 +565,30 @@ export function InventoryView() {
     if (!gradePick) return null
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setGradePick(null)) }}>
-        <div className="modal" style={{ width: 'min(560px, 95vw)' }}>
-          <div className="modal-head">
+        <div className="modal inv-modal" style={{ width: 'min(560px, 95vw)' }}>
+          <div className="modal-head inv-modal-head">
             <div>
+              <span className="inv-modal-kicker"><Icon name="scale" size={13} /> Grading</span>
               <h1>Grade {gradePick.item.name}</h1>
               <div className="sub muted">Raw value {fmtUsd(gradePick.item.value)} · {gradePick.item.condition}</div>
             </div>
-            <button className="ghost" onClick={() => setGradePick(null)}>✕</button>
+            <button className="ghost inv-close" aria-label="Close" onClick={() => setGradePick(null)}><Icon name="x" size={16} /></button>
           </div>
-          <div className="stack">
+          <div className="stack inv-modal-stack">
             {gradingSvc.map((s) => (
-              <div key={s.id} className="panel" style={{ margin: 0 }}>
-                <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <div>
-                    <b>{s.name}</b> <span className="badge">${s.cost}</span>
-                    {gradePick.item.value < s.minRawValue && <span className="badge est">below min raw value</span>}
-                    <div className="small muted mt4">{s.desc}</div>
-                    <div className="faint small">Turnaround {s.daysMin}–{s.daysMax} game-days</div>
+              <div key={s.id} className="inv-option">
+                <div className="inv-option-main">
+                  <div className="inv-option-title">
+                    <b>{s.name}</b> <span className="inv-pill">${s.cost}</span>
+                    {gradePick.item.value < s.minRawValue && <span className="inv-pill is-warn">below min raw value</span>}
                   </div>
-                  <button className="primary" disabled={gradePick.item.value < s.minRawValue} onClick={() => submitGrading(gradePick.item, s.id)}>SUBMIT</button>
+                  <div className="small muted">{s.desc}</div>
+                  <div className="faint small">Turnaround {s.daysMin}–{s.daysMax} game-days</div>
                 </div>
+                <button className="primary" disabled={gradePick.item.value < s.minRawValue} onClick={() => submitGrading(gradePick.item, s.id)}>Submit</button>
               </div>
             ))}
-            <p className="small muted">
+            <p className="small muted inv-fineprint">
               Grade odds depend on raw condition (NM grades best). PSA, Beckett BGS and CGC return their own slabs;
               a BGS 10 Black Label is the rarest Beckett result, and a CGC Pristine 10 is CGC's gold-label step above Gem Mint. Values come from real PriceCharting graded data when available.
             </p>
@@ -459,71 +606,77 @@ export function InventoryView() {
     const reading = item.deskReading ?? null
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setAuthPick(null)) }}>
-        <div className="modal" style={{ width: 'min(720px, 94vw)' }}>
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h1 style={{ margin: 0 }}>Authenticate {item.name}</h1>
-            <button className="ghost" onClick={() => setAuthPick(null)}>✕</button>
-          </div>
-          <div className="sub muted">
-            Raw value {fmtUsd(item.value)} · {item.condition} · acquired via {item.acquired_via}
-          </div>
-          <FirstUseTip surface="auth">
-            High-value cardboard attracts forgers. The <b>free eye-ball scan</b> gives hints, never verdicts — the
-            <b> USPA desk</b> ($15–75) is the only paper the market trusts: authenticated cards sell at full price
-            everywhere, unvetted ones take a haircut, and a confirmed fake is worth <b>$1</b> to the buylist wall.
-            Getting burned once is how everyone learns why they pay it. The <b>🔦 blacklight</b> and <b>⚖️ precision
-            scale</b> put real instrument readings under the free scan — instruments hint too, and their reading
-            sticks to the card, so no amount of re-scanning replaces the lab. A <b>complete kit's</b> clean readings
-            open the <b>$8 desk review</b>; flagged readings close it.
-          </FirstUseTip>
-          <div className="row" style={{ gap: 8, margin: '10px 0' }}>
-            <button
-              onClick={async () => {
-                try {
-                  const r = await api.authSurvey(item.id)
-                  if (r.ok) {
-                    const kit = (r.tools ?? []).map((t) => t.reading).join(' · ')
-                    toast(r.found ? `👁 ${r.name}: ${r.band} risk band (~${r.chance}% of this channel's buys are fake) — ${r.note}${kit ? ` — ${kit}` : ''}` : (r.message ?? 'Nothing needs the eye.'), r.band === 'hot' ? 'bad' : 'info')
-                    // The scan just filed (or spent) this card's instrument
-                    // paperwork — refresh the desk row without a modal round-trip.
-                    if (r.found) {
-                      api.deskReviewEligibility(item.id).then((v) => {
-                        const dr: 'vouched' | 'flagged' | 'partial' = v.eligible ? 'vouched' : /flagged/.test(v.reason ?? '') ? 'flagged' : 'partial'
-                        setAuthPick((p) => (p && p.item.id === item.id ? { item: { ...p.item, deskReading: dr } } : p))
-                      }).catch(() => {})
-                    }
-                  } else toast('The eye has nothing to say.', 'info')
-                } catch { toast('The eye has nothing to say.', 'info') }
-              }}
-            >
-              👁 Free eye-ball scan
-            </button>
-            <span className="faint small">targets this card — hints only, the lab decides</span>
-          </div>
-          {(authData?.tools?.length ?? 0) > 0 && (
-            <div className="row" style={{ gap: 14, flexWrap: 'wrap', margin: '0 0 10px' }}>
-              {authData!.tools.map((t) => (
-                <span key={t.id} className="row small" style={{ gap: 6, alignItems: 'center' }} title={t.blurb}>
-                  <b>{t.icon} {t.name}</b>
-                  {t.owned ? (
-                    <span className="badge live">in kit</span>
-                  ) : (
-                    <button
-                      className="small"
-                      onClick={() => buyTool(t.id)}
-                      title={`${t.blurb} The $8 desk review only opens when the COMPLETE kit (${authData!.tools.map((x) => x.icon).join(' ')}) is on the bench${authData!.tools.every((x) => x.owned || x.id === t.id) ? ' — this is the last piece' : ''}.`}
-                    >
-                      Buy {fmtUsd(t.cost)} · unlocks the desk
-                    </button>
-                  )}
-                </span>
-              ))}
-              {reading === 'vouched' && deskSvc && <span className="badge live">✅ the full kit vouches for this card — {deskSvc.name} ({fmtUsd(deskSvc.cost)}) is open</span>}
-              {reading === 'flagged' && <span className="badge" style={{ borderColor: 'var(--red)', color: 'var(--red)' }}>🔦 an instrument flagged this card — the desk review is closed; take it to the advanced lab or forensic panel</span>}
-              {reading === 'partial' && <span className="badge est">{(authData?.tools?.some((t) => !t.owned)) ? 'desk closed — it fast-tracks the complete kit (🔦 ⚖️) only' : 'incomplete paperwork — run the free scan so every instrument has read this card'}</span>}
+        <div className="modal inv-modal" style={{ width: 'min(720px, 94vw)' }}>
+          <div className="modal-head inv-modal-head">
+            <div>
+              <span className="inv-modal-kicker"><Icon name="shield-check" size={13} /> Authentication</span>
+              <h1>Authenticate {item.name}</h1>
+              <div className="sub muted">
+                Raw value {fmtUsd(item.value)} · {item.condition} · acquired via {item.acquired_via}
+              </div>
             </div>
-          )}
-          <table className="table">
+            <button className="ghost inv-close" aria-label="Close" onClick={() => setAuthPick(null)}><Icon name="x" size={16} /></button>
+          </div>
+          <div className="inv-modal-body">
+            <FirstUseTip surface="auth">
+              High-value cardboard attracts forgers. The <b>free eye-ball scan</b> gives hints, never verdicts — the
+              <b> USPA desk</b> ($15–75) is the only paper the market trusts: authenticated cards sell at full price
+              everywhere, unvetted ones take a haircut, and a confirmed fake is worth <b>$1</b> to the buylist wall.
+              Getting burned once is how everyone learns why they pay it. The <b>UV blacklight</b> and <b>precision
+              scale</b> put real instrument readings under the free scan — instruments hint too, and their reading
+              sticks to the card, so no amount of re-scanning replaces the lab. A <b>complete kit's</b> clean readings
+              open the <b>$8 desk review</b>; flagged readings close it.
+            </FirstUseTip>
+            <div className="inv-scan-row">
+              <button
+                className="inv-btn"
+                onClick={async () => {
+                  try {
+                    const r = await api.authSurvey(item.id)
+                    if (r.ok) {
+                      const kit = (r.tools ?? []).map((t) => t.reading).join(' · ')
+                      toast(r.found ? `${r.name}: ${r.band} risk band (~${r.chance}% of this channel's buys are fake) — ${r.note}${kit ? ` — ${kit}` : ''}` : (r.message ?? 'Nothing needs the eye.'), r.band === 'hot' ? 'bad' : 'info')
+                      // The scan just filed (or spent) this card's instrument
+                      // paperwork — refresh the desk row without a modal round-trip.
+                      if (r.found) {
+                        api.deskReviewEligibility(item.id).then((v) => {
+                          const dr: 'vouched' | 'flagged' | 'partial' = v.eligible ? 'vouched' : /flagged/.test(v.reason ?? '') ? 'flagged' : 'partial'
+                          setAuthPick((p) => (p && p.item.id === item.id ? { item: { ...p.item, deskReading: dr } } : p))
+                        }).catch(() => {})
+                      }
+                    } else toast('The eye has nothing to say.', 'info')
+                  } catch { toast('The eye has nothing to say.', 'info') }
+                }}
+              >
+                <Icon name="eye" size={15} /> Free eye-ball scan
+              </button>
+              <span className="faint small">targets this card — hints only, the lab decides</span>
+            </div>
+            {(authData?.tools?.length ?? 0) > 0 && (
+              <div className="inv-tool-row">
+                {authData!.tools.map((t) => (
+                  <span key={t.id} className="inv-tool" title={t.blurb}>
+                    <b><Icon name={toolIcon(t.id)} size={14} /> {t.name}</b>
+                    {t.owned ? (
+                      <span className="inv-pill is-ok"><Icon name="check" size={11} /> in kit</span>
+                    ) : (
+                      <button
+                        className="small"
+                        onClick={() => buyTool(t.id)}
+                        title={`${t.blurb} The $8 desk review only opens when the COMPLETE kit (${authData!.tools.map((x) => x.name).join(' + ')}) is on the bench${authData!.tools.every((x) => x.owned || x.id === t.id) ? ' — this is the last piece' : ''}.`}
+                      >
+                        Buy {fmtUsd(t.cost)} · unlocks the desk
+                      </button>
+                    )}
+                  </span>
+                ))}
+                {reading === 'vouched' && deskSvc && <span className="inv-pill is-ok"><Icon name="check-circle" size={12} /> the full kit vouches for this card — {deskSvc.name} ({fmtUsd(deskSvc.cost)}) is open</span>}
+                {reading === 'flagged' && <span className="inv-pill is-bad"><Icon name="alert-circle" size={12} /> an instrument flagged this card — the desk review is closed; take it to the advanced lab or forensic panel</span>}
+                {reading === 'partial' && <span className="inv-pill is-warn">{(authData?.tools?.some((t) => !t.owned)) ? 'desk closed — it fast-tracks the complete kit (blacklight + scale) only' : 'incomplete paperwork — run the free scan so every instrument has read this card'}</span>}
+              </div>
+            )}
+            <div className="inv-table-wrap">
+              <table className="table inv-table">
             <thead><tr><th>Service</th><th className="right">Fee</th><th className="right">Verdict in</th><th className="right">Miss rate</th><th></th></tr></thead>
             <tbody>
               {svcs.map((s) => (
@@ -534,7 +687,7 @@ export function InventoryView() {
                   <td className={`num ${s.miss >= 0.25 ? 'delta-down' : ''}`}>{s.miss === 0 ? 'never' : `${Math.round(s.miss * 100)}%`}</td>
                   <td className="right">
                     {deskSvc && s.id === deskSvc.id && reading !== 'vouched' ? (
-                      <span className="faint small" title="The desk fast-tracks the complete kit's paperwork: both instruments on the bench, each having read this card clean — and it still misses over half the fakes the kit missed">{reading === 'flagged' ? '🚫 disputed' : (authData?.tools?.some((t) => !t.owned) ? '🔒 full kit only' : '🔒 no paperwork')}</span>
+                      <span className="faint small" title="The desk fast-tracks the complete kit's paperwork: both instruments on the bench, each having read this card clean — and it still misses over half the fakes the kit missed">{reading === 'flagged' ? 'disputed' : (authData?.tools?.some((t) => !t.owned) ? 'full kit only' : 'no paperwork')}</span>
                     ) : (
                       <button className="small primary" onClick={() => submitAuth(item, s.id)}>{fmtUsd(s.cost)} · submit</button>
                     )}
@@ -543,6 +696,8 @@ export function InventoryView() {
               ))}
             </tbody>
           </table>
+            </div>
+          </div>
         </div>
       </div>
     )
@@ -595,22 +750,25 @@ export function InventoryView() {
     const fake = authReveal.verdict === 'fake'
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setAuthReveal(null)) }}>
-        <div className="modal" style={{ width: 'min(560px, 94vw)', textAlign: 'center' }}>
-          <h1 style={{ margin: '4px 0 2px', color: fake ? 'var(--red)' : 'var(--green)' }}>{fake ? '🃏 COUNTERFEIT' : '✅ GENUINE'}</h1>
-          <div className="sub muted" style={{ marginBottom: 10 }}>{authReveal.name}</div>
-          <div style={{ maxWidth: 220, margin: '0 auto 10px' }}><CardImg src={authReveal.image} alt={authReveal.name ?? ''} cardId={authReveal.cardId} /></div>
-          <div className="panel" style={{ padding: '10px 12px', background: 'var(--panel2)', textAlign: 'left' }}>
+        <div className="modal inv-modal inv-verdict-modal" style={{ width: 'min(560px, 94vw)' }}>
+          <div className={`inv-verdict${fake ? ' is-fake' : ' is-real'}`}>
+            <Icon name={fake ? 'x-circle' : 'shield-check'} size={26} />
+            <h1>{fake ? 'Counterfeit' : 'Genuine'}</h1>
+          </div>
+          <div className="sub muted inv-verdict-name">{authReveal.name}</div>
+          <div className="inv-verdict-art"><CardImg src={authReveal.image} alt={authReveal.name ?? ''} cardId={authReveal.cardId} /></div>
+          <div className="inv-verdict-note">
             <b>{authReveal.message}</b>
             <div className="small muted" style={{ marginTop: 6 }}>
               Lab fee {fmtUsd(authReveal.fee ?? 0)} · {fake ? `raw basis gone — the buylist wall pays $1` : `now worth ${fmtUsd(authReveal.rawValue ?? 0)} without the uncertainty haircut`}
             </div>
           </div>
-          <div className="row" style={{ justifyContent: 'center', gap: 8, marginTop: 12 }}>
+          <div className="inv-verdict-actions">
             {fake && authReveal.inventoryId != null && (
               <button className="primary" onClick={async () => {
                 try { await api.authSellFake(authReveal.inventoryId!) ; toast('Sold to the training wall for $1.', 'good'); setAuthReveal(null); refreshState(); load() } catch { toast('Failed', 'bad') }
               }}>
-                💵 Sell to buylist for $1
+                <Icon name="banknote" size={15} /> Sell to buylist for $1
               </button>
             )}
             <button onClick={() => { setAuthReveal(null); load() }}>Close</button>
@@ -624,14 +782,14 @@ export function InventoryView() {
     const d = authData
     if (!d) return null
     return (
-      <div>
+      <div className="inv-tab-body">
         <FirstUseTip surface="auth">
-          The <b>🛡 Auth</b> button on any raw card sends it to the USPA desk. Verdicts arrive on the game clock:
+          The <b>Authentication</b> action on any raw card sends it to the USPA desk. Verdicts arrive on the game clock:
           authenticated cards sell at full price everywhere, unvetted high-value raws take a haircut, and a confirmed
           counterfeit is worth <b>$1</b> to the buylist wall — basis and all.
         </FirstUseTip>
         {d.stats.fakesCaught > 0 && (
-          <div className="panel mb14" style={{ padding: '10px 14px', borderColor: d.stats.burned ? 'var(--red)' : undefined }}>
+          <div className={`inv-panel inv-auth-stats${d.stats.burned ? ' is-bad' : ''}`}>
             <div className="row" style={{ gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
               <span className="small"><b>{d.stats.authenticatedCards}</b> <span className="muted">jacketed</span></span>
               <span className="small"><span className="muted">spent on auth</span> <b>{fmtUsd(d.stats.spentOnAuth)}</b></span>
@@ -642,17 +800,17 @@ export function InventoryView() {
         )}
         {d.stats.burned && (
           <>
-            <h2 className="mt14">The street</h2>
-            <div className="faint small" style={{ marginBottom: 6 }}>
+            <h2 className="inv-sec-title">The street</h2>
+            <div className="faint small inv-sec-note">
               Once a fake has been through your hands, the trade groups vote on you. Your defense is the paper trail:
               the complete kit, USPA jackets on the binder, and documented fakes caught — <b>{d.accusation ? `${d.accusation.evidence}/${d.accusation.needs} on the current case` : 'keep building it'}</b>.
               {d.suspicion && <b style={{ color: 'var(--red)' }}> A conviction is live: raw sells take a 10% suspicion haircut for 3 game days.</b>}
             </div>
             {d.accusation ? (
-              <div className="panel mb14" style={{ padding: '10px 14px', borderColor: 'var(--red)' }}>
+              <div className="inv-panel is-bad">
                 <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                   <div>
-                    <b className="small">⚖️ {d.accusation.accuser}</b> <span className="faint small">({d.accusation.persona})</span>
+                    <b className="small"><Icon name="scale" size={13} /> {d.accusation.accuser}</b> <span className="faint small">({d.accusation.persona})</span>
                     <div className="small muted mt4">
                       {d.accusation.cardName ? `The ${d.accusation.cardName} you sold me came back counterfeit. I want my ${fmtUsd(d.accusation.basis)} back and everyone needs to know.` : `That card you sold me came back counterfeit. I want my ${fmtUsd(d.accusation.basis)} back and everyone needs to know.`}
                     </div>
@@ -660,11 +818,11 @@ export function InventoryView() {
                       Paper trail: <b>{d.accusation.evidence}/{d.accusation.needs}</b> — {d.accusation.evidence >= d.accusation.needs ? 'you have the receipts. The thread should clear.' : 'thin. More jackets, more kit, more documented fakes before the vote.'}
                     </div>
                   </div>
-                  <span className="badge est">the groups vote by tomorrow</span>
+                  <span className="inv-pill is-warn">the groups vote by tomorrow</span>
                 </div>
               </div>
             ) : (
-              <div className="panel mb14" style={{ padding: '8px 14px' }}>
+              <div className="inv-panel">
                 <span className="small"><span className="muted">fake-trade notoriety</span> <b>{d.notoriety}/3</b>
                   {d.history.length > 0 && <span className="faint small"> · last: {d.history[0].status} ({d.history[0].accuser})</span>}
                   {d.notoriety > 0 && <span className="faint small"> · accusations can land any day</span>}
@@ -672,38 +830,40 @@ export function InventoryView() {
               </div>
             )}
             {d.history.length > 0 && d.accusation == null && (
-              <table className="table" style={{ marginBottom: 14 }}>
-                <thead><tr><th>Past cases</th><th className="right">Outcome</th></tr></thead>
-                <tbody>
-                  {d.history.map((h) => (
-                    <tr key={h.id}>
-                      <td className="small"><b>{h.accuser}</b> <span className="faint small">over the {h.cardName}</span></td>
-                      <td className="right small">{h.status === 'cleared' ? '✅ cleared' : h.status === 'mistrial' ? '🌫 mistrial' : '🚫 convicted'}{h.verdict ? <div className="faint small" style={{ maxWidth: 420 }}>{h.verdict}</div> : null}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="inv-table-wrap">
+                <table className="table inv-table">
+                  <thead><tr><th>Past cases</th><th className="right">Outcome</th></tr></thead>
+                  <tbody>
+                    {d.history.map((h) => (
+                      <tr key={h.id}>
+                        <td className="small"><b>{h.accuser}</b> <span className="faint small">over the {h.cardName}</span></td>
+                        <td className="right small"><span className={`inv-outcome ${h.status === 'cleared' ? 'is-ok' : h.status === 'mistrial' ? 'is-warn' : 'is-bad'}`}><Icon name={h.status === 'cleared' ? 'check-circle' : h.status === 'mistrial' ? 'clock' : 'x-circle'} size={13} /> {h.status === 'cleared' ? 'cleared' : h.status === 'mistrial' ? 'mistrial' : 'convicted'}</span>{h.verdict ? <div className="faint small" style={{ maxWidth: 420 }}>{h.verdict}</div> : null}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </>
         )}
         {(d.tools?.length ?? 0) > 0 && (
           <>
-            <h2 className="mt14">The toolkit</h2>
-            <div className="faint small" style={{ marginBottom: 6 }}>One-time gear for the bench. Each owned tool adds an instrument reading to the free eye-ball scan — readings stick to the card, instruments hint, and the lab still decides. The <b>complete kit</b> is also what opens the <b>$8 desk review</b>: half a kit is half a vetting.</div>
-            <div className="panel mb14" style={{ padding: '10px 14px' }}>
+            <h2 className="inv-sec-title">The toolkit</h2>
+            <div className="faint small inv-sec-note">One-time gear for the bench. Each owned tool adds an instrument reading to the free eye-ball scan — readings stick to the card, instruments hint, and the lab still decides. The <b>complete kit</b> is also what opens the <b>$8 desk review</b>: half a kit is half a vetting.</div>
+            <div className="inv-panel">
               <div className="stack" style={{ gap: 8 }}>
                 {d.tools.map((t) => (
-                  <div key={t.id} className="row" style={{ justifyContent: 'space-between' }}>
+                  <div key={t.id} className="inv-tool-row-item">
                     <div>
-                      <b className="small">{t.icon} {t.name}</b>{' '}
-                      {t.owned && <span className="badge live">in kit</span>}
+                      <b className="small"><Icon name={toolIcon(t.id)} size={14} /> {t.name}</b>{' '}
+                      {t.owned && <span className="inv-pill is-ok"><Icon name="check" size={11} /> in kit</span>}
                       <div className="faint small">{t.blurb}</div>
                     </div>
                     {!t.owned && (
                       <button
                         className="small"
                         onClick={() => buyTool(t.id)}
-                        title={`${t.blurb} The $8 desk review only opens when the COMPLETE kit (${d.tools.map((x) => x.icon).join(' ')}) is on the bench${d.tools.every((x) => x.owned || x.id === t.id) ? ' — this is the last piece' : ''}.`}
+                        title={`${t.blurb} The $8 desk review only opens when the COMPLETE kit (${d.tools.map((x) => x.name).join(' + ')}) is on the bench${d.tools.every((x) => x.owned || x.id === t.id) ? ' — this is the last piece' : ''}.`}
                       >
                         Buy {fmtUsd(t.cost)}
                       </button>
@@ -714,47 +874,51 @@ export function InventoryView() {
             </div>
           </>
         )}
-        <h2 className="mt14">In the lab</h2>
+        <h2 className="inv-sec-title">In the lab</h2>
         {d.tickets.length === 0 ? (
-          <EmptyState icon="🔬" text="Nothing at the lab" sub="Use the 🛡 Auth button on a raw card to submit one ($15–75)." />
+          <UiEmpty icon="microscope" title="Nothing at the lab" text="Use the Authentication action on a raw card to submit one ($15–75)." />
         ) : (
-          <table className="table">
-            <thead><tr><th>Card</th><th>Service</th><th className="right">Fee</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {d.tickets.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <div className="row" style={{ cursor: 'pointer' }} onClick={() => openCard(t.cardId)}>
-                      <div style={{ width: 32 }}><CardImg src={t.image} alt={t.name} cardId={t.cardId} /></div>
-                      <b className="small">{t.name}</b>
-                    </div>
-                  </td>
-                  <td className="small">{t.serviceName}</td>
-                  <td className="num">{fmtUsd(t.fee)}</td>
-                  <td className="small">{t.status === 'arrived' ? '🟢 verdict waiting' : `⏳ ${gameDayEtaFor(state?.day?.lengthHours ?? 2, t.hoursLeft * 3600000)}`}</td>
-                  <td className="right">{t.status === 'arrived' && <button className="primary small" onClick={() => revealAuth(t)}>Open the envelope</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {d.fakes.length > 0 && (
-          <>
-            <h2 className="mt14">The wall of fakes</h2>
-            <div className="faint small" style={{ marginBottom: 6 }}>Confirmed counterfeits. Nothing trades these except the buylist shops' training wall — $1 flat, basis gone.</div>
-            <table className="table">
-              <thead><tr><th>Card</th><th className="right">Cost you</th><th className="right">They pay</th><th></th></tr></thead>
+          <div className="inv-table-wrap">
+            <table className="table inv-table">
+              <thead><tr><th>Card</th><th>Service</th><th className="right">Fee</th><th>Status</th><th></th></tr></thead>
               <tbody>
-                {d.fakes.map((f) => (
-                  <tr key={f.inventoryId}>
-                    <td><b className="small">{f.name}</b> <span className="faint small">{f.setName}</span></td>
-                    <td className="num faint">{fmtUsd(f.costBasis)}</td>
-                    <td className="num">{fmtUsd(f.sellValue)}</td>
-                    <td className="right"><button className="small" onClick={async () => { try { await api.authSellFake(f.inventoryId); toast('Sold to the training wall for $1.', 'good'); load(); refreshState() } catch { toast('Failed', 'bad') } }}>💵 Sell for $1</button></td>
+                {d.tickets.map((t) => (
+                  <tr key={t.id}>
+                    <td>
+                      <div className="row inv-card-link" onClick={() => openCard(t.cardId)}>
+                        <div style={{ width: 32 }}><CardImg src={t.image} alt={t.name} cardId={t.cardId} /></div>
+                        <b className="small">{t.name}</b>
+                      </div>
+                    </td>
+                    <td className="small">{t.serviceName}</td>
+                    <td className="num">{fmtUsd(t.fee)}</td>
+                    <td className="small">{t.status === 'arrived' ? <span className="inv-status is-ok"><Icon name="check-circle" size={13} /> verdict waiting</span> : <span className="inv-status"><Icon name="clock" size={13} /> {gameDayEtaFor(state?.day?.lengthHours ?? 2, t.hoursLeft * 3600000)}</span>}</td>
+                    <td className="right">{t.status === 'arrived' && <button className="primary small" onClick={() => revealAuth(t)}>Open the envelope</button>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {d.fakes.length > 0 && (
+          <>
+            <h2 className="inv-sec-title">The wall of fakes</h2>
+            <div className="faint small inv-sec-note">Confirmed counterfeits. Nothing trades these except the buylist shops' training wall — $1 flat, basis gone.</div>
+            <div className="inv-table-wrap">
+              <table className="table inv-table">
+                <thead><tr><th>Card</th><th className="right">Cost you</th><th className="right">They pay</th><th></th></tr></thead>
+                <tbody>
+                  {d.fakes.map((f) => (
+                    <tr key={f.inventoryId}>
+                      <td><b className="small">{f.name}</b> <span className="faint small">{f.setName}</span></td>
+                      <td className="num faint">{fmtUsd(f.costBasis)}</td>
+                      <td className="num">{fmtUsd(f.sellValue)}</td>
+                      <td className="right"><button className="small" onClick={async () => { try { await api.authSellFake(f.inventoryId); toast('Sold to the training wall for $1.', 'good'); load(); refreshState() } catch { toast('Failed', 'bad') } }}><Icon name="banknote" size={13} /> Sell for $1</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </div>
@@ -766,45 +930,46 @@ export function InventoryView() {
     const item = protectPick.item
     const stock = supplies?.stock ?? []
     const options = [
-      { kind: 'sleeve', label: 'Penny sleeve', icon: '🀄', note: 'stops wear · counters pay more' },
-      { kind: 'toploader', label: 'Toploader', icon: '🛡️', note: 'stops wear · counters pay more' },
-      { kind: 'one_touch', label: 'One-touch', icon: '💎', note: 'stops wear · counters pay more' },
+      { kind: 'sleeve', label: 'Penny sleeve', icon: 'shield-check' as IconName, note: 'stops wear · counters pay more' },
+      { kind: 'toploader', label: 'Toploader', icon: 'shield-check' as IconName, note: 'stops wear · counters pay more' },
+      { kind: 'one_touch', label: 'One-touch', icon: 'sparkles' as IconName, note: 'stops wear · counters pay more' },
     ] as const
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setProtectPick(null)) }}>
-        <div className="modal" style={{ width: 'min(520px, 95vw)' }}>
-          <div className="modal-head">
+        <div className="modal inv-modal" style={{ width: 'min(520px, 95vw)' }}>
+          <div className="modal-head inv-modal-head">
             <div>
+              <span className="inv-modal-kicker"><Icon name="shield-check" size={13} /> Protection</span>
               <h1>Protect {item.name}</h1>
               <div className="sub muted">Currently: {item.protection ? PROT_LABEL[item.protection] : 'bare'} · {item.condition} · {fmtUsd(item.value)}</div>
             </div>
-            <button className="ghost" onClick={() => setProtectPick(null)}>✕</button>
+            <button className="ghost inv-close" aria-label="Close" onClick={() => setProtectPick(null)}><Icon name="x" size={16} /></button>
           </div>
-          <div className="stack">
+          <div className="stack inv-modal-stack">
             {options.map((o) => {
               const s = stock.find((x) => x.kind === o.kind)
               const current = item.protection === o.kind
               const worse = item.protection && ['sleeve', 'toploader', 'one_touch'].indexOf(o.kind) < ['sleeve', 'toploader', 'one_touch'].indexOf(item.protection)
               return (
-                <div key={o.kind} className="panel" style={{ margin: 0 }}>
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <div>
-                      <b>{o.icon} {o.label}</b>{' '}
-                      <span className="badge">{s?.quantity ?? 0} in stock</span>
-                      {current && <span className="badge live">current</span>}
-                      <div className="small muted mt4">{s?.blurb ?? o.note} · {fmtUsd((s?.unitCost ?? 0) * (s?.packSize ?? 1))} / {s?.packSize ?? '—'}</div>
+                <div key={o.kind} className="inv-option">
+                  <div className="inv-option-main">
+                    <div className="inv-option-title">
+                      <b><Icon name={o.icon} size={14} /> {o.label}</b>{' '}
+                      <span className="inv-pill">{s?.quantity ?? 0} in stock</span>
+                      {current && <span className="inv-pill is-ok"><Icon name="check" size={11} /> current</span>}
                     </div>
-                    <div className="right">
-                      {current && <button className="small" onClick={async () => { const r = await api.unprotectCard(item.id); if (!r.ok) toast(r.error ?? 'Failed', 'bad'); setProtectPick(null); load() }}>Remove</button>}
-                      {!current && <button className="primary" disabled={worse || (s?.quantity ?? 0) < 1} onClick={async () => { const r = await api.protectCard(item.id, o.kind); if (!r.ok) toast(r.error ?? 'Failed', 'bad'); else toast(`${item.name} ${PROT_LABEL[o.kind]} — wear stops.`, 'good'); setProtectPick(null); load() }}>
-                        {worse ? 'Safer already' : (s?.quantity ?? 0) < 1 ? 'Out of stock' : item.protection ? 'Upgrade' : 'Protect'}
-                      </button>}
-                    </div>
+                    <div className="small muted">{s?.blurb ?? o.note} · {fmtUsd((s?.unitCost ?? 0) * (s?.packSize ?? 1))} / {s?.packSize ?? '—'}</div>
+                  </div>
+                  <div className="inv-option-act">
+                    {current && <button className="small" onClick={async () => { const r = await api.unprotectCard(item.id); if (!r.ok) toast(r.error ?? 'Failed', 'bad'); setProtectPick(null); load() }}>Remove</button>}
+                    {!current && <button className="primary" disabled={worse || (s?.quantity ?? 0) < 1} onClick={async () => { const r = await api.protectCard(item.id, o.kind); if (!r.ok) toast(r.error ?? 'Failed', 'bad'); else toast(`${item.name} ${PROT_LABEL[o.kind]} — wear stops.`, 'good'); setProtectPick(null); load() }}>
+                      {worse ? 'Safer already' : (s?.quantity ?? 0) < 1 ? 'Out of stock' : item.protection ? 'Upgrade' : 'Protect'}
+                    </button>}
                   </div>
                 </div>
               )
             })}
-            <p className="small muted">One unit covers the row (a stack shares its sleeve). Removing protection returns it to stock. A bare card sells for less at every counter that names its price — buylist, instant dealer, pawn, convention tables — and never changes your own asking price.</p>
+            <p className="small muted inv-fineprint">One unit covers the row (a stack shares its sleeve). Removing protection returns it to stock. A bare card sells for less at every counter that names its price — buylist, instant dealer, pawn, convention tables — and never changes your own asking price.</p>
           </div>
         </div>
       </div>
@@ -840,16 +1005,17 @@ export function InventoryView() {
     }
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setBulkGrade(null)) }}>
-        <div className="modal" style={{ width: 'min(640px, 95vw)' }}>
-          <div className="modal-head">
+        <div className="modal inv-modal" style={{ width: 'min(640px, 95vw)' }}>
+          <div className="modal-head inv-modal-head">
             <div>
+              <span className="inv-modal-kicker"><Icon name="scale" size={13} /> Bulk grading</span>
               <h1>Grade {items.length} card{items.length === 1 ? '' : 's'}</h1>
               <div className="sub muted">Each goes to the best-value service the hint engine picked for it.</div>
             </div>
-            <button className="ghost" onClick={() => setBulkGrade(null)}>✕</button>
+            <button className="ghost inv-close" aria-label="Close" onClick={() => setBulkGrade(null)}><Icon name="x" size={16} /></button>
           </div>
-          <div style={{ maxHeight: 320, overflowY: 'auto' }}>
-            <table className="table" style={{ width: '100%' }}>
+          <div className="inv-modal-scroll">
+            <table className="table inv-table" style={{ width: '100%' }}>
               <thead>
                 <tr><th style={{ textAlign: 'left' }}>Card</th><th>Service</th><th className="right">Raw</th><th className="right">Gem</th><th className="right">Exp. profit</th></tr>
               </thead>
@@ -863,16 +1029,16 @@ export function InventoryView() {
                     <td className="small">{i.gradingHint!.serviceName} <span className="faint small">(${i.gradingHint!.cost})</span></td>
                     <td className="num faint">{fmtUsd(i.value)}</td>
                     <td className="num">{i.gradingHint!.gemChance}%</td>
-                    <td className="num delta-up">+{fmtUsd(i.gradingHint!.expectedProfit)}</td>
+                    <td className="num delta-up">{i.gradingHint!.expectedProfit >= 0 ? '+' : ''}{fmtUsd(i.gradingHint!.expectedProfit)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="row mt14" style={{ justifyContent: 'space-between' }}>
+          <div className="inv-modal-foot">
             <div className="small">
               {bulkGradeBusy ? <span className="faint">Submitting… {bulkGradeDone}/{items.length}</span> : <>
-                Fees <b>{fmtUsd(totalCost)}</b> · expected profit <b style={{ color: 'var(--green)' }}>+{fmtUsd(totalProfit)}</b> if odds hold
+                Fees <b>{fmtUsd(totalCost)}</b> · expected profit <b style={{ color: totalProfit >= 0 ? 'var(--green)' : 'var(--red)' }}>{totalProfit >= 0 ? '+' : ''}{fmtUsd(totalProfit)}</b> if odds hold
               </>}
             </div>
             <button className="primary" disabled={bulkGradeBusy} onClick={submit}>
@@ -898,16 +1064,17 @@ export function InventoryView() {
     }
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setBulkReprice(null)) }}>
-        <div className="modal" style={{ width: 'min(560px, 95vw)' }}>
-          <div className="modal-head">
+        <div className="modal inv-modal" style={{ width: 'min(560px, 95vw)' }}>
+          <div className="modal-head inv-modal-head">
             <div>
+              <span className="inv-modal-kicker"><Icon name="repeat" size={13} /> Repricing</span>
               <h1>Reprice {eligible.length} listing{eligible.length === 1 ? '' : 's'}</h1>
               <div className="sub muted">Nudges the ask on every picked marketplace listing — local posts, shop cases, and auction lots reprice on their own surfaces.</div>
             </div>
-            <button className="ghost" onClick={() => setBulkReprice(null)}>✕</button>
+            <button className="ghost inv-close" aria-label="Close" onClick={() => setBulkReprice(null)}><Icon name="x" size={16} /></button>
           </div>
           {eligible.length === 0 ? (
-            <EmptyState icon="↻" text="Nothing to reprice" sub="Pick cards that are marketplace-listed (the 📃 Listed tab) — bare collection cards have no ask to nudge." />
+            <UiEmpty icon="repeat" title="Nothing to reprice" text="Pick cards that are marketplace-listed (the Listed tab) — bare collection cards have no ask to nudge." />
           ) : (
             <>
               <div className="row" style={{ gap: 10, alignItems: 'center', margin: '10px 0' }}>
@@ -925,7 +1092,7 @@ export function InventoryView() {
                   <button key={p} className={`small ${pct === p ? 'primary' : ''}`} onClick={() => preview(p)}>{p > 0 ? `+${p}%` : `${p}%`}</button>
                 ))}
               </div>
-              <div className="panel" style={{ padding: '10px 14px', background: 'var(--panel2)' }}>
+              <div className="inv-summary-box">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <span className="small muted">Asking total</span>
                   <span className="small"><b>{fmtUsd(before)}</b> → <b style={{ color: pct > 0 ? 'var(--green)' : pct < 0 ? 'var(--red)' : undefined }}>{fmtUsd(after)}</b></span>
@@ -935,7 +1102,7 @@ export function InventoryView() {
                   <span className="small">{after >= tot((r) => r.cost_basis) ? <b className="delta-up">still above basis overall</b> : <b style={{ color: 'var(--red)' }}>dips below basis overall</b>}</span>
                 </div>
                 {belowBasis > 0 && (
-                  <div className="small mt4" style={{ color: 'var(--red)' }}>⚠ {belowBasis} card{belowBasis === 1 ? '' : 's'} would be priced under their own cost basis at this nudge.</div>
+                  <div className="small mt4 inv-warn-line"><Icon name="alert" size={13} /> {belowBasis} card{belowBasis === 1 ? '' : 's'} would be priced under their own cost basis at this nudge.</div>
                 )}
               </div>
               <div className="row mt14" style={{ justifyContent: 'flex-end', gap: 8 }}>
@@ -976,61 +1143,62 @@ export function InventoryView() {
     const items = bulkPick.items
     const stock = supplies?.stock ?? []
     const options = [
-      { kind: 'sleeve', label: 'Penny sleeves', icon: '🀄' },
-      { kind: 'toploader', label: 'Toploaders', icon: '🛡️' },
-      { kind: 'one_touch', label: 'One-touches', icon: '💎' },
+      { kind: 'sleeve', label: 'Penny sleeves', icon: 'shield-check' as IconName },
+      { kind: 'toploader', label: 'Toploaders', icon: 'shield-check' as IconName },
+      { kind: 'one_touch', label: 'One-touches', icon: 'sparkles' as IconName },
     ] as const
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setBulkPick(null)) }}>
-        <div className="modal" style={{ width: 'min(560px, 95vw)' }}>
-          <div className="modal-head">
+        <div className="modal inv-modal" style={{ width: 'min(560px, 95vw)' }}>
+          <div className="modal-head inv-modal-head">
             <div>
+              <span className="inv-modal-kicker"><Icon name="shield-check" size={13} /> Bulk protection</span>
               <h1>Protect {items.length} card{items.length === 1 ? '' : 's'}</h1>
               <div className="sub muted">Best cardboard first — when stock runs short, the priciest picks get protected.</div>
             </div>
-            <button className="ghost" onClick={() => setBulkPick(null)}>✕</button>
+            <button className="ghost inv-close" aria-label="Close" onClick={() => setBulkPick(null)}><Icon name="x" size={16} /></button>
           </div>
-          <div className="stack">
+          <div className="stack inv-modal-stack">
             {options.map((o) => {
               const s = stock.find((x) => x.kind === o.kind)
               const already = items.filter((x) => x.protection === o.kind).length
               const safer = items.filter((x) => x.protection && PROT_RANK[x.protection] > PROT_RANK[o.kind]).length
               const eligible = items.length - already - safer
               return (
-                <div key={o.kind} className="panel" style={{ margin: 0 }}>
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <div>
-                      <b>{o.icon} {o.label}</b>{' '}
-                      <span className={`badge ${(s?.quantity ?? 0) > 0 ? '' : 'est'}`}>{s?.quantity ?? 0} in stock</span>
-                      <div className="small muted mt4">
-                        {eligible} of {items.length} eligible{already > 0 ? ` · ${already} already in one` : ''}{safer > 0 ? ` · ${safer} safer already` : ''}
-                      </div>
+                <div key={o.kind} className="inv-option">
+                  <div className="inv-option-main">
+                    <div className="inv-option-title">
+                      <b><Icon name={o.icon} size={14} /> {o.label}</b>{' '}
+                      <span className={`inv-pill${(s?.quantity ?? 0) > 0 ? '' : ' is-warn'}`}>{s?.quantity ?? 0} in stock</span>
                     </div>
-                    <button
-                      className="primary"
-                      disabled={eligible < 1 || (s?.quantity ?? 0) < 1}
-                      onClick={async () => {
-                        const r = await api.protectBulk(items.map((x) => x.id), o.kind)
-                        if (!r.ok) {
-                          toast(r.error ?? 'Bulk protect failed', 'bad')
-                        } else {
-                          const parts = [`🛡 ${r.protected} card${r.protected === 1 ? '' : 's'} ${PROT_LABEL[o.kind]}`]
-                          if (r.outOfStock) parts.push(`${r.outOfStock} left bare — out of stock`)
-                          const sk = r.skipped?.length ?? 0
-                          if (sk > 0) parts.push(`${sk} skipped (${[...new Set(r.skipped!.map((x) => x.reason))].join(', ')})`)
-                          toast(parts.join(' · '), 'good')
-                        }
-                        setBulkPick(null)
-                        load()
-                      }}
-                    >
-                      {(s?.quantity ?? 0) < 1 ? 'Out of stock' : `Protect ${eligible}`}
-                    </button>
+                    <div className="small muted">
+                      {eligible} of {items.length} eligible{already > 0 ? ` · ${already} already in one` : ''}{safer > 0 ? ` · ${safer} safer already` : ''}
+                    </div>
                   </div>
+                  <button
+                    className="primary"
+                    disabled={eligible < 1 || (s?.quantity ?? 0) < 1}
+                    onClick={async () => {
+                      const r = await api.protectBulk(items.map((x) => x.id), o.kind)
+                      if (!r.ok) {
+                        toast(r.error ?? 'Bulk protect failed', 'bad')
+                      } else {
+                        const parts = [`Protected ${r.protected} card${r.protected === 1 ? '' : 's'} · ${PROT_LABEL[o.kind]}`]
+                        if (r.outOfStock) parts.push(`${r.outOfStock} left bare — out of stock`)
+                        const sk = r.skipped?.length ?? 0
+                        if (sk > 0) parts.push(`${sk} skipped (${[...new Set(r.skipped!.map((x) => x.reason))].join(', ')})`)
+                        toast(parts.join(' · '), 'good')
+                      }
+                      setBulkPick(null)
+                      load()
+                    }}
+                  >
+                    {(s?.quantity ?? 0) < 1 ? 'Out of stock' : `Protect ${eligible}`}
+                  </button>
                 </div>
               )
             })}
-            <p className="small muted">One unit covers the row. Upgrades reuse the old sleeve; removing protection returns it to stock.</p>
+            <p className="small muted inv-fineprint">One unit covers the row. Upgrades reuse the old sleeve; removing protection returns it to stock.</p>
           </div>
         </div>
       </div>
@@ -1038,75 +1206,123 @@ export function InventoryView() {
   }
 
   if (status === 'error') {
-    return <LoadFailure what="your inventory" sub="The local server did not answer. No card, listing or sealed box was touched." onRetry={() => { setStatus('loading'); load() }} />
+    return (
+      <div className="inv-page">
+        <UiEmpty
+          icon="alert"
+          title="Couldn't load your inventory"
+          text="The local server did not answer. No card, listing or sealed box was touched."
+          action={<button className="primary" onClick={() => { setStatus('loading'); load() }}>Try again</button>}
+        />
+      </div>
+    )
   }
   if (status === 'loading') {
-    return <EmptyState icon="🗃" text="Reading your inventory…" sub="Raw cards, active listings, sealed stock and their cost basis." />
+    return (
+      <div className="inv-page">
+        <UiEmpty icon="boxes" title="Reading your inventory…" text="Raw cards, active listings, sealed stock and their cost basis." />
+      </div>
+    )
   }
 
+  const rawValue = raw.reduce((a, i) => a + i.value, 0)
+  const rawCost = raw.reduce((a, i) => a + i.cost_basis, 0)
+  const rawPl = rawValue - rawCost
+  const listedAsk = listed.reduce((a, i) => a + (i.listing_price ?? i.value), 0)
+  const sealedCount = sealed.reduce((a, s) => a + s.quantity, 0)
+  const sealedValue = sealed.reduce((a, s) => a + s.market_value, 0)
+
   return (
-    <div>
-      <div className="page-head desk">
-        <div className="ph-id">
-          <span className="ph-mark" aria-hidden>🗃</span>
-          <div>
-            <h1>Inventory</h1>
-            <div className="sub">Raw cards, active listings, and sealed stock — with cost basis on everything.</div>
-          </div>
+    <div className="inv-page">
+      <header className="inv-hero">
+        <div className="inv-hero-main">
+          <span className="inv-kicker"><Icon name="warehouse" size={13} /> Stockroom</span>
+          <h1>Inventory</h1>
+          <p>Raw cards, active listings, and sealed stock — with cost basis on everything.</p>
         </div>
-        {selected.size > 0 && (
-          <div className="row">
-            <span className="small muted">{selected.size} selected</span>
-            <button className="primary" onClick={listSelected}>LIST ALL AT MARKET</button>
-            <OverflowMenu
-              title="More bulk actions"
-              items={[
-                {
-                  label: '⚖ Grade them',
-                  hint: 'Send every picked card with a grading edge to its best service',
-                  onClick: gradeSelected,
-                },
-                {
-                  label: '🛡 Protect them',
-                  hint: 'Sleeve / toploader every picked card',
-                  onClick: () => setBulkPick({ items: pickedRows }),
-                },
-                {
-                  label: '↻ Reprice listings',
-                  hint: "Nudge every picked marketplace listing's ask by a percentage",
-                  onClick: () => {
-                    setRepricePct(0)
-                    setRepriceBusy(false)
-                    setBulkReprice({ items: pickedRows.filter((r) => r.status === 'listed' && (r.listing_price ?? 0) > 0) })
+        <div className="inv-hero-side">
+          {selected.size > 0 ? (
+            <div className="inv-bulk">
+              <span className="inv-bulk-count"><Icon name="check-circle" size={14} /> {selected.size} selected</span>
+              <button className="primary" onClick={listSelected}><Icon name="tag" size={15} /> List all at market</button>
+              <OverflowMenu
+                title="More bulk actions"
+                items={[
+                  {
+                    label: 'Grade them',
+                    hint: 'Send every picked card with a grading edge to its best service',
+                    onClick: gradeSelected,
                   },
-                },
-                { label: 'Clear selection', onClick: () => setSelected(new Set()) },
-              ]}
-            />
-          </div>
-        )}
+                  {
+                    label: 'Protect them',
+                    hint: 'Sleeve / toploader every picked card',
+                    onClick: () => setBulkPick({ items: pickedRows }),
+                  },
+                  {
+                    label: 'Reprice listings',
+                    hint: "Nudge every picked marketplace listing's ask by a percentage",
+                    onClick: () => {
+                      setRepricePct(0)
+                      setRepriceBusy(false)
+                      setBulkReprice({ items: pickedRows.filter((r) => r.status === 'listed' && (r.listing_price ?? 0) > 0) })
+                    },
+                  },
+                  { label: 'Clear selection', onClick: () => setSelected(new Set()) },
+                ]}
+              />
+            </div>
+          ) : (
+            <span className="inv-hero-tag"><Icon name="clipboard-list" size={14} /> Cost basis on every card</span>
+          )}
+        </div>
+      </header>
+
+      <div className="inv-overview">
+        <StatTile icon="boxes" label="Raw cards" value={raw.length} note={`${fmtUsd(rawValue)} market value`} />
+        <StatTile icon="tag" label="Listed" value={listed.length} note={`${fmtUsd(listedAsk)} asking`} />
+        <StatTile icon="package" label="Sealed units" value={sealedCount} note={`${fmtUsd(sealedValue)} position value`} />
+        <StatTile icon="trending" label="Raw P/L" value={`${rawPl >= 0 ? '+' : '−'}${fmtUsd(Math.abs(rawPl))}`} tone={rawPl >= 0 ? 'positive' : 'negative'} note={`${fmtUsd(rawCost)} cost basis`} />
       </div>
 
-      <CapacityStrip />
+      <StockCapacityStrip />
 
-      <div className="chip-row mb14">
-        <span className={`chip ${tab === 'raw' ? 'on' : ''}`} onClick={() => setTab('raw')}>Raw cards ({raw.length})</span>
-        <span className={`chip ${tab === 'listed' ? 'on' : ''}`} onClick={() => setTab('listed')}>Listed ({listed.length})</span>
-        <span className={`chip ${tab === 'grading' ? 'on' : ''}`} onClick={() => setTab('grading')}>Grading ({pendingGrading.length}){(state?.counters?.gradingReady ?? 0) > 0 && <span className="chip-badge">{state!.counters!.gradingReady}</span>}</span>
-        {incoming.length > 0 && <span className={`chip ${tab === 'incoming' ? 'on' : ''}`} onClick={() => setTab('incoming')}>📦 In transit ({incoming.length})</span>}
-        <span className={`chip ${tab === 'supplies' ? 'on' : ''}`} onClick={() => setTab('supplies')}>🛡 Supplies</span>
-        {authData && (authData.tickets.length > 0 || authData.fakes.length > 0 || authData.stats.burned) && (
-          <span className={`chip ${tab === 'auth' ? 'on' : ''}`} onClick={() => setTab('auth')}>🛡 Authentication{authData.tickets.length > 0 ? ` (${authData.tickets.length})` : ''}{(state?.counters?.authVerdicts ?? 0) > 0 && <span className="chip-badge">{state!.counters!.authVerdicts}</span>}</span>
+      <div className="inv-tabs" role="tablist" aria-label="Inventory sections">
+        <button type="button" role="tab" aria-selected={tab === 'raw'} className={`inv-tab${tab === 'raw' ? ' is-active' : ''}`} onClick={() => setTab('raw')}>
+          <Icon name="boxes" size={15} /> <span>Raw cards</span> <span className="inv-tab-count">{raw.length}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'listed'} className={`inv-tab${tab === 'listed' ? ' is-active' : ''}`} onClick={() => setTab('listed')}>
+          <Icon name="tag" size={15} /> <span>Listed</span> <span className="inv-tab-count">{listed.length}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'grading'} className={`inv-tab${tab === 'grading' ? ' is-active' : ''}`} onClick={() => setTab('grading')}>
+          <Icon name="scale" size={15} /> <span>Grading</span> <span className="inv-tab-count">{pendingGrading.length}</span>
+          {(state?.counters?.gradingReady ?? 0) > 0 && <span className="inv-tab-badge">{state!.counters!.gradingReady}</span>}
+        </button>
+        {incoming.length > 0 && (
+          <button type="button" role="tab" aria-selected={tab === 'incoming'} className={`inv-tab${tab === 'incoming' ? ' is-active' : ''}`} onClick={() => setTab('incoming')}>
+            <Icon name="truck" size={15} /> <span>In transit</span> <span className="inv-tab-count">{incoming.length}</span>
+          </button>
         )}
-        <span className={`chip ${tab === 'sealed' ? 'on' : ''}`} onClick={() => setTab('sealed')}>Sealed ({sealed.reduce((a, s) => a + s.quantity, 0)})</span>
+        <button type="button" role="tab" aria-selected={tab === 'supplies'} className={`inv-tab${tab === 'supplies' ? ' is-active' : ''}`} onClick={() => setTab('supplies')}>
+          <Icon name="shield-check" size={15} /> <span>Supplies</span>
+        </button>
+        {/* Keep the tab reachable even with an empty lab, so new players can find the toolkit and history. */}
+        {authData && (
+          <button type="button" role="tab" aria-selected={tab === 'auth'} className={`inv-tab${tab === 'auth' ? ' is-active' : ''}`} onClick={() => setTab('auth')}>
+            <Icon name="shield-check" size={15} /> <span>Authentication</span>{authData.tickets.length > 0 && <span className="inv-tab-count">{authData.tickets.length}</span>}
+            {(state?.counters?.authVerdicts ?? 0) > 0 && <span className="inv-tab-badge">{state!.counters!.authVerdicts}</span>}
+          </button>
+        )}
+        <button type="button" role="tab" aria-selected={tab === 'sealed'} className={`inv-tab${tab === 'sealed' ? ' is-active' : ''}`} onClick={() => setTab('sealed')}>
+          <Icon name="package" size={15} /> <span>Sealed</span> <span className="inv-tab-count">{sealedCount}</span>
+        </button>
       </div>
 
       {tab === 'raw' && (
         raw.length === 0 ? (
-          <EmptyState icon="🗃" text="No raw cards" sub="Pulls land here after pack openings." />
+          <UiEmpty icon="boxes" title="No raw cards" text="Pulls land here after pack openings." />
         ) : (
           <>
-          <div className="filter-row" style={{ marginBottom: 10 }}>
+          <div className="filter-row inv-toolbar">
             <SearchInput value={invQ} onChange={setInvQ} placeholder="Search inventory by card, set, variant…" />
             <SortSelect
               value={invSort}
@@ -1114,14 +1330,21 @@ export function InventoryView() {
               options={[
                 { value: 'value_desc', label: 'Sort: Value high→low' },
                 { value: 'value_asc', label: 'Sort: Value low→high' },
-                { value: 'pl_desc', label: 'Sort: Biggest gainers' },
-                { value: 'pl_asc', label: 'Sort: Biggest losers' },
+                { value: 'pl_desc', label: 'Sort: Biggest paper gains' },
+                { value: 'pl_asc', label: 'Sort: Biggest paper losses' },
                 { value: 'name_asc', label: 'Sort: Name A→Z' },
                 { value: 'set_asc', label: 'Sort: By set' },
                 { value: 'recent', label: 'Sort: Recently acquired' },
               ]}
             />
-            <span className="result-count faint small">{shownRaw.length} of {raw.length} cards</span>
+            <span
+              className="result-count faint small"
+              title={density === 'comfortable' && browse !== 'byset' ? 'Copies with the same card, condition and status are grouped. Open a stack to see each copy.' : undefined}
+            >
+              {density === 'comfortable' && browse !== 'byset'
+                ? `${rawStacks.length} stack${rawStacks.length === 1 ? '' : 's'} · ${shownRaw.length} card${shownRaw.length === 1 ? '' : 's'}`
+                : `${shownRaw.length} of ${raw.length} cards`}
+            </span>
             {shownRaw.length > 0 && (
               <button
                 className="small"
@@ -1133,7 +1356,7 @@ export function InventoryView() {
             )}
             <div style={{ marginLeft: 'auto' }} className="row">
               <BrowseToggle />
-              <DensityToggle />
+              <DensityToggle density={density} />
             </div>
           </div>
           {browse === 'byset' ? (
@@ -1172,7 +1395,7 @@ export function InventoryView() {
                             <div className="faint" style={{ fontSize: 11 }}>
                               {i.condition}
                               {variantTag(i.variant) ? ` · ${variantTag(i.variant)}` : ''}
-                              {i.graded_grade ? '' : i.protection ? ` · 🛡 ${PROT_LABEL[i.protection]}` : ''}
+                              {i.graded_grade ? '' : i.protection ? <span className="inv-inline-prot"> · <Icon name="shield-check" size={11} /> {PROT_LABEL[i.protection]}</span> : ''}
                             </div>
                           </div>
                           <div style={{ textAlign: 'right' }}>
@@ -1190,7 +1413,7 @@ export function InventoryView() {
                 )
               })}
             </div>
-          ) : density !== 'comfortable' && (
+          ) : density !== 'comfortable' ? (
             <div style={{ marginBottom: 14 }}>
               <VirtualGrid
                 className={`card-grid ${density === 'list' ? 'density-list' : 'density-compact'}`}
@@ -1228,85 +1451,161 @@ export function InventoryView() {
                 )}
               />
             </div>
-          )}
-          <table className="table" style={density !== 'comfortable' || browse === 'byset' ? { display: 'none' } : undefined}>
-            <thead>
-              <tr>
-                <th style={{ width: 30 }}></th>
-                <th>Card</th><th>Condition</th><th>Set</th>
-                <th className="right">Cost</th><th className="right">Value</th><th className="right">P/L</th><th>Price source</th><th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {shownRaw.map((i) => {
-                const pl = i.value - i.cost_basis
+          ) : (
+            <div className="inv-stack-grid">
+              {rawStacks.map((stack) => {
+                const i = stack.first
+                const open = expandedStacks.has(stack.key)
+                const allPicked = stack.rows.every((r) => selected.has(r.id))
+                const somePicked = stack.rows.some((r) => selected.has(r.id))
+                const multi = stack.count > 1
                 return (
-                  <tr key={i.id}>
-                    <td><input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} /></td>
-                    <td>
-                      <div className="row" style={{ cursor: 'pointer' }} onClick={() => openCard(i.card_id)}>
-                        <div style={{ width: 34 }}><SlabCard src={i.image_small} alt={i.name} grade={i.graded_grade} setName={i.set_name} cardNo={i.number} cardId={i.card_id} variant={i.variant} rarity={i.rarity} /></div>
-                        <b className="small">{i.name}</b>
-                      </div>
-                    </td>
-                    <td>
-                      <ConditionBadge cond={i.condition} />
-                      {variantTag(i.variant) && (
-                        <span className="badge" title="A separate printing of this number, not a condition — priced at the ordinary card's anchor">{variantTag(i.variant)}</span>
-                      )}
-                      {!i.graded_grade && i.protection && <span className="badge prot" title="Protected — condition holds while stored">🛡 {PROT_LABEL[i.protection]}</span>}
-                      {!i.graded_grade && !i.protection && i.value >= 1 && i.status === 'collection' && (
-                        <span className="badge prot bare" title="Bare — loose cards can slip a grade (and lose value) over time">bare</span>
-                      )}
-                      {i.graded_grade && <span className="badge grade">{GRADE_BADGE[i.graded_grade] ?? i.graded_grade}</span>}
-                      {!i.graded_grade && i.gradingHint && (
-                        <span
-                          className="badge grade"
-                          title={`Grade with ${i.gradingHint.serviceName}: expected profit $${i.gradingHint.expectedProfit.toFixed(2)} vs $${i.value.toFixed(2)} raw (+$${i.gradingHint.edge.toFixed(2)} edge) · ${i.gradingHint.gemChance}% gem chance${i.substatNote ? ' · this copy' : ''}${i.authBadge === 'unvetted' ? ' · authenticate first — the lab refuses unvetted raws (🛡 Authentication)' : ''}`}
+                  <Fragment key={stack.key}>
+                    <article className={`inv-stack-card${open ? ' is-open' : ''}${allPicked ? ' is-picked' : ''}`}>
+                      <div className="inv-stack-art">
+                        <button
+                          type="button"
+                          className="inv-stack-art-btn"
+                          onClick={() => openCard(i.card_id)}
+                          aria-label={`Open ${i.name} card details`}
                         >
-                          ⚖ WORTH GRADING
-                        </span>
-                      )}
-                      {i.substatNote && <span className="small faint" title="This copy's hidden condition — inspect it from the card detail">{i.substatNote}</span>}
-                      {i.authBadge === 'fake' && <span className="badge auth-fake" title="Confirmed counterfeit — buylist pays $1 flat (Inventory → 🛡 Authentication)">🃏 FAKE</span>}
-                      {i.authBadge === 'authenticated' && <span className="badge auth-ok" title="USPA-authenticated — buyers stop discounting it">✅ AUTH</span>}
-                      {i.authBadge === 'unvetted' && <span className="badge auth-unvetted" title="High-value raw without authentication — sells at a haircut, and a counter-test can't rule a fake out">unvetted</span>}
-                    </td>
-                    <td className="small muted">{i.set_name}</td>
-                    <td className="num faint">{fmtUsd(i.cost_basis)}</td>
-                    <td className="num">{fmtUsd(i.value)}</td>
-                    <td className={`num ${pl >= 0 ? 'delta-up' : 'delta-down'}`}>{pl >= 0 ? '+' : ''}{fmtUsd(pl)}</td>
-                    <td><SourceBadge price={i.source} /></td>
-                    <td className="right">
-                      <OverflowMenu title={`Actions for ${i.name}`} items={rowActions(i)} />
-                    </td>
-                  </tr>
+                          <SlabCard src={i.image_small} alt={i.name} grade={i.graded_grade} setName={i.set_name} cardNo={i.number} cardId={i.card_id} variant={i.variant} rarity={i.rarity} />
+                        </button>
+                        {multi && <span className="inv-stack-count" title={`${stack.count} copies`}>×{stack.count}</span>}
+                        <label className="inv-stack-pick" title={multi ? `Select all ${stack.count} copies` : 'Select for bulk listing'}>
+                          <input
+                            type="checkbox"
+                            checked={allPicked}
+                            disabled={!stack.rows.some((r) => r.value)}
+                            ref={(el) => { if (el) el.indeterminate = somePicked && !allPicked }}
+                            onChange={() => toggleRows(stack.rows)}
+                          />
+                        </label>
+                      </div>
+                      <div className="inv-stack-body">
+                        <button type="button" className="inv-stack-title" onClick={() => openCard(i.card_id)}>
+                          <b>{i.name}</b>
+                          <span>
+                            {i.set_name} · {i.condition}
+                            {variantTag(i.variant) ? ` · ${variantTag(i.variant)}` : ''}
+                          </span>
+                        </button>
+                        <div className="inv-stack-stats">
+                          <div><span>Value</span><b>{fmtUsd(stack.value)}</b></div>
+                          <div><span>P/L</span><b className={stack.pl >= 0 ? 'delta-up' : 'delta-down'}>{stack.pl >= 0 ? '+' : ''}{fmtUsd(stack.pl)}</b></div>
+                        </div>
+                        <div className="inv-stack-badges">
+                          {i.graded_grade && <span className="badge grade">{GRADE_BADGE[i.graded_grade] ?? i.graded_grade}</span>}
+                          {!i.graded_grade && i.protection && <span className="badge prot" title="Protected — condition holds while stored"><Icon name="shield-check" size={11} /> {PROT_LABEL[i.protection]}</span>}
+                          {!i.graded_grade && !i.protection && i.value >= 1 && i.status === 'collection' && (
+                            <span className="badge prot bare" title="Bare — loose cards can slip a grade (and lose value) over time">bare</span>
+                          )}
+                          {!i.graded_grade && i.gradingHint && (
+                            <span
+                              className="badge grade"
+                              title={`Grade with ${i.gradingHint.serviceName}: expected profit ${fmtUsd(i.gradingHint.expectedProfit)} vs ${fmtUsd(i.value)} raw (${i.gradingHint.edge >= 0 ? '+' : ''}${fmtUsd(i.gradingHint.edge)} edge) · ${i.gradingHint.gemChance}% gem chance${i.substatNote ? ' · this copy' : ''}${i.authBadge === 'unvetted' ? ' · authenticate first — the lab refuses unvetted raws (Authentication tab)' : ''}`}
+                            >
+                              <Icon name="scale" size={11} /> Worth grading
+                            </span>
+                          )}
+                          {i.substatNote && <span className="small faint" title="This copy's hidden condition — inspect it from the card detail">{i.substatNote}</span>}
+                          {i.authBadge === 'fake' && <span className="badge auth-fake" title="Confirmed counterfeit — buylist pays $1 flat (Inventory → Authentication)"><Icon name="alert-circle" size={11} /> Fake</span>}
+                          {i.authBadge === 'authenticated' && <span className="badge auth-ok" title="USPA-authenticated — buyers stop discounting it"><Icon name="shield-check" size={11} /> Auth</span>}
+                          {i.authBadge === 'unvetted' && <span className="badge auth-unvetted" title="High-value raw without authentication — sells at a haircut, and a counter-test can't rule a fake out">unvetted</span>}
+                        </div>
+                        <div className="inv-stack-foot">
+                          <span className="faint small">Cost {fmtUsd(stack.cost)}</span>
+                          {multi ? (
+                            <button
+                              type="button"
+                              className={`inv-stack-toggle${open ? ' is-open' : ''}`}
+                              aria-expanded={open}
+                              aria-label={`${open ? 'Hide' : 'Show'} ${stack.count} copies of ${i.name}`}
+                              title={`${open ? 'Hide' : 'Show'} ${stack.count} copies`}
+                              onClick={() => toggleStack(stack.key)}
+                            >
+                              <span>{open ? 'Hide copies' : `${stack.count} copies`}</span>
+                              <Icon name="chevron-down" size={15} />
+                            </button>
+                          ) : (
+                            <OverflowMenu title={`Actions for ${i.name}`} items={rowActions(i)} />
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                    {multi && open && (
+                      <section className="inv-stack-detail" aria-label={`${stack.count} copies of ${i.name}`}>
+                        <header className="inv-stack-detail-head">
+                          <div>
+                            <b>{i.name}</b>
+                            <span className="faint small"> · {stack.count} copies · cost {fmtUsd(stack.cost)} · value {fmtUsd(stack.value)}</span>
+                          </div>
+                          <button type="button" className="small ghost icon-label" onClick={() => toggleStack(stack.key)}>
+                            <Icon name="x" size={14} /> Close
+                          </button>
+                        </header>
+                        <div className="inv-stack-copies">
+                          <div className="inv-copy-row inv-copy-head" aria-hidden="true">
+                            <span />
+                            <span>Copy</span>
+                            <span className="inv-copy-num">Cost</span>
+                            <span className="inv-copy-num">Value</span>
+                            <span className="inv-copy-num">P/L</span>
+                            <span />
+                          </div>
+                          {stack.rows.map((copy, idx) => {
+                            const cpl = copy.value - copy.cost_basis
+                            return (
+                              <div key={copy.id} className="inv-copy-row">
+                                <input type="checkbox" checked={selected.has(copy.id)} disabled={!copy.value} onChange={() => toggle(copy.id)} title="Select for bulk listing" />
+                                <div className="inv-copy-main">
+                                  <b>Copy {idx + 1}</b>
+                                  <span className="inv-copy-meta">
+                                    {copy.condition}
+                                    {variantTag(copy.variant) ? ` · ${variantTag(copy.variant)}` : ''}
+                                    {copy.protection ? ` · ${PROT_LABEL[copy.protection]}` : ''}
+                                    {copy.authBadge === 'authenticated' ? ' · Auth' : copy.authBadge === 'fake' ? ' · Fake' : copy.authBadge === 'unvetted' ? ' · unvetted' : ''}
+                                  </span>
+                                </div>
+                                <span className="inv-copy-num faint">{fmtUsd(copy.cost_basis)}</span>
+                                <span className="inv-copy-num">{fmtUsd(copy.value)}</span>
+                                <span className={`inv-copy-num ${cpl >= 0 ? 'delta-up' : 'delta-down'}`}>{cpl >= 0 ? '+' : ''}{fmtUsd(cpl)}</span>
+                                <OverflowMenu title={`Actions for ${copy.name} copy ${idx + 1}`} items={rowActions(copy)} />
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </section>
+                    )}
+                  </Fragment>
                 )
               })}
-            </tbody>
-          </table>
+            </div>
+          )}
           </>
         )
       )}
 
       {tab === 'listed' && (
         listed.length === 0 ? (
-          <EmptyState icon="🏷" text="Nothing listed" sub="List cards from the Raw tab — lower price = faster sale." />
+          <UiEmpty icon="tag" title="Nothing listed" text="List cards from the Raw tab — lower price = faster sale." />
         ) : (
-          <table className="table">
-            <thead><tr><th>Card</th><th>Condition</th><th className="right">Listed at</th><th className="right">Market</th><th></th></tr></thead>
-            <tbody>
-              {listed.map((i) => (
-                <tr key={i.id}>
-                  <td><b className="small">{i.name}</b></td>
-                  <td><ConditionBadge cond={i.condition} /></td>
-                  <td className="num">{fmtUsd(i.listing_price)}</td>
-                  <td className="num faint">{fmtUsd(i.value)}</td>
-                  <td className="right"><button className="small" onClick={() => cancelOne(i)}>Cancel</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="inv-table-wrap">
+            <table className="table inv-table">
+              <thead><tr><th>Card</th><th>Condition</th><th className="right">Listed at</th><th className="right">Market</th><th></th></tr></thead>
+              <tbody>
+                {listed.map((i) => (
+                  <tr key={i.id}>
+                    <td><b className="small">{i.name}</b></td>
+                    <td><ConditionBadge cond={i.condition} /></td>
+                    <td className="num">{fmtUsd(i.listing_price)}</td>
+                    <td className="num faint">{fmtUsd(i.value)}</td>
+                    <td className="right"><button className="small" onClick={() => cancelOne(i)}>Cancel</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )
       )}
 
@@ -1314,77 +1613,81 @@ export function InventoryView() {
 
       {tab === 'grading' && (
         pendingGrading.length === 0 ? (
-          <EmptyState icon="⚖" text="Nothing at the grading company" sub="Use the ⚖ Grade button on a raw card worth $15+. CGC takes cards from $15 and can return a gold-label Pristine 10; Beckett BGS accepts $50+ and can return a Black Label 10." />
+          <UiEmpty icon="scale" title="Nothing at the grading company" text="Use the Grade action on a raw card worth $15+. CGC takes cards from $15 and can return a gold-label Pristine 10; Beckett BGS accepts $50+ and can return a Black Label 10." />
         ) : (
-          <table className="table">
-            <thead><tr><th>Card</th><th>Service</th><th>Submitted as</th><th className="right">Back in</th></tr></thead>
+          <div className="inv-table-wrap">
+            <table className="table inv-table">
+              <thead><tr><th>Card</th><th>Service</th><th>Submitted as</th><th className="right">Back in</th></tr></thead>
+              <tbody>
+                {pendingGrading.map((p) => {
+                  const svc = gradingSvc.find((s) => s.id === p.grading_service)
+                  const msLeft = new Date(p.grading_due_at).getTime() - Date.now()
+                  // Game-days are 12h or 24h per the save's setting — same formatting as the Grading page.
+                  const back = gameDayEtaFor(state?.day?.lengthHours ?? 2, msLeft)
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <div className="row inv-card-link" onClick={() => openCard(p.card_id)}>
+                          <div style={{ width: 32 }}><CardImg src={p.image_small} alt={p.name} cardId={p.card_id} /></div>
+                          <b className="small">{p.name}</b>
+                        </div>
+                      </td>
+                      <td className="small">{svc?.name ?? p.grading_service}</td>
+                      <td><ConditionBadge cond={p.condition} /></td>
+                      <td className="num">{back}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+
+      {tab === 'incoming' && (
+        <div className="inv-table-wrap">
+          <table className="table inv-table">
+            <thead><tr><th>Card</th><th>From</th><th>Channel</th><th>Condition</th><th className="right">Arrives in</th></tr></thead>
             <tbody>
-              {pendingGrading.map((p) => {
-                const svc = gradingSvc.find((s) => s.id === p.grading_service)
-                const msLeft = new Date(p.grading_due_at).getTime() - Date.now()
-                // Game-days are 12h or 24h per the save's setting — same formatting as the Grading page.
-                const back = gameDayEtaFor(state?.day?.lengthHours ?? 2, msLeft)
+              {incoming.map((d) => {
+                const msLeft = new Date(d.due_at).getTime() - Date.now()
+                const eta = gameDayEtaFor(state?.day?.lengthHours ?? 2, msLeft)
                 return (
-                  <tr key={p.id}>
+                  <tr key={d.id}>
                     <td>
-                      <div className="row" style={{ cursor: 'pointer' }} onClick={() => openCard(p.card_id)}>
-                        <div style={{ width: 32 }}><CardImg src={p.image_small} alt={p.name} cardId={p.card_id} /></div>
-                        <b className="small">{p.name}</b>
+                      <div className="row inv-card-link" onClick={() => openCard(d.card_id)}>
+                        <div style={{ width: 32 }}><CardImg src={d.image_small} alt={d.name} cardId={d.card_id} /></div>
+                        <b className="small">{d.name}{d.quantity > 1 ? ` ×${d.quantity}` : ''}</b>
                       </div>
                     </td>
-                    <td className="small">{svc?.name ?? p.grading_service}</td>
-                    <td><ConditionBadge cond={p.condition} /></td>
-                    <td className="num">{back}</td>
+                    <td className="small">{d.seller ?? 'Distributor'}</td>
+                    <td className="small">{d.via === 'ebay' ? 'BidBay' : 'Market'}</td>
+                    <td><ConditionBadge cond={d.condition} /></td>
+                    <td className="num">{eta}</td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
-        )
-      )}
-
-      {tab === 'incoming' && (
-        <table className="table">
-          <thead><tr><th>Card</th><th>From</th><th>Channel</th><th>Condition</th><th className="right">Arrives in</th></tr></thead>
-          <tbody>
-            {incoming.map((d) => {
-              const msLeft = new Date(d.due_at).getTime() - Date.now()
-              const eta = gameDayEtaFor(state?.day?.lengthHours ?? 2, msLeft)
-              return (
-                <tr key={d.id}>
-                  <td>
-                    <div className="row" style={{ cursor: 'pointer' }} onClick={() => openCard(d.card_id)}>
-                      <div style={{ width: 32 }}><CardImg src={d.image_small} alt={d.name} cardId={d.card_id} /></div>
-                      <b className="small">{d.name}{d.quantity > 1 ? ` ×${d.quantity}` : ''}</b>
-                    </div>
-                  </td>
-                  <td className="small">{d.seller ?? 'Distributor'}</td>
-                  <td className="small">{d.via === 'ebay' ? 'BidBay' : 'Market'}</td>
-                  <td><ConditionBadge cond={d.condition} /></td>
-                  <td className="num">{eta}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        </div>
       )}
 
       {tab === 'sealed' && (
-        <div>
+        <div className="inv-tab-body">
           <FirstUseTip surface="futures">
             Sealed product trades like a commodity now, and <b>condition is the whole spread</b>: case-fresh boxes sell
             <b> above market</b> (up to +10% on new print runs — the premium fades on vintage, where every surviving
             fresh box is already a survivor), while <b>worn</b> boxes — shrink scuffed, corners dinged, or just aged on
-            a bad shelf — sell below it. Fresh stock slips to worn a little every game-day; the <b>🧵 damage dock</b>
-            re-wraps worn boxes back to fresh for 10% of unit value, or dumps them fee-free. And the <b>🏦 loan desk</b>
+            a bad shelf — sell below it. Fresh stock slips to worn a little every game-day; the <b>damage dock</b>
+            re-wraps worn boxes back to fresh for 10% of unit value, or dumps them fee-free. And the <b>loan desk</b>
             lends against your sealed inventory like gold at the bank: post boxes as collateral (they sit in the vault,
             unrippable), borrow up to 60% of their worn value at 0.6%/game-day, redeem units early or walk away and let
             the bank keep them. The loan sits on your books — net worth stays honest.
           </FirstUseTip>
           {futures && (futures.activeLoans > 0 || futures.collateralUnits > 0) && (
-            <div className="panel mb14" style={{ borderColor: futures.loans.some((l) => l.overhanging) ? 'rgba(239,68,68,0.4)' : 'rgba(255,203,5,0.35)' }}>
+            <div className={`inv-panel${futures.loans.some((l) => l.overhanging) ? ' is-bad' : ' is-accent'}`}>
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <b>🏦 Loan desk</b>
+                <b className="inv-panel-title"><Icon name="landmark" size={15} /> Loan desk</b>
                 <span className="small muted">
                   {futures.activeLoans} active ticket{futures.activeLoans === 1 ? '' : 's'} · {fmtUsd(futures.outstanding)} outstanding
                   {' · '}{futures.collateralUnits} unit{futures.collateralUnits === 1 ? '' : 's'} in the vault ({fmtUsd(futures.escrowedValue)} worn value)
@@ -1393,14 +1696,14 @@ export function InventoryView() {
               </div>
               <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {futures.loans.map((l) => (
-                  <div key={l.id} className="row small" style={{ gap: 8, padding: '6px 10px', background: 'var(--panel2)', borderRadius: 6, flexWrap: 'wrap' }}>
+                  <div key={l.id} className="inv-loan-ticket">
                     {/* Keyed by product so a ticket whose collateral changed starts
                         the fallback ladder over instead of inheriting a failure. */}
                     <SealedThumb key={l.collateralProductId ?? 'none'} row={sealedById.get(l.collateralProductId ?? '')} small />
                     <b style={{ minWidth: 0, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>#{l.id} {l.collateralName}</b>
                     <span className="faint">{l.collateralLeft}× in vault</span>
                     <span className="faint">{(l.rateDaily * 100).toFixed(1)}%/day</span>
-                    {l.overhanging && <span className="badge" style={{ background: 'rgba(239,68,68,0.2)', color: 'var(--red)' }} title={`Balance outgrew the collateral — whole ticket re-priced ×${futures.terms.overhangRateMult}`}>⚠ overhanging</span>}
+                    {l.overhanging && <span className="inv-pill is-bad" title={`Balance outgrew the collateral — whole ticket re-priced ×${futures.terms.overhangRateMult}`}><Icon name="alert" size={11} /> overhanging</span>}
                     <b>balance {fmtUsd(l.balance)}</b>
                     <input
                       type="number"
@@ -1420,10 +1723,10 @@ export function InventoryView() {
             </div>
           )}
           {sealed.length === 0 ? (
-            <EmptyState icon="📦" text="No sealed stock" sub="Buy from the Pack Shop — every purchase arrives sealed. Open it here whenever you want." />
+            <UiEmpty icon="package" title="No sealed stock" text="Buy from the Pack Shop — every purchase arrives sealed. Open it here whenever you want." />
           ) : (
             <div>
-              <div className="filter-row" style={{ marginBottom: 10 }}>
+              <div className="filter-row inv-toolbar">
                 <SearchInput value={sealedQ} onChange={setSealedQ} placeholder="Search sealed stock…" />
                 <SortSelect
                   value={sealedSort}
@@ -1439,17 +1742,18 @@ export function InventoryView() {
                 />
                 <span className="result-count faint small">{shownSealed.length} of {sealed.length} products</span>
               </div>
-              <div className="row mb14" style={{ gap: 22 }}>
-                <div><div className="faint small">MARKET VALUE</div><div className="price" style={{ fontSize: 18 }}>{fmtUsd(sealed.reduce((a, s) => a + s.market_value, 0))}</div></div>
-                <div><div className="faint small">COST BASIS</div><div className="price" style={{ fontSize: 18 }}>{fmtUsd(sealed.reduce((a, s) => a + s.basis, 0))}</div></div>
+              <div className="inv-sealed-stats">
+                <div><span>Market value</span><b>{fmtUsd(sealed.reduce((a, s) => a + s.market_value, 0))}</b></div>
+                <div><span>Cost basis</span><b>{fmtUsd(sealed.reduce((a, s) => a + s.basis, 0))}</b></div>
                 <div>
-                  <div className="faint small">UNREALIZED P&L</div>
-                  <div className="price" style={{ fontSize: 18, color: sealed.reduce((a, s) => a + s.unrealized, 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>
+                  <span>Unrealized P&amp;L</span>
+                  <b style={{ color: sealed.reduce((a, s) => a + s.unrealized, 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>
                     {fmtUsd(sealed.reduce((a, s) => a + s.unrealized, 0))}
-                  </div>
+                  </b>
                 </div>
               </div>
-              <table className="table">
+              <div className="inv-table-wrap">
+              <table className="table inv-table inv-sealed-table">
                 <thead><tr><th>Product</th><th className="right">Fresh</th><th className="right">Worn</th><th className="right">Fresh px</th><th className="right">Worn px</th><th className="right">P&L</th><th></th></tr></thead>
                 <tbody>
                   {shownSealed.map((s) => {
@@ -1461,13 +1765,13 @@ export function InventoryView() {
                     return (
                       <tr key={s.product_id}>
                         <td>
-                          <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+                          <div className="inv-sealed-prod">
                             <SealedThumb row={s} />
                             <div style={{ minWidth: 0 }}>
                               <b className="small">{s.name}</b>{' '}
-                              {s.oop && <span className="badge oop" title={`Print run ended ~${s.oop_months} months ago`}>📈 OOP</span>}
-                              {wornQty > 0 && <span className="badge est" title="Worn: shrink scuffed, corners dinged — trades below market">worn ×{wornQty}</span>}
-                              {vaultQty > 0 && <span className="badge live" title="Posted as loan-desk collateral — in the bank's vault, untouchable until redeemed">🏦 vault ×{vaultQty}</span>}
+                              {s.oop && <span className="inv-pill is-ok" title={`Print run ended ~${s.oop_months} months ago`}><Icon name="trending" size={11} /> OOP</span>}
+                              {wornQty > 0 && <span className="inv-pill is-warn" title="Worn: shrink scuffed, corners dinged — trades below market">worn ×{wornQty}</span>}
+                              {vaultQty > 0 && <span className="inv-pill is-ok" title="Posted as loan-desk collateral — in the bank's vault, untouchable until redeemed"><Icon name="landmark" size={11} /> vault ×{vaultQty}</span>}
                               <div className="faint small">{s.tillGift ? 'Till gift · free pack' : `${s.source === 'pricecharting' ? 'PriceCharting' : 'est. price'} · ${s.status}${f ? ` · fresh ${f.freshPremium > 0 ? '+' : ''}${f.freshPremium.toFixed(1)}%` : ''}`}</div>
                             </div>
                           </div>
@@ -1517,7 +1821,7 @@ export function InventoryView() {
                             {freshQty > 0 && !s.tillGift && <button className="small primary" onClick={() => sellSealedCond(s.product_id, freshQty, 'fresh')}>SELL FRESH · {fmtUsd(freshQty * (f?.freshPrice ?? s.market_price) * 0.9)}</button>}
                             {wornQty > 0 && f && (
                               <>
-                                <button className="small" title={`Damage dock re-wraps to fresh — fee ${fmtUsd(f.rewrapFee)}/unit`} onClick={() => rewrap(s.product_id, wornQty)}>🧵 RE-WRAP · {fmtUsd(f.rewrapFee * wornQty)}</button>
+                                <button className="small" title={`Damage dock re-wraps to fresh — fee ${fmtUsd(f.rewrapFee)}/unit`} onClick={() => rewrap(s.product_id, wornQty)}><Icon name="wrench" size={13} /> RE-WRAP · {fmtUsd(f.rewrapFee * wornQty)}</button>
                                 <button className="small" title="The dock on-sells worn boxes at their worn price, no dealer fee" onClick={() => dumpWorn(s.product_id, wornQty)}>DUMP · {fmtUsd(wornQty * f.wornPrice)}</button>
                               </>
                             )}
@@ -1527,7 +1831,7 @@ export function InventoryView() {
                                 title={`Loan desk: post these boxes as collateral, borrow ${(f.wornQty + f.freshQty) > 0 ? fmtUsd(Math.max(0, (f.freshQty + f.wornQty) * f.wornPrice * futures!.terms.collateralLtv)) : '$0'} at ${(futures!.terms.rateDaily * 100).toFixed(1)}%/game-day`}
                                 onClick={() => borrow(s.product_id, f.freshQty + f.wornQty, undefined)}
                               >
-                                🏦 POST ALL
+                                <Icon name="landmark" size={13} /> POST ALL
                               </button>
                             )}
                           </span>
@@ -1537,12 +1841,13 @@ export function InventoryView() {
                   })}
                 </tbody>
               </table>
-              <div className="small faint mt8">
-                <TipList
+              </div>
+              <div className="inv-tips-wrap">
+                <InvTips
                   items={[
-                    { icon: '💵', label: 'Sell now', text: <>today's price at the box's condition, minus a 10% dealer fee</> },
-                    { icon: '🗑️', label: 'Dump', text: <>worn price at the damage dock, no fee</> },
-                    { icon: '📈', label: 'Hold', text: <>out-of-print sealed appreciates; case-fresh premium fades on vintage</> },
+                    { key: 'sell', label: 'Sell now', text: <>today's price at the box's condition, minus a 10% dealer fee</> },
+                    { key: 'dump', label: 'Dump', text: <>worn price at the damage dock, no fee</> },
+                    { key: 'hold', label: 'Hold', text: <>out-of-print sealed appreciates; case-fresh premium fades on vintage</> },
                   ]}
                 />
               </div>
@@ -1552,18 +1857,18 @@ export function InventoryView() {
       )}
 
       {tab === 'supplies' && (
-        <div>
+        <div className="inv-tab-body">
           {supplies && supplies.wear.bareCards > 0 && (
-            <div className="panel" style={{ borderColor: 'rgba(239,68,68,0.35)', marginBottom: 14 }}>
+            <div className="inv-panel is-bad">
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <div>
-                  <b>⚠ {supplies.wear.bareCards.toLocaleString()} bare card{supplies.wear.bareCards === 1 ? '' : 's'} in the box</b>
+                  <b><Icon name="alert" size={14} /> {supplies.wear.bareCards.toLocaleString()} bare card{supplies.wear.bareCards === 1 ? '' : 's'} in the box</b>
                   <div className="small muted">Worth {fmtUsd(supplies.wear.bareValue)} at current grades. Each game-day, bare cards can slip a condition step — NM → LP is a 20% value hit. Listed, cased, and graded cards are safe.</div>
                 </div>
               </div>
             </div>
           )}
-          <div className="grid cols3 mb14">
+          <div className="inv-supply-grid">
             {(supplies?.stock ?? []).map((s) => (
               <SupplyCard key={s.kind} supply={s} onBought={load} />
             ))}
@@ -1574,21 +1879,25 @@ export function InventoryView() {
               {' · '}supplies spend books as shop overhead (deductible)
             </div>
           )}
-          <p className="small muted mt14">
+          <p className="small muted inv-fineprint">
             Cards are physical objects. Left loose in a box, they wear — and condition is money: NM is 100% of market,
             LP 80%, MP 65%, HP 50%. The richer the card, the more carefully the world handles it, but nothing protects
-            like a sleeve. Select "🛡" on any raw card to protect it; the shop's buyer sources cards pre-sleeved.
+            like a sleeve. Use the Sleeve / toploader action on any raw card to protect it; the shop's buyer sources cards pre-sleeved.
           </p>
           <InsurancePanel key="insurance" />
         </div>
       )}
 
-      <div className="panel mt22">
-        <h2>Sales log</h2>
+      <section className="inv-panel inv-sales">
+        <div className="inv-sales-head">
+          <h2 className="inv-panel-title"><Icon name="receipt" size={15} /> Sales log</h2>
+          <span className="inv-panel-sub">{sales.length} recorded sale{sales.length === 1 ? '' : 's'}</span>
+        </div>
         {sales.length === 0 ? (
-          <EmptyState icon="💰" text="No sales yet" sub="Listed cards sell to NPC buyers over time." />
+          <UiEmpty icon="banknote" title="No sales yet" text="Listed cards sell to NPC buyers over time." />
         ) : (
-          <table className="table">
+          <div className="inv-table-wrap">
+          <table className="table inv-table">
             <thead><tr><th>Card</th><th>Buyer</th><th className="right">Received</th><th className="right">Fee</th><th className="right">Profit</th><th className="right">When</th></tr></thead>
             <tbody>
               {sales.map((s) => (
@@ -1603,8 +1912,9 @@ export function InventoryView() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
-      </div>
+      </section>
       {gradePick && GradePicker()}
       {reveal && (
         <GradeRevealModal
@@ -1643,13 +1953,14 @@ function SupplyCard({ supply, onBought }: { supply: SuppliesStatus['stock'][numb
     }
   }
   return (
-    <div className="panel" style={{ margin: 0 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <b>{supply.icon} {supply.label}</b>
-        <span className="badge">{supply.quantity} in stock</span>
+    <div className="inv-panel inv-supply">
+      <div className="inv-supply-head">
+        <span className="inv-supply-ico"><Icon name={supplyIcon(supply.kind)} size={17} /></span>
+        <b>{supply.label}</b>
+        <span className="inv-pill">{supply.quantity} in stock</span>
       </div>
-      <div className="small muted mt8">{supply.blurb}</div>
-      <div className="row mt14" style={{ justifyContent: 'space-between' }}>
+      <div className="small muted inv-supply-blurb">{supply.blurb}</div>
+      <div className="inv-supply-foot">
         <span className="small">{fmtUsd(supply.unitCost * supply.packSize)} <span className="faint small">/ {supply.packSize}</span></span>
         <button className="primary" disabled={busy} onClick={buy}>Buy</button>
       </div>
@@ -1702,15 +2013,15 @@ function InsurancePanel() {
     )
   } else if (p.status === 'lapsed') {
     statusLine = (
-      <div className="small" style={{ color: 'var(--red)' }}>
-        ⚠ LAPSED — the premium draft bounced. {p.graceDaysLeft} day{p.graceDaysLeft === 1 ? '' : 's'} of grace to rebind
+      <div className="small inv-warn-line is-bad">
+        <Icon name="alert" size={13} /> LAPSED — the premium draft bounced. {p.graceDaysLeft} day{p.graceDaysLeft === 1 ? '' : 's'} of grace to rebind
         without a new waiting period, then disasters are fully yours.
       </div>
     )
   } else if (p.waitingDaysLeft > 0) {
     statusLine = (
-      <div className="small" style={{ color: 'var(--gold, #facc15)' }}>
-        ⏳ Waiting period — {p.waitingDaysLeft} day{p.waitingDaysLeft === 1 ? '' : 's'} until claims are honored. You can't
+      <div className="small inv-warn-line">
+        <Icon name="clock" size={13} /> Waiting period — {p.waitingDaysLeft} day{p.waitingDaysLeft === 1 ? '' : 's'} until claims are honored. You can't
         buy the umbrella in the rain.
       </div>
     )
@@ -1725,9 +2036,9 @@ function InsurancePanel() {
   }
 
   return (
-    <div className="panel" style={{ marginTop: 14 }}>
+    <div className="inv-panel inv-insurance">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <b>{p ? `${p.tierIcon} Insurance — ${p.tierName}` : '🛡 Insurance'}</b>
+        <b className="inv-panel-title"><Icon name={p ? insuranceIcon(p.tier) : 'shield-check'} size={15} /> {p ? `Insurance — ${p.tierName}` : 'Insurance'}</b>
         <div className="row" style={{ gap: 8 }}>
           {p && p.status === 'active' && <button className="ghost small" disabled={busy} onClick={cancel}>Cancel policy</button>}
           <button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'Hide details' : 'Details & claims'}</button>
@@ -1736,16 +2047,16 @@ function InsurancePanel() {
       <div className="mt8">{statusLine}</div>
       {open && (
         <>
-          <div className="grid cols3 mt14">
+          <div className="inv-tier-grid">
             {ins.tiers.map((t) => (
-              <div key={t.id} className="panel" style={{ margin: 0 }}>
+              <div key={t.id} className={`inv-tier${p?.tier === t.id && p.status === 'active' ? ' is-held' : ''}`}>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <b>{t.icon} {t.name}</b>
-                  {p?.tier === t.id && p.status === 'active' && <span className="badge">held</span>}
+                  <b><Icon name={insuranceIcon(t.id)} size={14} /> {t.name}</b>
+                  {p?.tier === t.id && p.status === 'active' && <span className="inv-pill is-ok">held</span>}
                 </div>
-                <div className="small muted mt8">{t.blurb}</div>
-                <div className="small mt8">{Math.round(t.coverage * 100)}% coverage · {Math.round(t.deductibleFrac * 100)}% deductible · cap {Math.round(t.capFrac * 100)}% of value</div>
-                <div className="row mt14" style={{ justifyContent: 'space-between' }}>
+                <div className="small muted">{t.blurb}</div>
+                <div className="small">{Math.round(t.coverage * 100)}% coverage · {Math.round(t.deductibleFrac * 100)}% deductible · cap {Math.round(t.capFrac * 100)}% of value</div>
+                <div className="inv-tier-foot">
                   <span className="small">{fmtUsd(ins.weeklyPremiums[t.id] ?? 0)} <span className="faint small">/ wk</span></span>
                   <button className="primary small" disabled={busy || (!!p && p.status === 'active')} onClick={() => bind(t.id)}>
                     {p?.tier === t.id && p.status === 'active' ? 'Bound' : 'Bind'}
@@ -1755,22 +2066,23 @@ function InsurancePanel() {
             ))}
           </div>
           {p && (
-            <div className="faint small mt8">
+            <div className="faint small inv-ins-note">
               Lifetime: {fmtUsd(p.lifetimePremium)} paid in premiums · {fmtUsd(p.lifetimeClaims)} recovered on claims.
               Appraisal: {fmtUsd(ins.appraisal.raw)} raw + {fmtUsd(ins.appraisal.slab)} slabs + {fmtUsd(ins.appraisal.sealed)} sealed.
-              {p.vaultImmuneSlabs && ' 🏆 Vault rider: your slabs sleep off-site — leaks, spills, heat, and thieves can’t touch them.'}
-              {!p.vaultImmuneSlabs && p.storageSurcharge ? ` 🗄 Storage surcharge: ${fmtUsd(p.storageSurcharge)}/wk for the lockers.` : ''}
+              {p.vaultImmuneSlabs && ' Vault rider: your slabs sleep off-site — leaks, spills, heat, and thieves can’t touch them.'}
+              {!p.vaultImmuneSlabs && p.storageSurcharge ? ` Storage surcharge: ${fmtUsd(p.storageSurcharge)}/wk for the lockers.` : ''}
               {p.vaultProtected != null && p.vaultProtected > 0 && p.vaultExposed != null && p.vaultExposed > 0 && (
-                <span style={{ color: 'var(--gold, #eab308)' }}> The vault shields your {p.vaultProtected} most valuable slab{p.vaultProtected === 1 ? '' : 's'} — {p.vaultExposed} overflow slab{p.vaultExposed === 1 ? '' : 's'} still sleep{p.vaultExposed === 1 ? 's' : ''} at home, exposed.</span>
+                <span className="inv-warn-line" style={{ marginLeft: 4 }}><Icon name="alert" size={12} /> The vault shields your {p.vaultProtected} most valuable slab{p.vaultProtected === 1 ? '' : 's'} — {p.vaultExposed} overflow slab{p.vaultExposed === 1 ? '' : 's'} still sleep{p.vaultExposed === 1 ? 's' : ''} at home, exposed.</span>
               )}
             </div>
           )}
-          <div className="mt14">
+          <div className="inv-claims">
             <b className="small">Claims history</b>
             {(!p || p.claims.length === 0) ? (
               <div className="faint small mt8">No claims — long may it last.</div>
             ) : (
-              <table className="table mt8">
+              <div className="inv-table-wrap mt8">
+              <table className="table inv-table">
                 <thead><tr><th>When</th><th>Event</th><th>Damage</th><th className="right">Loss</th><th className="right">Paid</th></tr></thead>
                 <tbody>
                   {p.claims.map((c, i) => (
@@ -1788,13 +2100,14 @@ function InsurancePanel() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
-          <p className="small muted mt14">
+          <p className="small muted inv-fineprint">
             New policies carry a 7-day waiting period, and a bounced premium lapses the policy (7 days of grace to rebind,
             then it's a fresh policy with a fresh wait). Disasters hit collection boxes at home — slabs shrug off water and
             heat but not thieves, and severe break-ins remove cards outright: claimed at covered value, or gone forever.
-            The 🏆 vault rider stores every slab off-site — immune to the whole disaster roll — and each rented locker
+            The vault rider stores every slab off-site — immune to the whole disaster roll — and each rented locker
             adds a small surcharge to the weekly premium (more doors, more watch).
           </p>
         </>

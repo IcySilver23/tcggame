@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, type LocalFeedRow, type LocalKind, type LocalMessage, type LocalReveal, type MyLocalListing, type MyLocalSale, type SealedStockRow } from '../api'
+import { api, type LocalFeedRow, type LocalKind, type LocalMeetResult, type LocalMessage, type LocalReveal, type MyLocalListing, type MyLocalSale, type SealedStockRow } from '../api'
 import { crinkle, flipSwish, hitStinger, ripChime } from '../audio'
 import { useStore } from '../store'
-import { CardImg, EmptyState, FirstUseTip, fmtUsd, LoadFailure, SlabCard, TipList } from '../components'
+import { CardImg, FirstUseTip, fmtUsd, SlabCard } from '../components'
+import { EmptyState, useEscape, useFocusTrap } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import cardBack from '../assets/card-back.png'
 
 // ---------------------------------------------------------------------------
@@ -22,6 +24,7 @@ import cardBack from '../assets/card-back.png'
 
 type Sort = 'best' | 'price_asc' | 'price_desc' | 'newest'
 type Tab = 'browse' | 'mine'
+type LocalMeetOk = Extract<LocalMeetResult, { ok: true }>
 
 const SORTS: { id: Sort; label: string }[] = [
   { id: 'best', label: 'Closest match' },
@@ -31,7 +34,7 @@ const SORTS: { id: Sort; label: string }[] = [
 ]
 
 const srcLabel = (s: string) => (s === 'facebook' ? 'Facebook Marketplace' : 'Craigslist')
-const srcIcon = (s: string) => (s === 'facebook' ? '📘' : '📋')
+const srcIcon = (s: string): IconName => (s === 'facebook' ? 'cart' : 'tag')
 
 function ago(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
@@ -45,9 +48,9 @@ function ago(iso: string): string {
 /** Marketplace's green "Good deal" chip — same thresholds the game always used. */
 function DealTag({ delta, tell }: { delta: number; tell: LocalFeedRow['tell'] }) {
   const pct = Math.round(delta * 100)
-  if (tell === '🐟') return <span className="ld-flag" title="Too good to be true? Cheap local deals can be counterfeits — corner-check it in the lot.">🐟 too good?</span>
-  if (pct <= -50) return <span className="ld-deal hot" title="More than half off this card's market value">🔥 {pct}% off</span>
-  if (pct <= -15) return <span className="ld-deal">✓ Good deal</span>
+  if (tell === '🐟') return <span className="ld-flag" title="Too good to be true? Cheap local deals can be counterfeits — corner-check it in the lot."><Icon name="alert" size={12} /> too good?</span>
+  if (pct <= -50) return <span className="ld-deal hot" title="More than half off this card's market value"><Icon name="flame" size={12} /> {pct}% off</span>
+  if (pct <= -15) return <span className="ld-deal"><Icon name="check" size={12} /> Good deal</span>
   if (pct >= 15) return <span className="ld-dreamer">+{pct}% vs market</span>
   return null
 }
@@ -72,25 +75,33 @@ function Chrome({
   return (
     <div className="ld-chrome">
       <div className="ld-top">
-        <div className="ld-wordmark" title="Local Deals — cash, no fees, no recourse">
-          Local<span>Deals</span>
+        <div className="ld-brand">
+          <span className="ld-brand-mark" aria-hidden><Icon name="pin" size={22} /></span>
+          <div className="ld-brand-copy">
+            <span className="ld-kicker"><Icon name="car" size={12} /> Parking-lot meetups</span>
+            <h1 className="ld-wordmark" title="Local Deals — cash, no fees, no recourse">
+              Local <span>Deals</span>
+            </h1>
+            <p className="ld-tagline">Cash in a public lot. No fees, no protection.</p>
+          </div>
         </div>
-        <form className="ld-search" onSubmit={(e) => { e.preventDefault(); onSearch() }}>
+        <form className="ld-search" role="search" onSubmit={(e) => { e.preventDefault(); onSearch() }}>
+          <Icon name="search" size={16} className="ld-search-ic" />
           <input type="search" placeholder="Search sellers and listings" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search listings" />
-          <button type="submit" className="ld-go" aria-label="Search">🔍</button>
+          <button type="submit" className="ld-go" aria-label="Search"><Icon name="arrow-right" size={16} /></button>
         </form>
         {/* Marketplace keeps "Create new listing" in the left rail only — a
             second one in the chrome was pure duplication. */}
       </div>
 
-      <div className="ld-tabs" role="tablist">
-        <button className={`ld-tab ${tab === 'browse' ? 'on' : ''}`} role="tab" aria-selected={tab === 'browse'} onClick={() => setTab('browse')}>
-          Nearby chats
+      <div className="ld-tabs" role="group" aria-label="Local Deals views">
+        <button type="button" className={`ld-tab ${tab === 'browse' ? 'on' : ''}`} aria-pressed={tab === 'browse'} onClick={() => setTab('browse')}>
+          <Icon name="message" size={15} /> Nearby chats
         </button>
-        <button className={`ld-tab ${tab === 'mine' ? 'on' : ''}`} role="tab" aria-selected={tab === 'mine'} onClick={() => setTab('mine')}>
-          Your posts{mineCount > 0 && <span className="ld-badge">{mineCount}</span>}
+        <button type="button" className={`ld-tab ${tab === 'mine' ? 'on' : ''}`} aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>
+          <Icon name="tag" size={15} /> Your posts{mineCount > 0 && <span className="ld-badge">{mineCount}</span>}
         </button>
-        <span className="ld-tabs-note">Person to person · cash only · no buyer protection</span>
+        <span className="ld-tabs-note"><Icon name="alert" size={13} /> Person to person · cash only · no buyer protection</span>
       </div>
     </div>
   )
@@ -127,7 +138,7 @@ function Rail({
 
   return (
     <aside className="ld-rail" aria-label="Filters">
-      <button className="ld-create ld-create-block" onClick={onCreate}>+ Create new listing</button>
+      <button type="button" className="ld-create ld-create-block" onClick={onCreate}><Icon name="plus" size={15} /> Create new listing</button>
 
       <div className="ld-fgroup">
         <div className="ld-flabel">Price</div>
@@ -142,14 +153,14 @@ function Rail({
         <div className="ld-flabel">Source</div>
         {(
           [
-            ['all', 'All listings'],
-            ['facebook', '📘 Facebook Marketplace'],
-            ['craigslist', '📋 Craigslist'],
-          ] as [Filters['source'], string][]
-        ).map(([id, label]) => (
+            ['all', 'All listings', 'layers'],
+            ['facebook', 'Facebook Marketplace', 'cart'],
+            ['craigslist', 'Craigslist', 'tag'],
+          ] as [Filters['source'], string, IconName][]
+        ).map(([id, label, ic]) => (
           <label className="ld-check" key={id}>
             <input type="radio" name="ld-src" checked={f.source === id} onChange={() => setF({ source: id })} />
-            {label}
+            <span className="ld-check-label"><Icon name={ic} size={14} /> {label}</span>
           </label>
         ))}
       </div>
@@ -187,8 +198,9 @@ function Rail({
       </div>
 
       <div className="ld-safety">
-        <b>Meet in public.</b> Cash only — once it changes hands there's no recourse, and nobody owes you an
-        explanation if they don't show.
+        <span className="ld-safety-ic" aria-hidden><Icon name="alert" size={15} /></span>
+        <span><b>Meet in public.</b> Cash only — once it changes hands there's no recourse, and nobody owes you an
+        explanation if they don't show.</span>
       </div>
     </aside>
   )
@@ -208,15 +220,15 @@ function ItemArt({ r, cls }: { r: { image: string | null; imageCardId: string | 
   }
   // No photo of a known thing (a sealed product with no wrapper art) is not a
   // mystery — it is just missing a photo, and must not pretend otherwise.
-  return <div className={`${cls} ld-noart`} role="img" aria-label="No photo supplied"><span aria-hidden>📦</span></div>
+  return <div className={`${cls} ld-noart`} role="img" aria-label="No photo supplied"><span aria-hidden><Icon name="package" size={28} /></span></div>
 }
 
-const KIND_ICON: Record<LocalKind, string> = {
-  card: '🃏',
-  sealed: '📦',
-  bundle: '📚',
-  mystery_slab: '💠',
-  mystery_box: '🎁',
+const KIND_ICON: Record<LocalKind, IconName> = {
+  card: 'card',
+  sealed: 'package',
+  bundle: 'layers',
+  mystery_slab: 'disc',
+  mystery_box: 'gift',
 }
 
 // --- a seller's thread ------------------------------------------------------
@@ -241,17 +253,17 @@ function ThreadRow({
   onOpen,
 }: {
   r: LocalFeedRow
-  onOpen: () => void
+  onOpen: (opener: HTMLElement) => void
 }) {
   return (
-    <article className={`ld-thread-row ${r.ghosted ? 'ghosted' : ''}`} onClick={onOpen} role="button" tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter') onOpen() }}>
+    <article className={`ld-thread-row ${r.ghosted ? 'ghosted' : ''}`} onClick={(e) => onOpen(e.currentTarget)} role="button" tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(e.currentTarget) } }}>
       <div className="ld-thread-ava" aria-hidden>{r.seller.slice(0, 1).toUpperCase()}</div>
 
       <div className="ld-thread-main">
         <div className="ld-thread-top">
           <b>{r.seller}</b>
-          <span>{srcIcon(r.source)} {srcLabel(r.source)}</span>
+          <span className="ld-src"><Icon name={srcIcon(r.source)} size={12} /> {srcLabel(r.source)}</span>
           <span>·</span>
           <span>{ago(r.postedAt)}</span>
         </div>
@@ -265,18 +277,18 @@ function ThreadRow({
 
         <div className="ld-thread-tags">
           <span className="ld-kind" title={`Listing type: ${r.kindLabel}`}>
-            {KIND_ICON[r.kind]} {r.kindLabel}
+            <Icon name={KIND_ICON[r.kind]} size={12} /> {r.kindLabel}
           </span>
           <DealTag delta={r.delta} tell={r.tell} />
-          {r.ghosted && <span className="ld-ghost" title="This seller has ghosted you before">👻 ghosted</span>}
-          {r.counterOffer != null && <span className="ld-countered" title="They countered your offer">💬 countered {fmtUsd(r.counterOffer)}</span>}
+          {r.ghosted && <span className="ld-ghost" title="This seller has ghosted you before"><Icon name="ghost" size={12} /> ghosted</span>}
+          {r.counterOffer != null && <span className="ld-countered" title="They countered your offer"><Icon name="message" size={12} /> countered {fmtUsd(r.counterOffer)}</span>}
         </div>
       </div>
 
       <div className="ld-thread-art">
         <ItemArt r={r} cls="ld-thread-img" />
       </div>
-      <span className="ld-thread-open" aria-hidden>→</span>
+      <span className="ld-thread-open" aria-hidden><Icon name="chevron-right" size={18} /></span>
     </article>
   )
 }
@@ -289,28 +301,33 @@ function Detail({
   onMeet,
   onOffer,
   busy,
+  fallbackFocus,
 }: {
   r: LocalFeedRow
   onClose: () => void
   onMeet: () => void
   onOffer: () => void
   busy: boolean
+  fallbackFocus?: () => HTMLElement | null
 }) {
   const { openCard } = useStore()
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(true, ref, fallbackFocus)
+  useEscape(true, onClose)
   const pct = Math.round(r.delta * 100)
   return (
     <div className="ld-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="ld-sheet ld-chat-sheet" role="dialog" aria-label={`Conversation with ${r.seller}`}>
+      <div ref={ref} className="ld-sheet" role="dialog" aria-modal="true" aria-label={`Conversation with ${r.seller}`}>
         <header className="ld-chat-head">
           <div className="ld-avatar lg" aria-hidden>{r.seller.slice(0, 1).toUpperCase()}</div>
           <div className="ld-chat-who">
             <b>{r.seller}</b>
-            <span>{srcIcon(r.source)} {srcLabel(r.source)} · no rating · cash only</span>
+            <span><Icon name={srcIcon(r.source)} size={12} /> {srcLabel(r.source)} · no rating · cash only</span>
           </div>
           <span className={`ld-chat-status ${r.ghosted ? 'bad' : ''}`}>
-            {r.ghosted ? '👻 ghosted before' : '● active'}
+            {r.ghosted ? <><Icon name="ghost" size={12} /> ghosted before</> : <><span className="ld-dot" aria-hidden /> active</>}
           </span>
-          <button className="ld-close ld-chat-close" onClick={onClose} aria-label="Close">✕</button>
+          <button className="ld-close ld-chat-close" onClick={onClose} aria-label="Close" autoFocus><Icon name="x" size={16} /></button>
         </header>
 
         <div className="ld-chat-body">
@@ -318,7 +335,7 @@ function Detail({
             <div className="ld-chat-art"><ItemArt r={r} cls="ld-chat-img" /></div>
             <div className="ld-chat-listing-main">
               <div className="ld-facts">
-                <span className="ld-kind" title={`Listing type: ${r.kindLabel}`}>{KIND_ICON[r.kind]} {r.kindLabel}</span>
+                <span className="ld-kind" title={`Listing type: ${r.kindLabel}`}><Icon name={KIND_ICON[r.kind]} size={12} /> {r.kindLabel}</span>
                 {r.kind === 'card' && <span className="ld-cond">{r.condition}</span>}
                 {r.kind !== 'card' && r.detail && <span>{r.detail}</span>}
                 <span>·</span>
@@ -357,14 +374,14 @@ function Detail({
             )}
             {r.kind === 'mystery_slab' && (
               <div className="ld-blind">
-                💠 Nobody has had this slab graded or looked at. The card and the
+                <Icon name="disc" size={15} /> Nobody has had this slab graded or looked at. The card and the
                 grade are decided — you just do not get to see them until you are
                 holding it.
               </div>
             )}
             {r.kind === 'mystery_box' && (
               <div className="ld-blind">
-                🎁 The box is packed and taped. Contents are decided but
+                <Icon name="gift" size={15} /> The box is packed and taped. Contents are decided but
                 undisclosed — the estimate below is what is actually inside,
                 which is the only honest number a blind buy can have.
               </div>
@@ -376,15 +393,15 @@ function Detail({
           <div className="ld-chat-compose">
             {r.counterOffer != null ? (
               <button className="ld-primary" disabled={busy} onClick={onMeet}>
-                Meet & pay {fmtUsd(r.counterOffer)}
+                <Icon name="handshake" size={16} /> Meet & pay {fmtUsd(r.counterOffer)}
               </button>
             ) : (
               <>
                 <button className="ld-primary" disabled={busy} onClick={onMeet}>
-                  {busy ? 'On the way…' : 'Arrange the meetup'}
+                  <Icon name="calendar" size={16} /> {busy ? 'On the way…' : 'Arrange the meetup'}
                 </button>
                 <button className="ld-secondary" disabled={busy} onClick={onOffer}>
-                  Send an offer
+                  <Icon name="send" size={15} /> Send an offer
                 </button>
               </>
             )}
@@ -403,13 +420,14 @@ function Detail({
 
             {r.kind === 'card' && r.cardId && (
               <button className="ld-more" onClick={() => { onClose(); openCard(r.cardId!) }}>
-                View full card details →
+                View full card details <Icon name="arrow-right" size={13} />
               </button>
             )}
 
             <div className="ld-safety lg">
-              <b>Where you meet is agreed in the message.</b> Public lots only — the seller picks one when you
-              arrange it. Bring cash, check the corners, and walk if anything feels off.
+              <span className="ld-safety-ic" aria-hidden><Icon name="pin" size={15} /></span>
+              <span><b>Where you meet is agreed in the message.</b> Public lots only — the seller picks one when you
+              arrange it. Bring cash, check the corners, and walk if anything feels off.</span>
             </div>
           </div>
         </div>
@@ -441,7 +459,7 @@ function MyPost({
         <div className="ld-price">{fmtUsd(l.ask)}</div>
         <div className="ld-name">{l.name}</div>
         <div className="ld-sub">
-          <span className="ld-kind">{KIND_ICON[l.kind]} {l.kindLabel}</span>{' '}
+          <span className="ld-kind"><Icon name={KIND_ICON[l.kind]} size={12} /> {l.kindLabel}</span>{' '}
           {l.kind === 'card' ? l.condition : (l.detail ?? '')} · posted {new Date(l.postedAt).toLocaleDateString()} ·{' '}
           {daysLeft > 0 ? `${daysLeft}d left` : 'expired'}
         </div>
@@ -452,7 +470,7 @@ function MyPost({
           ) : (
             l.messages.slice(0, 4).map((m: LocalMessage, i: number) => (
               <div key={i} className={`ld-bubble ${m.kind}`}>
-                <span className="ld-bubble-who">{m.kind === 'ghost' ? '👻 ' : m.kind === 'lowball' ? '🌙 ' : ''}{m.buyer}</span>
+                <span className="ld-bubble-who">{m.kind === 'ghost' ? <Icon name="ghost" size={12} /> : m.kind === 'lowball' ? <Icon name="tag" size={12} /> : null}{m.buyer}</span>
                 <span className="ld-bubble-text">
                   {m.kind === 'lowball' && m.amount
                     ? `offered ${fmtUsd(m.amount)}`
@@ -462,7 +480,7 @@ function MyPost({
                 </span>
                 {m.kind !== 'ghost' && (
                   <button className="ld-quick" disabled={busy} onClick={() => onAccept(m.buyer, m.amount ?? undefined)}>
-                    Meet
+                    <Icon name="handshake" size={12} /> Meet
                   </button>
                 )}
               </div>
@@ -482,20 +500,23 @@ function MyPost({
 
 type Mode = 'card' | 'lot' | 'sealed'
 
-const MODES: { id: Mode; label: string; blurb: string }[] = [
+const MODES: { id: Mode; label: string; icon: IconName; blurb: string }[] = [
   {
     id: 'card',
-    label: '🃏 Single card',
+    label: 'Single card',
+    icon: 'card',
     blurb: 'Pick a raw card from your binder — no slabs, no known fakes.',
   },
   {
     id: 'lot',
-    label: '📚 Card lot',
+    label: 'Card lot',
+    icon: 'layers',
     blurb: 'Two or more raw cards sold as one listing. The contents are listed publicly — that is what makes it a lot instead of a mystery.',
   },
   {
     id: 'sealed',
-    label: '📦 Sealed',
+    label: 'Sealed',
+    icon: 'package',
     blurb: 'A pack, bundle or box straight off your shelf. Sold sealed, as-is — no returns and no peeking.',
   },
 ]
@@ -572,20 +593,20 @@ function Lister({ onPosted, open }: { onPosted: () => void; open: boolean }) {
   return (
     <div className="ld-form">
       <div className="ld-form-head">
-        <b>Create new listing</b>
-        <button className="ld-close" onClick={() => { setPick(false); setAskFor(null); setLotSel([]); setSealedSel(null) }} aria-label="Cancel">✕</button>
+        <b><Icon name="plus" size={15} /> Create new listing</b>
+        <button className="ld-close" onClick={() => { setPick(false); setAskFor(null); setLotSel([]); setSealedSel(null) }} aria-label="Cancel"><Icon name="x" size={16} /></button>
       </div>
 
-      <div className="ld-modes" role="tablist" aria-label="What are you listing?">
+      <div className="ld-modes" role="group" aria-label="What are you listing?">
         {MODES.map((m) => (
           <button
             key={m.id}
-            role="tab"
-            aria-selected={mode === m.id}
+            type="button"
+            aria-pressed={mode === m.id}
             className={`ld-mode ${mode === m.id ? 'on' : ''}`}
             onClick={() => { setMode(m.id); setAskFor(null); setLotSel([]); setSealedSel(null); setVal('') }}
           >
-            {m.label}
+            <Icon name={m.icon} size={15} /> {m.label}
           </button>
         ))}
       </div>
@@ -604,7 +625,7 @@ function Lister({ onPosted, open }: { onPosted: () => void; open: boolean }) {
                 className={`ld-pick-item ${sealedSel === s.product_id ? 'on' : ''}`}
                 onClick={() => { setSealedSel(s.product_id); setVal(String(Math.round(s.market_value * 100) / 100)) }}
               >
-                <span className="ld-pick-badge" aria-hidden>📦</span>
+                <span className="ld-pick-badge" aria-hidden><Icon name="package" size={24} /></span>
                 <span className="ld-pick-name">{s.name}</span>
                 <span className="ld-pick-meta">
                   ×{s.quantity} · {s.oop ? `OOP ${s.oop_months}mo` : s.status} · mkt {fmtUsd(s.market_value)}
@@ -674,13 +695,25 @@ export function LocalDealsView() {
   const [tab, setTab] = useState<Tab>('browse')
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [busy, setBusy] = useState<number | null>(null)
-  const [result, setResult] = useState<any>(null)
+  const [result, setResult] = useState<LocalMeetOk | null>(null)
   // The listing behind the last meetup, so the scene can put a face and a car
   // in it. Selling your own post has no row — that keeps the plain modal.
   const [sceneRow, setSceneRow] = useState<LocalFeedRow | null>(null)
   const [offerFor, setOfferFor] = useState<LocalFeedRow | null>(null)
   const [open, setOpen] = useState<LocalFeedRow | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const lastOpener = useRef<HTMLElement | null>(null)
+
+  const restoreListingFocus = () => {
+    const last = lastOpener.current
+    if (last && last !== document.body && last.isConnected && !last.matches(':disabled')) {
+      last.focus()
+      if (document.activeElement === last) return last
+    }
+    const first = document.querySelector<HTMLElement>('article.ld-thread-row')
+    if (first) { first.focus(); return first }
+    return null
+  }
 
   const [q, setQ] = useState('')
   const [appliedQ, setAppliedQ] = useState('')
@@ -702,7 +735,7 @@ export function LocalDealsView() {
         setSold(r.sold)
         if (fresh.length > 0) {
           const s = fresh[0]
-          toast(`💵 ${s.name} sold to ${s.buyer} for ${fmtUsd(s.paid)}`, 'good')
+          toast(`${s.name} sold to ${s.buyer} for ${fmtUsd(s.paid)}`, 'good')
           refreshState()
         }
       }),
@@ -768,7 +801,19 @@ export function LocalDealsView() {
   const total = feed?.length ?? 0
   const goCreate = () => { setTab('mine'); setCreateOpen(true) }
 
-  if (status === 'error') return <LoadFailure what="Local Deals" onRetry={() => load(true)} />
+  if (status === 'error') {
+    return (
+      <div className="ld">
+        <h1 className="sr-only">Local Deals</h1>
+        <EmptyState
+          icon="alert"
+          title="Couldn't load Local Deals"
+          text="The local server did not answer. Nothing was changed."
+          action={<button type="button" className="ld-primary" onClick={() => load(true)}>Try again</button>}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="ld">
@@ -782,15 +827,15 @@ export function LocalDealsView() {
       />
 
       <FirstUseTip surface="local">
-        <TipList
-          title="🪧 The wild west — read this first"
-          items={[
-            { icon: '🐟', label: 'Too good = fake', text: <>a 🐟 tell means the deal is <i>too</i> good — cheap enough to be a counterfeit</> },
-            { icon: '👻', label: '1 in 8 ghost', text: <>meetups vanish and sellers go quiet; nobody owes you an explanation</> },
-            { icon: '🚫', label: 'No protection', text: <>no fees either — but once the cash changes hands it's just the corners in your hand</> },
-            { icon: '🎲', label: 'Read the ask', text: <>local prices are vibes: clueless, dreaming, or scam-adjacent</> },
-          ]}
-        />
+        <div className="ld-tip">
+          <div className="ld-tip-title"><Icon name="pin" size={14} /> The wild west — read this first</div>
+          <div className="ld-tip-grid">
+            <div className="ld-tip-row"><Icon name="alert" size={15} /><span><b>Too good = fake</b> — a marked tell means the deal is <i>too</i> good — cheap enough to be a counterfeit</span></div>
+            <div className="ld-tip-row"><Icon name="ghost" size={15} /><span><b>1 in 8 ghost</b> — meetups vanish and sellers go quiet; nobody owes you an explanation</span></div>
+            <div className="ld-tip-row"><Icon name="x-circle" size={15} /><span><b>No protection</b> — no fees either — but once the cash changes hands it's just the corners in your hand</span></div>
+            <div className="ld-tip-row"><Icon name="scale" size={15} /><span><b>Read the ask</b> — local prices are vibes: clueless, dreaming, or scam-adjacent</span></div>
+          </div>
+        </div>
       </FirstUseTip>
 
       <div className="ld-shell">
@@ -810,17 +855,17 @@ export function LocalDealsView() {
               </div>
 
               {feed == null ? (
-                <EmptyState icon="🕰" text="Loading Marketplace…" sub="Scrolling past the furniture ads." />
+                <EmptyState icon="clock" title="Loading Marketplace…" text="Scrolling past the furniture ads." />
               ) : shown.length === 0 ? (
                 <EmptyState
-                  icon="🪧"
-                  text={total === 0 ? 'No sellers in the neighborhood' : 'No conversations match'}
-                  sub={total === 0 ? 'New posts land as the day goes on.' : 'Try fewer filters — the neighborhood is small and it turns over fast.'}
-                  action={total > 0 ? { label: 'Clear search & filters', onClick: () => { setAppliedQ(''); setQ(''); setF({ min: '', max: '', conds: [], source: 'all', hideFish: false }) } } : undefined}
+                  icon="pin"
+                  title={total === 0 ? 'No sellers in the neighborhood' : 'No conversations match'}
+                  text={total === 0 ? 'New posts land as the day goes on.' : 'Try fewer filters — the neighborhood is small and it turns over fast.'}
+                  action={total > 0 ? <button type="button" className="ld-primary" onClick={() => { setAppliedQ(''); setQ(''); setF({ min: '', max: '', conds: [], source: 'all', hideFish: false }) }}>Clear search & filters</button> : undefined}
                 />
               ) : (
                 <div className="ld-thread-list">
-                  {shown.map((r) => <ThreadRow key={r.id} r={r} onOpen={() => setOpen(r)} />)}
+                  {shown.map((r) => <ThreadRow key={r.id} r={r} onOpen={(el) => { lastOpener.current = el; setOpen(r) }} />)}
                 </div>
               )}
             </>
@@ -833,10 +878,10 @@ export function LocalDealsView() {
 
               {sold.length > 0 && (
                 <div className="ld-sold">
-                  <div className="ld-sold-h">💵 Just sold <span className="faint">NPCs buy while you play — cash lands the moment they do</span></div>
+                  <div className="ld-sold-h"><span><Icon name="banknote" size={15} /> Just sold</span> <span className="faint">NPCs buy while you play — cash lands the moment they do</span></div>
                   {sold.map((s) => (
                     <div key={s.id} className="ld-sold-row">
-                      <span className="ld-sold-icon" aria-hidden>{KIND_ICON[s.kind]}</span>
+                      <span className="ld-sold-icon" aria-hidden><Icon name={KIND_ICON[s.kind]} size={16} /></span>
                       <span className="ld-sold-name" title={s.name}>{s.name}</span>
                       <span className="ld-sold-buyer">to {s.buyer}</span>
                       <span className="ld-sold-amt">{fmtUsd(s.paid)}</span>
@@ -848,9 +893,9 @@ export function LocalDealsView() {
 
 
               {mine == null ? (
-                <EmptyState icon="🕰" text="Loading…" />
+                <EmptyState icon="clock" title="Loading…" />
               ) : mine.length === 0 ? (
-                <EmptyState icon="🪧" text="You haven't posted anything" sub="List a raw card from your binder — buyers message you, you pick who to meet." />
+                <EmptyState icon="pin" title="You haven't posted anything" text="List a raw card from your binder — buyers message you, you pick who to meet." />
               ) : (
                 <div className="ld-grid">
                   {mine.map((l) => (
@@ -872,6 +917,7 @@ export function LocalDealsView() {
           onClose={() => setOpen(null)}
           onMeet={() => meet(open)}
           onOffer={() => { setOfferFor(open); setOpen(null) }}
+          fallbackFocus={restoreListingFocus}
         />
       )}
 
@@ -880,6 +926,7 @@ export function LocalDealsView() {
           row={offerFor}
           onClose={() => setOfferFor(null)}
           onSend={async (num) => { await meet(offerFor, num); setOfferFor(null) }}
+          fallbackFocus={restoreListingFocus}
         />
       )}
       {result && sceneRow && (result.outcome !== 'bought' || !result.reveal) ? (
@@ -893,9 +940,10 @@ export function LocalDealsView() {
             setSceneRow(null)
             void meet(next, n)
           }}
+          fallbackFocus={restoreListingFocus}
         />
       ) : (
-        <MeetResultModal result={result} onClose={() => setResult(null)} />
+        <MeetResultModal result={result} onClose={() => setResult(null)} fallbackFocus={restoreListingFocus} />
       )}
     </div>
   )
@@ -926,13 +974,14 @@ function gradeLabel(grade: string): string {
   return m ? `${m[1]} ${m[2]}` : grade
 }
 
-function MysteryReveal({ reveal, onClose }: { reveal: LocalReveal; onClose: () => void }) {
+function MysteryReveal({ reveal, onClose, fallbackFocus }: { reveal: LocalReveal; onClose: () => void; fallbackFocus?: () => HTMLElement | null }) {
   const { openCard, refreshState } = useStore()
   const [phase, setPhase] = useState<'sealed' | 'ripping' | 'open'>('sealed')
   const [tear, setTear] = useState(0)
   const timer = useRef<number | null>(null)
   const lastCrinkle = useRef(0)
   const alive = useRef(true)
+  const ref = useRef<HTMLDivElement>(null)
   const isSlab = reveal.kind === 'mystery_slab'
 
   // StrictMode mounts, unmounts and remounts effects in dev — the flag has to
@@ -981,16 +1030,18 @@ function MysteryReveal({ reveal, onClose }: { reveal: LocalReveal; onClose: () =
 
   const close = () => { refreshState(); onClose() }
   const profit = reveal.total - reveal.paid
+  useFocusTrap(true, ref, fallbackFocus)
+  useEscape(true, close)
 
   return (
     <div className="myst-back" onClick={(e) => { if (e.target === e.currentTarget && phase === 'open') close() }}>
-      <div className={`myst ${phase}`} role="dialog" aria-label={isSlab ? 'Mystery slab' : 'Mystery box'}>
-        <button className="ld-close" onClick={close} aria-label="Close">✕</button>
+      <div ref={ref} className={`myst ${phase}`} role="dialog" aria-modal="true" aria-label={isSlab ? 'Mystery slab' : 'Mystery box'}>
+        <button className="ld-close" onClick={close} aria-label="Close"><Icon name="x" size={16} /></button>
 
         {phase !== 'open' ? (
           <div className="myst-sealed-wrap">
             <div className="myst-lead">
-              <b>{isSlab ? '💠 A bag, still sealed' : '🎁 A box, still taped shut'}</b>
+              <b><Icon name={isSlab ? 'disc' : 'gift'} size={17} /> {isSlab ? 'A bag, still sealed' : 'A box, still taped shut'}</b>
               <span className="faint small">
                 {isSlab ? 'The grade was decided the moment it was listed.' : 'Contents decided at posting — nobody has seen them.'}
               </span>
@@ -1009,14 +1060,14 @@ function MysteryReveal({ reveal, onClose }: { reveal: LocalReveal; onClose: () =
             >
               <img src={cardBack} alt="Contents undisclosed" draggable={false} />
               <span className="myst-wrap" aria-hidden />
-              <span className="myst-seal-emoji" aria-hidden>{isSlab ? '💠' : '🎁'}</span>
+              <span className="myst-seal-emoji" aria-hidden><Icon name={isSlab ? 'disc' : 'gift'} size={42} /></span>
             </div>
 
             <span className="myst-flash" aria-hidden />
 
             <div className={`myst-tear ${tear > 0 ? 'trailing' : ''}`} aria-hidden>
               <i style={{ width: `${tear * 100}%` }} />
-              <b style={{ left: `${tear * 100}%` }}>✂</b>
+              <b style={{ left: `${tear * 100}%` }} />
             </div>
             <div className="myst-hint">
               {phase === 'ripping' ? 'It\u2019s giving…' : tear > 0 ? 'keep holding…' : 'Press and hold to tear it open'}
@@ -1025,7 +1076,7 @@ function MysteryReveal({ reveal, onClose }: { reveal: LocalReveal; onClose: () =
         ) : (
           <div className="myst-open">
             <div className="myst-title">
-              <b>{isSlab ? '💠 It was…' : `🎁 Inside: ${reveal.items.length} card${reveal.items.length === 1 ? '' : 's'}`}</b>
+              <b><Icon name={isSlab ? 'disc' : 'gift'} size={17} /> {isSlab ? 'It was…' : `Inside: ${reveal.items.length} card${reveal.items.length === 1 ? '' : 's'}`}</b>
               <span className="faint small">{isSlab ? 'Graded and slabbed before it ever hit the feed' : 'Straight from the box into your binder'}</span>
             </div>
 
@@ -1102,7 +1153,7 @@ const VERDICT: Record<'genuine' | 'fake', string> = {
     'The corner lifts under your thumbnail. Wrong stock, wrong gloss, wrong colour in this light. A counterfeit — and your cash is already in their pocket.',
 }
 
-function meetBeats(row: LocalFeedRow, r: any): MeetBeat[] {
+function meetBeats(row: LocalFeedRow, r: LocalMeetOk): MeetBeat[] {
   const seller = row.seller
   if (r.outcome === 'ghosted') {
     return [
@@ -1164,15 +1215,20 @@ function MeetupScene({
   result,
   onClose,
   onCounter,
+  fallbackFocus,
 }: {
   row: LocalFeedRow
-  result: any
+  result: LocalMeetOk
   onClose: () => void
   onCounter: (counter: number) => void
+  fallbackFocus?: () => HTMLElement | null
 }) {
   const beats = useMemo(() => meetBeats(row, result), [row, result])
   const [step, setStep] = useState(0)
   const [revealed, setRevealed] = useState(-1)
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(true, ref, fallbackFocus)
+  useEscape(true, onClose)
   const beat = beats[Math.min(step, beats.length - 1)]
   const isCounter = result.outcome === 'counter'
   const done = step >= beats.length - 1
@@ -1191,20 +1247,20 @@ function MeetupScene({
     setStep((s) => Math.min(beats.length - 1, s + 1))
   }
 
-  const paid = Number(result.paid ?? row.ask)
+  const paid = Number(('paid' in result ? result.paid : null) ?? row.ask)
   const market = row.anchor
   const delta = market > 0 ? (paid - market) / market : 0
 
   return (
     <div className="mp-back" onClick={(e) => { if (e.target === e.currentTarget && done) onClose() }}>
-      <div className="mp" role="dialog" aria-label={`Meetup with ${row.seller}`}>
-        <button className="ld-close" onClick={onClose} aria-label="Leave">✕</button>
+      <div ref={ref} className="mp" role="dialog" aria-modal="true" aria-label={`Meetup with ${row.seller}`}>
+        <button className="ld-close" onClick={onClose} aria-label="Leave"><Icon name="x" size={16} /></button>
 
         {/* The lot: sky, lamp, car, and whoever is standing in it. */}
         <div className={`mp-sky ${result.outcome === 'ghosted' ? 'empty' : ''}`}>
           <span className="mp-star s1" aria-hidden /><span className="mp-star s2" aria-hidden /><span className="mp-star s3" aria-hidden />
-          <div className="mp-lamp" aria-hidden><span className="mp-lamp-head">💡</span></div>
-          <div className="mp-car" aria-hidden>{result.outcome === 'ghosted' ? '🚙' : result.outcome === 'sold_elsewhere' ? '🚗' : '🚙'}</div>
+          <div className="mp-lamp" aria-hidden><span className="mp-lamp-head" /></div>
+          <div className="mp-car" aria-hidden><Icon name={result.outcome === 'ghosted' ? 'truck' : 'car'} size={42} /></div>
           {result.outcome !== 'ghosted' && (
             <div className="mp-figure">
               <span className="mp-avatar" aria-hidden>{row.seller.slice(0, 1).toUpperCase()}</span>
@@ -1233,7 +1289,7 @@ function MeetupScene({
             </div>
           )}
           {beat.you && <p className="mp-you">{beat.you}</p>}
-          {verdict && <p className={`mp-verdict ${beat.reveal}`}>{beat.reveal === 'fake' ? '🚫 ' : '✅ '}{verdict}</p>}
+          {verdict && <p className={`mp-verdict ${beat.reveal}`}><Icon name={beat.reveal === 'fake' ? 'x-circle' : 'check-circle'} size={15} /> {verdict}</p>}
 
           {beat.tally && (
             <div className="mp-tally">
@@ -1266,28 +1322,36 @@ function MeetupScene({
 
 // --- result + offer modals (unchanged behaviour) ----------------------------
 
-function MeetResultModal({ result, onClose }: { result: any; onClose: () => void }) {
-  const { refreshState } = useStore()
+function MeetResultModal({ result, onClose, fallbackFocus }: { result: LocalMeetResult | null; onClose: () => void; fallbackFocus?: () => HTMLElement | null }) {
   if (!result) return null
-  const r = result
   // A blind buy opens instead of talks — the reveal is the point of the buy.
-  if (r.outcome === 'bought' && r.reveal) return <MysteryReveal reveal={r.reveal} onClose={onClose} />
-  const isBuy = r.outcome === 'bought'
-  const header = isBuy
-    ? (r.inspected === 'fake' ? '🃏 The corner test failed' : '🤝 Deal done')
-    : r.outcome === 'sold'
-      ? '💵 Cash in hand'
-      : r.outcome === 'ghosted'
-        ? '👻 Ghosted'
-        : r.outcome === 'sold_elsewhere'
-          ? '⏱ Sold already'
-          : r.ok ? '💬 Counter' : '🚫'
+  if (result.ok && result.outcome === 'bought' && result.reveal) return <MysteryReveal reveal={result.reveal} onClose={onClose} fallbackFocus={fallbackFocus} />
+  return <MeetResultDialog result={result} onClose={onClose} fallbackFocus={fallbackFocus} />
+}
+
+function MeetResultDialog({ result, onClose, fallbackFocus }: { result: LocalMeetResult; onClose: () => void; fallbackFocus?: () => HTMLElement | null }) {
+  const { refreshState } = useStore()
+  const ref = useRef<HTMLDivElement>(null)
+  const close = () => { onClose(); refreshState() }
+  useFocusTrap(true, ref, fallbackFocus)
+  useEscape(true, close)
+  const r = result
+  const isBuy = r.ok && r.outcome === 'bought'
+  const kind = r.ok ? r.outcome : 'error'
+  const header: { icon: IconName; text: string } = isBuy
+    ? (r.inspected === 'fake' ? { icon: 'alert', text: 'The corner test failed' } : { icon: 'handshake', text: 'Deal done' })
+    : kind === 'ghosted'
+      ? { icon: 'ghost', text: 'Ghosted' }
+      : kind === 'sold_elsewhere'
+        ? { icon: 'timer', text: 'Sold already' }
+        : kind === 'counter' ? { icon: 'message', text: 'Counter' } : { icon: 'x-circle', text: 'No deal' }
+  const msg = 'message' in r ? r.message : 'error' in r ? r.error : ''
   return (
-    <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { onClose(); refreshState() } }}>
-      <div className="modal" style={{ width: 'min(460px, 94vw)' }}>
+    <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) close() }}>
+      <div ref={ref} className="modal" style={{ width: 'min(460px, 94vw)' }} role="dialog" aria-modal="true" aria-labelledby="ld-result-title">
         <div className="modal-head">
-          <div><h2 style={{ margin: 0 }}>{header}</h2></div>
-          <button className="ghost" onClick={() => { onClose(); refreshState() }}>✕</button>
+          <div><h2 id="ld-result-title" style={{ margin: 0 }}><Icon name={header.icon} size={19} /> {header.text}</h2></div>
+          <button type="button" className="ghost ld-modal-close" onClick={close} aria-label="Close"><Icon name="x" size={16} /></button>
         </div>
         {isBuy ? (
           <div>
@@ -1296,12 +1360,12 @@ function MeetResultModal({ result, onClose }: { result: any; onClose: () => void
                 ? `You paid ${fmtUsd(r.paid)} for the "${r.card}" — and the second you held it, the corners told the truth. COUNTERFEIT. It's yours forever (or until a buylist shop takes it off your hands for a dollar).`
                 : `${r.card} is yours for ${fmtUsd(r.paid)} cash, no receipts, no paper trail.`}
             </div>
-            <button className="primary" onClick={() => { onClose(); refreshState() }}>Done</button>
+            <button type="button" className="primary ld-primary" onClick={close}>Done</button>
           </div>
         ) : (
           <div>
-            <div className="trade-bubble" style={{ marginBottom: 12 }}>{r.message ?? r.error}</div>
-            <button className="ghost" onClick={() => { onClose(); refreshState() }}>Walk back to the car</button>
+            <div className="trade-bubble" style={{ marginBottom: 12 }}>{msg}</div>
+            <button type="button" className="ghost ld-secondary" onClick={close}>Walk back to the car</button>
           </div>
         )}
       </div>
@@ -1309,22 +1373,26 @@ function MeetResultModal({ result, onClose }: { result: any; onClose: () => void
   )
 }
 
-function OfferModal({ row, onClose, onSend }: { row: LocalFeedRow; onClose: () => void; onSend: (num: number) => void }) {
+function OfferModal({ row, onClose, onSend, fallbackFocus }: { row: LocalFeedRow; onClose: () => void; onSend: (num: number) => void; fallbackFocus?: () => HTMLElement | null }) {
   const [val, setVal] = useState(String(Math.max(0.5, Math.round(row.ask * 0.7 * 100) / 100)))
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(true, ref, fallbackFocus)
+  useEscape(true, onClose)
+  const send = () => { const n = Number(val); if (n > 0) onSend(n) }
   return (
     <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal" style={{ width: 'min(430px, 94vw)' }}>
+      <div ref={ref} className="modal" style={{ width: 'min(430px, 94vw)' }} role="dialog" aria-modal="true" aria-labelledby="ld-offer-title">
         <div className="modal-head">
           <div>
-            <h2 style={{ margin: 0 }}>💬 Your offer</h2>
+            <h2 id="ld-offer-title" style={{ margin: 0 }}><Icon name="message" size={19} /> Your offer</h2>
             <div className="faint small">{row.name} · asking {fmtUsd(row.ask)} · market {fmtUsd(row.anchor)}</div>
           </div>
-          <button className="ghost" onClick={onClose}>✕</button>
+          <button type="button" className="ghost ld-modal-close" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
         </div>
-        <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-          <span className="faint">$</span>
-          <input className="input" style={{ width: 110 }} value={val} inputMode="decimal" onChange={(e) => setVal(e.target.value)} />
-          <button className="primary" onClick={() => { const n = Number(val); if (n > 0) onSend(n) }}>Send & meet</button>
+        <div className="ld-offer-row">
+          <span className="ld-offer-cur">$</span>
+          <input className="input" data-autofocus aria-label="Offer amount" style={{ width: 110 }} value={val} inputMode="decimal" onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send() }} />
+          <button type="button" className="primary ld-primary" onClick={send}><Icon name="send" size={15} /> Send & meet</button>
         </div>
         <div className="faint small mt8">They might counter, ghost you, or just take it. Cash rules.</div>
       </div>

@@ -160,7 +160,7 @@ export function openBag(bagId: number) {
 }
 
 function fmt(n: number): string {
-  return `$${n.toFixed(2)}`
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
 }
 
 // ---------------------------------------------------------------------------

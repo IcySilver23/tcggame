@@ -15,7 +15,9 @@ import {
   type TcgRankedState,
   type TcgSavedDeck,
 } from '../api'
-import { CardImg, EmptyState, LoadFailure, SearchInput, fmtDate, matchesQuery } from '../components'
+import { CardImg, LoadFailure, SearchInput, fmtDate, matchesQuery } from '../components'
+import { EmptyState as UiEmpty } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { describeBattleLog } from '../tcg-log'
 import { EnergyIcon } from '../energy-icon'
 import cardBack from '../assets/card-back.png'
@@ -42,6 +44,28 @@ const TARGET_TRAINERS = ['Switch', 'Potion', 'Penny', 'Rare Candy', 'Energy Swit
 function tierName(id: string | null): string {
   return id ? TIER_NAMES[id] ?? id : 'AI'
 }
+
+const DIVISION_ICONS: Record<string, IconName> = {
+  bronze: 'medal',
+  silver: 'medal',
+  gold: 'medal',
+  platinum: 'sparkles',
+  diamond: 'sparkles',
+  master: 'crown',
+}
+const divisionIcon = (id: string): IconName => DIVISION_ICONS[id] ?? 'medal'
+
+// Server avatars are still emoji labels; map them to typed icons for display.
+const AVATAR_ICONS: Record<string, IconName> = {
+  '\u{1F393}': 'academy',
+  '\u{1F451}': 'crown',
+  '\u{1F9E2}': 'user',
+  '\u{1F916}': 'bot',
+  '\u2B50': 'star',
+  '\u{1F50E}': 'search',
+  '\u{1F3C6}': 'trophy',
+}
+const avatarIcon = (avatar: string | undefined): IconName => (avatar ? AVATAR_ICONS[avatar] ?? 'user' : 'user')
 
 function fmtSeasonDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
@@ -1027,7 +1051,10 @@ export function BattleBoard({
 
       {battle.finished && (
         <div className={`panel tcg-result ${battle.winner === 'player' ? 'win' : 'lose'}`}>
-          <div className="tcg-result-title">{battle.winner === 'player' ? '🏆 You win!' : '💀 You lose'}</div>
+          <div className="tcg-result-title">
+            <Icon name={battle.winner === 'player' ? 'trophy' : 'x-circle'} size={22} />
+            {battle.winner === 'player' ? 'You win!' : 'You lose'}
+          </div>
           {battle.mode === 'ranked' && battle.ratingBefore != null && battle.ratingAfter != null && (
             <div className="tcg-ranked-result small">
               Rating {battle.ratingBefore} → {battle.ratingAfter} ({battle.ratingDelta != null && battle.ratingDelta >= 0 ? '+' : ''}{battle.ratingDelta ?? 0})
@@ -1038,7 +1065,7 @@ export function BattleBoard({
           )}
           {battle.mode === 'event' && (
             <div className="tcg-event-result small">
-              🎯 {battle.eventTitle ?? 'TCG Event'}
+              <Icon name="target" size={14} /> {battle.eventTitle ?? 'TCG Event'}
               {battle.winner === 'player'
                 ? battle.eventRewardGranted
                   ? ` cleared — reward: ${battle.eventRewardLabel ?? 'claimed'}.`
@@ -1066,9 +1093,9 @@ export function BattleBoard({
             <span className="tcg-stage-name">{battle.deckName}</span>
             <span className="tcg-stage-vs">vs {battle.opponentName}</span>
           </div>
-          <button className="tcg-gear" title="Battle menu" onClick={() => setMenuOpen((v) => !v)}>⚙</button>
+          <button className="tcg-gear" title="Battle menu" aria-label="Battle menu" onClick={() => setMenuOpen((v) => !v)}><Icon name="settings" size={19} /></button>
           <div className="tcg-edge-buttons">
-            <button className="tcg-edge-hex" title="Battle log" onClick={() => setLogOpen(true)}>💬</button>
+            <button className="tcg-edge-hex" title="Battle log" aria-label="Battle log" onClick={() => setLogOpen(true)}><Icon name="message-circle" size={16} /></button>
           </div>
           <div className="tcg-table-metal" data-drop-zone="field" aria-hidden />
           <div className="tcg-pokeball-bg" aria-hidden />
@@ -1432,7 +1459,7 @@ export function BattleBoard({
       {setupCoin && setupPhase === 'first' && shownCoinStage !== 'done' && (
         <div className={`tcg-coin-overlay${shownCoinStage === 'result' ? ' result' : ''}`} role="dialog" aria-modal="true" aria-label="Coin flip">
           <div className={`tcg-coin ${shownCoinStage === 'result' ? 'settled' : 'flipping'} ${setupCoin.result}`} aria-hidden>
-            <div className="tcg-coin-face heads"><span>🔥</span></div>
+            <div className="tcg-coin-face heads"><Icon name="flame" size="56%" /></div>
             <div className="tcg-coin-face tails"><img src={cardBack} alt="" draggable={false} /></div>
           </div>
           {shownCoinStage === 'result' && (
@@ -1551,7 +1578,7 @@ export function BattleBoard({
                           title={`${ability.name}: ${ability.effect}${ability.supported === false ? ' (not supported in this build)' : ''}`}
                           onClick={() => { setInspectCard(null); useAbility(ownTarget, abilityIndex) }}
                         >
-                          ✨ {ability.name}
+                          <Icon name="sparkles" size={12} /> {ability.name}
                         </button>
                       ))}
                     </div>
@@ -1565,7 +1592,7 @@ export function BattleBoard({
                   </div>
                 )
               )}
-              <button className="tcg-inspect-close" onClick={() => setInspectCard(null)} title="Close card preview">✕</button>
+              <button className="tcg-inspect-close" onClick={() => setInspectCard(null)} title="Close card preview" aria-label="Close card preview"><Icon name="x" size={16} /></button>
             </div>
           </div>
         )
@@ -1573,7 +1600,7 @@ export function BattleBoard({
       {logOpen && (
         <div className="tcg-drawer-backdrop" onClick={() => setLogOpen(false)}>
           <div className="tcg-drawer tcg-log-drawer" role="dialog" aria-label="Battle log" onClick={(event) => event.stopPropagation()}>
-            <div className="tcg-drawer-head"><b>Battle log</b><button className="tcg-drawer-close" onClick={() => setLogOpen(false)}>✕</button></div>
+            <div className="tcg-drawer-head"><b>Battle log</b><button className="tcg-drawer-close" aria-label="Close battle log" onClick={() => setLogOpen(false)}><Icon name="x" size={15} /></button></div>
             <div className="tcg-log">
               {battle.log.slice(-80).map((entry, index) => (
                 <div className={`tcg-log-line side-${entry.side}`} key={index}>{describeBattleLog(entry, cards, battle.opponentName || OPPONENT_NAME)}</div>
@@ -1585,7 +1612,7 @@ export function BattleBoard({
       {menuOpen && (
         <div className="tcg-drawer-backdrop" onClick={() => setMenuOpen(false)}>
           <div className="tcg-menu-panel" role="dialog" aria-label="Battle menu" onClick={(event) => event.stopPropagation()}>
-            <div className="tcg-drawer-head"><b>{battle.deckName} vs {battle.opponentName}</b><button className="tcg-drawer-close" onClick={() => setMenuOpen(false)}>✕</button></div>
+            <div className="tcg-drawer-head"><b>{battle.deckName} vs {battle.opponentName}</b><button className="tcg-drawer-close" aria-label="Close battle menu" onClick={() => setMenuOpen(false)}><Icon name="x" size={15} /></button></div>
             <div className="tcg-menu-meta">Turn {battle.turn} · {battle.finished ? 'Battle finished' : playerTurn ? 'Your turn' : `${battle.opponentName}'s turn`}{battle.mode === 'ranked' && battle.opponentTier ? ` · ${tierName(battle.opponentTier)}` : ''}</div>
             <div className="tcg-menu-flags">
               <span className={battle.flags.attached ? 'on' : ''}>Energy {battle.flags.attached ? 'attached' : 'available'}</span>
@@ -1608,7 +1635,7 @@ function BattleHistory({ history }: { history: TcgBattleHistoryRow[] }) {
   return (
     <div className="panel tcg-history">
       <div className="home-sec-head">
-        <b className="small">📜 Battle history</b>
+        <b className="small"><Icon name="scroll" size={15} /> Battle history</b>
         <span className="faint small">{history.length} saved battle{history.length === 1 ? '' : 's'}</span>
       </div>
       {history.length === 0 ? (
@@ -1617,7 +1644,7 @@ function BattleHistory({ history }: { history: TcgBattleHistoryRow[] }) {
         <div className="stack">
           {history.map((row) => (
             <div className="row" key={row.id} style={{ gap: 10 }}>
-              <span>{row.winner === 'player' ? '🏆' : '💀'}</span>
+              <span className={`tcg-hist-ico${row.winner === 'player' ? ' win' : ''}`} aria-hidden><Icon name={row.winner === 'player' ? 'trophy' : 'x-circle'} size={15} /></span>
               <span className="grow small">
                 {row.winner === 'player' ? 'Win' : 'Loss'} ·{' '}
                 {row.mode === 'ranked'
@@ -1658,7 +1685,7 @@ function RankedPanel({
   return (
     <div className="panel tcg-ranked">
       <div className="home-sec-head">
-        <b className="small">🏅 Ranked ladder</b>
+        <b className="small"><Icon name="medal" size={15} /> Ranked ladder</b>
         <span className="faint small">
           Season {season.number} · {fmtSeasonDate(season.start)} → {fmtSeasonDate(season.end)} ·{' '}
           {season.daysLeft === 0 ? 'ends today' : `${season.daysLeft} day${season.daysLeft === 1 ? '' : 's'} left`}
@@ -1668,11 +1695,11 @@ function RankedPanel({
         <div className="tcg-ranked-rating">
           <span className="faint small">Rating</span>
           <b>{ranked.rating}</b>
-          <span className="badge">{division.icon} {division.name}</span>
+          <span className="badge"><Icon name={divisionIcon(division.id)} size={12} /> {division.name}</span>
         </div>
         <div className="tcg-ranked-meta">
           <div><span className="faint small">Record</span><b>{ranked.wins}–{ranked.losses}</b></div>
-          <div><span className="faint small">Streak</span><b>{ranked.streak > 0 ? `🔥 ${ranked.streak}` : '—'}</b></div>
+          <div><span className="faint small">Streak</span><b>{ranked.streak > 0 ? <><Icon name="flame" size={13} /> {ranked.streak}</> : '—'}</b></div>
           <div><span className="faint small">Season best</span><b>{ranked.peakRating}</b></div>
           <div><span className="faint small">Best streak</span><b>{ranked.bestStreak}</b></div>
         </div>
@@ -1686,7 +1713,7 @@ function RankedPanel({
         <div className="faint small" style={{ marginTop: 8 }}>Top division reached.</div>
       )}
       <div className="tcg-ranked-next small">
-        <b>Next opponent:</b> {ranked.opponent.avatar} {ranked.opponent.name} · {ranked.opponent.rating} rating. Ranked matches use AI tiers; live multiplayer is not in this slice.
+        <b>Next opponent:</b> <Icon name={avatarIcon(ranked.opponent.avatar)} size={13} /> {ranked.opponent.name} · {ranked.opponent.rating} rating. Ranked matches use AI tiers; live multiplayer is not in this slice.
       </div>
       <div className="tcg-ranked-rule faint small">{ranked.resetRule}</div>
       <div className="tcg-ranked-rewards">
@@ -1722,7 +1749,7 @@ function RankedPanel({
             {past.map((entry) => (
               <div className="row" key={entry.key} style={{ gap: 8, flexWrap: 'wrap' }}>
                 <span className="grow small">Season {entry.number} · {fmtSeasonDate(entry.start)} → {fmtSeasonDate(entry.end)}</span>
-                <span className="badge">{entry.division.icon} {entry.division.name}</span>
+                <span className="badge"><Icon name={divisionIcon(entry.division.id)} size={12} /> {entry.division.name}</span>
                 <span className="small">{entry.rating} rating · {entry.wins}–{entry.losses} · best {entry.peakRating}</span>
               </div>
             ))}
@@ -2047,17 +2074,17 @@ export function TcgBattleTab() {
     return <LoadFailure what="the TCG hub" sub="The local server did not answer. No battle was started." onRetry={() => { setStatus('loading'); load() }} />
   }
   if (status === 'loading' || !data) {
-    return <EmptyState icon="⚔️" text="Opening TCG…" sub="Reading your saved decks, owned cards and battle history." />
+    return <UiEmpty icon="swords" title="Opening TCG…" text="Reading your saved decks, owned cards and battle history." />
   }
 
   const playableOwned = owned.filter((card) => card.hasCombat).length
 
   return (
-    <div className="tcg-hub">
+    <div className="tcg-hub tcg-battle-tab">
       {battle && battle.mode === 'tournament' ? (
         <div className="panel">
           <div className="home-sec-head">
-            <b className="small">🏆 TCG Tournament battle in progress</b>
+            <b className="small"><Icon name="trophy" size={15} /> TCG Tournament battle in progress</b>
           </div>
           <div className="small">You have an active TCG tournament battle. Open the TCG Tournament tab to continue it.</div>
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
@@ -2067,7 +2094,7 @@ export function TcgBattleTab() {
       ) : battle && battle.mode === 'event' ? (
         <div className="panel">
           <div className="home-sec-head">
-            <b className="small">🎯 TCG Event battle in progress</b>
+            <b className="small"><Icon name="target" size={15} /> TCG Event battle in progress</b>
           </div>
           <div className="small">You have an active weekly event battle. Open the TCG Events tab to continue it.</div>
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
@@ -2099,7 +2126,7 @@ export function TcgBattleTab() {
           {builderOpen ? (
             <div className="panel tcg-builder">
               <div className="home-sec-head">
-                <b className="small">🛠 Build a deck</b>
+                <b className="small"><Icon name="wrench" size={15} /> Build a deck</b>
                 <span className="faint small">
                   {validating ? 'Checking deck…' : validation?.ok ? 'Legal deck' : validation?.saveOk ? 'Missing cards' : 'Not legal yet'}
                 </span>
@@ -2124,7 +2151,7 @@ export function TcgBattleTab() {
               </div>
 
               <div className="tcg-import">
-                <b className="small">⬇️ Import a deck</b>
+                <b className="small"><Icon name="file-text" size={15} /> Import a deck</b>
                 <div className="faint small" style={{ marginTop: 2 }}>
                   Paste a Limitless TCG deck link, or copy a deck list from Limitless TCG, Pokémon TCG Live or another card site.
                 </div>
@@ -2154,7 +2181,7 @@ export function TcgBattleTab() {
 
               {validation && (
                 validation.ok ? (
-                  <div className="tcg-ok">✓ Legal deck — ready to battle.</div>
+                  <div className="tcg-ok"><Icon name="circle-check" size={14} /> Legal deck — ready to battle.</div>
                 ) : validation.saveOk ? (
                   <div className="tcg-reasons">
                     <b className="small">Cards you are missing</b>
@@ -2188,11 +2215,11 @@ export function TcgBattleTab() {
                     </label>
                   </div>
                   {shownOwned.length === 0 ? (
-                    <EmptyState
-                      icon="🃏"
-                      text={playableOwned === 0 ? 'No owned cards with combat data' : 'No owned cards match'}
-                      sub={playableOwned === 0 ? 'Open Scarlet & Violet packs to find playable cards. The deck builder only uses cards you own.' : 'Try another search or show all owned cards.'}
-                      action={playableOwned === 0 ? { label: 'Pack Shop', onClick: () => { window.location.hash = '#/packs' } } : undefined}
+                    <UiEmpty
+                      icon="boxes"
+                      title={playableOwned === 0 ? 'No owned cards with combat data' : 'No owned cards match'}
+                      text={playableOwned === 0 ? 'Open Scarlet & Violet packs to find playable cards. The deck builder only uses cards you own.' : 'Try another search or show all owned cards.'}
+                      action={playableOwned === 0 ? <button className="small primary" onClick={() => { window.location.hash = '#/packs' }}>Pack Shop</button> : undefined}
                     />
                   ) : (
                     <div className="tcg-owned">
@@ -2269,14 +2296,14 @@ export function TcgBattleTab() {
           ) : (
             <div className="panel tcg-decks">
               <div className="home-sec-head">
-                <b className="small">🗂 Your decks</b>
+                <b className="small"><Icon name="layers" size={15} /> Your decks</b>
                 <span className="faint small">Pick a legal deck and queue for a random casual AI or ranked battle</span>
               </div>
               {data.starterDeck && (
                 <div className="panel" style={{ marginBottom: 10 }}>
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                     <div className="grow" style={{ minWidth: 180 }}>
-                      <b className="small">🎁 {data.starterDeck.name}</b>
+                      <b className="small"><Icon name="gift" size={15} /> {data.starterDeck.name}</b>
                       <div className="faint small">{data.starterDeck.description}</div>
                     </div>
                     <button
@@ -2299,11 +2326,11 @@ export function TcgBattleTab() {
                 </div>
               )}
               {data.decks.length === 0 ? (
-                <EmptyState
-                  icon="🗂"
-                  text="No saved decks yet"
-                  sub="Build a 60-card deck from cards you own, or start a casual duel with the free Starter Loaner Deck above."
-                  action={{ label: 'Build a deck', onClick: newDeck }}
+                <UiEmpty
+                  icon="layers"
+                  title="No saved decks yet"
+                  text="Build a 60-card deck from cards you own, or start a casual duel with the free Starter Loaner Deck above."
+                  action={<button className="small primary" onClick={newDeck}>Build a deck</button>}
                 />
               ) : (
                 <div className="stack">
@@ -2322,7 +2349,7 @@ export function TcgBattleTab() {
                             <span className="faint">{deck.cards.length} / 60</span>
                           </div>
                           {legal ? (
-                            <div className="small" style={{ color: 'var(--green)' }}>✓ Legal — ready to battle</div>
+                            <div className="small tcg-legal"><Icon name="circle-check" size={13} /> Legal — ready to battle</div>
                           ) : (
                             <div className="small" style={{ color: 'var(--red)' }}>
                               {deck.validation?.reasons.join(' · ') || 'Not validated'}

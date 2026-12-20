@@ -1,5 +1,5 @@
 import { db, nowIso, logActivity } from '../lib/db'
-import { gameDayMs } from '../lib/gameday'
+import { gameDayKey, gameDayMs } from '../lib/gameday'
 import { priceMultiplier as seasonalPriceMultiplier } from './seasonal'
 import { sceneCardFactor } from './demographics'
 
@@ -17,17 +17,17 @@ const round2 = (n: number) => Math.round(n * 100) / 100 // local: importing mark
 
 export type Phase = 'bull' | 'bear' | 'chop'
 
-type PhaseState = { phase: Phase; since: string; drift: number; until: string }
+type PhaseState = { phase: Phase; since: string; drift: number; until: string; driftDay?: string }
 
-const DRIFT_MIN = { bull: 0.92, bear: 0.88, chop: 0.94 } // drift clamps per phase
-const DRIFT_MAX = { bull: 1.35, bear: 0.72, chop: 1.06 }
-const STEP = 0.012 // max drift move per tick (slow)
+const DRIFT_MIN = { bull: 0.92, bear: 0.72, chop: 0.94 } // lower clamp per phase
+const DRIFT_MAX = { bull: 1.35, bear: 0.88, chop: 1.06 } // upper clamp per phase
+const STEP = 0.012 // max drift move per game day (slow)
 const WOBBLE_MAX = 0.06 // per-card ±6% stable tilt
 
 function getPhaseRow(): PhaseState {
   const row = db.prepare(`SELECT value FROM meta WHERE key = 'regime:phase'`).get() as { value: string } | undefined
   if (row) return JSON.parse(row.value) as PhaseState
-  const fresh: PhaseState = { phase: 'chop', since: nowIso(), drift: 1, until: new Date(Date.now() + 5 * gameDayMs()).toISOString() }
+  const fresh: PhaseState = { phase: 'chop', since: nowIso(), drift: 1, until: new Date(Date.now() + 5 * gameDayMs()).toISOString(), driftDay: gameDayKey() }
   db.prepare(`INSERT INTO meta (key, value) VALUES ('regime:phase', ?)`).run(JSON.stringify(fresh))
   return fresh
 }
@@ -97,7 +97,9 @@ function maybeShockCard() {
 }
 
 /**
- * Phase machine + drift, run from the market tick (throttled to ~1/10 min).
+ * Phase machine + drift, run from the market tick. The market tick can fire
+ * every 20 seconds, so drift only moves once per game day: walking it per tick
+ * moved the whole board tens of percent in minutes instead of over the phase.
  * Phases last 10–24 days; drift walks toward the phase's band edges at a
  * glacial pace so the board moves like weather, not like a coin flip.
  */
@@ -109,18 +111,22 @@ export function regimeTick() {
     const roll = Math.random()
     const next: Phase = s.phase === 'bull' ? (roll < 0.45 ? 'chop' : 'bear') : s.phase === 'bear' ? (roll < 0.45 ? 'chop' : 'bull') : roll < 0.4 ? 'bull' : roll < 0.8 ? 'bear' : 'chop'
     const days = 10 + Math.floor(Math.random() * 15)
-    const nextDrift = next === 'bull' ? 1.02 : next === 'bear' ? 0.98 : 1
-    setPhaseRow({ phase: next, since: nowIso(), drift: nextDrift, until: new Date(now + days * gameDayMs()).toISOString() })
+    const nextDrift = next === 'bull' ? 1.02 : next === 'bear' ? 0.88 : 1
+    setPhaseRow({ phase: next, since: nowIso(), drift: nextDrift, until: new Date(now + days * gameDayMs()).toISOString(), driftDay: gameDayKey(now) })
     const daysLabel = `${days}d`
     const flavor = next === 'bull' ? 'Everything is ripping. Sellers are emboldened.' : next === 'bear' ? 'Wallets are closed. Sellers are negotiating.' : 'No direction — pickers are out hunting misprices.'
     logActivity('market', `📈 Market regime shift: the scene has gone ${next.toUpperCase()} (expected to hold ~${daysLabel}). ${flavor}`)
     return
   }
-  // Drift walk.
-  const dir = s.phase === 'bull' ? 1 : s.phase === 'bear' ? -1 : Math.random() < 0.5 ? 1 : -1
-  const step = (Math.random() * 2 - 0.4) * STEP * dir // biased walk, sometimes stalls
-  const drift = Math.min(DRIFT_MAX[s.phase], Math.max(DRIFT_MIN[s.phase], s.drift + step))
-  if (drift !== s.drift) setPhaseRow({ ...s, drift: round2(drift * 1000) / 1000 })
+  // Drift walk: at most one step per game day. The day stamp also covers saves
+  // from before this rule, whose phase row has no stamp yet.
+  const day = gameDayKey(now)
+  if (s.driftDay !== day) {
+    const dir = s.phase === 'bull' ? 1 : s.phase === 'bear' ? -1 : Math.random() < 0.5 ? 1 : -1
+    const step = (Math.random() * 2 - 0.4) * STEP * dir // biased walk, sometimes stalls
+    const drift = Math.min(DRIFT_MAX[s.phase], Math.max(DRIFT_MIN[s.phase], s.drift + step))
+    setPhaseRow({ ...s, drift: round2(drift * 1000) / 1000, driftDay: day })
+  }
   // Reprint news: rare, at most one card per ~2 hours of play.
   if (Math.random() < 0.008) maybeShockCard()
 }

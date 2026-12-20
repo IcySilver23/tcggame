@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
+import { Icon, type IconName } from '../ui/icons'
 
 /**
  * The starting tutorial — a six-step welcome walkthrough for brand-new
@@ -12,14 +13,14 @@ import { useStore } from '../store'
  */
 
 type Step = {
-  tag: string
+  icon: IconName
   title: string
   body: ReactNode
 }
 
 const STEPS: Step[] = [
   {
-    tag: '👋',
+    icon: 'sparkles',
     title: 'Welcome to TCG Life',
     body: (
       <>
@@ -32,7 +33,7 @@ const STEPS: Step[] = [
     ),
   },
   {
-    tag: '▤',
+    icon: 'grid',
     title: 'Collect: the loop',
     body: (
       <>
@@ -52,12 +53,12 @@ const STEPS: Step[] = [
     ),
   },
   {
-    tag: '⚖',
+    icon: 'scale',
     title: 'Grade: turn NM into gold',
     body: (
       <>
         <p>
-          Two "NM" copies are never the same card. <b>👁 Inspect</b> your copies to read the hidden
+          Two "NM" copies are never the same card. <b><Icon name="eye" size={13} /> Inspect</b> your copies to read the hidden
           tells — centering, whitening, corners — then send the right ones to <b>PSA, BGS, or CGC</b>.
         </p>
         <p>
@@ -69,7 +70,7 @@ const STEPS: Step[] = [
     ),
   },
   {
-    tag: '🛒',
+    icon: 'cart',
     title: 'Hunt: the deals are everywhere',
     body: (
       <>
@@ -80,36 +81,36 @@ const STEPS: Step[] = [
           collection, sight unseen.
         </p>
         <p>
-          And <b>📺 Live Shopping</b> — Whatnot-style streams with $1 sudden deaths and
+          And <b><Icon name="tv" size={13} /> Live Shopping</b> — Whatnot-style streams with $1 sudden deaths and
           rip-it-or-ship-it. Blind lockers wait under <b>Inventory → Storage</b>, and the{' '}
-          <b>📅 Calendar</b> tells you when the scene happens.
+          <b><Icon name="calendar" size={13} /> Calendar</b> tells you when the scene happens.
         </p>
       </>
     ),
   },
   {
-    tag: '🏪',
+    icon: 'store',
     title: 'Build: from binder to empire',
     body: (
       <>
         <p>
-          When you're ready: a <b>🏪 Card Shop</b> with cases and staff, a second store, a third —
+          When you're ready: a <b><Icon name="store" size={13} /> Card Shop</b> with cases and staff, a second store, a third —
           managers, a rival across the street, your own card shows, your own stream.
         </p>
-        <p className="faint">The 🧾 accountant watches the books. The tax man is real. Good luck.</p>
+        <p className="faint">The accountant watches the books. The tax man is real. Good luck.</p>
       </>
     ),
   },
   {
-    tag: '🚀',
+    icon: 'zap',
     title: 'First moves',
     body: (
       <>
         <p>Suggested opening:</p>
         <p>
-          📦 Purchase a pack at the Pack Shop and open it in Inventory → Sealed · 🧾 take the dupes
-          to the Buylist — the first three sales unlock Deals · ⇄ scan the Market for a deal · ★
-          wishlist a grail and let the 🔔 watch it for you · 📅 check what's happening this week
+          Purchase a pack at the Pack Shop and open it in Inventory → Sealed · take the dupes
+          to the Buylist — the first three sales unlock Deals · scan the Market for a deal ·
+          wishlist a grail and let the notification bell watch it for you · check the Calendar for what's happening this week
         </p>
         <p className="faint">Everything else waits for you. Welcome to the hobby.</p>
       </>
@@ -136,8 +137,8 @@ export function StartingTutorial() {
     await refreshState()
     toast(
       completed
-        ? "Welcome in — purchase a pack, open it in Inventory → Sealed, then take what you don't keep to the 🧾 Buylist."
-        : 'Tutorial skipped — ⚙ Settings can replay it any time',
+        ? "Welcome in — purchase a pack, open it in Inventory → Sealed, then take what you don't keep to the Buylist."
+        : 'Tutorial skipped — Settings can replay it any time',
       completed ? 'good' : 'info',
     )
   }
@@ -150,7 +151,7 @@ export function StartingTutorial() {
   return (
     <div className="tut-backdrop">
       <div className="tut-card">
-        <div className="tut-tag">{s.tag}</div>
+        <div className="tut-tag"><Icon name={s.icon} size={30} /></div>
         <h2>{s.title}</h2>
         <div className="tut-body">{s.body}</div>
         <div className="tut-dots">
@@ -170,7 +171,7 @@ export function StartingTutorial() {
               <button className="ghost" onClick={() => setStep(step - 1)}>← Back</button>
             )}
             {last ? (
-              <button className="primary" onClick={() => finish(true)}>Let's go 🚀</button>
+              <button className="primary icon-label" onClick={() => finish(true)}>Let's go <Icon name="zap" size={14} /></button>
             ) : (
               <button className="primary" onClick={() => setStep(step + 1)}>Next →</button>
             )}

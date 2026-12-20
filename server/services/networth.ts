@@ -6,10 +6,13 @@ import { conditionMultiplier as sealedConditionMult } from './sealedfutures'
 // ---------------------------------------------------------------------------
 // Net worth history — a weekly chart of cash + holdings on the Home dashboard.
 // Live snapshots are recorded as the game runs; past weeks are reconstructed
-// once from the activity log's signed cash amounts plus stored price history.
+// from the activity log, anchored to the nearest later live cash snapshot (or
+// current cash when there is no later snapshot). Pack openings are stock
+// leaving the shelf, not a cash outflow, so they never count as cash.
 // ---------------------------------------------------------------------------
 
 const WEEK_MS = 7 * 24 * 3600_000
+const CASH_TOLERANCE = 0.011
 
 export function weekStart(iso: string): string {
   const d = new Date(iso)
@@ -17,6 +20,12 @@ export function weekStart(iso: string): string {
   const w = new Date(d)
   w.setUTCDate(d.getUTCDate() - day)
   return w.toISOString().slice(0, 10)
+}
+
+function weekCut(week: string): string {
+  const d = new Date(week + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() + 7)
+  return d.toISOString()
 }
 
 type Totals = { cash: number; collection: number; listed: number; sealed: number; building: number; netWorth: number }
@@ -66,26 +75,36 @@ export function recordSnapshot(): void {
   const t = currentTotals()
   const week = weekStart(nowIso())
   db.prepare(
-    `INSERT INTO networth_history (week, cash, collection, listed, sealed, net_worth, snapshotted_at)
-     VALUES (@week, @cash, @collection, @listed, @sealed, @netWorth, @at)
+    `INSERT INTO networth_history (week, cash, collection, listed, sealed, net_worth, snapshotted_at, backfilled)
+     VALUES (@week, @cash, @collection, @listed, @sealed, @netWorth, @at, 0)
      ON CONFLICT(week) DO UPDATE SET
        cash = @cash, collection = @collection, listed = @listed, sealed = @sealed,
-       net_worth = @netWorth, snapshotted_at = @at`,
+       net_worth = @netWorth, snapshotted_at = @at, backfilled = 0`,
   ).run({ week, cash: t.cash, collection: t.collection, listed: t.listed, sealed: t.sealed, netWorth: t.netWorth, at: nowIso() })
 }
 
 // ---------------------------------------------------------------------------
-// Backfill — reconstruct past weeks once, from the honest records we keep.
+// Backfill — reconstruct past weeks from the honest records we keep.
 // ---------------------------------------------------------------------------
 
-function reconstructWeeks(): void {
-  // Cash trail: starting stake + every signed activity amount.
-  const rows = db
-    .prepare(`SELECT amount, created_at FROM activity_log WHERE amount IS NOT NULL ORDER BY id ASC`)
-    .all() as { amount: number; created_at: string }[]
-  if (rows.length === 0) return
-  const startedAt = rows[0].created_at
-  const firstWeek = weekStart(startedAt)
+type CashActivity = { amount: number; created_at: string }
+type LiveAnchor = { cash: number; at: string }
+
+function cashTrail(): CashActivity[] {
+  // db.ts migrates legacy negative pack-opening rows to 0. Filter them here as
+  // well so a missed migration can never count an opening as a cash outflow.
+  return db
+    .prepare(
+      `SELECT amount, created_at FROM activity_log
+       WHERE amount IS NOT NULL AND NOT (kind = 'pack' AND amount < 0)
+       ORDER BY id ASC`,
+    )
+    .all() as CashActivity[]
+}
+
+function completedWeeks(trail: CashActivity[]): { week: string; cut: string }[] {
+  if (trail.length === 0) return []
+  const firstWeek = weekStart(trail[0].created_at)
 
   // Past completed-week boundaries. A boundary at Monday 00:00Z closes the
   // PREVIOUS week — its label is that earlier Monday, not the boundary date.
@@ -94,7 +113,51 @@ function reconstructWeeks(): void {
   for (let t = first + WEEK_MS; t < Date.now(); t += WEEK_MS) {
     weeks.push({ week: new Date(t - WEEK_MS).toISOString().slice(0, 10), cut: new Date(t).toISOString() })
   }
+  return weeks
+}
+
+function liveAnchors(): LiveAnchor[] {
+  return db
+    .prepare(`SELECT cash, snapshotted_at AS at FROM networth_history WHERE backfilled = 0 ORDER BY snapshotted_at ASC`)
+    .all() as LiveAnchor[]
+}
+
+function liveCashNow(): number {
+  const row = db.prepare(`SELECT cash FROM game_state WHERE id = 1`).get() as { cash: number } | undefined
+  return Number(row?.cash ?? 1000)
+}
+
+function activityBetween(trail: CashActivity[], after: string, until: string): number {
+  let sum = 0
+  for (const r of trail) if (r.created_at > after && r.created_at <= until) sum += r.amount
+  return round2(sum)
+}
+
+/**
+ * Cash at a completed-week cut, anchored to the nearest later live cash
+ * snapshot (or current live cash when no snapshot is later than the cut).
+ * Walking backwards from real cash avoids drift from cash moves the activity
+ * log never recorded.
+ */
+function cashAtCut(
+  cut: string,
+  trail: CashActivity[],
+  anchors: LiveAnchor[],
+  fallbackCash: number,
+  fallbackAt: string,
+): { cash: number; anchor: LiveAnchor } {
+  const anchor = anchors.find((a) => a.at >= cut) ?? { cash: fallbackCash, at: fallbackAt }
+  return { cash: round2(anchor.cash - activityBetween(trail, cut, anchor.at)), anchor }
+}
+
+function reconstructWeeks(): void {
+  const rows = cashTrail()
+  const weeks = completedWeeks(rows)
   if (weeks.length === 0) return
+
+  const anchors = liveAnchors()
+  const fallbackCash = liveCashNow()
+  const stamp = nowIso()
 
   const holdings = db
     .prepare(
@@ -129,14 +192,29 @@ function reconstructWeeks(): void {
     return firstKnown?.market ?? null
   }
 
-  const insert = db.prepare(
-    `INSERT OR IGNORE INTO networth_history (week, cash, collection, listed, sealed, net_worth, snapshotted_at)
-     VALUES (?, ?, ?, 0, ?, ?, ?)`,
+  // New backfills and legacy backfilled rows are recomputed; live snapshots
+  // (backfilled = 0) always win and are never overwritten by reconstruction.
+  const upsert = db.prepare(
+    `INSERT INTO networth_history (week, cash, collection, listed, sealed, net_worth, snapshotted_at, backfilled)
+     VALUES (?, ?, ?, 0, ?, ?, ?, 1)
+     ON CONFLICT(week) DO UPDATE SET
+       cash = excluded.cash,
+       collection = excluded.collection,
+       listed = 0,
+       sealed = excluded.sealed,
+       net_worth = excluded.net_worth
+     WHERE networth_history.backfilled = 1
+       AND (
+         ABS(networth_history.cash - excluded.cash) > 0.004 OR
+         ABS(networth_history.collection - excluded.collection) > 0.004 OR
+         ABS(networth_history.sealed - excluded.sealed) > 0.004 OR
+         ABS(networth_history.net_worth - excluded.net_worth) > 0.004 OR
+         networth_history.listed != 0
+       )`,
   )
 
   for (const w of weeks) {
-    let cash = 1000
-    for (const r of rows) if (r.created_at <= w.cut) cash += r.amount
+    const cash = cashAtCut(w.cut, rows, anchors, fallbackCash, stamp).cash
 
     let collection = 0
     for (const h of holdings) {
@@ -155,14 +233,117 @@ function reconstructWeeks(): void {
     let sealed = 0
     for (const s of sealedRows) if (s.acquired_at <= w.cut) sealed += s.quantity * s.cost
 
-    insert.run(w.week, round2(cash), round2(collection), round2(sealed), round2(cash + collection + sealed), nowIso())
+    const c = round2(cash)
+    const col = round2(collection)
+    const sea = round2(sealed)
+    upsert.run(w.week, c, col, sea, round2(c + col + sea), stamp)
   }
 }
 
-/** Idempotent: fill in any past weeks not yet recorded. Live snapshots win (OR IGNORE). */
+export type NetWorthBackfillGuard = {
+  ok: boolean
+  issues: string[]
+  packCashRows: number
+  latestWeek: string | null
+  latestCut: string | null
+  backfilledCash: number | null
+  liveSnapshotCash: number | null
+  liveSnapshotAt: string | null
+  activityAfterCut: number | null
+  reconciledLiveCash: number | null
+  difference: number | null
+}
+
+/**
+ * Guard for ECO-3: no pack opening carries cash, every backfilled week matches
+ * its anchored reconstruction, and cash reconstructed at the latest completed
+ * cut reconciles to the live cash snapshot after post-cut cash activity.
+ */
+export function netWorthBackfillGuard(): NetWorthBackfillGuard {
+  const issues: string[] = []
+  const packCashRows = (
+    db
+      .prepare(`SELECT COUNT(*) AS n FROM activity_log WHERE kind = 'pack' AND amount IS NOT NULL AND amount < 0`)
+      .get() as { n: number }
+  ).n
+  if (packCashRows > 0) issues.push(`${packCashRows} pack opening row(s) still carry negative cash`)
+
+  const trail = cashTrail()
+  const weeks = completedWeeks(trail)
+  const anchors = liveAnchors()
+  const fallbackCash = liveCashNow()
+  const now = nowIso()
+
+  const backfilled = db
+    .prepare(`SELECT week, cash, collection, listed, sealed, net_worth FROM networth_history WHERE backfilled = 1 ORDER BY week ASC`)
+    .all() as { week: string; cash: number; collection: number; listed: number; sealed: number; net_worth: number }[]
+  for (const row of backfilled) {
+    const expected = cashAtCut(weekCut(row.week), trail, anchors, fallbackCash, now).cash
+    if (Math.abs(row.cash - expected) > CASH_TOLERANCE) {
+      issues.push(`backfilled week ${row.week} cash $${row.cash.toFixed(2)} does not match reconstructed $${expected.toFixed(2)}`)
+    }
+    const sum = round2(row.cash + row.collection + row.listed + row.sealed)
+    if (Math.abs(row.net_worth - sum) > CASH_TOLERANCE) {
+      issues.push(`backfilled week ${row.week} net worth $${row.net_worth.toFixed(2)} does not equal its parts $${sum.toFixed(2)}`)
+    }
+  }
+
+  const latest = weeks[weeks.length - 1] ?? null
+  const latestRow = latest
+    ? (db.prepare(`SELECT week, cash, backfilled FROM networth_history WHERE week = ?`).get(latest.week) as
+        | { week: string; cash: number; backfilled: number }
+        | undefined)
+    : undefined
+  if (latest && !latestRow) issues.push(`latest completed week ${latest.week} has no history row`)
+
+  let backfilledCash: number | null = null
+  let liveSnapshotCash: number | null = null
+  let liveSnapshotAt: string | null = null
+  let activityAfterCut: number | null = null
+  let reconciledLiveCash: number | null = null
+  let difference: number | null = null
+
+  // Use the stored backfilled row as the left side of this check. Rebuilding
+  // cash from the anchor and adding the same activity back would pass by
+  // construction; the stored row catches stale or tampered data.
+  if (latest && latestRow?.backfilled === 1) {
+    const anchor = anchors.find((a) => a.at >= latest.cut) ?? { cash: fallbackCash, at: now }
+    const activity = activityBetween(trail, latest.cut, anchor.at)
+    backfilledCash = round2(latestRow.cash)
+    liveSnapshotCash = round2(anchor.cash)
+    liveSnapshotAt = anchor.at
+    activityAfterCut = activity
+    reconciledLiveCash = round2(backfilledCash + activity)
+    difference = round2(reconciledLiveCash - liveSnapshotCash)
+    if (Math.abs(difference) > CASH_TOLERANCE) {
+      issues.push(
+        `backfilled week ${latest.week} cash $${backfilledCash.toFixed(2)} + $${activity.toFixed(2)} after cut ` +
+          `does not reconcile to live snapshot cash $${liveSnapshotCash.toFixed(2)} (difference $${difference.toFixed(2)})`,
+      )
+    }
+  }
+
+  return {
+    ok: issues.length === 0,
+    issues,
+    packCashRows,
+    latestWeek: latest?.week ?? null,
+    latestCut: latest?.cut ?? null,
+    backfilledCash,
+    liveSnapshotCash,
+    liveSnapshotAt,
+    activityAfterCut,
+    reconciledLiveCash,
+    difference,
+  }
+}
+
+/** Idempotent: fill past weeks and repair legacy backfilled rows. Live snapshots win. */
 export function backfillNetWorthHistory(): void {
   try {
     reconstructWeeks()
+    const guard = netWorthBackfillGuard()
+    if (!guard.ok) console.error('[networth] backfill guard failed:', guard.issues.join('; '))
   } catch (e) {
     console.error('[networth] backfill failed:', e)
   }

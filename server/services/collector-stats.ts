@@ -1,5 +1,6 @@
 import { db } from '../lib/db'
 import { valueOf, gradedPriceOf, round2, type Condition } from './market'
+import { marketMoves, type PriceMove } from './price-moves'
 
 // ---------------------------------------------------------------------------
 // All-time collector record for the Home dashboard: totals from inventory,
@@ -7,7 +8,7 @@ import { valueOf, gradedPriceOf, round2, type Condition } from './market'
 // footprint from the activity log.
 // ---------------------------------------------------------------------------
 
-export type GainerRow = {
+export type PaperGainRow = {
   cardId: string
   name: string
   image: string | null
@@ -15,10 +16,12 @@ export type GainerRow = {
   condition: string
   gradedGrade: string | null
   quantity: number
+  acquiredVia: string
   costBasis: number
   value: number
   gain: number
   gainPct: number | null
+  marketMove: PriceMove | null
 }
 
 export type CollectorStats = {
@@ -43,7 +46,7 @@ export type CollectorStats = {
     roi: number | null
     soldAt: string
   } | null
-  gainers: GainerRow[]
+  paperGains: PaperGainRow[]
   daysPlayed: number
   firstPlayed: string | null
   activeStreak: number
@@ -52,15 +55,16 @@ export type CollectorStats = {
 export function collectorStats(): CollectorStats {
   const rows = db
     .prepare(
-      `SELECT i.card_id, i.variant, i.condition, i.quantity, i.graded_grade, i.status, i.cost_basis,
+      `SELECT i.card_id, i.variant, i.condition, i.quantity, i.graded_grade, i.status, i.cost_basis, i.acquired_via,
               c.name, c.image_small, s.name AS set_name
        FROM inventory i JOIN cards c ON c.id = i.card_id JOIN sets s ON s.id = c.set_id`,
     )
     .all() as {
       card_id: string; variant: string; condition: string; quantity: number
-      graded_grade: string | null; status: string; cost_basis: number
+      graded_grade: string | null; status: string; cost_basis: number; acquired_via: string
       name: string; image_small: string | null; set_name: string
     }[]
+  const moves = marketMoves(rows.map((r) => r.card_id))
 
   let cardsOwned = 0
   let unique = 0
@@ -68,7 +72,7 @@ export function collectorStats(): CollectorStats {
   let totalInvested = 0
   let collectionValue = 0
   const seen = new Set<string>()
-  const held: GainerRow[] = []
+  const held: PaperGainRow[] = []
 
   for (const r of rows) {
     const q = r.quantity
@@ -94,18 +98,23 @@ export function collectorStats(): CollectorStats {
         condition: r.condition,
         gradedGrade: r.graded_grade,
         quantity: q,
+        acquiredVia: r.acquired_via,
         costBasis: round2(r.cost_basis * q),
         value: round2(v * q),
         gain: round2(gain),
         gainPct: r.cost_basis > 0 ? v / r.cost_basis - 1 : null,
+        marketMove: r.graded_grade ? null : moves.get(r.card_id) ?? null,
       })
     }
   }
 
-  // Biggest gainers: only meaningful profit, ranked by percentage moved.
-  const gainers = held
-    .filter((g) => g.gain > 0.5 && (g.gainPct ?? 0) > 0.05)
-    .sort((a, b) => (b.gainPct ?? 0) - (a.gainPct ?? 0))
+  // Paper gains: unsold value minus cost basis, ranked by dollars gained.
+  // A pack pull carries only a share of its box cost, so ranking by percentage
+  // would let one cheap share dominate; the UI labels pack hits by their
+  // dollar gain and keeps the card's market move separate.
+  const paperGains = held
+    .filter((g) => g.gain > 0.5)
+    .sort((a, b) => b.gain - a.gain)
     .slice(0, 5)
 
   // Sales ledger.
@@ -171,7 +180,7 @@ export function collectorStats(): CollectorStats {
     realizedProfit: round2(realizedProfitRow.n),
     salesCount: sales.length,
     bestFlip,
-    gainers,
+    paperGains,
     daysPlayed: daySet.size,
     firstPlayed: days.length > 0 ? days[days.length - 1].d : null,
     activeStreak: streak,

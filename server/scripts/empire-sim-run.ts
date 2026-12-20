@@ -174,7 +174,8 @@ for (let run = 1; run <= RUNS; run++) {
 
   const nets = doorNets()
   const office = officeCosts()
-  const walkouts = (db.prepare(`SELECT COUNT(*) n FROM activity_log WHERE message LIKE '%🚪%'`).get() as { n: number }).n
+  const walkoutText = `message LIKE '%cleaned out the desk overnight%' OR message LIKE '%resigned by email%' OR message LIKE '%quit in a huff%'`
+  const walkouts = (db.prepare(`SELECT COUNT(*) n FROM activity_log WHERE ${walkoutText}`).get() as { n: number }).n
   for (const s of [1, 2, 3]) {
     doorAgg[s].gross = round2(doorAgg[s].gross + nets[s].gross)
     doorAgg[s].rent = round2(doorAgg[s].rent + nets[s].rent)

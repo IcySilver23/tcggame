@@ -177,7 +177,7 @@ export function sellBox(boxId: number) {
   })
   tx()
   const profit = round2(gross - box.paid)
-  logActivity('shop', `Bin Dealer bought out the ${box.label} — ${count} cards at 60¢ on the dollar: $${gross.toFixed(2)} (${profit >= 0 ? '+' : ''}$${profit.toFixed(2)} vs what you paid).`, gross)
+  logActivity('shop', `Bin Dealer bought out the ${box.label} — ${count} cards at 60¢ on the dollar: $${gross.toFixed(2)} (${profit >= 0 ? '+' : '-'}$${Math.abs(profit).toFixed(2)} vs what you paid).`, gross)
   return { ok: true as const, gross, cards: count }
 }
 

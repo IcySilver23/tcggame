@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   api,
   type EbayAuction,
@@ -7,7 +7,9 @@ import {
   type EbayNpcAuction,
 } from '../api'
 import { useStore } from '../store'
-import { CardImg, EmptyState, FirstUseTip, fmtUsd, LoadFailure, TipList } from '../components'
+import { CardImg, FirstUseTip, fmtUsd, LoadFailure } from '../components'
+import { EmptyState as UiEmptyState } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { variantTag } from '../variant-label'
 import { ShipSection } from './ShipBay'
 
@@ -114,8 +116,9 @@ function Chrome({
   return (
     <div className="bb-chrome">
       <div className="bb-top">
-        <div className="bb-wordmark" title="BidBay — the online marketplace">
-          Bid<span>Bay</span>
+        <div className="bb-brand" title="BidBay — the online marketplace">
+          <span className="bb-brand-mark" aria-hidden><Icon name="cart" size={20} /></span>
+          <div className="bb-wordmark">Bid<span>Bay</span></div>
         </div>
         <form
           className="bb-search"
@@ -135,33 +138,35 @@ function Chrome({
             onChange={(e) => setQ(e.target.value)}
             aria-label="Search BidBay"
           />
-          <button type="submit" className="bb-go">Search</button>
+          <button type="submit" className="bb-go"><Icon name="search" size={15} /><span>Search</span></button>
         </form>
         <div className="bb-top-links">
           <span className="bb-fb" title="Your feedback rating — the only seller score this page knows for certain">
-            ⭐ {fb.avg.toFixed(1)} <span className="faint">({fb.count} sales)</span>
+            <Icon name="star" size={13} /> <b>{fb.avg.toFixed(1)}</b> <span className="bb-fb-count">({fb.count} sales)</span>
           </span>
-          <button className={`bb-link ${tab === 'selling' ? 'on' : ''}`} onClick={() => setTab('selling')}>
-            Sell<span className="bb-count">{sellCount}</span>
-          </button>
-          <button className={`bb-link ${tab === 'watching' ? 'on' : ''}`} onClick={() => setTab('watching')}>
-            Watchlist<span className="bb-count">{watchCount}</span>
-          </button>
-          <button className={`bb-link ${tab === 'shipping' ? 'on' : ''}`} onClick={() => setTab('shipping')}>
-            To ship
-          </button>
-          <span className="bb-bell" title="Notifications land in your activity feed">🔔</span>
+          <div className="bb-top-actions">
+            <button type="button" className={`bb-link ${tab === 'selling' ? 'on' : ''}`} onClick={() => setTab('selling')}>
+              <Icon name="tag" size={14} /> Sell<span className="bb-count">{sellCount}</span>
+            </button>
+            <button type="button" className={`bb-link ${tab === 'watching' ? 'on' : ''}`} onClick={() => setTab('watching')}>
+              <Icon name="heart" size={14} /> Watchlist<span className="bb-count">{watchCount}</span>
+            </button>
+            <button type="button" className={`bb-link ${tab === 'shipping' ? 'on' : ''}`} onClick={() => setTab('shipping')}>
+              <Icon name="truck" size={14} /> To ship
+            </button>
+            <span className="bb-bell" title="Notifications land in your activity feed"><Icon name="bell" size={16} /></span>
+          </div>
         </div>
       </div>
 
       <div className="bb-cats">
-        <button className={`bb-cat ${tab === 'browse' ? 'on' : ''}`} onClick={() => setTab('browse')}>
-          Browse all
+        <button type="button" className={`bb-cat ${tab === 'browse' ? 'on' : ''}`} aria-pressed={tab === 'browse'} onClick={() => setTab('browse')}>
+          <Icon name="grid" size={14} /> Browse all
         </button>
-        <span className="bb-cat-sep" />
+        <span className="bb-cat-sep" aria-hidden />
         <span className="bb-cat-note">Pokémon TCG singles · raw cards only · 13% seller fee</span>
-        <span className="bb-cat-sep" />
-        <span className="bb-cat-note faint">Every price anchors to the real market · shipping chosen at checkout</span>
+        <span className="bb-cat-sep" aria-hidden />
+        <span className="bb-cat-note bb-muted">Every price anchors to the real market · shipping chosen at checkout</span>
       </div>
     </div>
   )
@@ -204,9 +209,10 @@ function Rail({
   return (
     <aside className="bb-rail" aria-label="Refine results">
       <div className="bb-rail-head">
-        <b>Refine</b>
+        <span className="bb-rail-title"><Icon name="sliders" size={15} /> Refine</span>
         {any && (
           <button
+            type="button"
             className="bb-clear"
             onClick={() => setF({ buyItNow: false, auction: false, conds: [], min: '', max: '', mineOnly: false, watchedOnly: false })}
           >
@@ -320,16 +326,27 @@ function ResultCard({
 
   return (
     <li className={`bb-item ${mine ? 'mine' : ''}`}>
-      <div className="bb-thumb" onClick={onOpen} role="button" tabIndex={0}
-        onKeyDown={(e) => { if (e.key === 'Enter') onOpen() }}>
-        <CardImg src={r.image_small} alt={r.name} className="row-thumb" cardId={r.card_id} />
+      <div
+        className="bb-thumb"
+        onClick={onOpen}
+        role="button"
+        tabIndex={0}
+        aria-label={`Open ${r.name}`}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            if (e.key === ' ') e.preventDefault()
+            onOpen()
+          }
+        }}
+      >
+        <CardImg src={r.image_small} alt={r.name} className="bb-thumb-img" cardId={r.card_id} />
       </div>
 
       <div className="bb-info">
-        <a className="bb-title" onClick={onOpen}>
+        <button type="button" className="bb-title" onClick={onOpen}>
           {r.qty > 1 ? `${r.qty}× ` : ''}
           {r.name}
-        </a>
+        </button>
         <div className="bb-meta">
           {r.condition && <span className="bb-cond">{r.condition}</span>}
           {variantTag(r.variant) && (
@@ -359,9 +376,11 @@ function ResultCard({
         </div>
 
         <div className="bb-sellerline">
-          Seller: <b>{r.seller}</b>
-          {r.views != null && <span className="bb-stat">👁 {r.views}</span>}
-          {r.watchers != null && <span className="bb-stat">★ {r.watchers}</span>}
+          <span>Seller: <b>{r.seller}</b></span>
+          <span className="bb-seller-stats">
+            {r.views != null && <span className="bb-stat"><Icon name="eye" size={13} /> {r.views}</span>}
+            {r.watchers != null && <span className="bb-stat"><Icon name="star" size={13} /> {r.watchers}</span>}
+          </span>
         </div>
       </div>
 
@@ -373,7 +392,7 @@ function ResultCard({
             <div className="bb-ship">
               {r.npc ? `${r.npc.bid_count} bid${r.npc.bid_count === 1 ? '' : 's'} · next ≥ ${fmtUsd(r.npc.min_next)}` : `${r.own?.bid_count ?? 0} bids`}
             </div>
-            {t && <div className={`bb-time ${t.hot ? 'hot' : ''}`}>⏱ {t.text}</div>}
+            {t && <div className={`bb-time ${t.hot ? 'hot' : ''}`}><Icon name="timer" size={13} /> {t.text}</div>}
             <div className="bb-bidrow">
               <input
                 type="number"
@@ -384,7 +403,7 @@ function ResultCard({
                 onChange={(e) => setBid(e.target.value)}
                 aria-label="Your maximum bid"
               />
-              <button className="bb-bid" disabled={!(Number(bid) > 0)} onClick={onBid} title="Proxy bid: your max is hidden and escrowed; you pay one increment over the runner-up">
+              <button type="button" className="bb-bid" disabled={!(Number(bid) > 0)} onClick={onBid} title="Proxy bid: your max is hidden and escrowed; you pay one increment over the runner-up">
                 Place bid
               </button>
             </div>
@@ -397,31 +416,31 @@ function ResultCard({
               {r.qty > 1 ? `lot of ${r.qty} · ${fmtUsd(r.price * r.qty)}` : '+ $1.29 shipping'}
               {r.market > 0 && <> · mkt {fmtUsd(r.market)}</>}
             </div>
-            {t && <div className={`bb-time ${t.hot ? 'hot' : ''}`}>⏱ {t.text}</div>}
+            {t && <div className={`bb-time ${t.hot ? 'hot' : ''}`}><Icon name="timer" size={13} /> {t.text}</div>}
           </>
         )}
 
         <div className="bb-actions">
           {canBuy && (
-            <button className="bb-cta" onClick={onBuy} title={`Buy now for ${fmtUsd(r.price * r.qty)}`}>
+            <button type="button" className="bb-cta" onClick={onBuy} title={`Buy now for ${fmtUsd(r.price * r.qty)}`}>
               Buy It Now
             </button>
           )}
-          <button className={`bb-watch ${watched ? 'on' : ''}`} onClick={onWatch} title={watched ? 'Stop watching' : 'Add to watchlist'}>
-            {watched ? '♥ Watching' : '♡ Watch'}
+          <button type="button" className={`bb-watch ${watched ? 'on' : ''}`} onClick={onWatch} title={watched ? 'Stop watching' : 'Add to watchlist'}>
+            <Icon name="heart" size={14} /> {watched ? 'Watching' : 'Watch'}
           </button>
           {mine && r.listing && promo === 0 && onPromote && (
-            <button className="bb-mini" onClick={onPromote} title={`Featured placement and 3× views for ${promoTicks} ticks; the fee is non-refundable`}>
+            <button type="button" className="bb-mini" onClick={onPromote} title={`Featured placement and 3× views for ${promoTicks} ticks; the fee is non-refundable`}>
               Promote
             </button>
           )}
           {mine && r.listing && r.listing.status === 'live' && onCancel && (
-            <button className="bb-mini" onClick={onCancel}>
+            <button type="button" className="bb-mini" onClick={onCancel}>
               End listing
             </button>
           )}
           {mine && r.own && r.own.bid_count === 0 && onCancel && (
-            <button className="bb-mini" onClick={onCancel} title="No bids yet — you can still pull the lot">
+            <button type="button" className="bb-mini" onClick={onCancel} title="No bids yet — you can still pull the lot">
               Pull
             </button>
           )}
@@ -467,13 +486,19 @@ function ItemPage({
   return (
     <div className="bb-detail">
       <div className="bb-crumb">
-        <a onClick={onBack}>BidBay</a> › <a onClick={onBack}>Pokémon TCG</a> › {r.name}
+        <button type="button" className="bb-crumb-link" onClick={onBack}>BidBay</button>
+        <Icon name="chevron-right" size={12} />
+        <button type="button" className="bb-crumb-link" onClick={onBack}>Pokémon TCG</button>
+        <Icon name="chevron-right" size={12} />
+        <span className="bb-crumb-current">{r.name}</span>
       </div>
 
       <div className="bb-detail-grid">
         <div className="bb-gallery">
-          <CardImg src={r.image_small} alt={r.name} className="bb-hero" cardId={r.card_id} />
-          <div className="bb-gallery-note">Hover to zoom · seller photos</div>
+          <div className="bb-gallery-stage">
+            <CardImg src={r.image_small} alt={r.name} className="bb-hero-art" cardId={r.card_id} />
+          </div>
+          <div className="bb-gallery-note"><Icon name="maximize" size={13} /> Hover to zoom · seller photos</div>
         </div>
 
         <div className="bb-buybox-wrap">
@@ -513,7 +538,7 @@ function ItemPage({
                     onChange={(e) => setBid(e.target.value)}
                     aria-label="Your maximum bid"
                   />
-                  <button className="bb-cta" disabled={!(Number(bid) > 0)} onClick={onBid}>
+                  <button type="button" className="bb-cta" disabled={!(Number(bid) > 0)} onClick={onBid}>
                     Place bid
                   </button>
                 </div>
@@ -528,7 +553,7 @@ function ItemPage({
             ) : (
               <>
                 {canBuy && (
-                  <button className="bb-cta bb-cta-lg" onClick={onBuy}>
+                  <button type="button" className="bb-cta bb-cta-lg" onClick={onBuy}>
                     Buy It Now — {fmtUsd(r.price * r.qty)}
                   </button>
                 )}
@@ -542,19 +567,28 @@ function ItemPage({
               </>
             )}
 
-            <button className={`bb-watch bb-watch-wide ${watched ? 'on' : ''}`} onClick={onWatch}>
-              {watched ? '♥ Added to watchlist' : '♡ Add to watchlist'}
+            <button type="button" className={`bb-watch bb-watch-wide ${watched ? 'on' : ''}`} onClick={onWatch}>
+              <Icon name="heart" size={14} /> {watched ? 'Added to watchlist' : 'Add to watchlist'}
             </button>
-            <div className="bb-bb-line">🚚 Economy (2 game-days) · 📦 Standard (1) · 🚚 Priority (½)</div>
+            <div className="bb-ship-options">
+              <span><Icon name="truck" size={14} /> Economy (2 game-days)</span>
+              <span><Icon name="package" size={14} /> Standard (1)</span>
+              <span><Icon name="zap" size={14} /> Priority (½)</span>
+            </div>
             <div className="bb-bb-line">Packed from real supplies — photos at pack-out win disputes.</div>
           </div>
 
           <div className="bb-sellerbox">
-            <div className="bb-sb-title">Seller information</div>
-            <div className="bb-sb-name">{r.seller}</div>
+            <div className="bb-sb-head">
+              <span className="bb-sb-avatar" aria-hidden><Icon name="store" size={18} /></span>
+              <div>
+                <div className="bb-sb-title">Seller information</div>
+                <div className="bb-sb-name">{r.seller}</div>
+              </div>
+            </div>
             <div className="bb-sb-line">NPC seller · stock rotates as the market turns over</div>
             <div className="bb-sb-line">
-              Your feedback: ⭐ {fb.avg.toFixed(1)} from {fb.count} sale{fb.count === 1 ? '' : 's'}
+              <Icon name="star" size={13} /> Your feedback: {fb.avg.toFixed(1)} from {fb.count} sale{fb.count === 1 ? '' : 's'}
             </div>
           </div>
 
@@ -576,7 +610,7 @@ function ItemPage({
         </div>
       </div>
 
-      <button className="bb-back" onClick={onBack}>← Back to results</button>
+      <button type="button" className="bb-back" onClick={onBack}><Icon name="chevron-left" size={15} /> Back to results</button>
     </div>
   )
 }
@@ -770,7 +804,7 @@ export function BidBayView() {
       if (r.ok) { toast(`Stopped watching ${name}`, 'info'); load() }
     } else {
       const r = await api.ebayWatch(cardId)
-      if (r.ok) { toast(`Watching ${name} — 🔔 when it hits BidBay`, 'good'); load() }
+      if (r.ok) { toast(`Watching ${name} — you will get a ping when it hits BidBay`, 'good'); load() }
     }
   }
   const saveWatchMax = async (cardId: string) => {
@@ -818,8 +852,8 @@ export function BidBayView() {
     />
   )
 
-  if (status === 'error') return <LoadFailure what="BidBay" onRetry={() => load(true)} />
-  if (!data) return <EmptyState icon="📦" text="Opening BidBay…" sub="Pulling live listings, auctions and your watchlist." />
+  if (status === 'error') return <><h1 className="sr-only">BidBay</h1><LoadFailure what="BidBay" onRetry={() => load(true)} /></>
+  if (!data) return <><h1 className="sr-only">BidBay</h1><UiEmptyState icon="package" title="Opening BidBay…" text="Pulling live listings, auctions and your watchlist." /></>
 
   return (
     <div className="bb">
@@ -838,19 +872,49 @@ export function BidBayView() {
       />
 
       <FirstUseTip surface="ebay">
-        <TipList
-          title="📦 Your first listing"
-          items={[
-            { icon: '🎯', label: 'Price to sell', text: <>snipers only pounce meaningfully <b>under</b> market — overpriced cardboard just sits there collecting views</> },
-            { icon: '💸', label: '13% + shipping', text: <>BidBay's cut of the hammer; the payout lands after the envelope "arrives"</> },
-            { icon: '⭐', label: 'Feedback compounds', text: <>buyers rate every sale, and your rating drives how fast the next listing moves</> },
-            { icon: '🔔', label: 'Watch with a max', text: <>set a max price and it only pings when the card shows up at or under your number</> },
-            { icon: '📣', label: 'Promote = eyes', text: <>ads buy attention, not sales — placement only helps if the price is right</> },
-            { icon: '⚔️', label: 'Rivals shop here too', text: <>NPCs list stock below you and rival buyers hunt the same deals — sleep on a DEAL and it's gone</> },
-            { icon: '🏪', label: 'It costs your shop', text: <>every live listing pulls walk-ins away from your storefront</> },
-          ]}
-        />
+        <div className="bb-tips">
+          <div className="bb-tips-title"><Icon name="package" size={15} /> Your first listing</div>
+          <div className="bb-tips-grid">
+            {([
+              { icon: 'zap', label: 'Price to sell', text: <>snipers only pounce meaningfully <b>under</b> market — overpriced cardboard just sits there collecting views</> },
+              { icon: 'receipt', label: '13% + shipping', text: <>BidBay's cut of the hammer; the payout lands after the envelope "arrives"</> },
+              { icon: 'star', label: 'Feedback compounds', text: <>buyers rate every sale, and your rating drives how fast the next listing moves</> },
+              { icon: 'bell', label: 'Watch with a max', text: <>set a max price and it only pings when the card shows up at or under your number</> },
+              { icon: 'megaphone', label: 'Promote = eyes', text: <>ads buy attention, not sales — placement only helps if the price is right</> },
+              { icon: 'swords', label: 'Rivals shop here too', text: <>NPCs list stock below you and rival buyers hunt the same deals — sleep on a DEAL and it's gone</> },
+              { icon: 'store', label: 'It costs your shop', text: <>every live listing pulls walk-ins away from your storefront</> },
+            ] as { icon: IconName; label: string; text: ReactNode }[]).map((it) => (
+              <div className="bb-tip" key={it.label}>
+                <span className="bb-tip-ic" aria-hidden><Icon name={it.icon} size={15} /></span>
+                <span><b>{it.label}</b> — {it.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </FirstUseTip>
+
+      {!openRow && (
+        <section className="bb-hero">
+          <div className="bb-hero-copy">
+            <span className="bb-kicker"><Icon name="cart" size={13} /> Online marketplace</span>
+            <h1>BidBay</h1>
+            <p>Bid, buy, and sell from anywhere. Singles, auction lots and your watchlist in one busy feed. Every price anchors to the real market.</p>
+            <div className="bb-hero-stats">
+              <span className="bb-pill"><Icon name="package" size={14} /> {rows.length} live listings</span>
+              <span className="bb-pill"><Icon name="hammer" size={14} /> {npcLots.length} auction lots</span>
+              <span className="bb-pill"><Icon name="heart" size={14} /> {data.watches.length} watching</span>
+              <span className="bb-pill"><Icon name="star" size={14} /> {data.feedback.avg.toFixed(1)} seller rating</span>
+            </div>
+          </div>
+          <div className="bb-hero-panel" role="group" aria-label="BidBay at a glance">
+            <div className="bb-hero-panel-head"><span className="bb-live-dot" aria-hidden /> Market pulse</div>
+            <div className="bb-pulse-row"><span>Live listings</span><b>{rows.length}</b></div>
+            <div className="bb-pulse-row"><span>NPC auctions</span><b>{npcLots.length}</b></div>
+            <div className="bb-pulse-row"><span>Watchlist</span><b>{data.watches.length}</b></div>
+            <div className="bb-pulse-row"><span>Feedback</span><b>{data.feedback.avg.toFixed(1)}</b></div>
+          </div>
+        </section>
+      )}
 
       {openRow ? (
         <ItemPage
@@ -880,23 +944,23 @@ export function BidBayView() {
           />
 
           <main className="bb-main">
-            <div className="bb-tabs" role="tablist">
+            <div className="bb-tabs" role="group" aria-label="BidBay views">
               {(
                 [
-                  ['browse', 'Browse'],
-                  ['selling', `Selling (${(data?.live.length ?? 0) + lots.length})`],
-                  ['watching', `Watchlist (${data?.watches.length ?? 0})`],
-                  ['shipping', `To ship (${(data?.sold ?? []).filter((s) => s.paid === 0).length})`],
-                ] as [Tab, string][]
-              ).map(([id, label]) => (
+                  ['browse', 'Browse', 'grid'],
+                  ['selling', `Selling (${(data?.live.length ?? 0) + lots.length})`, 'tag'],
+                  ['watching', `Watchlist (${data?.watches.length ?? 0})`, 'heart'],
+                  ['shipping', `To ship (${(data?.sold ?? []).filter((s) => s.paid === 0).length})`, 'truck'],
+                ] as [Tab, string, IconName][]
+              ).map(([id, label, icon]) => (
                 <button
                   key={id}
-                  role="tab"
-                  aria-selected={tab === id}
+                  type="button"
+                  aria-pressed={tab === id}
                   className={`bb-tab ${tab === id ? 'on' : ''}`}
-                  onClick={() => { setTab(id); setOpen(null) }}
+                  onClick={() => { setTab(id); setOpen(null); window.scrollTo({ top: 0 }) }}
                 >
-                  {label}
+                  <Icon name={icon} size={15} /> <span>{label}</span>
                 </button>
               ))}
             </div>
@@ -904,11 +968,11 @@ export function BidBayView() {
             {tab === 'browse' && (
               <>
                 <div className="bb-toolbar">
-                  <div className="bb-count">
+                  <div className="bb-results-count">
                     <b>{filtered.length.toLocaleString()}</b> results{appliedQ && <> for “{appliedQ}”</>}
                   </div>
                   <label className="bb-sort">
-                    <span className="faint small">Sort by</span>
+                    <span className="bb-sort-label">Sort by</span>
                     <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                       {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                     </select>
@@ -917,14 +981,14 @@ export function BidBayView() {
 
                 {filtered.length === 0 ? (
                   <div className="bb-empty">
-                    <div style={{ fontSize: 34 }}>🔍</div>
-                    <div>No results</div>
-                    <div className="small faint" style={{ marginTop: 4 }}>
+                    <span className="bb-empty-icon" aria-hidden><Icon name="search" size={30} /></span>
+                    <div className="bb-empty-title">No results</div>
+                    <div className="bb-empty-sub">
                       Try fewer filters — the hunt feed rotates, so new stock shows up as the market turns over.
                     </div>
                     <button
-                      className="primary"
-                      style={{ marginTop: 14 }}
+                      type="button"
+                      className="bb-cta bb-empty-action"
                       onClick={() => {
                         setAppliedQ(''); setQ(''); setCat('all')
                         setF({ buyItNow: false, auction: false, conds: [], min: '', max: '', mineOnly: false, watchedOnly: false })
@@ -942,8 +1006,9 @@ export function BidBayView() {
             {tab === 'selling' && (
               <div className="bb-panel">
                 <div className="bb-sell">
-                  <b>List an item</b>
+                  <b><Icon name="tag" size={15} /> List an item</b>
                   <select
+                    aria-label="Item to list"
                     value={listingId}
                     onChange={(e) => {
                       const id = e.target.value ? Number(e.target.value) : ''
@@ -962,13 +1027,14 @@ export function BidBayView() {
                     min={0.5}
                     step={0.5}
                     placeholder="Your price"
+                    aria-label="Your price"
                     value={ask}
                     onChange={(e) => setAsk(e.target.value)}
                   />
-                  <button className="bb-cta" disabled={!listingId || !ask || busy} onClick={list}>
-                    {busy ? '…' : 'List it'}
+                  <button type="button" className="bb-cta" disabled={!listingId || !ask || busy} onClick={list}>
+                    {busy ? 'Listing…' : 'List it'}
                   </button>
-                  <button className="bb-mini" disabled={!listingId || !ask} onClick={() => listingId && startAuction(listingId)} title="Opening bid at 25–45% of market; the room bids it up; 15% house fee">
+                  <button type="button" className="bb-mini" disabled={!listingId || !ask} onClick={() => listingId && startAuction(listingId)} title="Opening bid at 25–45% of market; the room bids it up; 15% house fee">
                     or Start an auction
                   </button>
                 </div>
@@ -982,7 +1048,7 @@ export function BidBayView() {
 
                 <div className="bb-subhead">Your active listings</div>
                 {(data?.live.length ?? 0) === 0 && lots.length === 0 ? (
-                  <div className="faint small">Nothing listed. Your shop's walk-ins thank you.</div>
+                  <div className="bb-note">Nothing listed. Your shop's walk-ins thank you.</div>
                 ) : (
                   <ul className="bb-list">
                     {rows.filter((r) => r.kind === 'mine' || r.kind === 'mineAuction').map(renderRow)}
@@ -995,9 +1061,9 @@ export function BidBayView() {
               <div className="bb-panel">
                 {(data?.watches.length ?? 0) === 0 ? (
                   <div className="bb-empty">
-                    <div style={{ fontSize: 34 }}>♡</div>
-                    <div>Nothing on your watchlist</div>
-                    <div className="small faint" style={{ marginTop: 4 }}>
+                    <span className="bb-empty-icon" aria-hidden><Icon name="heart" size={30} /></span>
+                    <div className="bb-empty-title">Nothing on your watchlist</div>
+                    <div className="bb-empty-sub">
                       Hit Watch on any result and BidBay pings your feed the moment it surfaces — set a cap to only
                       hear about deals.
                     </div>
@@ -1009,14 +1075,14 @@ export function BidBayView() {
                       {(data?.watches ?? []).map((w) => (
                         <li className="bb-item" key={w.id}>
                           <div className="bb-thumb">
-                            <CardImg src={w.image_small} alt={w.name} className="row-thumb" cardId={w.card_id} />
+                            <CardImg src={w.image_small} alt={w.name} className="bb-thumb-img" cardId={w.card_id} />
                           </div>
                           <div className="bb-info">
                             <span className="bb-title">{w.name}</span>
                             <div className="bb-meta">{w.set_name && <span className="bb-set">{w.set_name}</span>}</div>
                             <div className="bb-sellerline">
                               {w.max_price != null ? (
-                                <>pings at <b style={{ color: 'var(--gold)' }}>{fmtUsd(w.max_price)}</b> or less</>
+                                <>pings at <b className="bb-cap">{fmtUsd(w.max_price)}</b> or less</>
                               ) : (
                                 'pings on any listing'
                               )}
@@ -1033,12 +1099,12 @@ export function BidBayView() {
                                 onChange={(e) => setWatchMax((m) => ({ ...m, [w.card_id]: e.target.value }))}
                                 aria-label="Price cap"
                               />
-                              <button className="bb-mini" onClick={() => saveWatchMax(w.card_id)} title="Ping only when a new listing appears at or under this price">
+                              <button type="button" className="bb-mini" onClick={() => saveWatchMax(w.card_id)} title="Ping only when a new listing appears at or under this price">
                                 Set cap
                               </button>
                             </div>
-                            <button className="bb-watch on" onClick={() => toggleWatch(w.card_id, w.name)}>
-                              ♥ Stop watching
+                            <button type="button" className="bb-watch on" onClick={() => toggleWatch(w.card_id, w.name)}>
+                              <Icon name="heart" size={14} /> Stop watching
                             </button>
                           </div>
                         </li>
@@ -1053,13 +1119,13 @@ export function BidBayView() {
               <div className="bb-panel">
                 <div className="bb-subhead">Sold & waiting to ship</div>
                 {(data?.sold.length ?? 0) === 0 ? (
-                  <div className="faint small">Nothing to ship — sales land here once a buyer pays.</div>
+                  <div className="bb-note">Nothing to ship — sales land here once a buyer pays.</div>
                 ) : (
                   <ul className="bb-list">
                     {(data?.sold ?? []).map((l) => (
                       <li className="bb-item" key={l.id}>
                         <div className="bb-thumb">
-                          <CardImg src={l.image_small} alt={l.name} className="row-thumb" cardId={l.card_id} />
+                          <CardImg src={l.image_small} alt={l.name} className="bb-thumb-img" cardId={l.card_id} />
                         </div>
                         <div className="bb-info">
                           <span className="bb-title">{l.quantity > 1 ? `${l.quantity}× ` : ''}{l.name}</span>

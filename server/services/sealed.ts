@@ -7,6 +7,7 @@ import { expectedPackValue, planFor } from './packodds'
 import * as promoproducts from './promoproducts'
 import { promoProductQuote } from '../catalog/promo-product-prices'
 import { miniPackFor } from '../catalog/general-mills'
+import { estimateMiniPack } from './gmpacks'
 import { ART_EXACT, ART_LESS_PRODUCTS, ETB_SHELF, LOCAL_PRODUCT_IMAGES, PC_ETB_SHELF, PRODUCT_IMAGE_PRODUCT_IDS, productImageFor, sealedEvidenceFor, shelfPriceFor, NO_DISPLAY_SETS, PC_ETB_SETS, SPECIAL_BUNDLE_SETS, SPECIAL_PRODUCTS, unsellableReason } from '../catalog/sealed-evidence'
 
 // ---------------------------------------------------------------------------
@@ -445,21 +446,22 @@ export function oopMultiplier(m: number, kind = 'booster'): number {
  * Market value is a sticker, not money: every route out of the binder pays
  * less. The instant dealer pays 70–92% (up to 0.92), a market listing is
  * market minus the 10% commission (sellroutes.ts MARKET_FEE), the best buylist
- * is 75% and the pawn shop 40%. The floor uses the best of them, so pricing at
- * it cannot be turned into a profit by any route even in the ideal case, while
- * a box may still sit below its contents' sticker price the way real boxes do.
+ * is 75% and the pawn shop 40%. It is the cash return on a rip's cards; the
+ * shelf floor covers the full estimated return, so a rip is a loss after these
+ * selling costs even when the shelf price equals the average return.
  */
 export const SEALED_REALIZATION = 0.92
 
 /**
  * A sold sealed product may not cost less than the packs it contains are
- * expected to *realize*.
+ * expected to return.
  *
  * In-print shelves used to sit at MSRP even when the chase EV was several
  * times higher, so a $4.49 booster could be a guaranteed money printer and a
  * six-pack bundle inherited the same gap. The floor is per-pack EV × the
- * product's real pack count × SEALED_REALIZATION, applied to stored real
- * quotes too: a pull is worth what selling it pays, not what the listing says.
+ * product's real pack count, applied to stored real quotes too. It covers the
+ * full estimated return, not a realization haircut: the resale costs on the
+ * cards then make the player's expected cash return lower than the price.
  * It skips hidden products: their rows are kept for owned stock, not sold, so
  * repricing a fabricated wrapper at its pull EV would only inflate inventory.
  * Mini packs price from their own three-card composition and return before
@@ -468,7 +470,7 @@ export const SEALED_REALIZATION = 0.92
 function atLeastPackEv(setId: string, packs: number | null, market: number): number {
   if (!sellsOwnPacks(setId)) return market
   const n = Math.max(1, Math.floor(packs ?? 1))
-  const ev = expectedPackValue(setId) * n * SEALED_REALIZATION
+  const ev = expectedPackValue(setId) * n
   return ev > market ? round2(ev) : market
 }
 
@@ -657,14 +659,16 @@ export function priceDetail(productId: string): {
     return { market: 0, source: 'estimated', oopMonths: 0, oop: false, multiplier: 1, status: 'in print' }
   }
   // A General Mills mini pack holds three cards, not ten: the per-pack EV model
-  // below is a booster's shape and would price it like a display. It sits at its
-  // own shelf price, and a PriceCharting lookup is never run for it (that would
-  // match some other product's listing and overwrite the price).
+  // below is a booster's shape and would price it like a display. It sits at the
+  // higher of its sticker and its own three-card average return, and a
+  // PriceCharting lookup is never run for it (that would match some other
+  // product's listing and overwrite the price).
   const mini = miniPackFor(productId)
   if (mini) {
     const rel = db.prepare('SELECT release_date FROM sets WHERE id = ?').get(row.set_id) as { release_date: string } | undefined
     const m = rel ? monthsOutOfPrint(rel.release_date, row.kind, row.set_id) : 0
-    return { market: round2(mini.msrp), source: 'estimated', oopMonths: Math.round(m), oop: m > 0, multiplier: 1, status: m > 0 ? 'out of print' : 'in print' }
+    const market = Math.max(round2(mini.msrp), round2(estimateMiniPack(productId).avg))
+    return { market, source: 'estimated', oopMonths: Math.round(m), oop: m > 0, multiplier: 1, status: m > 0 ? 'out of print' : 'in print' }
   }
   // A published quote for the exact product outranks any model of it, whatever
   // its kind: the Enhanced display and the half displays are real marketplace
@@ -682,24 +686,17 @@ export function priceDetail(productId: string): {
   if (shelf) {
     const rel = db.prepare('SELECT release_date FROM sets WHERE id = ?').get(row.set_id) as { release_date: string } | undefined
     const s = rel ? monthsOutOfPrint(rel.release_date, row.kind, row.set_id) : 0
-    // A DISPLAY is the one real quote that still gets the floor, because a
-    // display is thirty-six wrappers and nothing else — no sleeves, dice, binder
-    // or promo to justify a price under its contents. The marketplace discounts
-    // boxes, and in a game where the box can be ripped that discount is a
-    // guaranteed margin: Delta Reign's box traded at $187.23 ($5.20 a pack)
-    // while the same set's packs cost $5.91 each and the cards they deal are
-    // modelled at $6.88, so ripping it paid about 32% every time — and the bulk
-    // rip made that arithmetic repeatable at scale. Single wrappers keep their
-    // quote (that IS what a wrapper costs) and collections keep theirs (the
-    // extras and the promo inside them are part of the price).
-    // A single wrapper takes the pull-EV floor too, and only for the reason a display
-    // takes it: a wrapper holds nothing but cards, so a quote under the cards it deals
-    // is a money printer at the counter — Delta Reign's 13 November quote read $5.91
-    // against $7.92 of pulls on the 4 December price read, and the audit caught it.
-    // A blister, a collection or an ETB keeps its quote, because the sleeves, dice and
-    // promo inside are part of what the buyer pays for.
+    // Every quoted product that holds packs gets the pull-EV floor. The
+    // marketplace discounts boxes and blisters, and in a game where a box can
+    // be ripped that discount is a guaranteed margin: Delta Reign's box traded
+    // at $187.23 ($5.20 a pack) while the same set's packs cost $5.91 each and
+    // the cards they deal are modelled at $6.88, so ripping it paid about 32%
+    // every time — and the bulk rip made that arithmetic repeatable at scale.
+    // A display keeps its per-pack band as well as the floor; every other kind
+    // takes the same full-EV floor so no quoted wrapper, bundle, blister, ETB or
+    // collection can sell below the cards its packs deal.
     const base = row.kind === 'display' ? displayQuote(row.set_id, row.packs, shelf.market) : round2(shelf.market)
-    const quoted = row.kind === 'booster' && base > 0 ? round2(atLeastPackEv(row.set_id, row.packs, base)) : base
+    const quoted = base > 0 ? round2(atLeastPackEv(row.set_id, row.packs, base)) : base
     return {
       market: quoted,
       source: shelf.kind ?? 'tcgplayer',

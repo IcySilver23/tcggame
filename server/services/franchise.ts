@@ -526,7 +526,7 @@ export function close(store = 1) {
     : f.promoted_from != null
       ? `${f.manager_name} wanted their old counter back, but you filled it — they move on`
       : `${f.manager_name} moves on`
-  logActivity('shop', `Closed ${f.name}. ${farewell}; ${shelfCount} card${shelfCount === 1 ? '' : 's'} came home. Lifetime: $${f.lifetime_revenue.toFixed(2)} revenue over ${f.customer_count} sales (${profit >= 0 ? '+' : ''}$${profit.toFixed(2)} net of goods).`)
+  logActivity('shop', `Closed ${f.name}. ${farewell}; ${shelfCount} card${shelfCount === 1 ? '' : 's'} came home. Lifetime: $${f.lifetime_revenue.toFixed(2)} revenue over ${f.customer_count} sales (${profit >= 0 ? '+' : '-'}$${Math.abs(profit).toFixed(2)} net of goods).`)
   return { ok: true as const }
 }
 
@@ -708,7 +708,8 @@ function settleRent(f: FranchiseRow) {
 }
 
 function fmt(n: number): string {
-  return `$${round2(n).toFixed(2)}`
+  const value = round2(n)
+  return `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`
 }
 
 // ---------------------------------------------------------------------------

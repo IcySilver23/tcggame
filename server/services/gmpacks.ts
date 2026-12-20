@@ -166,6 +166,7 @@ export type MiniEstimate = {
   avg: number
   p50: number
   p90: number
+  runs: number
   topChases: { id: string; name: string; rarity: string; value: number }[]
 }
 
@@ -175,7 +176,7 @@ export function estimateMiniPack(productId: string): MiniEstimate {
   const cached = estimateCache.get(productId)
   if (cached) return cached
   const def = miniPackFor(productId)
-  if (!def) return { avg: 0, p50: 0, p90: 0, topChases: [] }
+  if (!def) return { avg: 0, p50: 0, p90: 0, runs: 0, topChases: [] }
 
   const slots = def.slots
     .map((s) => ({
@@ -235,7 +236,7 @@ export function estimateMiniPack(productId: string): MiniEstimate {
       return { id: e.cardId, name: row?.name ?? e.cardId, rarity: row?.rarity ?? '', value: round2(e.v) }
     })
 
-  const result: MiniEstimate = { avg: round2(avg), p50: p(0.5), p90: p(0.9), topChases: chases }
+  const result: MiniEstimate = { avg: round2(avg), p50: p(0.5), p90: p(0.9), runs: 300, topChases: chases }
   estimateCache.set(productId, result)
   return result
 }

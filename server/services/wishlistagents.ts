@@ -50,7 +50,7 @@ export function setAgent(
   if (enabled && maxPrice != null && (!Number.isFinite(maxPrice) || maxPrice < 0.5)) return { ok: false, error: 'Agent cap must be at least $0.50' }
   if (enabled && !CONDITIONS.includes(condition as (typeof CONDITIONS)[number])) return { ok: false, error: 'Condition must be NM, LP, or MP' }
   if (enabled && maxPrice == null && row.target_price == null) {
-    return { ok: false, error: 'Set an agent cap (or a 🔔 price alert target) first — the agent needs a number to defend' }
+    return { ok: false, error: 'Set an agent cap (or a price alert target) first — the agent needs a number to defend' }
   }
   db.prepare(`UPDATE wishlist SET agent_enabled = ?, agent_max_price = ?, agent_condition = ? WHERE card_id = ?`)
     .run(enabled ? 1 : 0, maxPrice, condition, cardId)

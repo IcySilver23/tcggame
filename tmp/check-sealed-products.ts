@@ -203,18 +203,20 @@ for (const r of ripPositive) {
 // is a card, not scarcity appreciation, so the bar is contents + promo. The
 // per-kind floor is the other legitimate reason to sit above contents: a $32
 // ETB minimum is a shop rule, not a scarcity curve. Contents are counted at
-// their realized value, because the floor is what selling the pulls pays.
+// the full average return, because the shelf's ECO-2 floor covers that value.
 // A DISPLAY is the one exception, and the exception is measured rather than
 // assumed: across 25 boxes with a real price a display runs 1.4x to 18.5x its
 // thirty-six packs' card value (median 6.28x), because a booster box is bought as
 // a box. Its ceiling is therefore contents x the measured premium, which still
 // catches a runaway model — the twice-charged scarcity curve once priced Gym
 // Challenge at 18x its own pulls, far above this bar. ETBs, bundles and
-// collections are still held to their contents.
+// collections are still held to their contents. The shelf floor now covers the
+// full average return (ECO-2), so modelled non-display contents use the full
+// product EV rather than the old 92% realization ceiling.
 const stacked = sold.filter((r) => {
   if (r.kind === 'special' || r.source !== 'estimated' || r.year < 2011) return false
   const contents = r.productEv * (r.kind === 'display' ? 0.8 : 1)
-  const ceiling = r.kind === 'display' ? contents * DISPLAY_SEALED_PREMIUM : contents * SEALED_REALIZATION
+  const ceiling = r.kind === 'display' ? contents * DISPLAY_SEALED_PREMIUM : contents
   // The floor here is the one the shelf itself applies (sealedFloorFor): the kind
   // minimum, capped at the row's own recorded MSRP. The plain $2.50 booster floor let a
   // ¥10 mainland pack sit up to $3.00 unnoticed — above a sticker nobody paid. Capped, a
@@ -340,7 +342,7 @@ md.push('')
 md.push('## Method')
 md.push('')
 md.push(
-  'Each set is dealt 40 packs through the same roller the shop uses; the blueprint is the source of truth, so a four-card Celebrations pack is judged as four. A product fails when its set has no booster pool, the pack deals fewer cards than the blueprint, it deals one card or fewer, the product advertises a different card count, a box has no pack count, or a subset-only set is somehow still offered. Every sold product\'s shelf price is floored at the realized value of its pulls (92%, the best any sell route pays) for its real pack count; a rip-positive product is a pricing failure and makes the audit exit non-zero. Boxes reuse the set\'s per-pack roll, so the check covers them through their set.',
+  'Each set is dealt 40 packs through the same roller the shop uses; the blueprint is the source of truth, so a four-card Celebrations pack is judged as four. A product fails when its set has no booster pool, the pack deals fewer cards than the blueprint, it deals one card or fewer, the product advertises a different card count, a box has no pack count, or a subset-only set is somehow still offered. Every sold product\'s shelf price is floored at the full average return of its pulls for its real pack count (ECO-2; selling costs are then paid out of that value); a rip-positive product is a pricing failure and makes the audit exit non-zero. Boxes reuse the set\'s per-pack roll, so the check covers them through their set.',
 )
 md.push('')
 md.push('## Every sold product')

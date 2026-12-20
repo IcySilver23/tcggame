@@ -373,7 +373,7 @@ export function scrapForRoom(n: number): { rows: ScrapRow[]; cash: number; still
 }
 
 function fmtMoney(n: number): string {
-  return `$${n.toFixed(2)}`
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
 }
 
 /** Does the policy call for auto-scrapping? */
@@ -425,8 +425,8 @@ export function overflowPreview(count: number): OverflowPreview {
     blockedByFloor: blocked,
     scrapFloor: floor,
     label: blocked
-      ? `⚠️ the $${floor > 0 ? floor.toFixed(0) : '0'} floor blocks this buy — nothing scrapable left at that line`
-      : `♻️ this buy scraps ${needed} spare card${needed === 1 ? '' : 's'} (~${fmtMoney(lo)}${hi > lo ? `–${fmtMoney(hi)}` : ''})`,
+      ? `the $${floor > 0 ? floor.toFixed(0) : '0'} floor blocks this buy — nothing scrapable left at that line`
+      : `This buy scraps ${needed} spare card${needed === 1 ? '' : 's'} (~${fmtMoney(lo)}${hi > lo ? `–${fmtMoney(hi)}` : ''})`,
   }
 }
 
@@ -460,6 +460,24 @@ export function makeRoomFor(count: number, what: string): number {
   const short = count - free
   scrapForRoom(short)
   return freeRawSpace() >= count ? count : freeRawSpace()
+}
+
+/**
+ * What makeRoomFor(count) would return, without changing the save. Used by buy
+ * screens to show how many cards fit and what the purchase will cost before
+ * the player clicks. Mirrors makeRoomFor's scrap policy and clamping exactly.
+ */
+export function roomPlan(count: number): { admitted: number; free: number; owned: number; capacity: number; scrap: boolean } {
+  const cap = capacity()
+  const free = Math.max(0, cap.rawCapacity - cap.rawOwned)
+  if (free >= count) return { admitted: count, free, owned: cap.rawOwned, capacity: cap.rawCapacity, scrap: false }
+  if (!autoScrapEnabled()) return { admitted: free, free, owned: cap.rawOwned, capacity: cap.rawCapacity, scrap: false }
+  const need = count - free
+  let scrappable = 0
+  for (const r of scrapPool()) scrappable += r.quantity
+  const scrapped = Math.min(need, scrappable)
+  const admitted = Math.max(0, Math.min(count, cap.rawCapacity - (cap.rawOwned - scrapped)))
+  return { admitted, free, owned: cap.rawOwned, capacity: cap.rawCapacity, scrap: true }
 }
 
 // --- Money ------------------------------------------------------------------

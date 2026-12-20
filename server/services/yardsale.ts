@@ -358,7 +358,7 @@ export function revealBox(saleId: number): { ok: true; cards: { name: string; co
   const trueTotal = round2(rows.reduce((a, r) => a + r.true_market, 0))
   logActivity(
     'yard',
-    `Yard sale: ${s.seller}'s box — ${rows.length} cards for $${paid.toFixed(2)}, worth $${trueTotal.toFixed(2)} (${trueTotal >= paid ? '+' : ''}$${(trueTotal - paid).toFixed(2)}).`,
+    `Yard sale: ${s.seller}'s box — ${rows.length} cards for $${paid.toFixed(2)}, worth $${trueTotal.toFixed(2)} (${trueTotal >= paid ? '+' : '-'}$${Math.abs(trueTotal - paid).toFixed(2)}).`,
     -paid,
   )
   return {

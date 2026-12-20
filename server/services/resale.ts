@@ -64,6 +64,17 @@ type DealRow = {
 
 type LotCard = { cardId: string; name: string; image: string | null; setName: string; condition: Condition; market: number }
 
+const fmtUsd = (n: number): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
+
+/** Charge for the admitted cards. A full lot costs the exact ask; a partial
+ * lot pays its share of the ask to the nearest cent. */
+function quoteCharge(ask: number, rawCount: number, admitted: number): number {
+  if (admitted <= 0 || rawCount <= 0) return 0
+  if (admitted >= rawCount) return round2(ask)
+  const askCents = Math.round(ask * 100)
+  return Math.round((askCents * admitted) / rawCount) / 100
+}
+
 const nameStmt = db.prepare('SELECT name, set_id FROM cards WHERE id = ?')
 const setStmt = db.prepare('SELECT name FROM sets WHERE id = ?')
 
@@ -138,6 +149,8 @@ export function inbox() {
     .all(nowIso()) as DealRow[]
   return rows.map((d) => {
     const cards = dealCards(d.id)
+    const plan = vault.roomPlan(cards.length)
+    const admitted = plan.admitted
     const margin = d.ask > 0 ? (d.true_value - d.ask) / d.ask : 0
     return {
       id: d.id,
@@ -146,6 +159,10 @@ export function inbox() {
       message: d.message,
       ask: d.ask,
       cards: cards.length,
+      admitted,
+      short: cards.length - admitted,
+      charge: quoteCharge(d.ask, cards.length, admitted),
+      shelf: { used: plan.owned, capacity: plan.capacity, free: plan.free },
       preview: cards.slice(0, 6),
       trueValueKnown: d.haggled > 0,
       estTrueValue: d.haggled > 0 ? d.true_value : round2(d.ask * (0.9 + Math.random() * 0.5)),
@@ -170,7 +187,19 @@ function dealCards(dealId: number): LotCard[] {
 export function inspectDeal(id: number) {
   const d = db.prepare(`SELECT * FROM resale_deals WHERE id = ? AND status = 'open'`).get(id) as DealRow | undefined
   if (!d) return { ok: false as const, error: 'Deal not found or gone' }
-  return { ok: true as const, cards: dealCards(id), ask: d.ask, trueValue: d.true_value, count: dealCards(id).length }
+  const cards = dealCards(id)
+  const plan = vault.roomPlan(cards.length)
+  return {
+    ok: true as const,
+    cards,
+    ask: d.ask,
+    trueValue: d.true_value,
+    count: cards.length,
+    admitted: plan.admitted,
+    short: cards.length - plan.admitted,
+    charge: quoteCharge(d.ask, cards.length, plan.admitted),
+    shelf: { used: plan.owned, capacity: plan.capacity, free: plan.free },
+  }
 }
 
 export function haggleDeal(id: number) {
@@ -181,7 +210,7 @@ export function haggleDeal(id: number) {
   const floor = d.true_value * 1.05
   const counter = round2(d.ask <= floor * 1.08 ? d.ask : floor + (d.ask - floor) * (0.35 + Math.random() * 0.3))
   db.prepare(`UPDATE resale_deals SET haggled = 1, ask = ? WHERE id = ?`).run(counter, id)
-  return { ok: true as const, counter, sellerReply: 'Tell you what — ' + '$' + counter.toFixed(2) + ' and it is yours. Final offer.' }
+  return { ok: true as const, counter, sellerReply: `Tell you what — ${fmtUsd(counter)} and it is yours. Final offer.` }
 }
 
 export function buyDeal(id: number) {
@@ -189,21 +218,34 @@ export function buyDeal(id: number) {
   if (!d) return { ok: false as const, error: 'Deal not found or gone' }
   // First-use tutorial gate: buying (or trying to buy) a lot counts as taught.
   if (getMeta('tut:resale') !== '1') setMeta('tut:resale', '1')
-  const state = db.prepare('SELECT cash FROM game_state WHERE id = 1').get() as { cash: number }
-  if (state.cash < d.ask) return { ok: false as const, error: `Ask is $${d.ask.toFixed(2)} — not enough cash` }
-
   const cards = dealCards(d.id)
   if (cards.length === 0) return { ok: false as const, error: 'Lot is empty' }
+  const rawCount = cards.length
+  // Preview admission before checking cash and charging. A partial lot costs
+  // less than its full ask, so the wallet check must use the real charge.
+  const plan = vault.roomPlan(rawCount)
+  if (plan.admitted <= 0) {
+    return { ok: false as const, error: `Resale lot: no room on the shelf — ${plan.owned}/${plan.capacity} cards stored. Sell or scrap before buying another lot.` }
+  }
+  const upfront = quoteCharge(d.ask, rawCount, plan.admitted)
+  const state = db.prepare('SELECT cash FROM game_state WHERE id = 1').get() as { cash: number }
+  if (state.cash < upfront) {
+    return {
+      ok: false as const,
+      error: plan.admitted < rawCount
+        ? `Ask is ${fmtUsd(upfront)} for ${plan.admitted} of ${rawCount} cards — not enough cash`
+        : `Ask is ${fmtUsd(d.ask)} — not enough cash`,
+    }
+  }
   // Storage & the vault: make room per the overflow policy. Whatever still
   // doesn't fit stays with the seller, and you are charged only for what you
   // actually carry home — the old code billed the full ask for a partial lot.
-  const rawCount = cards.length
   const admitted = vault.makeRoomFor(rawCount, 'Resale lot')
   if (admitted <= 0) {
-    return { ok: false as const, error: 'Resale lot: no room on the shelf — sell or scrap before buying another lot.' }
+    const cap = vault.capacity()
+    return { ok: false as const, error: `Resale lot: no room on the shelf — ${cap.rawOwned}/${cap.rawCapacity} cards stored. Sell or scrap before buying another lot.` }
   }
-  const perCard = round2(d.ask / rawCount)
-  const charged = round2(perCard * admitted)
+  const charged = quoteCharge(d.ask, rawCount, admitted)
   // Keep the card's REAL condition: the ask was discounted for LP/MP/HP copies,
   // so booking them all as NM would launder worn cardboard into near-mint (the
   // dealer desk would then pay NM rates for it).
@@ -212,6 +254,9 @@ export function buyDeal(id: number) {
      VALUES (?, 'normal', ?, 1, 'collection', 'resale', ?, ?, ?)`,
   )
   const added: { inventoryId: number; cardId: string; condition: string }[] = []
+  const chargedCents = Math.round(charged * 100)
+  const baseCents = Math.floor(chargedCents / admitted)
+  const extraCents = chargedCents - baseCents * admitted
   // Cash, cards and the deal's status move together: a failed insert must not
   // take the money and leave the lot with the seller. The charge was missing
   // entirely until now — the desk checked that you COULD pay, then handed the
@@ -219,11 +264,14 @@ export function buyDeal(id: number) {
   // free and the wallet never saw it.
   const addInv = db.transaction(() => {
     db.prepare('UPDATE game_state SET cash = cash - ? WHERE id = 1').run(charged)
-    for (const c of cards.slice(0, admitted)) {
-      const res = ins.run(c.cardId, c.condition, perCard, nowIso(), `resale_deal:${d.id}`)
+    cards.slice(0, admitted).forEach((c, i) => {
+      // Split the exact charge across the cards taken so the inventory basis
+      // adds up to what the wallet paid, even when the ask does not divide evenly.
+      const cardBasis = (baseCents + (i < extraCents ? 1 : 0)) / 100
+      const res = ins.run(c.cardId, c.condition, cardBasis, nowIso(), `resale_deal:${d.id}`)
       added.push({ inventoryId: Number(res.lastInsertRowid), cardId: c.cardId, condition: c.condition })
-    }
-    db.prepare(`UPDATE resale_deals SET status = 'bought' WHERE id = ?`).run(d.id)
+    })
+    db.prepare(`UPDATE resale_deals SET status = 'bought', paid = ? WHERE id = ?`).run(charged, d.id)
   })
   addInv()
   // Dealer lots are pre-owned cardboard of unknown provenance (auth.ts).
@@ -239,8 +287,8 @@ export function buyDeal(id: number) {
   logActivity(
     'resale',
     short > 0
-      ? `Bought ${admitted} of ${rawCount} cards from ${d.seller} for ${charged.toFixed(2)} — ${short} stayed with the seller, no shelf room.`
-      : `Bought ${admitted} cards from ${d.seller} for ${charged.toFixed(2)} (est. ${d.true_value.toFixed(2)} value).`,
+      ? `Bought ${admitted} of ${rawCount} cards from ${d.seller} for ${fmtUsd(charged)} — ${short} stayed with the seller, no shelf room.`
+      : `Bought ${admitted} ${admitted === 1 ? 'card' : 'cards'} from ${d.seller} for ${fmtUsd(charged)} (est. ${fmtUsd(d.true_value)} value).`,
     -charged,
   )
 
@@ -337,7 +385,7 @@ export function instantSell(inventoryId: number) {
   insertSale.run(r.id, r.card_id, r.variant, r.condition, r.quantity, proceeds, cost, fee, profit, 'Instant dealer', nowIso())
   db.prepare('UPDATE game_state SET cash = cash + ? WHERE id = 1').run(proceeds)
   const name = cardMeta(r.card_id).name
-  logActivity('resale', `Instant-sold ${name} to the dealer for $${proceeds.toFixed(2)} (market $${market.toFixed(2)}${factor < 1 ? `, ${Math.round(BARE_SALE_CUT * 100)}% under a sleeved copy — it went over bare` : ''}). ${profit >= 0 ? 'Profit' : 'Loss'} $${Math.abs(profit).toFixed(2)}.`, proceeds)
+  logActivity('resale', `Instant-sold ${name} to the dealer for ${fmtUsd(proceeds)} (market ${fmtUsd(market)}${factor < 1 ? `, ${Math.round(BARE_SALE_CUT * 100)}% under a sleeved copy — it went over bare` : ''}). ${profit >= 0 ? 'Profit' : 'Loss'} ${fmtUsd(Math.abs(profit))}.`, proceeds)
 
   return { ok: true as const, proceeds, profit, market }
 }
@@ -346,7 +394,7 @@ export function instantSell(inventoryId: number) {
 
 export function ledger() {
   const deployed = db
-    .prepare(`SELECT COALESCE(SUM(ask), 0) AS t FROM resale_deals WHERE status = 'bought'`)
+    .prepare(`SELECT COALESCE(SUM(COALESCE(paid, ask)), 0) AS t FROM resale_deals WHERE status = 'bought'`)
     .get() as { t: number }
   const stock = db
     .prepare(`SELECT id, card_id, variant, condition, quantity, graded_grade, cost_basis FROM inventory WHERE status = 'collection' AND acquired_via = 'resale'`)

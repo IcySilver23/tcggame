@@ -1,7 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type BinderAvailableRow, type BinderCover, type BinderDetail, type BinderSlot, type BinderSummary } from '../api'
 import { useStore } from '../store'
-import { CardImg, DensityToggle, EmptyState, fmtUsd, LoadFailure } from '../components'
+import { CardImg, fmtUsd } from '../components'
+import { variantTag } from '../variant-label'
+import { Icon } from '../ui/icons'
+import {
+  Button,
+  DensityControl,
+  Drawer,
+  EmptyState as UiEmptyState,
+  Input,
+  LoadingState,
+  ProgressBar,
+  StatTile,
+} from '../ui/components'
+import { CardInspect, type InspectItem } from '../ui/CardInspect'
 
 // ---------------------------------------------------------------------------
 // Binders — the physical half of the collection.
@@ -11,8 +24,8 @@ import { CardImg, DensityToggle, EmptyState, fmtUsd, LoadFailure } from '../comp
 // The shelf shows CLOSED BINDERS: a board with a spine down the left, hinges,
 // the cover stock you chose, a paper title label and the page block on the
 // right edge. Opening one shows a real spread — two 3×3 pages around a ring
-// spine — with the page controls under it. Covers are earned by filling
-// binders (the server owns the unlock rule), not bought.
+// spine — with page-turn motion and keyboard flipping. Covers are earned by
+// filling binders (the server owns the unlock rule), not bought.
 // ---------------------------------------------------------------------------
 
 const SLOTS_PER_PAGE = 9
@@ -37,32 +50,38 @@ function useCoverCatalog() {
 
 /** A row of cover stocks. Locked ones say what earns them, and the server
  *  enforces the same rule on both create and update. */
-function CoverPicker({ cat, value, onPick, busy }: {
+function CoverPicker({ cat, value, onPick, busy, compact }: {
   cat: { covers: BinderCover[]; slotted: number } | null
   value: string
   onPick: (id: string) => void
   busy?: boolean
+  compact?: boolean
 }) {
   if (!cat) return <div className="faint small">Checking the cover stock…</div>
   return (
-    <div className="binder-covers" role="radiogroup" aria-label="Cover stock">
+    <div className="cg-cover-grid" role="group" aria-label="Cover stock">
       {cat.covers.map((c) => {
         const locked = cat.slotted < c.unlockAt
         return (
           <button
             key={c.id}
-            role="radio"
-            aria-checked={value === c.id}
+            type="button"
+            aria-pressed={value === c.id}
             disabled={locked || busy}
-            className={`binder-cover-opt cover-${c.id}${value === c.id ? ' on' : ''}${locked ? ' locked' : ''}`}
+            className={`cg-cover-opt cg-stock-${c.id}${value === c.id ? ' is-on' : ''}${locked ? ' is-locked' : ''}`}
             title={locked
               ? `${c.label} — unlocks at ${c.unlockAt} cards in binders (you have ${cat.slotted})`
               : `${c.label} — ${c.blurb}`}
             onClick={() => onPick(c.id)}
           >
-            <span className="bco-face" aria-hidden>{locked ? '🔒' : c.special ? '★' : ''}</span>
-            <span className="bco-label">{c.label}</span>
-            {locked && <span className="bco-lock">{c.unlockAt}</span>}
+            <span className="cg-cover-swatch" aria-hidden>
+              {locked ? <Icon name="lock" size={13} /> : c.special ? <Icon name="sparkles" size={13} /> : null}
+            </span>
+            <span className="cg-cover-opt-text">
+              <b>{c.label}</b>
+              {(locked || !compact) && <span>{locked ? `Unlocks at ${c.unlockAt} slotted` : c.blurb}</span>}
+            </span>
+            {value === c.id && <Icon name="check" size={15} />}
           </button>
         )
       })}
@@ -82,6 +101,7 @@ export function BindersView() {
   const [draftAccent, setDraftAccent] = useState('yellow')
   const [draftCover, setDraftCover] = useState('vinyl')
   const [busy, setBusy] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const { cat, reload: reloadCovers } = useCoverCatalog()
@@ -109,6 +129,12 @@ export function BindersView() {
 
   useEffect(() => { load() }, [load])
 
+  const resetDraft = () => {
+    setDraft('')
+    setDraftAccent('yellow')
+    setDraftCover('vinyl')
+  }
+
   const create = async () => {
     const name = draft.trim()
     if (!name) { toast('Name the binder first', 'bad'); return }
@@ -116,7 +142,7 @@ export function BindersView() {
     try {
       const b = await api.createBinder(name, draftAccent, draftCover)
       toast(`Binder "${name}" created`, 'good')
-      setDraft('')
+      resetDraft()
       setCreating(false)
       await load()
       if (b?.id) setOpenId(b.id)
@@ -127,9 +153,14 @@ export function BindersView() {
 
   const destroy = async (b: BinderSummary) => {
     if (!confirm(`Delete binder "${b.name}"? The cards go back to your collection — nothing is lost.`)) return
-    await api.deleteBinder(b.id)
-    toast('Binder deleted — cards kept')
-    load()
+    setDeletingId(b.id)
+    try {
+      await api.deleteBinder(b.id)
+      toast('Binder deleted — cards kept')
+      await load()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not delete the binder', 'bad')
+    } finally { setDeletingId(null) }
   }
 
   if (openId != null) {
@@ -142,133 +173,155 @@ export function BindersView() {
   const totalValue = binders.reduce((n, b) => n + b.value, 0)
 
   return (
-    <div>
-      <div className="page-head desk">
-        <div className="ph-id">
-          <span className="ph-mark" aria-hidden>📒</span>
-          <div style={{ minWidth: 0 }}>
-            <h1>Binders</h1>
-            <div className="sub">Nine pockets a page, two pages a spread. Pick the cover, fill the pockets, flip through the book.</div>
-          </div>
+    <div className="cg-page">
+      <header className="cg-hero cg-binders-hero">
+        <div className="cg-hero-main">
+          <div className="cg-kicker"><Icon name="book" size={13} /> Binder shelf</div>
+          <h1>Binders</h1>
+          <p>Nine pockets a page, two pages a spread. Pick the cover, fill the pockets, and flip through the book.</p>
         </div>
-        {!creating && <button className="primary" onClick={() => setCreating(true)}>+ New binder</button>}
-      </div>
+        {!creating && (
+          <div className="cg-hero-actions">
+            <Button variant="primary" icon="book" onClick={() => setCreating(true)}>New binder</Button>
+          </div>
+        )}
+      </header>
 
       {binders.length > 0 && (
-        <div className="binder-summary">
-          <div><span className="faint small">Binders</span><b>{binders.length}</b></div>
-          <div><span className="faint small">Slotted</span><b>{slotted.toLocaleString()}</b></div>
-          <div><span className="faint small">Value</span><b style={{ color: 'var(--gold)' }}>{fmtUsd(totalValue)}</b></div>
+        <div className="cg-binder-stats">
+          <StatTile label="Binders" value={binders.length} icon="book" />
+          <StatTile label="Slotted cards" value={slotted.toLocaleString()} icon="layers" />
+          <StatTile label="Binder value" value={fmtUsd(totalValue)} icon="coins" tone="accent" />
         </div>
       )}
 
       {creating && (
-        <div className="panel mt14 binder-new">
-          <b className="small">📔 New binder</b>
-          <div className="row mt8" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <input
+        <section className="cg-panel cg-binder-new" aria-label="New binder">
+          <div className="cg-binder-new-head"><Icon name="book" size={16} /> New binder</div>
+          <div className="cg-form-row">
+            <Input
               autoFocus
-              className="input"
+              className="cg-new-name"
+              leading="book"
               placeholder="Name it — “Trade Binder”, “Vintage”…"
               value={draft}
+              aria-label="Binder name"
               onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') create() }}
-              style={{ flex: 1, minWidth: 140 }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void create() }}
             />
-            <div className="binder-accents" role="radiogroup" aria-label="Spine colour">
-              {ACCENT_KEYS.map((k) => (
-                <button
-                  key={k}
-                  role="radio"
-                  aria-checked={draftAccent === k}
-                  aria-label={k}
-                  title={k}
-                  className={`binder-swatch${draftAccent === k ? ' on' : ''}`}
-                  style={{ background: ACCENTS[k] }}
-                  onClick={() => setDraftAccent(k)}
-                />
-              ))}
+            <div className="cg-control-block">
+              <span className="cg-field-label">Spine colour</span>
+              <div className="cg-accent-row" role="group" aria-label="Spine colour">
+                {ACCENT_KEYS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={draftAccent === k}
+                    aria-label={k}
+                    title={`${k} spine`}
+                    className={`cg-accent${draftAccent === k ? ' is-on' : ''}`}
+                    style={{ background: ACCENTS[k] }}
+                    onClick={() => setDraftAccent(k)}
+                  />
+                ))}
+              </div>
             </div>
           </div>
-          <div className="mt8">
-            <span className="faint small" style={{ letterSpacing: 1 }}>COVER</span>
+          <div className="cg-cover-panel">
+            <span className="cg-field-label">Cover stock</span>
             <CoverPicker cat={cat} value={draftCover} onPick={setDraftCover} />
           </div>
-          <div className="row mt8" style={{ gap: 8, justifyContent: 'flex-end' }}>
-            <button className="small ghost" onClick={() => { setCreating(false); setDraft('') }}>Cancel</button>
-            <button className="primary small" disabled={busy} onClick={create}>Create binder</button>
+          <div className="cg-form-actions">
+            <Button variant="ghost" onClick={() => { setCreating(false); resetDraft() }}>Cancel</Button>
+            <Button variant="primary" loading={busy} onClick={() => void create()}>Create binder</Button>
           </div>
-        </div>
+        </section>
       )}
 
-      {status === 'error' && binders.length === 0 ? (
-        <div className="panel mt14">
-          <LoadFailure what="your binders" sub="The binder shelf did not load. Nothing was changed." onRetry={load} />
+      {status === 'loading' && binders.length === 0 ? (
+        <div className="cg-panel"><LoadingState text="Loading binders…" /></div>
+      ) : status === 'error' && binders.length === 0 ? (
+        <div className="cg-panel">
+          <UiEmptyState
+            icon="alert"
+            title="Couldn't load your binders"
+            text="The binder shelf did not load. Nothing was changed."
+            action={<Button variant="primary" onClick={() => void load()}>Try again</Button>}
+          />
         </div>
       ) : binders.length === 0 ? (
-        <div className="panel mt14">
-          <EmptyState
-            icon="📔"
-            text="No binders yet"
-            sub="A binder is where a pile of cards becomes a collection you can flip through. Make one, then drop cards in."
-            action={creating ? undefined : { label: '+ New binder', onClick: () => setCreating(true) }}
+        <div className="cg-panel">
+          <UiEmptyState
+            icon="book"
+            title="No binders yet"
+            text="A binder is where a pile of cards becomes a collection you can flip through. Make one, then drop cards in."
+            action={creating ? undefined : <Button variant="primary" icon="book" onClick={() => setCreating(true)}>New binder</Button>}
           />
         </div>
       ) : (
-        <div className="binder-shelf">
+        <div className="cg-binder-shelf">
           {binders.map((b) => {
             const d = covers[b.id]
             const pages = d?.pages ?? Math.max(1, Math.ceil(b.cardCount / SLOTS_PER_PAGE))
             const cap = pages * SLOTS_PER_PAGE
             const free = Math.max(0, cap - b.cardCount)
-            const pct = cap > 0 ? Math.min(1, b.cardCount / cap) : 0
+            const pct = cap > 0 ? Math.min(100, (b.cardCount / cap) * 100) : 0
             const peek = (d?.slots ?? []).slice(0, 3)
             const stock = cat?.covers.find((c) => c.id === b.cover)
             return (
-              <div
+              <article
                 key={b.id}
-                className={`binder-cover cover-${b.cover ?? 'vinyl'}${stock?.special ? ' special' : ''}`}
+                className={`cg-binder cg-stock-${b.cover ?? 'vinyl'}${stock?.special ? ' is-special' : ''}`}
                 style={{ '--accent': ACCENTS[b.accent] ?? ACCENTS.yellow } as React.CSSProperties}
-                onClick={() => setOpenId(b.id)}
-                title={`Open ${b.name} — ${stock?.label ?? 'vinyl'}`}
               >
-                <div className="binder-cover-spine" aria-hidden>
-                  <span className="binder-spine-rings" />
-                  <b className="binder-spine-text">{b.name}</b>
-                </div>
-                <div className="binder-cover-body">
-                  <div className="binder-cover-label">
-                    <b>{b.name}</b>
-                    <span className="faint small">{b.cardCount} card{b.cardCount === 1 ? '' : 's'} · {pages} page{pages === 1 ? '' : 's'} · {stock?.label ?? 'black vinyl'}</span>
-                  </div>
-                  <div className="binder-peek">
-                    {peek.map((s) => (
-                      <div key={s.inventory_id} className="binder-peek-cell">
-                        <CardImg src={s.image_small} alt={s.name} cardId={s.card_id} variant={s.variant} />
+                <div
+                  className="cg-binder-open"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Open binder ${b.name} — ${stock?.label ?? 'vinyl'}`}
+                  onClick={() => setOpenId(b.id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(b.id) }
+                  }}
+                  title={`Open ${b.name} — ${stock?.label ?? 'vinyl'}`}
+                >
+                  <span className="cg-binder-spine" aria-hidden />
+                  <div className="cg-binder-body">
+                    <div className="cg-binder-plate">
+                      <b>{b.name}</b>
+                      <span>{b.cardCount} card{b.cardCount === 1 ? '' : 's'} · {pages} page{pages === 1 ? '' : 's'} · {stock?.label ?? 'black vinyl'}</span>
+                    </div>
+                    <div className="cg-binder-peek" aria-hidden>
+                      {peek.map((s) => (
+                        <div key={s.inventory_id} className="cg-binder-peek-card">
+                          <CardImg src={s.image_small} alt="" cardId={s.card_id} rarity={s.rarity} variant={s.variant} noZoom />
+                        </div>
+                      ))}
+                      {Array.from({ length: Math.max(0, 3 - peek.length) }, (_, i) => (
+                        <div key={`gap-${i}`} className="cg-binder-peek-card is-empty" />
+                      ))}
+                    </div>
+                    <div className="cg-binder-foot">
+                      <ProgressBar value={pct} label={`${b.name} fill`} />
+                      <div className="cg-binder-foot-row">
+                        <span>{free === 0 ? 'Full — add another binder' : `${free} pocket${free === 1 ? '' : 's'} free`}</span>
+                        <b>{fmtUsd(b.value)}</b>
                       </div>
-                    ))}
-                    {Array.from({ length: Math.max(0, 3 - peek.length) }, (_, i) => (
-                      <div key={`gap-${i}`} className="binder-peek-cell is-empty" aria-hidden />
-                    ))}
-                  </div>
-                  <div className="binder-cover-foot">
-                    <div className="binder-fill" title={`${b.cardCount} of ${cap} pockets used`}>
-                      <span style={{ width: `${pct * 100}%` }} />
-                    </div>
-                    <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-                      <span className="faint small">{free === 0 ? 'full — add another binder' : `${free} pocket${free === 1 ? '' : 's'} free`}</span>
-                      <b className="small" style={{ color: 'var(--gold)' }}>{fmtUsd(b.value)}</b>
                     </div>
                   </div>
-                  {stock?.special && <span className="binder-sheen" aria-hidden />}
-                  <button
-                    className="small ghost binder-cover-kill"
-                    title="Delete this binder"
-                    onClick={(e) => { e.stopPropagation(); destroy(b) }}
-                  >✕</button>
                 </div>
-                <div className="binder-cover-edges" aria-hidden />
-              </div>
+                <button
+                  type="button"
+                  className="cg-binder-del"
+                  title={`Delete binder ${b.name}`}
+                  aria-label={`Delete binder ${b.name}`}
+                  disabled={deletingId === b.id}
+                  onClick={(e) => { e.stopPropagation(); void destroy(b) }}
+                >
+                  <Icon name="x" size={15} />
+                </button>
+              </article>
             )
           })}
         </div>
@@ -286,84 +339,156 @@ function BinderDetailV({ id, cat, onCovers, onBack, onChanged }: {
   onBack: () => void
   onChanged: () => void
 }) {
-  const { toast, openCard, density } = useStore()
+  const { toast, openCard, density, setDensity } = useStore()
   const [detail, setDetail] = useState<BinderDetail | null>(null)
   // A spread is TWO pages: left = 2·spread, right = 2·spread + 1.
   const [spread, setSpread] = useState(0)
+  const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerQ, setPickerQ] = useState('')
-  const [available, setAvailable] = useState<BinderAvailableRow[]>([])
+  const [available, setAvailable] = useState<BinderAvailableRow[] | null>(null)
   const [dragging, setDragging] = useState<{ page: number; slot: number } | null>(null)
   const [dragOver, setDragOver] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [nameDraft, setNameDraft] = useState('')
-  const searchRef = useRef<HTMLInputElement>(null)
+  const [inspect, setInspect] = useState<{ items: InspectItem[]; index: number } | null>(null)
+  const [moving, setMoving] = useState<{ page: number; slot: number } | null>(null)
+  const [loadError, setLoadError] = useState(false)
 
   const load = useCallback(async () => {
-    try { setDetail(await api.binderDetail(id)) } catch { /* keep */ }
+    setLoadError(false)
+    try { setDetail(await api.binderDetail(id)) } catch { setLoadError(true) }
   }, [id])
 
   useEffect(() => { load() }, [load])
 
-  const loadAvailable = useCallback(async (q: string) => {
-    try { setAvailable(await api.binderAvailable(q)) } catch { /* keep */ }
-  }, [])
-
   useEffect(() => {
     if (!pickerOpen) return
-    const t = setTimeout(() => loadAvailable(pickerQ), 180)
-    return () => clearTimeout(t)
-  }, [pickerQ, pickerOpen, loadAvailable])
+    setAvailable(null)
+    let alive = true
+    const t = setTimeout(() => {
+      api.binderAvailable(pickerQ)
+        .then((rows) => { if (alive) setAvailable(rows) })
+        .catch(() => { if (alive) setAvailable([]) })
+    }, 180)
+    return () => { alive = false; clearTimeout(t) }
+  }, [pickerQ, pickerOpen])
 
-  // Esc cancels an in-progress drag.
+  // Esc cancels an in-progress drag or tap-to-move.
   useEffect(() => {
-    if (!dragging) return
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { setDragging(null); setDragOver(null) } }
+    if (!dragging && !moving) return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setDragging(null)
+      setMoving(null)
+      setDragOver(null)
+    }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [dragging])
+  }, [dragging, moving])
 
-  if (!detail) return <EmptyState icon="⏳" text="Loading binder…" />
+  const orderedSlots = useMemo(
+    () => (detail ? [...detail.slots].sort((a, b) => a.page - b.page || a.slot - b.slot) : []),
+    [detail],
+  )
+  const inspectItems = useMemo<InspectItem[]>(() => orderedSlots.map((s) => ({
+    cardId: s.card_id,
+    name: s.name,
+    setName: s.set_name,
+    number: s.number,
+    rarity: s.rarity,
+    imageSmall: s.image_small,
+    imageLarge: s.image_large,
+    valueUsd: s.value,
+    valueLabel: 'Copy value',
+    ownedQty: 1,
+    variant: s.variant,
+    variantLabel: variantTag(s.variant),
+    condition: s.condition,
+    note: `Page ${s.page + 1}, pocket ${s.slot + 1}.`,
+  })), [orderedSlots])
+
+  // The open spread always shows two pages, so the count includes the blank
+  // right-hand sheet of a one-page binder.
+  const pageCount = detail ? Math.max(1, Math.max(0, ...detail.slots.map((s) => s.page), 0) + 1) : 1
+  const spreadCount = Math.max(1, Math.ceil(Math.max(pageCount, 2) / 2))
+  useEffect(() => {
+    if (spread >= spreadCount) setSpread(spreadCount - 1)
+  }, [spread, spreadCount])
+
+  if (!detail) {
+    return (
+      <div className="cg-page cg-binder-detail">
+        <div className="cg-binder-detail-top">
+          <Button variant="ghost" size="sm" icon="chevron-left" className="cg-binder-back" onClick={onBack}>All binders</Button>
+        </div>
+        {loadError ? (
+          <div className="cg-panel">
+            <UiEmptyState
+              icon="alert"
+              title="Couldn't load this binder"
+              text="The binder did not load. Nothing was changed."
+              action={<Button variant="primary" onClick={() => void load()}>Try again</Button>}
+            />
+          </div>
+        ) : <LoadingState text="Loading binder…" />}
+      </div>
+    )
+  }
 
   const { binder, slots } = detail
-  const maxPage = Math.max(0, ...slots.map((s) => s.page), 0)
-  const pageCount = Math.max(1, maxPage + 1)
+  const maxPage = pageCount - 1
   const leftPage = spread * 2
   const rightPage = leftPage + 1
-  // The open spread always shows two pages, so the count has to include the
-  // blank right-hand sheet of a one-page binder.
-  const shownPages = Math.max(pageCount, rightPage + 1)
-  const spreadCount = Math.max(1, Math.ceil(shownPages / 2))
+  const shownPages = spreadCount * 2
   const slotsOn = (p: number) => slots.filter((s) => s.page === p)
   const freeOnPage = (p: number) => PAGE_SLOTS.filter((i) => !slots.some((s) => s.page === p && s.slot === i))
   const stock = cat?.covers.find((c) => c.id === binder.cover)
 
-  const place = async (inventoryId: number, target?: { page: number; slot: number }) => {
+  const goSpread = (target: number) => {
+    if (target < 0 || target >= spreadCount || target === spread) return
+    setTurnDir(target > spread ? 'next' : 'prev')
+    setSpread(target)
+  }
+
+  const place = async (inventoryId: number, target?: { page: number; slot: number }): Promise<boolean> => {
     try {
       const res = await api.binderPlace(id, inventoryId, target?.page, target?.slot)
       toast(target ? 'Moved' : 'Placed in binder', 'good')
       // Follow the card: a new placement can land on a page you cannot see.
-      if (res && typeof res.page === 'number') setSpread(Math.floor(res.page / 2))
+      if (res && typeof res.page === 'number') {
+        const nextSpread = Math.floor(res.page / 2)
+        if (nextSpread !== spread) setTurnDir(nextSpread > spread ? 'next' : 'prev')
+        setSpread(nextSpread)
+      }
       await load()
       onChanged()
       onCovers()
+      return true
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Placement failed', 'bad')
+      return false
     }
   }
 
   const remove = async (inventoryId: number) => {
-    await api.binderRemove(id, inventoryId)
-    toast('Removed from binder')
-    await load()
-    onChanged()
-    onCovers()
+    setMoving(null)
+    try {
+      await api.binderRemove(id, inventoryId)
+      toast('Removed from binder')
+      await load()
+      onChanged()
+      onCovers()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not remove the card', 'bad')
+    }
   }
 
-  /** Drop a dragged card onto a pocket: moves it, or swaps if the pocket is occupied. */
+  /** Drop or tap-place a card onto a pocket: moves it, or swaps if occupied. */
   const dropOn = async (to: { page: number; slot: number }) => {
-    const from = dragging
+    const from = dragging ?? moving
     setDragging(null)
+    setMoving(null)
     setDragOver(null)
     if (!from) return
     if (from.page === to.page && from.slot === to.slot) return
@@ -389,16 +514,29 @@ function BinderDetailV({ id, cat, onCovers, onBack, onChanged }: {
     toast('Both pages of that spread are full', 'bad')
   }
 
-  const updateMeta = async (patch: { name?: string; accent?: string; cover?: string }) => {
+  const updateMeta = async (patch: { name?: string; accent?: string; cover?: string }): Promise<boolean> => {
     try {
       await api.updateBinder(id, patch)
       await load()
       onChanged()
       onCovers()
       if (patch.cover) toast(`Cover changed to ${cat?.covers.find((c) => c.id === patch.cover)?.label ?? patch.cover}`, 'good')
+      return true
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not change the binder', 'bad')
+      return false
     }
+  }
+
+  const closeRename = () => {
+    setRenaming(false)
+    requestAnimationFrame(() => document.getElementById('cg-rename-btn')?.focus())
+  }
+
+  const saveRename = async () => {
+    const trimmed = nameDraft.trim()
+    if (!trimmed) { toast('Name the binder first', 'bad'); return }
+    if (await updateMeta({ name: trimmed })) closeRename()
   }
 
   const flipTarget = (target: number) => ({
@@ -409,35 +547,50 @@ function BinderDetailV({ id, cat, onCovers, onBack, onChanged }: {
       e.currentTarget.classList.add('drag-over')
     },
     onDragLeave: (e: React.DragEvent) => e.currentTarget.classList.remove('drag-over'),
-    onDrop: (e: React.DragEvent) => { e.preventDefault(); e.currentTarget.classList.remove('drag-over'); dropOnSpread(target) },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); e.currentTarget.classList.remove('drag-over'); void dropOnSpread(target) },
   })
+
+  const openPocketInspect = (s: BinderSlot) => {
+    const idx = orderedSlots.findIndex((x) => x.inventory_id === s.inventory_id)
+    setInspect({ items: inspectItems, index: Math.max(0, idx) })
+  }
 
   const pageSheet = (pageNo: number) => {
     const onPage = slotsOn(pageNo)
     const beyond = pageNo > maxPage
     return (
-      <div className={`binder-page${beyond ? ' blank' : ''}`} key={`p${pageNo}`}>
-        <div className="binder-page-tag">
-          Page {pageNo + 1}
-          <span>{onPage.length}/{SLOTS_PER_PAGE}</span>
+      <div className={`cg-sheet${beyond ? ' is-blank' : ''}`} key={`p${pageNo}`}>
+        <div className="cg-page-tag">
+          <span>Page {pageNo + 1}</span>
+          <span>{onPage.length}/{SLOTS_PER_PAGE} pockets</span>
         </div>
-        <div className="binder-pockets">
+        <div className="cg-pockets">
           {PAGE_SLOTS.map((i) => {
             const s = onPage.find((x) => x.slot === i)
             const pos = { page: pageNo, slot: i }
+            const isMoveSource = moving?.page === pageNo && moving.slot === i
             return (
               <Pocket
                 key={i}
                 slotData={s}
                 dragging={dragging !== null}
+                moving={moving !== null}
+                isMoveSource={isMoveSource}
+                isTarget={moving !== null && !isMoveSource}
+                targetLabel={`page ${pageNo + 1}, pocket ${i + 1}`}
                 isDragOver={dragOver === `${pageNo}:${i}`}
-                onDragStart={() => setDragging(pos)}
+                onDragStart={() => { setMoving(null); setDragging(pos) }}
                 onDragEnd={() => { setDragging(null); setDragOver(null) }}
                 onDragOverPocket={() => setDragOver(`${pageNo}:${i}`)}
                 onDragLeavePocket={() => setDragOver(null)}
-                onDropPocket={() => dropOn(pos)}
-                onClick={() => { if (s && !dragging) openCard(s.card_id) }}
-                onRemove={() => s && remove(s.inventory_id)}
+                onDropPocket={() => { void dropOn(pos) }}
+                onClick={() => {
+                  if (moving) void dropOn(pos)
+                  else if (s && !dragging) void openCard(s.card_id)
+                }}
+                onInspect={() => { if (s) openPocketInspect(s) }}
+                onMove={() => setMoving((cur) => (cur && cur.page === pageNo && cur.slot === i ? null : pos))}
+                onRemove={() => { if (s) void remove(s.inventory_id) }}
               />
             )
           })}
@@ -447,147 +600,224 @@ function BinderDetailV({ id, cat, onCovers, onBack, onChanged }: {
   }
 
   return (
-    <div>
-      <div className="page-head binder-head">
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <button className="ghost small" onClick={onBack}>← All binders</button>
-          <div className="binder-title-row">
-            {renaming ? (
-              <>
-                <input
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  autoFocus
-                  className="input"
-                  style={{ flex: 1, minWidth: 120 }}
-                  onKeyDown={async (e) => {
-                    if (e.key === 'Escape') { setRenaming(false); return }
-                    if (e.key === 'Enter') { await updateMeta({ name: nameDraft }); setRenaming(false) }
-                  }}
-                />
-                <button className="small primary" onClick={async () => { await updateMeta({ name: nameDraft }); setRenaming(false) }}>Save</button>
-              </>
-            ) : (
-              <h1
-                onClick={() => { setNameDraft(binder.name); setRenaming(true) }}
-                style={{ cursor: 'pointer', minWidth: 0, overflowWrap: 'anywhere' }}
-                title="Click to rename"
-              >📔 {binder.name} <span className="faint small">✎</span></h1>
-            )}
-          </div>
-          <div className="binder-accents" role="radiogroup" aria-label="Spine colour">
-            <span className="faint small" style={{ marginRight: 2 }}>spine</span>
-            {ACCENT_KEYS.map((key) => (
-              <button
-                key={key}
-                role="radio"
-                aria-checked={binder.accent === key}
-                aria-label={key}
-                title={`${key} spine`}
-                className={`binder-swatch${binder.accent === key ? ' on' : ''}`}
-                style={{ background: ACCENTS[key] }}
-                onClick={() => updateMeta({ accent: key })}
+    <div className="cg-page cg-binder-detail">
+      <header className="cg-binder-detail-head">
+        <div className="cg-binder-detail-top">
+          <Button variant="ghost" size="sm" icon="chevron-left" className="cg-binder-back" onClick={onBack}>All binders</Button>
+          <Button variant="primary" icon="layers" onClick={() => { setMoving(null); setPickerOpen(true) }}>Add cards</Button>
+        </div>
+
+        <div className="cg-binder-title-row">
+          {renaming ? (
+            <>
+              <Input
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                autoFocus
+                className="cg-rename-input"
+                aria-label="Binder name"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') { closeRename(); return }
+                  if (e.key === 'Enter') void saveRename()
+                }}
               />
-            ))}
+              <Button variant="primary" size="sm" onClick={() => void saveRename()}>Save</Button>
+              <Button variant="ghost" size="sm" onClick={closeRename}>Cancel</Button>
+            </>
+          ) : (
+            <>
+              <h1><Icon name="book" size={24} /> {binder.name}</h1>
+              <Button id="cg-rename-btn" variant="ghost" size="sm" onClick={() => { setNameDraft(binder.name); setRenaming(true) }}>Rename</Button>
+            </>
+          )}
+        </div>
+
+        <div className="cg-binder-meta">
+          <span><Icon name="layers" size={14} /> {detail.cardCount} card{detail.cardCount === 1 ? '' : 's'}</span>
+          <span><Icon name="book" size={14} /> {pageCount} page{pageCount === 1 ? '' : 's'}</span>
+          <span><Icon name="sparkles" size={14} /> {stock?.label ?? 'Black vinyl'} cover</span>
+          <span className="cg-meta-val">Value {fmtUsd(detail.value)}</span>
+        </div>
+
+        <div className="cg-binder-controls">
+          <div className="cg-control-block">
+            <span className="cg-field-label">Spine colour</span>
+            <div className="cg-accent-row" role="group" aria-label="Spine colour">
+              {ACCENT_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={binder.accent === key}
+                  aria-label={key}
+                  title={`${key} spine`}
+                  className={`cg-accent${binder.accent === key ? ' is-on' : ''}`}
+                  style={{ background: ACCENTS[key] }}
+                  onClick={() => void updateMeta({ accent: key })}
+                />
+              ))}
+            </div>
           </div>
-          <div className="sub">
-            {detail.cardCount} card{detail.cardCount === 1 ? '' : 's'} · {pageCount} page{pageCount === 1 ? '' : 's'}
-            {' · '}{stock?.label ?? 'black vinyl'} cover · value {fmtUsd(detail.value)}
-          </div>
-          <div className="mt8">
-            <span className="faint small" style={{ letterSpacing: 1 }}>COVER</span>
-            <CoverPicker cat={cat} value={binder.cover ?? 'vinyl'} onPick={(cover) => updateMeta({ cover })} />
+          <div className="cg-control-block cg-cover-panel">
+            <span className="cg-field-label">Cover stock</span>
+            <CoverPicker compact cat={cat} value={binder.cover ?? 'vinyl'} onPick={(cover) => void updateMeta({ cover })} />
           </div>
         </div>
-        <button className="primary" onClick={() => { setPickerOpen(true); setTimeout(() => searchRef.current?.focus(), 50) }}>+ Add cards</button>
-      </div>
+      </header>
 
-      {dragging && (
-        <div className="binder-drag-hint">
-          <span className="badge warn">Drop on a pocket to move it — or on ‹ › to send it to another spread</span>
-          <button className="small ghost" onClick={() => { setDragging(null); setDragOver(null) }}>Cancel</button>
+      {(dragging || moving) && (
+        <div className="cg-drag-hint" role="status">
+          <span>
+            {dragging
+              ? 'Drop on a pocket to move it — or on Prev / Next to send it to another spread.'
+              : 'Tap another pocket to move or swap the card. You can also flip spreads first.'}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => { setDragging(null); setMoving(null); setDragOver(null) }}>Cancel</Button>
         </div>
       )}
 
-      <div
-        className={`binder-book cover-${binder.cover ?? 'vinyl'}${stock?.special ? ' special' : ''}`}
+      <section
+        className={`cg-book cg-stock-${binder.cover ?? 'vinyl'}${stock?.special ? ' is-special' : ''}`}
         style={{ '--accent': ACCENTS[binder.accent] ?? ACCENTS.yellow } as React.CSSProperties}
+        aria-label={`${binder.name} binder spread`}
       >
-        <div className="binder-spread" key={spread}>
-          {pageSheet(leftPage)}
-          <div className="binder-rings" aria-hidden>
-            <span /><span /><span /><span /><span />
-          </div>
-          {pageSheet(rightPage)}
+        <div className="cg-book-top">
+          <div className="cg-book-title"><Icon name="book" size={15} /> {binder.name} <span>{stock?.label ?? 'Vinyl'}</span></div>
+          <span className="cg-book-spread-meta">Spread {spread + 1} of {spreadCount}</span>
         </div>
 
-        <div className="binder-nav">
-          <button className="binder-flip" disabled={spread === 0} onClick={() => setSpread((s) => Math.max(0, s - 1))} {...flipTarget(spread - 1)} title="Previous spread">‹</button>
-          <div className="binder-page-num">
-            Pages {leftPage + 1}–{rightPage + 1} / {shownPages}
+        <div
+          className="cg-book-stage"
+          tabIndex={0}
+          role="group"
+          aria-label="Binder pages — use Left and Right arrow keys to flip"
+          onKeyDown={(e) => {
+            if ((e.target as HTMLElement).closest('input, textarea, select')) return
+            if (e.key === 'ArrowLeft') { e.preventDefault(); goSpread(spread - 1) }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); goSpread(spread + 1) }
+          }}
+        >
+          <div className={`cg-spread${turnDir ? ` turn-${turnDir}` : ''}`} key={spread}>
+            {pageSheet(leftPage)}
+            <div className="cg-rings" aria-hidden>
+              <span /><span /><span /><span /><span />
+            </div>
+            {pageSheet(rightPage)}
+          </div>
+        </div>
+
+        <div className="cg-book-nav">
+          <Button
+            variant="secondary"
+            icon="chevron-left"
+            disabled={spread === 0}
+            className="cg-flip"
+            onClick={() => goSpread(spread - 1)}
+            aria-label="Previous spread"
+            title="Previous spread"
+            {...flipTarget(spread - 1)}
+          >
+            Prev
+          </Button>
+          <div className="cg-book-pagenum">
+            Pages {leftPage + 1}–{rightPage + 1} of {shownPages}
             <span>{slotsOn(leftPage).length + slotsOn(rightPage).length}/{SLOTS_PER_PAGE * 2} pockets on this spread · {spreadCount} spread{spreadCount === 1 ? '' : 's'}</span>
           </div>
-          <button className="binder-flip" disabled={spread >= spreadCount - 1} onClick={() => setSpread((s) => Math.min(spreadCount - 1, s + 1))} {...flipTarget(spread + 1)} title="Next spread">›</button>
+          <Button
+            variant="secondary"
+            iconRight="chevron-right"
+            disabled={spread >= spreadCount - 1}
+            className="cg-flip"
+            onClick={() => goSpread(spread + 1)}
+            aria-label="Next spread"
+            title="Next spread"
+            {...flipTarget(spread + 1)}
+          >
+            Next
+          </Button>
         </div>
+      </section>
+
+      <div className="cg-book-hint">
+        <span>
+          {(freeOnPage(leftPage).length + freeOnPage(rightPage).length) > 0
+            ? `${freeOnPage(leftPage).length + freeOnPage(rightPage).length} empty pocket${(freeOnPage(leftPage).length + freeOnPage(rightPage).length) === 1 ? '' : 's'} on this spread — Add cards drops straight into the first one, and the book follows the card.`
+            : 'This spread is full. Flip on, or drop a card on Next to start the next page.'}
+        </span>
+        <span className="cg-book-keys"><kbd>←</kbd><kbd>→</kbd> flip spreads <span>·</span> drag or use Move to rearrange <span>·</span> the expand button inspects full screen</span>
       </div>
 
-      <div className="faint small mt8" style={{ textAlign: 'center' }}>
-        {(freeOnPage(leftPage).length + freeOnPage(rightPage).length) > 0
-          ? `${freeOnPage(leftPage).length + freeOnPage(rightPage).length} empty pocket${(freeOnPage(leftPage).length + freeOnPage(rightPage).length) === 1 ? '' : 's'} on this spread — Add cards drops straight into the first one, and the book follows the card.`
-          : 'This spread is full. Flip on, or drop a card on › to start the next page.'}
-      </div>
-
-      {/* Card picker modal */}
-      {pickerOpen && (
-        <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPickerOpen(false) }}>
-          <div className="modal" style={{ width: 'min(860px, 96vw)' }}>
-            <div className="modal-head">
-              <h2>Add cards to {binder.name}</h2>
-              <button className="ghost" onClick={() => setPickerOpen(false)}>✕</button>
-            </div>
-            <div className="row" style={{ marginBottom: 12 }}>
-              <input ref={searchRef} type="search" placeholder="Search your un-slotted cards…" value={pickerQ} onChange={(e) => setPickerQ(e.target.value)} style={{ flex: 1 }} />
-              <DensityToggle />
-            </div>
-            {available.length === 0 ? (
-              <EmptyState icon="🗃" text="Nothing to add" sub="Every raw card is already in a binder." />
-            ) : (
-              <div className={`card-grid binder-picker ${density !== 'comfortable' ? `density-${density}` : ''}`} style={{ maxHeight: '52vh', overflowY: 'auto' }}>
-                {available.map((a) => (
-                  // CardImg's wrapper opens the card on click; capture here so a
-                  // tile means "add" wherever in the tile it is clicked.
-                  <div
-                    key={a.id}
-                    className="card-cell"
-                    onClickCapture={(e) => {
-                      e.stopPropagation()
-                      e.preventDefault()
-                      place(a.id).then(() => setAvailable((rows) => rows.filter((r) => r.id !== a.id)))
-                    }}
-                  >
-                    <CardImg src={a.image_small} alt={a.name} cardId={a.card_id} variant={a.variant} />
-                    <div className="card-meta">
-                      <div className="nm">{a.name}</div>
-                      <div className="st">{a.set_name} · {a.condition}</div>
-                      <div className="card-row-between">
-                        <span className="price small">{fmtUsd(a.value)}</span>
-                        <span className="badge">add +</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+      <Drawer
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title={`Add cards to ${binder.name}`}
+        subtitle="Pick a card to drop it into the first free pocket."
+        width={760}
+      >
+        <div className="cg-picker-tools">
+          <Input
+            autoFocus
+            leading="search"
+            type="search"
+            placeholder="Search your un-slotted cards…"
+            value={pickerQ}
+            aria-label="Search un-slotted cards"
+            onChange={(e) => setPickerQ(e.target.value)}
+          />
+          <DensityControl value={density} onChange={setDensity} />
+        </div>
+        {available === null ? (
+          <LoadingState text="Loading your cards…" />
+        ) : available.length === 0 ? (
+          <UiEmptyState icon="boxes" title="Nothing to add" text="Every raw card is already in a binder." />
+        ) : (
+          <div className={`cg-picker-grid${density !== 'comfortable' ? ` is-${density}` : ''}`}>
+            {available.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="cg-picker-tile"
+                aria-label={`Add ${a.name} to ${binder.name}`}
+                onClick={() => {
+                  void place(a.id).then((ok) => {
+                    if (ok) setAvailable((rows) => (rows ? rows.filter((r) => r.id !== a.id) : rows))
+                  })
+                }}
+              >
+                <div className="cg-picker-art">
+                  <CardImg src={a.image_small} alt={a.name} cardId={a.card_id} variant={a.variant} noZoom />
+                </div>
+                <div className="cg-picker-name">{a.name}</div>
+                <div className="cg-picker-set">{a.set_name} · {a.condition}</div>
+                <div className="cg-picker-row">
+                  <span>{fmtUsd(a.value)}</span>
+                  <span className="cg-picker-add">Add +</span>
+                </div>
+              </button>
+            ))}
           </div>
-        </div>
+        )}
+      </Drawer>
+
+      {inspect && inspect.items[inspect.index] && (
+        <CardInspect
+          items={inspect.items}
+          index={inspect.index}
+          onIndexChange={(index) => setInspect((cur) => (cur ? { ...cur, index } : cur))}
+          onClose={() => setInspect(null)}
+          onOpenDetails={(cardId) => { setInspect(null); void openCard(cardId) }}
+        />
       )}
     </div>
   )
 }
 
-function Pocket({ slotData, dragging, isDragOver, onDragStart, onDragEnd, onDragOverPocket, onDragLeavePocket, onDropPocket, onClick, onRemove }: {
+function Pocket({ slotData, dragging, moving, isMoveSource, isTarget, targetLabel, isDragOver, onDragStart, onDragEnd, onDragOverPocket, onDragLeavePocket, onDropPocket, onClick, onInspect, onMove, onRemove }: {
   slotData?: BinderSlot
   dragging: boolean
+  moving: boolean
+  isMoveSource: boolean
+  isTarget: boolean
+  targetLabel: string
   isDragOver: boolean
   onDragStart: () => void
   onDragEnd: () => void
@@ -595,41 +825,82 @@ function Pocket({ slotData, dragging, isDragOver, onDragStart, onDragEnd, onDrag
   onDragLeavePocket: () => void
   onDropPocket: () => void
   onClick: () => void
+  onInspect: () => void
+  onMove: () => void
   onRemove: () => void
 }) {
   const acceptDrop = (e: React.DragEvent) => { if (dragging) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; onDragOverPocket() } }
+  const dropProps = {
+    onDragOver: acceptDrop,
+    onDragLeave: onDragLeavePocket,
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); onDropPocket() },
+  }
   if (!slotData) {
-    return (
-      <div
-        className={`binder-pocket empty ${dragging ? 'move-target' : ''} ${isDragOver ? 'drag-over' : ''}`}
-        onDragOver={acceptDrop}
-        onDragLeave={onDragLeavePocket}
-        onDrop={(e) => { e.preventDefault(); onDropPocket() }}
-        onClick={onClick}
-      >
-        {isDragOver ? '⬇' : ''}
-      </div>
-    )
+    const cls = `cg-pocket is-empty${dragging || moving ? ' is-target' : ''}${isDragOver ? ' is-drag-over' : ''}`
+    if (moving) {
+      return (
+        <button type="button" className={cls} aria-label={`Move card to ${targetLabel}`} onClick={onClick} {...dropProps}>
+          {isDragOver ? 'Drop' : 'Move here'}
+        </button>
+      )
+    }
+    return <div className={cls} {...dropProps}>{isDragOver ? 'Drop' : ''}</div>
   }
   return (
     <div
-      className={`binder-pocket filled ${dragging && !isDragOver ? 'drag-source' : ''} ${isDragOver ? 'drag-over' : ''}`}
-      onClick={onClick}
-      onDragOver={acceptDrop}
-      onDragLeave={onDragLeavePocket}
-      onDrop={(e) => { e.preventDefault(); onDropPocket() }}
+      className={`cg-pocket is-filled${dragging && !isDragOver ? ' is-drag-source' : ''}${isDragOver ? ' is-drag-over' : ''}${isTarget ? ' is-target' : ''}${isMoveSource ? ' is-move-source' : ''}`}
+      {...dropProps}
     >
-      <div className="binder-pocket-art">
-        <div className="binder-drag-handle" draggable onDragStart={onDragStart} onDragEnd={onDragEnd} title="Drag to another pocket">
-          <CardImg src={slotData.image_small} alt={slotData.name} cardId={slotData.card_id} variant={slotData.variant} />
-        </div>
+      <div
+        className="cg-pocket-open"
+        role="button"
+        tabIndex={0}
+        aria-label={moving ? `Move card to ${targetLabel}` : `Open ${slotData.name} details`}
+        onClick={onClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() }
+        }}
+      >
+        <span className="cg-pocket-art">
+          <span className="cg-pocket-drag" draggable onDragStart={onDragStart} onDragEnd={onDragEnd} title="Drag to another pocket">
+            <CardImg src={slotData.image_small} alt={slotData.name} cardId={slotData.card_id} rarity={slotData.rarity} variant={slotData.variant} />
+          </span>
+          {slotData.favorite ? <span className="cg-pocket-fav" title="Favorite"><Icon name="star" size={11} /></span> : null}
+        </span>
+        <span className="cg-pocket-label">
+          <span className="cg-pocket-name">{slotData.name}</span>
+          <span className="cg-pocket-value">{fmtUsd(slotData.value)}</span>
+        </span>
       </div>
-      <div className="binder-pocket-label">
-        <span className="binder-pocket-name">{slotData.name}</span>
-        <span className="binder-pocket-value">{fmtUsd(slotData.value)}</span>
-      </div>
-      <div className="binder-pocket-actions" onClick={(e) => e.stopPropagation()}>
-        <button className="small ghost" title="Remove" onClick={onRemove}>✕</button>
+      <div className="cg-pocket-actions">
+        <button
+          type="button"
+          className="cg-pocket-btn"
+          title="Inspect full screen"
+          aria-label={`Inspect ${slotData.name} full screen`}
+          onClick={onInspect}
+        >
+          <Icon name="maximize" size={14} />
+        </button>
+        <button
+          type="button"
+          className="cg-pocket-btn"
+          title={isMoveSource ? 'Cancel move' : 'Move or swap'}
+          aria-label={isMoveSource ? `Cancel moving ${slotData.name}` : `Move ${slotData.name}`}
+          aria-pressed={isMoveSource}
+          onClick={onMove}
+        >
+          <Icon name="arrow-left-right" size={14} />
+        </button>
+        <button
+          type="button"
+          className="cg-pocket-btn"
+          title="Remove from binder"
+          aria-label={`Remove ${slotData.name} from binder`}
+          onClick={onRemove}
+        >
+          <Icon name="x" size={14} />
+        </button>
       </div>
     </div>
   )

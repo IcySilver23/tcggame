@@ -350,7 +350,10 @@ export function rollDisaster(today: string, p: Policy | null, kindHint?: string)
   console.log(`[insurance] ${d.kind}: ${items.length} item(s), loss $${loss.toFixed(2)}, payout $${payout.toFixed(2)}`)
 }
 
-const fmtUsd = (n: number): string => `$${round2(n).toFixed(2)}`
+const fmtUsd = (n: number): string => {
+  const value = round2(n)
+  return `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`
+}
 
 /**
  * What safety costs this week, in one place: insurance premium (live estimate),

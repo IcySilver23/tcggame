@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { tcgHeading } from '../route-meta'
+import { Tabs } from '../ui/components'
+import { Icon } from '../ui/icons'
 import { TcgBattleTab } from './TcgBattle'
 import { TcgEventsTab } from './TcgEvents'
 import { TcgTournamentTab } from './TcgTournament'
@@ -19,6 +22,12 @@ const TAB_HASH: Record<TcgTab, string> = {
   tournament: '#/tcg/tournament',
 }
 
+const TCG_TABS: { id: TcgTab; label: string; icon: 'swords' | 'target' | 'trophy'; title: string }[] = [
+  { id: 'battle', label: 'Battle', icon: 'swords', title: 'Build a deck and play casual or ranked TCG battles' },
+  { id: 'events', label: 'Events', icon: 'target', title: 'Weekly TCG event duels with special rewards' },
+  { id: 'tournament', label: 'Tournament', icon: 'trophy', title: 'Single-elimination TCG bracket with a locked deck and round timer' },
+]
+
 export function TcgView({ initialTab }: { initialTab?: TcgTab } = {}) {
   const [tab, setTab] = useState<TcgTab>(initialTab ?? 'battle')
 
@@ -33,49 +42,37 @@ export function TcgView({ initialTab }: { initialTab?: TcgTab } = {}) {
 
   return (
     <div className="tcg-screen">
-      <div className="page-head desk">
-        <div className="ph-id">
-          <span className="ph-mark" aria-hidden>🃏</span>
-          <div style={{ minWidth: 0 }}>
-            <h1>TCG</h1>
-            <div className="sub">
-              Build a 60-card deck from the cards you own or use the free Starter Loaner Deck and play the Trading
-              Card Game — Active Spot, Bench, Prizes, evolution, Trainers, abilities, Special Energy and Special
-              Conditions. Cards whose effects are not yet handled by the battle engine are marked as not supported.
-              Casual, ranked, weekly events and tournament play all live here.
-            </div>
-          </div>
+      <header className="tcg-hero">
+        <span className="tcg-hero-mark" aria-hidden><Icon name="swords" size={25} /></span>
+        <div className="tcg-hero-main">
+          <div className="tcg-kicker"><Icon name="gamepad" size={13} /> Play · Trading Card Game</div>
+          <h1>{tcgHeading(tab)}</h1>
+          <p>
+            Build a 60-card deck from the cards you own or use the free Starter Loaner Deck and play the Trading
+            Card Game — Active Spot, Bench, Prizes, evolution, Trainers, abilities, Special Energy and Special
+            Conditions. Cards whose effects are not yet handled by the battle engine are marked as not supported.
+            Casual, ranked, weekly events and tournament play all live here.
+          </p>
         </div>
-      </div>
+        <div className="tcg-hero-side" aria-label="TCG highlights">
+          <span className="tcg-chip"><Icon name="book" size={14} /> Full rules</span>
+          <span className="tcg-chip"><Icon name="layers" size={14} /> Starter loaner</span>
+          <span className="tcg-chip"><Icon name="trophy" size={14} /> Weekly events</span>
+        </div>
+      </header>
 
-      <div className="seg-bar" role="tablist" aria-label="TCG modes">
-        <button
-          role="tab"
-          aria-selected={tab === 'battle'}
-          className={`seg-item${tab === 'battle' ? ' on' : ''}`}
-          title="Build a deck and play casual or ranked TCG battles"
-          onClick={() => pickTab('battle')}
-        >
-          ⚔️ Battle
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === 'events'}
-          className={`seg-item${tab === 'events' ? ' on' : ''}`}
-          title="Weekly TCG event duels with special rewards"
-          onClick={() => pickTab('events')}
-        >
-          🎯 Events
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === 'tournament'}
-          className={`seg-item${tab === 'tournament' ? ' on' : ''}`}
-          title="Single-elimination TCG bracket with a locked deck and round timer"
-          onClick={() => pickTab('tournament')}
-        >
-          🏆 Tournament
-        </button>
+      <div className="tcg-mode-bar">
+        <span className="tcg-mode-mark">
+          <Icon name="swords" size={15} />
+          <span>Arena</span>
+        </span>
+        <Tabs<TcgTab>
+          items={TCG_TABS}
+          value={tab}
+          onChange={pickTab}
+          ariaLabel="TCG modes"
+          className="tcg-mode-tabs"
+        />
       </div>
 
       {tab === 'tournament' ? <TcgTournamentTab /> : tab === 'events' ? <TcgEventsTab /> : <TcgBattleTab />}

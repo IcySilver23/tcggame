@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import type { MarketRegimes, MarketScene, MarketSeasonal } from '../api'
 import { useStore } from '../store'
-import { CardImg, ConditionBadge, DensityToggle, EmptyState, fmtUsd, LoadFailure, OverflowHint, SortSelect } from '../components'
+import { CardImg, ConditionBadge, fmtUsd, OverflowHint } from '../components'
+import { EmptyState as UiEmpty } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import type { ListingRow } from '../types'
 import { variantTag } from '../variant-label'
 
@@ -26,10 +28,10 @@ import { variantTag } from '../variant-label'
 // Colours ride the theme tokens rather than fixed greens and oranges: a dark
 // green reads as mud on Forest's or Nebula's panels, and a fixed slate is
 // invisible on a light board.
-const PHASE_META: Record<MarketRegimes['phase'], { icon: string; label: string; color: string; note: string }> = {
-  bull: { icon: '🐂', label: 'BULL', color: 'var(--green)', note: 'Sellers emboldened — your inventory is ripening.' },
-  bear: { icon: '🐻', label: 'BEAR', color: 'var(--amber)', note: 'Wallets closed — a buying season, not a selling one.' },
-  chop: { icon: '↔️', label: 'CHOP', color: 'var(--text-dim)', note: 'No direction — pickers hunt misprices, deals go fast.' },
+const PHASE_META: Record<MarketRegimes['phase'], { icon: IconName; label: string; color: string; note: string }> = {
+  bull: { icon: 'trending', label: 'BULL', color: 'var(--green)', note: 'Sellers emboldened — your inventory is ripening.' },
+  bear: { icon: 'activity', label: 'BEAR', color: 'var(--amber)', note: 'Wallets closed — a buying season, not a selling one.' },
+  chop: { icon: 'arrow-left-right', label: 'CHOP', color: 'var(--text-dim)', note: 'No direction — pickers hunt misprices, deals go fast.' },
 }
 
 /** Deal-quality trust line — names the anchor so the comparison is explicit.
@@ -52,8 +54,7 @@ function TrustLine({ cond, anchorKind }: { cond?: string; anchorKind?: string | 
   const src = anchorKind ? kindLabel[anchorKind] ?? anchorKind : null
   return (
     <div
-      className="faint"
-      style={{ fontSize: 10, lineHeight: '13px' }}
+      className="mk-trust"
       title={src ? `The ${cond} anchor comes from ${src}.` : `Anchored against ${cond} market value.`}
     >
       priced vs {cond}
@@ -81,6 +82,12 @@ const BANDS: { min: number; label: string }[] = [
   { min: 0.2, label: '≥20% under' },
 ]
 
+const DENSITIES: { id: 'comfortable' | 'compact' | 'list'; icon: IconName; label: string }[] = [
+  { id: 'comfortable', icon: 'grid', label: 'Comfortable grid' },
+  { id: 'compact', icon: 'boxes', label: 'Compact grid' },
+  { id: 'list', icon: 'menu', label: 'List' },
+]
+
 /** One card+condition line: the quote. */
 type Quote = {
   key: string
@@ -103,12 +110,15 @@ type Quote = {
   sellers: number
 }
 
+const MARKET_PAGE = 40
+
 export function MarketView() {
-  const { toast, refreshState, openCard, density } = useStore()
+  const { toast, refreshState, openCard, density, setDensity } = useStore()
   const [listings, setListings] = useState<ListingRow[]>([])
   const [q, setQ] = useState('')
   const [band, setBand] = useState(0)
   const [sort, setSort] = useState<'spread' | 'ask' | 'sellers'>('spread')
+  const [visibleCount, setVisibleCount] = useState(MARKET_PAGE)
   const [regime, setRegime] = useState<MarketRegimes | null>(null)
   const [seasonal, setSeasonal] = useState<MarketSeasonal | null>(null)
   const [scene, setScene] = useState<MarketScene | null>(null)
@@ -210,6 +220,9 @@ export function MarketView() {
     else sorted.sort((a, b) => a.spread - b.spread)
     return sorted
   }, [quotes, band, sort])
+  const visibleShown = shown.slice(0, visibleCount)
+
+  useEffect(() => { setVisibleCount(MARKET_PAGE) }, [q, band, sort])
 
   const buy = async (l: ListingRow) => {
     try {
@@ -224,48 +237,77 @@ export function MarketView() {
   }
 
   if (status === 'error') {
-    return <LoadFailure what="the market board" sub="The local server did not answer. No listing was bought or changed." onRetry={() => { setStatus('loading'); load(q) }} />
+    return (
+      <div className="mk-page">
+        <h1 className="sr-only">Marketplace</h1>
+        <UiEmpty
+          icon="alert"
+          title="Couldn't load the market board"
+          text="The local server did not answer. No listing was bought or changed."
+          action={<button type="button" className="mk-btn mk-btn-primary" onClick={() => { setStatus('loading'); load(q) }}>Try again</button>}
+        />
+      </div>
+    )
   }
   if (status === 'loading') {
-    return <EmptyState icon="📋" text="Pricing the board…" sub="Scanning every live ask and matching it to its condition's anchor." />
+    return (
+      <div className="mk-page">
+        <h1 className="sr-only">Marketplace</h1>
+        <UiEmpty
+          icon="receipt"
+          title="Pricing the board…"
+          text="Scanning every live ask and matching it to its condition's anchor."
+        />
+      </div>
+    )
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
+    <div className="mk-page">
+      <section className="mk-hero">
+        <div className="mk-hero-main">
+          <span className="mk-kicker"><Icon name="store" size={13} /> Market desk · price guide</span>
           <h1>Marketplace</h1>
-          <div className="sub">
+          <p>
             The reference desk: the real anchor, the cheapest ask, the spread. No haggling, no clock — pay the ask and it ships.
-          </div>
+          </p>
         </div>
-        <div className="chip-row">
-          <button className="small" onClick={() => load(q)}>Re-price the board</button>
+        <div className="mk-hero-side">
+          <button type="button" className="mk-btn" onClick={() => load(q)}>
+            <Icon name="reset" size={15} /> Re-price the board
+          </button>
         </div>
-      </div>
+      </section>
 
       {regime && (() => {
         const meta = PHASE_META[regime.phase]
         const driftPct = Math.round((regime.drift - 1) * 100)
         return (
-          <div className="panel" style={{ margin: '0 0 12px', padding: '10px 14px', borderLeft: `4px solid ${meta.color}` }}>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, color: meta.color }}>{meta.icon} {meta.label} MARKET</span>
-              <span className="small muted">~{regime.daysLeft}d left in the regime · board {driftPct >= 0 ? '+' : ''}{driftPct}% from baseline · {meta.note}</span>
+          <section className="mk-signal" style={{ borderLeftColor: meta.color }}>
+            <div className="mk-signal-head">
+              <span className="mk-signal-title" style={{ color: meta.color }}>
+                <Icon name={meta.icon} size={15} /> {meta.label} MARKET
+              </span>
+              <span className="mk-signal-sub">
+                ~{regime.daysLeft}d left in the regime · board {driftPct >= 0 ? '+' : ''}{driftPct}% from baseline · {meta.note}
+              </span>
             </div>
             {regime.shocks.length > 0 && (
-              <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <div className="mk-shocks">
                 {regime.shocks.map((s) => {
                   const recovering = Math.round(s.severity * (1 - s.ageDays / 21) * 100)
                   return (
-                    <div key={s.card_id} className="small" style={{ cursor: 'pointer' }} onClick={() => openCard(s.card_id)} title="Open the card">
-                      📰 <b>{s.name}</b> — reprint announced{s.ageDays > 0 ? ` ${s.ageDays}d ago` : ' today'} · down {Math.round(s.severity * 100)}%{s.ageDays > 0 ? `, ${recovering}% off and recovering` : ''}
-                    </div>
+                    <button type="button" key={s.card_id} className="mk-shock" onClick={() => openCard(s.card_id)} title="Open the card">
+                      <Icon name="megaphone" size={13} />
+                      <span>
+                        <b>{s.name}</b> — reprint announced{s.ageDays > 0 ? ` ${s.ageDays}d ago` : ' today'} · down {Math.round(s.severity * 100)}%{s.ageDays > 0 ? `, ${recovering}% off and recovering` : ''}
+                      </span>
+                    </button>
                   )
                 })}
               </div>
             )}
-          </div>
+          </section>
         )
       })()}
 
@@ -278,27 +320,27 @@ export function MarketView() {
         const arrow = (t: number) => (t > 0.005 ? ' ↑' : t < -0.005 ? ' ↓' : '')
         const setLine = (list: MarketScene['hottest']) => list.slice(0, 3).map((s) => `${s.name} ${pct(s.demand)}${arrow(s.trend)}`).join(' · ')
         return (
-          <div className="panel" style={{ margin: '0 0 12px', padding: '10px 14px', borderLeft: '4px solid #8a63d2' }}>
+          <section className="mk-signal mk-meta">
             {scene.booms.map((b) => (
-              <div key={b.id} className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
-                <span style={{ fontWeight: 800, color: '#8a63d2' }}>🌟 META</span>
-                <span className="small"><b>{b.headline}</b> — {b.blurb}</span>
-                <span className="small muted">+{Math.round((b.mult - 1) * 100)}% {b.era === 'all' ? 'hobby-wide' : b.era} chase at peak · ~{b.daysLeft}d left</span>
+              <div key={b.id} className="mk-signal-head">
+                <span className="mk-signal-title is-meta"><Icon name="sparkles" size={15} /> META</span>
+                <span className="mk-signal-sub"><b>{b.headline}</b> — {b.blurb}</span>
+                <span className="mk-signal-note">+{Math.round((b.mult - 1) * 100)}% {b.era === 'all' ? 'hobby-wide' : b.era} chase at peak · ~{b.daysLeft}d left</span>
               </div>
             ))}
-            <div className="row small faint" style={{ gap: 12, flexWrap: 'wrap' }}>
-              <span>🏛 vintage {pct(scene.population.vintage)}{scene.population.vintage > 1.03 ? ' · supply thinning — the old guard holds' : ''}</span>
-              <span>📼 mid {pct(scene.population.mid)}</span>
-              <span>✨ modern {pct(scene.population.modern)}</span>
-              {scene.hottest.length > 0 && <span style={{ marginLeft: 'auto' }}>🔥 hottest demand: {setLine(scene.hottest)}</span>}
+            <div className="mk-meta-row">
+              <span><Icon name="landmark" size={13} /> vintage {pct(scene.population.vintage)}{scene.population.vintage > 1.03 ? ' · supply thinning — the old guard holds' : ''}</span>
+              <span><Icon name="layers" size={13} /> mid {pct(scene.population.mid)}</span>
+              <span><Icon name="sparkles" size={13} /> modern {pct(scene.population.modern)}</span>
+              {scene.hottest.length > 0 && <span className="mk-meta-hot"><Icon name="flame" size={13} /> hottest demand: {setLine(scene.hottest)}</span>}
             </div>
             {scene.coldest.length > 0 && (
-              <div className="row small faint" style={{ gap: 12, marginTop: 2 }}>
-                <span>❄️ coolest: {setLine(scene.coldest)}</span>
+              <div className="mk-meta-row is-cool">
+                <span><Icon name="activity" size={13} /> coolest: {setLine(scene.coldest)}</span>
                 <span>set demand drifts on two collector cohorts — chase hunters and set builders, each on their own rhythm</span>
               </div>
             )}
-          </div>
+          </section>
         )
       })()}
 
@@ -307,136 +349,202 @@ export function MarketView() {
         const pct = (n: number) => `${n >= 1 ? '+' : ''}${Math.round((n - 1) * 100)}%`
         const tone = ev.mult.price >= 1 ? 'var(--gold)' : 'var(--blue-text)'
         return (
-          <div className="panel" style={{ margin: '0 0 12px', padding: '10px 14px', borderLeft: `4px solid ${tone}` }}>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, color: tone }}>{ev.icon} {ev.name.toUpperCase()}</span>
-              <span className="small muted">{ev.blurb}</span>
+          <section className="mk-signal" style={{ borderLeftColor: tone }}>
+            <div className="mk-signal-head">
+              <span className="mk-signal-title" style={{ color: tone }}>
+                <Icon name="calendar" size={15} /> {ev.name.toUpperCase()}
+              </span>
+              <span className="mk-signal-sub">{ev.blurb}</span>
             </div>
-            <div className="row small faint" style={{ gap: 12, marginTop: 4, flexWrap: 'wrap' }}>
-              <span>🛒 foot traffic {pct(ev.mult.walkIn)}</span>
-              <span>🏷️ prices {pct(ev.mult.price)}</span>
-              <span>🎪 show crowds {pct(ev.mult.crowd)}</span>
-              <span>🎁 impulse buys {pct(ev.mult.pack)}</span>
-              <span style={{ marginLeft: 'auto' }}>~{ev.daysLeft}d left — ends {new Date(new Date(ev.endsAt).getTime() - 86_400_000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+            <div className="mk-meta-row">
+              <span><Icon name="cart" size={13} /> foot traffic {pct(ev.mult.walkIn)}</span>
+              <span><Icon name="tag" size={13} /> prices {pct(ev.mult.price)}</span>
+              <span><Icon name="tent" size={13} /> show crowds {pct(ev.mult.crowd)}</span>
+              <span><Icon name="gift" size={13} /> impulse buys {pct(ev.mult.pack)}</span>
+              <span className="mk-meta-end">~{ev.daysLeft}d left — ends {new Date(new Date(ev.endsAt).getTime() - 86_400_000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
             </div>
-          </div>
+          </section>
         )
       })()}
       {seasonal && !seasonal.event && seasonal.next && (
-        <div className="small faint" style={{ margin: '0 0 10px' }}>
-          {seasonal.next.icon} Next on the hobby calendar: <b>{seasonal.next.name}</b> in {seasonal.next.startsInDays}d
+        <div className="mk-next-line">
+          <Icon name="calendar" size={14} /> Next on the hobby calendar: <b>{seasonal.next.name}</b> in {seasonal.next.startsInDays}d
         </div>
       )}
 
       {/* The desk head: what the sweep found, before a single card is read. */}
-      <div className="radar-head">
-        <div className="radar-scope" aria-hidden>
-          <span className="radar-ring" />
-          <span className="radar-ring inner" />
-          <span className="radar-sweep" />
-          <span className="radar-blip" />
+      <section className="mk-radar" aria-label="Price board summary">
+        <div className="mk-radar-scope" aria-hidden>
+          <span className="mk-radar-ring" />
+          <span className="mk-radar-ring is-inner" />
+          <span className="mk-radar-sweep" />
+          <span className="mk-radar-blip" />
         </div>
-        <div className="radar-stats">
-          <div><div className="faint small">CARDS QUOTED</div><div className="radar-num">{radar.cards}</div></div>
-          <div><div className="faint small">ASKS SCANNED</div><div className="radar-num">{radar.asks}</div></div>
-          <div><div className="faint small">BELOW ANCHOR</div><div className="radar-num" style={{ color: 'var(--green)' }}>{radar.under}</div></div>
-          <div><div className="faint small">STEALS ≤15%</div><div className="radar-num" style={{ color: 'var(--gold)' }}>{radar.steals}</div></div>
-          <div><div className="faint small">BEST SPREAD</div><div className="radar-num" style={{ color: 'var(--green)' }}>{Math.round(radar.best * 100)}%</div></div>
-          <div><div className="faint small">MEDIAN SPREAD</div><div className="radar-num">{radar.median > 0 ? '+' : ''}{Math.round(radar.median * 100)}%</div></div>
+        <div className="mk-radar-main">
+          <div className="mk-radar-stats" role="group" aria-label="Scan summary">
+            <div><span className="mk-stat-lbl">CARDS QUOTED</span><strong className="mk-stat-val">{radar.cards}</strong></div>
+            <div><span className="mk-stat-lbl">ASKS SCANNED</span><strong className="mk-stat-val">{radar.asks}</strong></div>
+            <div><span className="mk-stat-lbl">BELOW ANCHOR</span><strong className="mk-stat-val is-good">{radar.under}</strong></div>
+            <div><span className="mk-stat-lbl">STEALS ≤15%</span><strong className="mk-stat-val is-accent">{radar.steals}</strong></div>
+            <div><span className="mk-stat-lbl">BEST SPREAD</span><strong className="mk-stat-val is-good">{Math.round(radar.best * 100)}%</strong></div>
+            <div><span className="mk-stat-lbl">MEDIAN SPREAD</span><strong className="mk-stat-val">{radar.median > 0 ? '+' : ''}{Math.round(radar.median * 100)}%</strong></div>
+          </div>
+          <div className="mk-radar-copy">
+            <p><b>Per condition</b> — an LP at −12% is a real discount; the ask is measured against its own anchor, never NM.</p>
+            <p><b>Why here</b> — BidBay is where sellers undercut; this is where you learn the number first.</p>
+            <p className="mk-radar-time">
+              last sweep {new Date(sweptAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · re-prices every 25s
+            </p>
+            {/* An empty scan is a finding, not a failure: say the board is priced
+                high instead of leaving six zeroes to be interpreted. */}
+            {radar.cards > 0 && radar.under === 0 && (
+              <p className="mk-radar-warn">
+                No quote sits under its anchor this sweep — every ask is at or above market. The list still ranks the
+                least-bad quotes, and the band chips fill in as sellers list.
+              </p>
+            )}
+          </div>
         </div>
-        <div className="radar-copy small">
-          <div><b>Per condition</b> — an LP at −12% is a real discount; the ask is measured against its own anchor, never NM.</div>
-          <div><b>Why here</b> — BidBay is where sellers undercut; this is where you learn the number first.</div>
-          <div className="faint" style={{ marginTop: 3 }}>last sweep {new Date(sweptAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · re-prices every 25s</div>
-          {/* An empty scan is a finding, not a failure: say the board is priced
-              high instead of leaving six zeroes to be interpreted. */}
-          {radar.cards > 0 && radar.under === 0 && (
-            <div style={{ marginTop: 3, color: 'var(--amber)' }}>
-              No quote sits under its anchor this sweep — every ask is at or above market. The list still ranks the
-              least-bad quotes, and the band chips fill in as sellers list.
-            </div>
-          )}
-        </div>
-      </div>
+      </section>
 
-      <div className="filter-row">
-        <input type="search" placeholder="Price a card (e.g. Charizard)…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="chip-row">
+      <div className="mk-toolbar">
+        <label className="mk-search">
+          <Icon name="search" size={15} />
+          <input
+            type="search"
+            aria-label="Price a card"
+            placeholder="Price a card (e.g. Charizard)…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+        <div className="mk-bands" role="group" aria-label="Discount filter">
           {BANDS.map((b) => (
-            <span key={b.min} className={`chip ${band === b.min ? 'on' : ''}`} onClick={() => setBand(b.min)}>{b.label}</span>
+            <button
+              type="button"
+              key={b.min}
+              className={`mk-chip ${band === b.min ? 'is-on' : ''}`}
+              aria-pressed={band === b.min}
+              onClick={() => setBand(b.min)}
+            >
+              {b.label}
+            </button>
           ))}
         </div>
-        <SortSelect
+        <select
+          className="mk-sort"
+          aria-label="Sort quotes"
           value={sort}
-          onChange={(v) => setSort(v as 'spread' | 'ask' | 'sellers')}
-          options={[
-            { value: 'spread', label: 'Sort: Biggest spread' },
-            { value: 'ask', label: 'Sort: Cheapest ask' },
-            { value: 'sellers', label: 'Sort: Most sellers' },
-          ]}
-        />
-        <span className="faint small">{shown.length} quotes</span>
-        <div style={{ marginLeft: 'auto' }}><DensityToggle /></div>
+          onChange={(e) => setSort(e.target.value as 'spread' | 'ask' | 'sellers')}
+        >
+          <option value="spread">Sort: Biggest spread</option>
+          <option value="ask">Sort: Cheapest ask</option>
+          <option value="sellers">Sort: Most sellers</option>
+        </select>
+        <span className="mk-count">{visibleShown.length < shown.length ? `Showing ${visibleShown.length} of ${shown.length} quotes` : `${shown.length} quotes`}</span>
+        <div className="mk-density" role="group" aria-label="Card density">
+          {DENSITIES.map((d) => (
+            <button
+              type="button"
+              key={d.id}
+              className={density === d.id ? 'is-on' : ''}
+              aria-pressed={density === d.id}
+              aria-label={d.label}
+              title={d.label}
+              onClick={() => setDensity(d.id)}
+            >
+              <Icon name={d.icon} size={14} />
+            </button>
+          ))}
+        </div>
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState
-          icon="📋"
-          text={band === 0 ? 'No quotes on the board' : `No card is ${Math.round(band * 100)}% under its anchor`}
-          sub={band === 0 ? 'The feed refills continuously — re-price the board in a moment.' : 'Widen the band, or wait for the next sweep — sellers list under the anchor as stock turns over.'}
+        <UiEmpty
+          icon={band === 0 ? 'search' : 'sliders'}
+          title={band === 0 ? 'No quotes on the board' : `No card is ${Math.round(band * 100)}% under its anchor`}
+          text={band === 0 ? 'The feed refills continuously — re-price the board in a moment.' : 'Widen the band, or wait for the next sweep — sellers list under the anchor as stock turns over.'}
         />
       ) : (
-        <div className={`radar-list density-${density}`}>
-          {shown.map((c) => {
+        <>
+        <div className={`mk-list is-${density}`} role="group" aria-label="Quotes">
+          {visibleShown.map((c) => {
             const v = verdictOf(c.spread)
             const pct = Math.round(c.spread * 100)
             const save = c.market == null ? null : c.market - c.best.total
             return (
-              <div key={c.key} className={`radar-row quote-row ${v}`}>
-                <div className="radar-thumb" onClick={() => openCard(c.cardId)}>
-                  <CardImg src={c.image} alt={c.name} cardId={c.cardId} />
-                </div>
-                <div className="radar-main">
-                  <div className="radar-title">
-                    <b className="radar-name" onClick={() => openCard(c.cardId)}>{c.name}</b>
+              <article key={c.key} className={`mk-quote is-${v}`}>
+                <button
+                  type="button"
+                  className="mk-thumb"
+                  onClick={() => openCard(c.cardId)}
+                  aria-label={`Open ${c.name}`}
+                >
+                  <CardImg src={c.image} alt={c.name} cardId={c.cardId} noZoom />
+                </button>
+                <div className="mk-quote-main">
+                  <div className="mk-quote-title">
+                    <button type="button" className="mk-name" onClick={() => openCard(c.cardId)}>{c.name}</button>
                     <ConditionBadge cond={c.condition} />
                     {variantTag(c.variant) && (
-                      <span className="badge" title="A separate printing of this number — the asks and the anchor on this line are that printing's">
+                      <span className="mk-badge" title="A separate printing of this number — the asks and the anchor on this line are that printing's">
                         {variantTag(c.variant)}
                       </span>
                     )}
-                    <span className={`badge ${v === 'steal' ? 'warn' : v === 'over' ? 'above' : v === 'at' ? 'at' : 'below'}`}>{VERDICT_LABEL[v]}</span>
-                    <span className="quote-sellers" title="Distinct sellers offering this card in this condition">
+                    <span className={`mk-verdict is-${v}`}>{VERDICT_LABEL[v]}</span>
+                    <span className="mk-sellers" title="Distinct sellers offering this card in this condition">
                       {c.sellers} seller{c.sellers === 1 ? '' : 's'}
                     </span>
                   </div>
-                  <div className="small muted radar-sub">{c.setName ?? '—'}{c.rarity ? ` · ${c.rarity}` : ''}</div>
+                  <div className="mk-quote-sub">{c.setName ?? '—'}{c.rarity ? ` · ${c.rarity}` : ''}</div>
                   {/* The ladder: what the sellers under the anchor are asking,
                       best first. This is the depth BidBay's list can't show. */}
-                  <div className="quote-ladder">
+                  <div className="mk-ladder">
                     {c.asks.slice(0, 3).map((a, i) => (
-                      <span key={a.id} className={i === 0 ? 'best' : ''} title={`Listing ${fmtUsd(a.price)} + ${fmtUsd(a.shipping)} shipping · ETA ${a.eta_days} game-day${a.eta_days === 1 ? '' : 's'}`}>
-                        {i === 0 ? 'best' : 'then'} {fmtUsd(a.total)} · {a.seller_name} ★{a.seller_rating.toFixed(1)} · {a.eta_days}d
+                      <span
+                        key={a.id}
+                        className={i === 0 ? 'is-best' : ''}
+                        title={`Listing ${fmtUsd(a.price)} + ${fmtUsd(a.shipping)} shipping · ETA ${a.eta_days} game-day${a.eta_days === 1 ? '' : 's'}`}
+                      >
+                        {i === 0 ? 'best' : 'then'} {fmtUsd(a.total)} · {a.seller_name} <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><Icon name="star" size={10} />{a.seller_rating.toFixed(1)}</span> · {a.eta_days}d
                       </span>
                     ))}
-                    {c.asks.length > 3 && <span className="faint">+{c.asks.length - 3} more</span>}
+                    {c.asks.length > 3 && <span className="mk-ladder-more">+{c.asks.length - 3} more</span>}
                   </div>
                   <TrustLine cond={c.condition} anchorKind={c.anchorKind} />
                 </div>
-                <div className="radar-metrics">
-                  <div><div className="faint small">CHEAPEST ASK</div><div className="radar-price">{fmtUsd(c.best.total)}</div></div>
-                  <div><div className="faint small">ANCHOR</div><div className="radar-mkt">{fmtUsd(c.market)}</div></div>
-                  <div><div className="faint small">SPREAD</div><div className={`radar-off ${c.spread <= -0.02 ? 'good' : c.spread >= 0.08 ? 'bad' : ''}`}>{pct > 0 ? '+' : ''}{pct}%</div></div>
-                  <div className="radar-save-col"><div className="faint small">UNDER ANCHOR</div><div className="radar-save">{save != null && save > 0 ? fmtUsd(save) : '—'}</div></div>
+                <div className="mk-metrics">
+                  <div><span className="mk-metric-lbl">CHEAPEST ASK</span><strong className="mk-price">{fmtUsd(c.best.total)}</strong></div>
+                  <div><span className="mk-metric-lbl">ANCHOR</span><strong className="mk-mkt">{fmtUsd(c.market)}</strong></div>
+                  <div><span className="mk-metric-lbl">SPREAD</span><strong className={`mk-spread ${c.spread <= -0.02 ? 'is-good' : c.spread >= 0.08 ? 'is-bad' : ''}`}>{pct > 0 ? '+' : ''}{pct}%</strong></div>
+                  <div className="mk-save-col"><span className="mk-metric-lbl">UNDER ANCHOR</span><strong className="mk-save">{save != null && save > 0 ? fmtUsd(save) : '—'}</strong></div>
                 </div>
-                <div className="radar-act">
-                  <button className="primary" onClick={() => buy(c.best)} title={`Buy the cheapest ask: ${fmtUsd(c.best.total)} from ${c.best.seller_name}`}>BUY CHEAPEST</button>
+                <div className="mk-act">
+                  <button
+                    type="button"
+                    className="mk-btn mk-btn-primary"
+                    onClick={() => buy(c.best)}
+                    title={`Buy the cheapest ask: ${fmtUsd(c.best.total)} from ${c.best.seller_name}`}
+                  >
+                    <Icon name="cart" size={15} /> BUY CHEAPEST
+                  </button>
                   <OverflowHint count={1} align="right" />
                 </div>
-              </div>
+              </article>
             )
           })}
         </div>
+        {visibleShown.length < shown.length && (
+          <button
+            type="button"
+            className="mk-btn mk-more"
+            onClick={() => setVisibleCount((n) => n + MARKET_PAGE)}
+          >
+            Show {MARKET_PAGE} more quotes
+            <span>{visibleShown.length} of {shown.length} shown</span>
+          </button>
+        )}
+        </>
       )}
     </div>
   )

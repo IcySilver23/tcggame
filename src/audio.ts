@@ -106,6 +106,21 @@ export function flipSwish(big = false): void {
   tone(c, big ? 261.63 : 587.33, big ? 0.26 : 0.14, 0.14, big ? 0.06 : 0.035, 'triangle')
 }
 
+/** Soft interface cue for toasts and confirmations. Kept quiet on purpose. */
+export function uiSound(kind: 'info' | 'good' | 'bad'): void {
+  const c = ensure()
+  if (!c) return
+  if (kind === 'good') {
+    tone(c, 587.33, 0, 0.16, 0.035, 'triangle')
+    tone(c, 880, 0.07, 0.22, 0.03, 'triangle')
+  } else if (kind === 'bad') {
+    tone(c, 196, 0, 0.2, 0.045, 'sine')
+    tone(c, 146.83, 0.06, 0.24, 0.035, 'sine')
+  } else {
+    tone(c, 523.25, 0, 0.1, 0.022, 'sine')
+  }
+}
+
 /** Hit stinger scaled to the pull. Small hits ding; huge pulls erupt. */
 export function hitStinger(value: number, isHit = false): void {
   const c = ensure()

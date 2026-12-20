@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
-import { byNum, byStr, CardImg, Chip, EmptyState, fmtUsd, matchesQuery, OverflowMenu, SearchInput, SortSelect } from '../components'
+import { byNum, byStr, CardImg, fmtUsd, matchesQuery, OverflowMenu, SearchInput, SortSelect } from '../components'
+import { Button, Dialog, EmptyState } from '../ui/components'
+import { Icon } from '../ui/icons'
+import { PackArt } from '../ui/PackArt'
 import type { DailyDealHistoryDay, ProductDetail, ProductRow, TillGiftStatus } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -45,6 +48,14 @@ const priceSourceName = (source: ProductRow['price_source']) =>
 const priceSourceTitle = (source: ProductRow['price_source']) => isRealPrice(source)
   ? `Published market quote — ${priceSourceName(source)}`
   : 'Model estimate derived from the packs inside — not a published quote'
+/** Purchases of this many dollars or more ask for confirmation at the till. */
+const HIGH_PRICE_CONFIRM = 250
+/** Below this typical return a pack is flagged as low return. */
+const LOW_TYP = 0.5
+/** True for an expensive product whose typical rip returns less than half. */
+const isLowTypBuy = (price: number | null, typical: number | null) =>
+  price != null && price >= HIGH_PRICE_CONFIRM && typical != null && typical < LOW_TYP
+
 /** Packs inside one purchase — a display is not priced like a booster. */
 const packsIn = (p: ProductRow) => Math.max(1, p.packs ?? 1)
 /** Drop the era prefix the shelf already knows, for narrow labels. */
@@ -114,32 +125,6 @@ const isNew = (p: ProductRow) => {
   return Number.isFinite(t) && Date.now() - t < 1000 * 60 * 60 * 24 * 400
 }
 
-/** The product's real wrapper art — a shelf shows the pack you would buy.
- *  Products TCGplayer never listed fall back to their set's logo, then the
- *  set symbol, so every product still has a face. */
-function ProductArt({ p }: { p: ProductRow }) {
-  const [imageBroken, setImageBroken] = useState(false)
-  const [logoBroken, setLogoBroken] = useState(false)
-  const [symbolBroken, setSymbolBroken] = useState(false)
-  if (p.image_url && !imageBroken) {
-    return <img src={p.image_url} alt="" loading="lazy" onError={() => setImageBroken(true)} />
-  }
-  if (p.set_logo && !logoBroken) {
-    return (
-      <span className="bay-art-ph" title={p.set_name}>
-        <img className="bay-set-logo" src={p.set_logo} alt="" loading="lazy" onError={() => setLogoBroken(true)} />
-      </span>
-    )
-  }
-  return (
-    <span className="bay-art-ph" title={p.set_name}>
-      {p.set_symbol && !symbolBroken
-        ? <img src={p.set_symbol} alt="" loading="lazy" onError={() => setSymbolBroken(true)} />
-        : <span aria-hidden>📦</span>}
-    </span>
-  )
-}
-
 /** One honest sentence about the rip, in this product's own numbers. */
 function ripLine(p: ProductRow, d: ProductDetail | undefined): string {
   if (!d) return 'The clerk is weighing this pack — the numbers land in a moment.'
@@ -207,6 +192,7 @@ function ShelfItem({ p, detail, active, busy, cash, onSelect, onVisible, onBuy }
   const buyQty = Math.min(qty, maxQty)
   const flagged = Boolean(p.deal) || isNew(p) || p.oop
   const tone = typical == null ? 'mid' : typical >= 1 ? 'good' : typical >= 0.5 ? 'mid' : 'low'
+  const lowTyp = isLowTypBuy(price, typical)
 
   useEffect(() => {
     const el = ref.current
@@ -258,7 +244,7 @@ function ShelfItem({ p, detail, active, busy, cash, onSelect, onVisible, onBuy }
       >
         {quoted ? 'QUOTE' : 'MODEL'}
       </span>
-      <span className="bay-art"><ProductArt p={p} /></span>
+      <span className="bay-art"><PackArt p={p} /></span>
       <span className="bay-name">{p.name.replace(/Scarlet & Violet—|Sword & Shield—/, '')}</span>
       {p.promos && p.promos.length > 0 && (
         <span
@@ -283,6 +269,11 @@ function ShelfItem({ p, detail, active, busy, cash, onSelect, onVisible, onBuy }
         <em>{packsIn(p) > 1 ? `${packsIn(p)} pk` : '1 pk'}</em>
         <i className={tone}>TYP {typical == null ? '…' : ratioLabel(typical)}</i>
       </span>
+      {lowTyp && (
+        <span className="bay-lowtyp" title={`Low typical return — a typical rip returns about ${ratioLabel(typical ?? 0)} of this price`}>
+          LOW TYP
+        </span>
+      )}
       {detail?.mini && (
         <span className="bay-sequin" title={sequinDetail(detail.mini)}>
           {sequinBadge(detail.mini)}
@@ -310,7 +301,7 @@ function ShelfItem({ p, detail, active, busy, cash, onSelect, onVisible, onBuy }
           quantity, so the stepper stops at what the cash buys. */}
       {active && price != null && !claimed && (
         <span className="bay-buy">
-          <span className="bay-qty" onClick={(e) => e.stopPropagation()}>
+          <span className="bay-qty" role="group" aria-label="How many to buy" onClick={(e) => e.stopPropagation()}>
             <button
               aria-label="One fewer"
               disabled={qty <= 1}
@@ -329,6 +320,7 @@ function ShelfItem({ p, detail, active, busy, cash, onSelect, onVisible, onBuy }
     </div>
   )
 }
+const PACK_PAGE = 8
 
 export function PacksView() {
   const { toast, refreshState } = useStore()
@@ -349,6 +341,9 @@ export function PacksView() {
   // The shelf opens in catalogue order; EV/price sorts weigh the products on
   // demand instead of holding the first paint hostage to 500 pack models.
   const [sort, setSort] = useState('release_desc')
+  // The shelf opens with a few facings per aisle; "show more" adds another
+  // slice to every aisle, so the first paint never mounts the whole catalogue.
+  const [visiblePerAisle, setVisiblePerAisle] = useState(PACK_PAGE)
   const [sel, setSel] = useState<string | null>(null)
   const [clock, setClock] = useState(() => Date.now())
   const [pastDeals, setPastDeals] = useState<DailyDealHistoryDay[]>([])
@@ -362,6 +357,9 @@ export function PacksView() {
   // belongs to the selection and resets when you pick something else.
   const [tillQty, setTillQty] = useState(1)
   const [tillGift, setTillGift] = useState<TillGiftStatus | null>(null)
+  // An expensive purchase waits here for a second click that repeats the price,
+  // the typical return and how many packs the estimate was tested on.
+  const [confirmBuy, setConfirmBuy] = useState<{ p: ProductRow; qty: number } | null>(null)
 
   const loadTillGift = useCallback(() => {
     api.tillGift().then(setTillGift).catch(() => {})
@@ -450,7 +448,7 @@ export function PacksView() {
     for (const p of products) if (p.deal) requestDetail(p.id)
   }, [products, requestDetail])
 
-  const buy = async (p: ProductRow, qty: number) => {
+  const buyNow = async (p: ProductRow, qty: number) => {
     setBusy(p.id)
     try {
       // A purchase is always sealed. Opening is a deliberate second step in
@@ -469,6 +467,16 @@ export function PacksView() {
     } finally {
       setBusy(null)
     }
+  }
+
+  /** Every buy path goes through here: four-figure buys need a confirmation. */
+  const buy = (p: ProductRow, qty: number) => {
+    const price = priceOf(p, detailsRef.current[p.id])
+    if (price != null && price * qty >= HIGH_PRICE_CONFIRM) {
+      setConfirmBuy({ p, qty })
+      return
+    }
+    void buyNow(p, qty)
   }
 
   const realCount = products.filter((p) => isRealPrice(p.price_source)).length
@@ -526,6 +534,8 @@ export function PacksView() {
     return [...out].sort(sorters[sort] ?? sorters.release_desc)
   }, [products, q, kind, era, source, affordable, cash, sort, details])
 
+  useEffect(() => { setVisiblePerAisle(PACK_PAGE) }, [q, kind, era, source, affordable, sort])
+
   /** Turn the afford filter on only once every price tag has been read. */
   const toggleAffordable = () => {
     if (affordable) { setAffordable(false); return }
@@ -556,6 +566,8 @@ export function PacksView() {
       .sort(([a], [b]) => aisleRank(a) - aisleRank(b))
       .map(([k, items]) => ({ kind: k, label: AISLE_LABEL[k] ?? AISLE_LABEL.other, items }))
   }, [shown])
+  const visibleCount = aisles.reduce((n, a) => n + Math.min(a.items.length, visiblePerAisle), 0)
+  const hasMorePacks = aisles.some((a) => a.items.length > visiblePerAisle)
 
   // The picked pack follows the shop. Until a product's detail arrives its
   // price is unknown, so the fallback only prefers an affordable row once the
@@ -592,52 +604,64 @@ export function PacksView() {
   const tillMax = selClaimed || selPrice == null || selPrice <= 0 ? 1 : Math.max(1, Math.min(36, Math.floor(cash / selPrice)))
   const tillBuy = Math.min(tillQty, tillMax)
 
+  // The numbers the confirmation repeats, read from the same detail the shelf uses.
+  const confirmDetail = confirmBuy ? details[confirmBuy.p.id] : undefined
+  const confirmPrice = confirmBuy ? priceOf(confirmBuy.p, confirmDetail) : null
+  const confirmTotal = confirmBuy && confirmPrice != null ? confirmPrice * confirmBuy.qty : null
+  const confirmTypical = confirmBuy ? p50Of(confirmBuy.p, confirmDetail) : null
+  const confirmTypicalDollars = confirmBuy && confirmDetail
+    ? confirmDetail.est.p50 * packsIn(confirmBuy.p) * confirmBuy.qty
+    : null
+  const confirmRuns = confirmDetail?.est.runs ?? 0
+  const confirmLow = confirmTypical != null && confirmTypical < LOW_TYP
+
   useEffect(() => { setTillQty(1) }, [sel])
 
   return (
-    <div className="shop">
+    <div className="pk-shop">
       {/* The sign over the door. */}
-      <div className="pack-shop-sign">
-        <span className="shop-neon" aria-hidden>OPEN</span>
-        <div className="shop-sign-text">
+      <header className="pk-shop-hero">
+        <div className="pk-shop-hero-main">
+          <span className="pk-kicker"><Icon name="store" size={13} /> Local card shop</span>
           <h1>Pack Shop</h1>
-          <div className="sub">
+          <p>
             Sealed product, priced at the <b>typical</b> rip — the median pack, not the mean. Pick something; the till rings it up sealed.
             Everything leaves the counter sealed — open it from <b>Inventory → Sealed</b> whenever you want.
-            {realCount > 0 && ` ${realCount}/${products.length} priced from real data.`}
-            {products.length > 0 && (
-              <span className="faint">
-                {' '}TYP is that median as a share of the price: TYP 80% means the cards inside
-                typically resell for about 80% of what the pack costs. QUOTE is a published market
-                price; MODEL is estimated from the packs inside.
-              </span>
-            )}
-          </div>
+          </p>
+          {products.length > 0 && (
+            <p className="pk-shop-note">
+              TYP is that median as a share of the price: TYP 80% means the cards inside typically resell for about 80% of what the pack costs.
+              QUOTE is a published market price; MODEL is estimated from the packs inside.
+            </p>
+          )}
         </div>
-        <div className="shop-cash">
-          <span className="faint small">IN THE DRAWER</span>
+        <div className="pk-shop-wallet">
+          <span className="pk-wallet-label"><Icon name="wallet" size={14} /> In the drawer</span>
           <b>{fmtUsd(cash)}</b>
+          <span className="pk-wallet-sub">
+            {realCount > 0 ? `${realCount}/${products.length} priced from real data` : 'Sealed stock, ready to buy'}
+          </span>
         </div>
-      </div>
+      </header>
 
       {status === 'error' ? (
         <EmptyState
-          icon="⚠️"
-          text="Couldn't open the shop"
-          sub="The product list didn't come back from the local server — your cash and inventory are untouched."
-          action={{ label: 'Try again', onClick: () => load() }}
+          icon="alert"
+          title="Couldn't open the shop"
+          text="The product list didn't come back from the local server — your cash and inventory are untouched."
+          action={<Button variant="primary" icon="reset" onClick={() => load()}>Try again</Button>}
         />
       ) : status === 'loading' ? (
-        <EmptyState icon="📦" text="Unlocking the doors…" sub="Fetching every product for your synced sets." />
+        <EmptyState icon="package-open" title="Unlocking the doors…" text="Fetching every product for your synced sets." />
       ) : products.length === 0 ? (
-        <EmptyState icon="📦" text="Shop opens when sets finish syncing" sub="Products appear as soon as their set's cards are in the database." />
+        <EmptyState icon="package" title="Shop opens when sets finish syncing" text="Products appear as soon as their set's cards are in the database." />
       ) : (
         <>
           {tillGift && tillGift.poolSize > 0 && (
             <section className="till-gift" aria-label="Till gift">
               <div className="till-gift-head">
                 <div>
-                  <span className="daily-deals-kicker">GIFT WITH PURCHASE</span>
+                  <span className="daily-deals-kicker"><Icon name="gift" size={12} /> GIFT WITH PURCHASE</span>
                   <h2>{tillGift.packName}</h2>
                 </div>
                 <span className="till-gift-side">
@@ -646,7 +670,7 @@ export function PacksView() {
                 </span>
               </div>
               <div className="till-gift-body">
-                <span className="till-gift-art till-gift-pack" aria-hidden>🎁</span>
+                <span className="till-gift-art till-gift-pack" aria-hidden><Icon name="gift" size={26} /></span>
                 <div className="till-gift-info">
                   <b>{tillGift.packSize} random promo cards per pack</b>
                   <span>Example pull: {tillGift.nextCards.map((c) => c.name).join(', ')}</span>
@@ -666,11 +690,11 @@ export function PacksView() {
             <section className="daily-deals" aria-label="Daily deals">
               <div className="daily-deals-head">
                 <div>
-                  <span className="daily-deals-kicker">TODAY AT THE COUNTER</span>
+                  <span className="daily-deals-kicker"><Icon name="tag" size={12} /> TODAY AT THE COUNTER</span>
                   <h2>Daily deals</h2>
                 </div>
                 <span className="daily-deals-clock">
-                  Ends in <b>{timeLeft(dailyEnds, clock)}</b>
+                  <Icon name="clock" size={13} /> Ends in <b>{timeLeft(dailyEnds, clock)}</b>
                 </span>
               </div>
               <div className="daily-deals-grid">
@@ -702,7 +726,7 @@ export function PacksView() {
                         document.getElementById('pack-till')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
                       }}
                     >
-                      <span className="daily-deal-art"><ProductArt p={p} /></span>
+                      <span className="daily-deal-art"><PackArt p={p} /></span>
                       <span className="daily-deal-body">
                         <b>{shortDealName(p.name)}</b>
                         <span>{p.set_name} · {packsIn(p)} pack{packsIn(p) === 1 ? '' : 's'} · {isRealPrice(p.price_source) ? 'QUOTE' : 'MODEL'}</span>
@@ -730,7 +754,7 @@ export function PacksView() {
           {pastDeals.length > 0 && (
             <section className="daily-history" aria-label="Past daily deals">
               <div className="daily-history-head">
-                <span className="daily-deals-kicker">EARLIER AT THE COUNTER</span>
+                <span className="daily-deals-kicker"><Icon name="clock" size={12} /> EARLIER AT THE COUNTER</span>
                 <span
                   className="daily-history-summary"
                   title={`Across the last ${pastDealTally.total} past offers: ${pastDealTally.claimed} claimed, ${pastDealTally.missed} missed`}
@@ -764,91 +788,123 @@ export function PacksView() {
           )}
 
           <div className="shop-tools">
-            <SearchInput value={q} onChange={setQ} placeholder="Ask the clerk — packs, boxes, sets…" />
-            <SortSelect
-              value={sortPending ?? sort}
-              onChange={changeSort}
-              options={[
-                { value: 'release_desc', label: 'Shelf: Newest sets' },
-                { value: 'p50_desc', label: 'Shelf: Best typical rip' },
-                { value: 'p50_asc', label: 'Shelf: Worst typical rip' },
-                { value: 'avg_desc', label: 'Shelf: Chase-weighted EV' },
-                { value: 'chase_desc', label: 'Shelf: Biggest chase' },
-                { value: 'price_asc', label: 'Shelf: Cheapest' },
-                { value: 'price_desc', label: 'Shelf: Most expensive' },
-                { value: 'name_asc', label: 'Shelf: Name A→Z' },
-                { value: 'oop_desc', label: 'Shelf: Most out-of-print' },
-              ]}
-            />
-            <span className="result-count faint small">
-              {detailBusy ? 'Weighing the shelves…' : `${shown.length} on the shelves`}
+            <div className="pk-search">
+              <Icon name="search" size={15} />
+              <SearchInput value={q} onChange={setQ} placeholder="Ask the clerk — packs, boxes, sets…" />
+            </div>
+            <div className="pk-sort">
+              <Icon name="tag" size={15} />
+              <SortSelect
+                value={sortPending ?? sort}
+                onChange={changeSort}
+                options={[
+                  { value: 'release_desc', label: 'Shelf: Newest sets' },
+                  { value: 'p50_desc', label: 'Shelf: Best typical rip' },
+                  { value: 'p50_asc', label: 'Shelf: Worst typical rip' },
+                  { value: 'avg_desc', label: 'Shelf: Chase-weighted EV' },
+                  { value: 'chase_desc', label: 'Shelf: Biggest chase' },
+                  { value: 'price_asc', label: 'Shelf: Cheapest' },
+                  { value: 'price_desc', label: 'Shelf: Most expensive' },
+                  { value: 'name_asc', label: 'Shelf: Name A→Z' },
+                  { value: 'oop_desc', label: 'Shelf: Most out-of-print' },
+                ]}
+              />
+            </div>
+            <span className="pk-result-count">
+              {detailBusy ? 'Weighing the shelves…' : visibleCount < shown.length ? `Showing ${visibleCount} of ${shown.length} on the shelves` : `${shown.length} on the shelves`}
             </span>
           </div>
 
           {/* Aisle signage doubles as the filter — you walk to a shelf. */}
-          <div className="shop-aisles" role="tablist" aria-label="Aisles">
-            <Chip on={kind === 'all'} onClick={() => setKind('all')}>Whole shop</Chip>
+          <div className="shop-aisles" role="group" aria-label="Aisles">
+            <button type="button" className={`pk-chip${kind === 'all' ? ' is-on' : ''}`} aria-pressed={kind === 'all'} onClick={() => setKind('all')}>Whole shop</button>
             {kinds.map((k) => (
-              <Chip key={k} on={kind === k} onClick={() => setKind(kind === k ? 'all' : k)}>
+              <button
+                type="button"
+                key={k}
+                className={`pk-chip${kind === k ? ' is-on' : ''}`}
+                aria-pressed={kind === k}
+                onClick={() => setKind(kind === k ? 'all' : k)}
+              >
                 {AISLE_LABEL[k] ?? k}
-              </Chip>
+              </button>
             ))}
             <span className="shop-aisles-sep" aria-hidden />
-            <select value={era} onChange={(e) => setEra(e.target.value)} aria-label="Era">
-              <option value="all">All eras</option>
-              {eras.map((e) => (
-                <option key={e} value={e}>{e}</option>
-              ))}
-            </select>
-            <Chip on={source === 'real'} onClick={() => setSource(source === 'real' ? 'all' : 'real')}>Real price</Chip>
-            <Chip on={source === 'est'} onClick={() => setSource(source === 'est' ? 'all' : 'est')}>Estimated</Chip>
-            <Chip on={source === 'ghost'} onClick={() => setSource(source === 'ghost' ? 'all' : 'ghost')}>👻 1st Ed</Chip>
-            <Chip on={source === 'oop'} onClick={() => setSource(source === 'oop' ? 'all' : 'oop')}>📈 OOP</Chip>
-            <Chip
-              on={affordable}
+            <label className="pk-era">
+              <Icon name="calendar" size={14} />
+              <select value={era} onChange={(e) => setEra(e.target.value)} aria-label="Era">
+                <option value="all">All eras</option>
+                {eras.map((e) => (
+                  <option key={e} value={e}>{e}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className={`pk-chip${source === 'real' ? ' is-on' : ''}`} aria-pressed={source === 'real'} onClick={() => setSource(source === 'real' ? 'all' : 'real')}>Real price</button>
+            <button type="button" className={`pk-chip${source === 'est' ? ' is-on' : ''}`} aria-pressed={source === 'est'} onClick={() => setSource(source === 'est' ? 'all' : 'est')}>Estimated</button>
+            <button type="button" className={`pk-chip${source === 'ghost' ? ' is-on' : ''}`} aria-pressed={source === 'ghost'} onClick={() => setSource(source === 'ghost' ? 'all' : 'ghost')}><Icon name="ghost" size={13} /> 1st Ed</button>
+            <button type="button" className={`pk-chip${source === 'oop' ? ' is-on' : ''}`} aria-pressed={source === 'oop'} onClick={() => setSource(source === 'oop' ? 'all' : 'oop')}><Icon name="trending" size={13} /> OOP</button>
+            <button
+              type="button"
+              className={`pk-chip${affordable ? ' is-on' : ''}`}
+              aria-pressed={affordable}
               onClick={toggleAffordable}
               title={affordable
                 ? `Hiding anything priced above ${fmtUsd(cash)} — click to show the whole shelf again`
                 : `Show only products you can pay for with ${fmtUsd(cash)}`}
             >
-              💵 I can afford
-            </Chip>
+              <Icon name="wallet" size={13} /> I can afford
+            </button>
             {(q || kind !== 'all' || era !== 'all' || source !== 'all' || affordable || sort !== 'release_desc') && (
-              <Chip on={false} onClick={() => { setQ(''); setKind('all'); setEra('all'); setSource('all'); setAffordable(false); setSort('release_desc') }}>✕ Reset</Chip>
+              <button type="button" className="pk-chip pk-chip-reset" onClick={() => { setQ(''); setKind('all'); setEra('all'); setSource('all'); setAffordable(false); setSort('release_desc') }}><Icon name="x" size={13} /> Reset</button>
             )}
           </div>
 
           <div className="shop-body">
             <div className="shop-floor">
-              {aisles.map((a) => (
-                <section className="aisle" key={a.kind}>
-                  <div className="aisle-head">
-                    <span className="aisle-name">{a.label}</span>
-                    <span className="aisle-count">{a.items.length} facing{a.items.length === 1 ? '' : 's'}</span>
-                  </div>
-                  <div className="shelf">
-                    {a.items.map((p) => (
-                      <ShelfItem
-                        key={p.id}
-                        p={p}
-                        detail={details[p.id]}
-                        active={selProduct?.id === p.id}
-                        busy={busy}
-                        cash={cash}
-                        onSelect={setSel}
-                        onVisible={requestDetail}
-                        onBuy={buy}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
+              {aisles.map((a) => {
+                const items = a.items.slice(0, visiblePerAisle)
+                return (
+                  <section className="aisle" key={a.kind}>
+                    <div className="aisle-head">
+                      <span className="aisle-name">{a.label}</span>
+                      <span className="aisle-count">
+                        {items.length < a.items.length ? `${items.length} of ${a.items.length}` : a.items.length} facing{a.items.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    <div className="shelf" role="listbox" aria-label={a.label}>
+                      {items.map((p) => (
+                        <ShelfItem
+                          key={p.id}
+                          p={p}
+                          detail={details[p.id]}
+                          active={selProduct?.id === p.id}
+                          busy={busy}
+                          cash={cash}
+                          onSelect={setSel}
+                          onVisible={requestDetail}
+                          onBuy={buy}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )
+              })}
+              {hasMorePacks && (
+                <button
+                  type="button"
+                  className="pk-more"
+                  onClick={() => setVisiblePerAisle((n) => n + PACK_PAGE)}
+                >
+                  Show {PACK_PAGE} more per aisle
+                  <span className="pk-more-count">{visibleCount} of {shown.length} shown</span>
+                </button>
+              )}
               {aisles.length === 0 && (affordable && detailBusy ? (
-                <EmptyState icon="💵" text="Checking the price tags…" sub={`Weighing every product against the ${fmtUsd(cash)} in the drawer.`} />
+                <EmptyState icon="wallet" title="Checking the price tags…" text={`Weighing every product against the ${fmtUsd(cash)} in the drawer.`} />
               ) : affordable ? (
-                <EmptyState icon="💵" text="Nothing you can afford" sub={`No product on these shelves comes in under ${fmtUsd(cash)} with these filters — sell some cards or reset them.`} />
+                <EmptyState icon="wallet" title="Nothing you can afford" text={`No product on these shelves comes in under ${fmtUsd(cash)} with these filters — sell some cards or reset them.`} />
               ) : (
-                <EmptyState icon="🔍" text="Nothing on that shelf" sub="No product matches these filters — try another aisle or reset them." />
+                <EmptyState icon="search" title="Nothing on that shelf" text="No product matches these filters — try another aisle or reset them." />
               ))}
             </div>
 
@@ -857,8 +913,8 @@ export function PacksView() {
             {selProduct && (
               <aside className="till" id="pack-till" aria-label="Till">
                 <div className="till-head">
-                  <span className="till-sign">TILL</span>
-                  <span className="till-clerk" aria-hidden>🧑‍💼</span>
+                  <span className="till-sign"><Icon name="store" size={13} /> TILL</span>
+                  <span className="till-clerk" aria-hidden><Icon name="user" size={17} /></span>
                 </div>
                 <div className="till-item">{selProduct.name}</div>
                 <div className="till-meta faint small">{selProduct.set_name} · {selProduct.kind}</div>
@@ -886,15 +942,18 @@ export function PacksView() {
                   disabled={busy === selProduct.id || selPrice == null || afford < tillBuy || selClaimed}
                   onClick={() => { buy(selProduct, tillBuy); setTillQty(1) }}
                 >
-                  {selClaimed
-                    ? 'Daily deal claimed today'
-                    : selPrice == null
-                      ? 'Weighing…'
-                      : afford < tillBuy
-                        ? 'Not enough cash'
-                        : tillBuy > 1
-                          ? `PURCHASE ×${tillBuy} · ${fmtUsd(selPrice * tillBuy)}`
-                          : `PURCHASE · ${fmtUsd(selPrice)}`}
+                  <Icon name="bag" size={16} />
+                  <span>
+                    {selClaimed
+                      ? 'Daily deal claimed today'
+                      : selPrice == null
+                        ? 'Weighing…'
+                        : afford < tillBuy
+                          ? 'Not enough cash'
+                          : tillBuy > 1
+                            ? `PURCHASE ×${tillBuy} · ${fmtUsd(selPrice * tillBuy)}`
+                            : `PURCHASE · ${fmtUsd(selPrice)}`}
+                  </span>
                 </button>
                 {/* The armful lives with the button that spends the cash, at the
                     till as well as on the shelf: set the count here and the
@@ -951,7 +1010,7 @@ export function PacksView() {
                             ? <span className="till-promo-art"><CardImg src={art} alt={name} cardId={card?.cardId ?? null} /></span>
                             : card?.cardId
                               ? <span className="till-promo-art"><CardImg src={null} alt={name} cardId={card.cardId} /></span>
-                              : <span className="till-promo-star" aria-hidden>★</span>}
+                              : <span className="till-promo-star" aria-hidden><Icon name="star" size={14} /></span>}
                           <span>{name}</span>
                         </div>
                       )
@@ -1008,12 +1067,65 @@ export function PacksView() {
                   )}
                 </div>
                 <button className="ghost small till-history" onClick={() => (window.location.hash = '#/pulls-history')}>
-                  Pull history →
+                  Pull history <Icon name="arrow-right" size={14} />
                 </button>
               </aside>
             )}
           </div>
         </>
+      )}
+      {confirmBuy && (
+        <Dialog
+          open
+          onClose={() => setConfirmBuy(null)}
+          title="Confirm this purchase"
+          subtitle={`${confirmBuy.p.name} · ${confirmBuy.p.set_name}`}
+          size="sm"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirmBuy(null)}>Cancel</Button>
+              <Button
+                variant="primary"
+                icon="bag"
+                onClick={() => {
+                  const { p, qty } = confirmBuy
+                  setConfirmBuy(null)
+                  setTillQty(1)
+                  void buyNow(p, qty)
+                }}
+              >
+                Buy {confirmBuy.qty > 1 ? `${confirmBuy.qty}× ` : ''}for {fmtUsd(confirmTotal ?? 0)}
+              </Button>
+            </>
+          }
+        >
+          <div className="pk-confirm">
+            <div className="pk-confirm-row">
+              <span>Price</span>
+              <b>
+                {confirmPrice == null ? '…' : confirmBuy.qty > 1
+                  ? `${fmtUsd(confirmPrice)} × ${confirmBuy.qty} = ${fmtUsd(confirmTotal ?? 0)}`
+                  : fmtUsd(confirmPrice)}
+              </b>
+            </div>
+            <div className="pk-confirm-row">
+              <span>Typical return (TYP)</span>
+              <b>{confirmTypical == null ? '…' : `${ratioLabel(confirmTypical)} · ${fmtUsd(confirmTypicalDollars ?? 0)}`}</b>
+            </div>
+            <div className="pk-confirm-row">
+              <span>Pack test</span>
+              <b>{confirmRuns > 0 ? `${confirmRuns} simulated packs` : 'not tested yet'}</b>
+            </div>
+            {confirmLow && (
+              <p className="pk-confirm-warn">
+                Low typical return: a typical rip returns about {ratioLabel(confirmTypical ?? 0)} of what you pay.
+              </p>
+            )}
+            <p className="pk-confirm-note">
+              This spends {fmtUsd(confirmTotal ?? 0)} on sealed stock. Open it from Inventory → Sealed whenever you want.
+            </p>
+          </div>
+        </Dialog>
       )}
     </div>
   )

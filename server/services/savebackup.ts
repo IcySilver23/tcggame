@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { db, getMeta, setMeta, logActivity } from '../lib/db'
+import { db, getMeta, setMeta, logActivity, cleanEmojiFromSave } from '../lib/db'
 import { gameDayKey } from '../lib/gameday'
 import { recordSnapshot } from './networth'
 import * as sync from './sync'
+import { syncTradeOffers } from './notify'
 
 // ---------------------------------------------------------------------------
 // Rolling save backups — one snapshot per game day, the last 3 kept.
@@ -250,6 +251,11 @@ export async function restoreBackup(file: string): Promise<{ ok: boolean; error?
     return { ok: false, error: `Restore failed: ${err instanceof Error ? err.message : 'unknown error'}` }
   }
 
+  // An older snapshot can bring emoji rows back; clean them before the UI reads.
+  cleanEmojiFromSave()
+  // And an old snapshot brings old stacked trade notices back — rebuild the bell
+  // from the offers that are still live in the restored world.
+  syncTradeOffers()
   // Log into the RESTORED world (the insert lands in the same db the snapshot
   // describes) and refresh the weekly net-worth point against restored numbers.
   logActivity('system', `⏪ Restored save snapshot ${file} — the game continues from its moment. Your pre-restore state was kept as ${safety.file}.`)

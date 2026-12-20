@@ -338,7 +338,7 @@ export function buyOwn(repackId: number) {
   tx()
   logActivity(
     'shop',
-    `Bought your own $${batch.price} repack for $${batch.price.toFixed(2)} and ripped it: ${totalValue >= batch.price ? '+' : ''}$${(totalValue - batch.price).toFixed(2)} of cards, chase ${pack.pack_index === batch.chase_slot ? 'IN THE PACK' : 'still out there'}.`,
+    `Bought your own $${batch.price} repack for $${batch.price.toFixed(2)} and ripped it: ${totalValue >= batch.price ? '+' : '-'}$${Math.abs(totalValue - batch.price).toFixed(2)} of cards, chase ${pack.pack_index === batch.chase_slot ? 'IN THE PACK' : 'still out there'}.`,
     -batch.price,
   )
   return { ok: true as const, reveal, totalValue, price: batch.price, chase: pack.pack_index === batch.chase_slot }

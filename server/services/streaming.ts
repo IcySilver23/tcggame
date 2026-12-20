@@ -20,6 +20,7 @@ type LiveRow = {
   set_id: string
   kind: string
   price: number
+  cost_paid: number
   packs_opened: number
   packs_planned: number
   peak_viewers: number
@@ -46,6 +47,9 @@ type StreamStatsRow = {
 export type StreamChatLine = { at: number; who: string; avatar: string; text: string }
 
 type RipCard = { cardId: string; isHit: boolean; value: number; variant: string }
+
+// Migration: cost_paid column (refunds unopened packs when a stream wraps early).
+try { db.prepare(`ALTER TABLE streams ADD COLUMN cost_paid REAL NOT NULL DEFAULT 0`).run() } catch { /* exists */ }
 
 const nameStmt = db.prepare('SELECT name FROM cards WHERE id = ?')
 export function cardName(id: string): string {
@@ -153,10 +157,10 @@ export function goLive(productId: string, packs: number) {
   if (cost > 0) db.prepare('UPDATE game_state SET cash = cash - ? WHERE id = 1').run(cost)
   const info = db
     .prepare(
-      `INSERT INTO streams (product_id, product_name, set_id, kind, price, packs_planned, started_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO streams (product_id, product_name, set_id, kind, price, cost_paid, packs_planned, started_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(p.id, p.name, p.set_id, p.kind, price, planned, nowIso())
+    .run(p.id, p.name, p.set_id, p.kind, price, cost, planned, nowIso())
   const streamId = Number(info.lastInsertRowid)
 
   // A slice of the follower base shows up; exact count rolls per stream.
@@ -222,9 +226,9 @@ function chatFor(name: string, value: number): string {
     ])
   if (value >= 30)
     return pick([
-      `HIT!!! ${name} 🚨`,
+      `HIT!!! ${name}`,
       `${name}?? chat we witnessed that live`,
-      `GRAIL ALERT 🚨 ${name}`,
+      `GRAIL ALERT ${name}`,
       "okay okay OKAY that's a banger",
     ])
   if (value >= 8)
@@ -383,6 +387,23 @@ export function endStream() {
   }
   const s = stats()
   const packs = st.packs_opened
+  // Unopened packs go back to cash. A break bought its packs when the break
+  // opened (cost 0 here), and an old live row from before cost_paid existed
+  // is derived from its stored unit price and the product's packs per unit.
+  const unopenedPacks = Math.max(0, st.packs_planned - packs)
+  let refund = 0
+  if (unopenedPacks > 0) {
+    let paid = st.cost_paid ?? 0
+    if (paid <= 0 && !brk && st.price > 0) {
+      const prod = db.prepare('SELECT packs FROM pack_products WHERE id = ?').get(st.product_id) as { packs: number } | undefined
+      const perUnit = Math.max(1, Number(prod?.packs ?? 1))
+      paid = round2(st.price * (st.packs_planned / perUnit))
+    }
+    if (paid > 0 && st.packs_planned > 0) {
+      refund = Math.round(((paid * unopenedPacks) / st.packs_planned) * 100) / 100
+    }
+    if (refund > 0) db.prepare('UPDATE game_state SET cash = cash + ? WHERE id = 1').run(refund)
+  }
   let followersGain = Math.max(1, Math.round(packs * (0.8 + Math.random() * 1.2) + (st.peak_viewers > 10 ? 3 : 0)))
 
   // A live break settles with the stream: house keeps unsold-spot pulls,
@@ -417,13 +438,14 @@ export function endStream() {
   db.prepare(`UPDATE streams SET status = 'ended', ended_at = ?, followers_gain = ? WHERE id = ?`).run(nowIso(), followersGainTotal, st.id)
   viewerHandles.delete(st.id)
 
+  const tips = round2(st.donations_total || 0)
   logActivity(
     'stream',
-    `Stream ended — ${packs} packs opened, peak ${st.peak_viewers} viewers, $${st.donations_total.toFixed(2)} in tips, +${followersGainTotal} followers.`,
-    st.donations_total || undefined,
+    `Stream ended — ${packs} packs opened, peak ${st.peak_viewers} viewers, $${st.donations_total.toFixed(2)} in tips, +${followersGainTotal} followers.${refund > 0 ? ` Refunded $${refund.toFixed(2)} for ${unopenedPacks} unopened pack${unopenedPacks === 1 ? '' : 's'}.` : ''}`,
+    round2(tips + refund) || undefined,
   )
-  if (st.donations_total > 0) {
-    db.prepare('UPDATE game_state SET cash = cash + ? WHERE id = 1').run(round2(st.donations_total))
+  if (tips > 0) {
+    db.prepare('UPDATE game_state SET cash = cash + ? WHERE id = 1').run(tips)
   }
 
   // Sponsors slide in right after the numbers are public.
@@ -434,6 +456,8 @@ export function endStream() {
     followersGain: followersGainTotal,
     followers: newFollowers,
     packs,
+    unopenedPacks,
+    refund,
     sales,
     peakViewers: st.peak_viewers,
     donationsTotal: round2(st.donations_total),

@@ -91,7 +91,7 @@ export function specialService(): { id: string; name: string; cost: number; minR
   const base = backlogDelayDays()
   return {
     id: 'psa_special',
-    name: '🏷️ PSA Special',
+    name: 'PSA Special',
     cost: 10,
     minRawValue: SPECIAL_MIN_RAW,
     daysMin: 10 + Math.round(base),

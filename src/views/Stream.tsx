@@ -13,7 +13,9 @@ import {
   type StreamSellable,
 } from '../api'
 import { useStore } from '../store'
-import { CardImg, EmptyState, fmtUsd, LoadFailure, TipList } from '../components'
+import { CardImg, fmtUsd, LoadFailure } from '../components'
+import { EmptyState as UiEmpty, ProgressBar, StatTile } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
 // Streaming room — go live, rip real packs, chat reacts, donations land.
@@ -342,58 +344,92 @@ export function StreamView() {
     }
   }
 
-  if (!channel) return <div className="empty"><span className="spinner" /> Loading channel…</div>
+  if (status === 'error') {
+    return (
+      <div className="stream-page">
+        <StreamHead />
+        <div className="stream-state">
+          <LoadFailure what="your channel" sub="The local server did not answer. You are not live and nothing was sold." onRetry={() => { setStatus('loading'); loadChannel(); loadBreak() }} />
+        </div>
+      </div>
+    )
+  }
+  if (!channel) {
+    return (
+      <div className="stream-page">
+        <StreamHead />
+        <UiEmpty icon="radio" title="Opening the stream room…" text="Reading your channel, your break status and the products you can rip." />
+      </div>
+    )
+  }
 
   if (summary) {
     return (
-      <div>
+      <div className="stream-page">
         <StreamHead />
-        <div className="panel mt14" style={{ textAlign: 'center', padding: 24 }}>
-          <div style={{ fontSize: 34 }}>📡</div>
-          <h2 style={{ margin: '6px 0' }}>Stream ended</h2>
-          <div className="row" style={{ justifyContent: 'center', gap: 26, flexWrap: 'wrap', marginTop: 8 }}>
-            <div><div className="faint small">PACKS OPENED</div><b>{summary.packs}</b></div>
-            <div><div className="faint small">PEAK VIEWERS</div><b>{summary.peakViewers}</b></div>
-            <div><div className="faint small">TIPS</div><b style={{ color: 'var(--green)' }}>{fmtUsd(summary.donationsTotal ?? 0)}</b></div>
-            <div><div className="faint small">NEW FOLLOWERS</div><b style={{ color: 'var(--green)' }}>+{summary.followersGain}</b></div>
+        <section className="stream-settle">
+          <div className="stream-settle-hero">
+            <span className="stream-settle-mark" aria-hidden><Icon name="radio" size={26} /></span>
+            <div>
+              <span className="stream-kicker">Broadcast wrapped</span>
+              <h2>Stream ended</h2>
+            </div>
           </div>
-          {summary.sales && summary.sales.listed > 0 && (
-            <div className="panel mt8" style={{ display: 'inline-block', textAlign: 'left', padding: '10px 16px' }}>
-              <b>🔨 Sold on stream</b> — {summary.sales.sold}/{summary.sales.listed} lots ({summary.sales.sellThrough}% sell-through)
-              {summary.sales.unsold > 0 && <> · <span style={{ color: 'var(--red)' }}>{summary.sales.unsold} came back</span></>}
-              <div className="small mt8">
-                gross {fmtUsd(summary.sales.gross)} − {summary.sales.feePct}% fees {fmtUsd(summary.sales.fees)} ={' '}
-                <b style={{ color: 'var(--green)' }}>{fmtUsd(summary.sales.net)}</b>
-              </div>
-            </div>
-          )}
-          {summary.best && summary.best.value > 0 && (
-            <div className="mt8">Best pull: <b>{summary.best.name}</b> — {fmtUsd(summary.best.value)}</div>
-          )}
-          {summary.sponsor && (
-            <div className="stream-donation mt8" style={{ display: 'inline-block' }}>
-              💼 <b>{summary.sponsor.brand}</b> — {summary.sponsor.packs} pack{summary.sponsor.packs === 1 ? '' : 's'} delivered · <b>{fmtUsd(summary.sponsor.payout)}</b> paid
-              {summary.sponsor.completed
-                ? ` · deal complete, +${summary.sponsor.followerBonus} followers`
-                : ` · ${summary.sponsor.remaining} to go`}
-            </div>
-          )}
-          {summary.break && (
-            <div className="panel mt8" style={{ display: 'inline-block', textAlign: 'left', padding: '10px 16px' }}>
-              <b>📦 Break settled</b> — {summary.break.spotsSold}/{summary.break.spotsTotal} spots sold · {fmtUsd(summary.break.gross)} gross − {fmtUsd(summary.break.productCost)} product ={' '}
-              <b style={{ color: summary.break.net >= 0 ? 'var(--green)' : 'var(--red)' }}>{summary.break.net >= 0 ? '+' : ''}{fmtUsd(summary.break.net)} net</b>
-              {summary.break.houseCards > 0 && <> · house kept {summary.break.houseCards} card{summary.break.houseCards === 1 ? '' : 's'}</>}
-              {summary.break.best && (
-                <div className="small mt8">
-                  Best pull: <b>{summary.break.best.name}</b> ({fmtUsd(summary.break.best.value)})
-                  {summary.break.best.holder ? <> → {summary.break.best.holder} ({summary.break.best.team})</> : <> → the house</>}
+          <div className="stream-settle-stats">
+            <div className="stream-settle-stat"><span>Packs opened</span><b>{summary.packs}</b></div>
+            <div className="stream-settle-stat"><span>Peak viewers</span><b>{summary.peakViewers}</b></div>
+            <div className="stream-settle-stat"><span>Tips</span><b className="is-good">{fmtUsd(summary.donationsTotal ?? 0)}</b></div>
+            <div className="stream-settle-stat"><span>New followers</span><b className="is-good">+{summary.followersGain}</b></div>
+          </div>
+          {(summary.sales && summary.sales.listed > 0) || summary.sponsor || summary.break || (summary.refund ?? 0) > 0 ? (
+            <div className="stream-settle-cards">
+              {(summary.refund ?? 0) > 0 && (
+                <div className="stream-settle-card">
+                  <b><Icon name="package" size={15} /> Unopened packs refunded</b> — {summary.unopenedPacks ?? 0} pack{(summary.unopenedPacks ?? 0) === 1 ? '' : 's'} went back to cash ·{' '}
+                  <b className="is-good">{fmtUsd(summary.refund ?? 0)}</b>
+                </div>
+              )}
+              {summary.sales && summary.sales.listed > 0 && (
+                <div className="stream-settle-card">
+                  <b><Icon name="gavel" size={15} /> Sold on stream</b> — {summary.sales.sold}/{summary.sales.listed} lots ({summary.sales.sellThrough}% sell-through)
+                  {summary.sales.unsold > 0 && <> · <span className="is-bad">{summary.sales.unsold} came back</span></>}
+                  <div className="stream-meta">
+                    gross {fmtUsd(summary.sales.gross)} − {summary.sales.feePct}% fees {fmtUsd(summary.sales.fees)} ={' '}
+                    <b className="is-good">{fmtUsd(summary.sales.net)}</b>
+                  </div>
+                </div>
+              )}
+              {summary.sponsor && (
+                <div className="stream-settle-card is-sponsor">
+                  <b><Icon name="briefcase" size={15} /> {summary.sponsor.brand}</b> — {summary.sponsor.packs} pack{summary.sponsor.packs === 1 ? '' : 's'} delivered · <b>{fmtUsd(summary.sponsor.payout)}</b> paid
+                  {summary.sponsor.completed
+                    ? ` · deal complete, +${summary.sponsor.followerBonus} followers`
+                    : ` · ${summary.sponsor.remaining} to go`}
+                </div>
+              )}
+              {summary.break && (
+                <div className="stream-settle-card">
+                  <b><Icon name="package" size={15} /> Break settled</b> — {summary.break.spotsSold}/{summary.break.spotsTotal} spots sold · {fmtUsd(summary.break.gross)} gross − {fmtUsd(summary.break.productCost)} product ={' '}
+                  <b className={summary.break.net >= 0 ? 'is-good' : 'is-bad'}>{summary.break.net >= 0 ? '+' : '−'}{fmtUsd(Math.abs(summary.break.net))} net</b>
+                  {summary.break.houseCards > 0 && <> · house kept {summary.break.houseCards} card{summary.break.houseCards === 1 ? '' : 's'}</>}
+                  {summary.break.best && (
+                    <div className="stream-meta">
+                      Best pull: <b>{summary.break.best.name}</b> ({fmtUsd(summary.break.best.value)})
+                      {summary.break.best.holder ? <> → {summary.break.best.holder} ({summary.break.best.team})</> : <> → the house</>}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
+          ) : null}
+          {summary.best && summary.best.value > 0 && (
+            <div className="stream-settle-best"><Icon name="flame" size={15} /> Best pull: <b>{summary.best.name}</b> — {fmtUsd(summary.best.value)}</div>
           )}
-          <div className="faint small mt8">{summary.followers} followers and counting</div>
-          <button className="primary mt14" onClick={() => setSummary(null)}>Back to the channel</button>
-        </div>
+          <div className="stream-settle-foot">
+            <span className="stream-meta">{summary.followers} followers and counting</span>
+            <button className="primary" onClick={() => setSummary(null)}><Icon name="radio" size={15} /> Back to the channel</button>
+          </div>
+        </section>
       </div>
     )
   }
@@ -402,160 +438,191 @@ export function StreamView() {
   const liveBreak = breakState && breakState.live && breakState.status === 'selling' ? breakState : null
   if (live && liveBreak) {
     return (
-      <div>
-        <StreamHead />
-        <div className="panel mt14" style={{ borderColor: 'var(--red)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="stream-badge">● LIVE</span>
-              <div>
-                <b>📦 BREAK · {liveBreak.productName}</b>
-                <div className="faint small">
+      <div className="stream-page">
+        <StreamHead live />
+        <section className="stream-onair is-break" aria-label="Live break">
+          <div className="stream-onair-head">
+            <div className="stream-onair-id">
+              <span className="stream-live-pill"><span className="stream-live-dot" aria-hidden /> LIVE</span>
+              <div className="stream-onair-title">
+                <span className="stream-kicker"><Icon name="package" size={13} /> Break</span>
+                <h2>{liveBreak.productName}</h2>
+                <div className="stream-meta">
                   {liveBreak.spotsSold}/{liveBreak.spotsTotal} spots sold · {Math.max(0, live.packsPlanned - live.packsOpened)} of{' '}
                   {live.packsPlanned} pack{live.packsPlanned === 1 ? '' : 's'} left · {fmtUsd(liveBreak.spotPrice)} each · gross{' '}
                   {fmtUsd(liveBreak.gross)}
                 </div>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span className="stream-viewers">👁 {viewers || live.viewers}</span>
-              <span className="faint small">tips {fmtUsd(live.donationsTotal)}</span>
+            <div className="stream-onair-side">
+              <span className="stream-viewers"><Icon name="eye" size={15} /> {viewers || live.viewers}</span>
+              <span className="stream-tips">tips {fmtUsd(live.donationsTotal)}</span>
               <button className="primary" disabled={busy || !!lastBreakRip?.streamDone} onClick={ripBreak}>
-                {busy ? 'Ripping…' : lastBreakRip?.streamDone ? 'Product done' : `📺 Rip pack ${live.packsOpened + 1}`}
+                {busy ? 'Ripping…' : lastBreakRip?.streamDone ? 'Product done' : <><Icon name="tv" size={15} /> Rip pack {live.packsOpened + 1}</>}
               </button>
-              <button disabled={busy} onClick={end}>End stream & settle</button>
+              <button disabled={busy} onClick={end}>End stream &amp; settle</button>
             </div>
           </div>
-        </div>
-
-        <div className="row mt14" style={{ alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
-          <div className="grow" style={{ minWidth: 0 }}>
-            <b className="small">The spots</b>
-            <div className="small faint">Sell spots from chat — holders keep every pull from their Pokémon team. Unsold spots are yours: their pulls stay with the house.</div>
-            <div className="grid cols3 mt8">
-              {liveBreak.spots.map((s) => (
-                <div key={s.id} className="panel" style={{ margin: 0, padding: 8 }}>
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <b>{s.team}</b>
-                    <span className="faint small">{fmtUsd(s.payout)} earned</span>
-                  </div>
-                  <div className="faint small">{s.holder} · {s.pulls} pull{s.pulls === 1 ? '' : 's'}</div>
-                </div>
-              ))}
-            </div>
-            {liveBreak.openTeams.length > 0 && (
-              <div className="panel mt8" style={{ padding: 10 }}>
-                <b className="small">Sell a spot</b>
-                <div className="faint small">{fmtUsd(liveBreak.spotPrice)} a spot · this room looks like a {fmtUsd(liveBreak.roomBand.low)}–{fmtUsd(liveBreak.roomBand.high)} crowd</div>
-                {live.packsOpened >= live.packsPlanned && (
-                  <div className="small" style={{ color: 'var(--yellow)' }}>
-                    The packs are open — spots are closed. Spots buy rips, so a spot sold now would buy nothing.
-                  </div>
-                )}
-                <div className="row mt8" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  {liveBreak.openTeams.map((t) => (
-                    <button key={t} className="small" disabled={busy || live.packsOpened >= live.packsPlanned} onClick={() => sellSpot(t)}>
-                      + {t}
-                    </button>
-                  ))}
-                </div>
-                <div className="row mt10" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <input
-                    type="number"
-                    min="0.25"
-                    step="0.25"
-                    aria-label="New spot price"
-                    value={cutInput}
-                    onChange={(e) => setCutInput(e.target.value)}
-                    placeholder={liveBreak.spotPrice.toFixed(2)}
-                    disabled={busy}
-                    style={{ width: 92, padding: '5px 8px', fontSize: 12 }}
-                  />
-                  <button
-                    className="small"
-                    disabled={busy || !cutInput || Number(cutInput) <= 0 || Number(cutInput) >= liveBreak.spotPrice}
-                    onClick={cutPrice}
-                  >
-                    Cut the ask
-                  </button>
-                  <span className="faint small">spots already sold keep the price they paid</span>
-                </div>
+          <div className="stream-onair-progress">
+            <ProgressBar value={Math.min(live.packsOpened, live.packsPlanned)} max={Math.max(1, live.packsPlanned)} tone="accent" label="Break packs opened" />
+            <span>{live.packsOpened}/{live.packsPlanned} packs opened</span>
+          </div>
+        </section>
+        <div className="stream-live-grid">
+          <div className="stream-live-main">
+            <section className="stream-panel">
+              <div className="stream-sec-head">
+                <h3><Icon name="layers" size={15} /> The spots</h3>
+                <span className="stream-sec-note">{liveBreak.spotsSold}/{liveBreak.spotsTotal} sold</span>
               </div>
-            )}
-            <b className="small mt14" style={{ display: 'block' }}>Last pack on camera</b>
-            {!lastBreakRip ? (
-              <EmptyState icon="📦" text="Rip the first pack of the break" sub="Every pull goes to its team's spot — or to the house." />
-            ) : (
-              <div className="grid cols3 mt8">
-                {lastBreakRip.cards?.map((c, i) => (
-                  <div key={i} className="panel" style={{ margin: 0, padding: 6, cursor: 'pointer' }} onClick={() => openCard(c.cardId)}>
-                    <CardImgById cardId={c.cardId} name={c.name} />
-                    <div className="row" style={{ justifyContent: 'space-between', gap: 4 }}>
-                      <span className="badge" style={{ fontSize: 9, padding: '1px 5px' }}>{c.spot ?? 'HOUSE'}</span>
-                      <span className="faint small">{fmtUsd(c.value)}</span>
+              <p className="stream-lead">Sell spots from chat — holders keep every pull from their Pokémon team. Unsold spots are yours: their pulls stay with the house.</p>
+              <div className="stream-spots-grid">
+                {liveBreak.spots.map((s) => (
+                  <div key={s.id} className="stream-spot">
+                    <div className="stream-spot-head">
+                      <b>{s.team}</b>
+                      <span>{fmtUsd(s.payout)} earned</span>
                     </div>
+                    <div className="stream-spot-meta">{s.holder} · {s.pulls} pull{s.pulls === 1 ? '' : 's'}</div>
                   </div>
                 ))}
               </div>
-            )}
-            {lastBreakRip?.ok && lastBreakRip.packBest && (
-              <div className="stream-donation mt8">
-                🔥 Pack best: <b>{lastBreakRip.packBest.name}</b> ({fmtUsd(lastBreakRip.packBest.value)})
-                {lastBreakRip.packBest.holder ? <> → {lastBreakRip.packBest.holder} ({lastBreakRip.packBest.team})</> : <> → house keeps it</>}
+              {liveBreak.openTeams.length > 0 && (
+                <div className="stream-sell-box">
+                  <div className="stream-sell-head">
+                    <b>Sell a spot</b>
+                    <span className="stream-meta">{fmtUsd(liveBreak.spotPrice)} a spot · this room looks like a {fmtUsd(liveBreak.roomBand.low)}–{fmtUsd(liveBreak.roomBand.high)} crowd</span>
+                  </div>
+                  {live.packsOpened >= live.packsPlanned && (
+                    <div className="stream-warn-line">
+                      The packs are open — spots are closed. Spots buy rips, so a spot sold now would buy nothing.
+                    </div>
+                  )}
+                  <div className="stream-team-list">
+                    {liveBreak.openTeams.map((t) => (
+                      <button key={t} className="small" disabled={busy || live.packsOpened >= live.packsPlanned} onClick={() => sellSpot(t)}>
+                        + {t}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="stream-inline-form">
+                    <input
+                      className="stream-input is-price"
+                      type="number"
+                      min="0.25"
+                      step="0.25"
+                      aria-label="New spot price"
+                      value={cutInput}
+                      onChange={(e) => setCutInput(e.target.value)}
+                      placeholder={liveBreak.spotPrice.toFixed(2)}
+                      disabled={busy}
+                    />
+                    <button
+                      className="small"
+                      disabled={busy || !cutInput || Number(cutInput) <= 0 || Number(cutInput) >= liveBreak.spotPrice}
+                      onClick={cutPrice}
+                    >
+                      Cut the ask
+                    </button>
+                    <span className="stream-hint">spots already sold keep the price they paid</span>
+                  </div>
+                </div>
+              )}
+            </section>
+            <section className="stream-panel">
+              <div className="stream-sec-head">
+                <h3><Icon name="camera" size={15} /> Last pack on camera</h3>
               </div>
-            )}
-            {lastBreakRip?.donations && lastBreakRip.donations.length > 0 && (
-              <div className="stream-donation mt8">
-                💰 {lastBreakRip.donations.map((d) => `${d.who} tipped ${fmtUsd(d.amount)} — ${d.text}`).join(' · ')}
-              </div>
-            )}
+              {!lastBreakRip ? (
+                <UiEmpty icon="package" title="Rip the first pack of the break" text="Every pull goes to its team's spot — or to the house." />
+              ) : (
+                <div className="stream-rip-grid">
+                  {lastBreakRip.cards?.map((c, i) => (
+                    <button type="button" key={i} className="stream-rip-card" onClick={() => openCard(c.cardId)} aria-label={`Open ${c.name}`}>
+                      <CardImgById cardId={c.cardId} name={c.name} />
+                      <span className="stream-rip-foot">
+                        <span className="stream-tag">{c.spot ?? 'HOUSE'}</span>
+                        <span className="stream-rip-price">{fmtUsd(c.value)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {lastBreakRip?.ok && lastBreakRip.packBest && (
+                <div className="stream-callout is-best">
+                  <Icon name="flame" size={15} />
+                  <span>Pack best: <b>{lastBreakRip.packBest.name}</b> ({fmtUsd(lastBreakRip.packBest.value)})
+                  {lastBreakRip.packBest.holder ? <> → {lastBreakRip.packBest.holder} ({lastBreakRip.packBest.team})</> : <> → house keeps it</>}</span>
+                </div>
+              )}
+              {lastBreakRip?.donations && lastBreakRip.donations.length > 0 && (
+                <div className="stream-callout is-tip">
+                  <Icon name="hand-coins" size={15} />
+                  <span>{lastBreakRip.donations.map((d) => `${d.who} tipped ${fmtUsd(d.amount)} — ${d.text}`).join(' · ')}</span>
+                </div>
+              )}
+            </section>
           </div>
-          <div className="battle-chat" style={{ width: 270, flexShrink: 0 }}>
-            <b className="small">💬 Break chat</b>
+          <aside className="stream-chat-panel">
+            <div className="stream-sec-head">
+              <h3><Icon name="message-circle" size={15} /> Break chat</h3>
+              <span className="stream-sec-note">live</span>
+            </div>
             <ChatBox lines={chat} />
-          </div>
+          </aside>
         </div>
       </div>
     )
   }
   if (live) {
     return (
-      <div>
-        <StreamHead />
-        <div className="panel mt14" style={{ borderColor: 'var(--red)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="stream-badge">● LIVE</span>
-              <div>
-                <b>{live.product.name}</b>
-                <div className="faint small">
+      <div className="stream-page">
+        <StreamHead live />
+        <section className="stream-onair" aria-label="Live stream">
+          <div className="stream-onair-head">
+            <div className="stream-onair-id">
+              <span className="stream-live-pill"><span className="stream-live-dot" aria-hidden /> LIVE</span>
+              <div className="stream-onair-title">
+                <span className="stream-kicker"><Icon name="radio" size={13} /> On air</span>
+                <h2>{live.product.name}</h2>
+                <div className="stream-meta">
                   Pack {live.packsOpened} of {live.packsPlanned} · best pull {live.best ? `${live.best.name} (${fmtUsd(live.best.value)})` : '— none yet'}
                 </div>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span className="stream-viewers">👁 {viewers || live.viewers}</span>
-              <span className="faint small">tips {fmtUsd(live.donationsTotal)}</span>
+            <div className="stream-onair-side">
+              <span className="stream-viewers"><Icon name="eye" size={15} /> {viewers || live.viewers}</span>
+              <span className="stream-tips">tips {fmtUsd(live.donationsTotal)}</span>
               {channel.contract && channel.contract.kind === live.product.kind && (
                 <span className="stream-sponsor-chip" title={`Sponsor deal: ${fmtUsd(channel.contract.payoutPerPack)} per pack`}>
-                  💼 {channel.contract.brand} · {channel.contract.packsDelivered}/{channel.contract.packsRequired} sponsored
+                  <Icon name="briefcase" size={13} /> {channel.contract.brand} · {channel.contract.packsDelivered}/{channel.contract.packsRequired} sponsored
                 </span>
               )}
               <button className="primary" disabled={busy || !!lastRip?.streamDone} onClick={rip}>
-                {busy ? 'Ripping…' : lastRip?.streamDone ? 'Queue empty' : '📺 Rip next pack'}
+                {busy ? 'Ripping…' : lastRip?.streamDone ? 'Queue empty' : <><Icon name="tv" size={15} /> Rip next pack</>}
               </button>
-              <button disabled={busy} onClick={end}>End stream</button>
+              <button
+                disabled={busy}
+                onClick={end}
+                title={live.packsPlanned > live.packsOpened
+                  ? `End stream — ${live.packsPlanned - live.packsOpened} unopened pack${live.packsPlanned - live.packsOpened === 1 ? '' : 's'} will be refunded`
+                  : 'End stream'}
+              >End stream</button>
             </div>
           </div>
+          <div className="stream-onair-progress">
+            <ProgressBar value={Math.min(live.packsOpened, live.packsPlanned)} max={Math.max(1, live.packsPlanned)} tone="accent" label="Packs opened" />
+            <span>{live.packsOpened}/{live.packsPlanned} packs opened</span>
+          </div>
           {lastRip && lastRip.ok && lastRip.viewerDelta != null && lastRip.viewerDelta !== 0 && (
-            <div className="small mt8" style={{ color: lastRip.viewerDelta > 0 ? 'var(--green)' : 'var(--red)' }}>
-              {lastRip.sponsored && '💼 '}
+            <div className={`stream-viewer-delta${lastRip.viewerDelta > 0 ? ' is-up' : ' is-down'}`}>
+              <Icon name={lastRip.sponsored ? 'briefcase' : 'trending'} size={14} />
               {lastRip.viewerDelta > 0 ? `+${lastRip.viewerDelta}` : lastRip.viewerDelta} viewers after that pack
               {lastRip.sponsored && lastRip.viewerDelta > 0 && ' — sponsor push boosting the room'}
               {lastRip.sponsored && lastRip.viewerDelta < 0 && ' — sponsor promo softening the loss'}
             </div>
           )}
-        </div>
+        </section>
 
         <LotBoard
           lots={channel.lots}
@@ -572,44 +639,46 @@ export function StreamView() {
           now={Date.now()}
         />
 
-        <div className="row mt14" style={{ alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
-          <div className="grow" style={{ minWidth: 0 }}>
-            <b className="small">Last pack on camera</b>
-            {!lastRip ? (
-              <EmptyState icon="🎥" text="Open your first pack on stream" sub="Chat is waiting. Don't fumble the shuffle." />
-            ) : (
-              <div className="grid cols3 mt8">
-                {lastRip.cards?.map((c, i) => (
-                  <div key={i} className="panel" style={{ margin: 0, padding: 6, cursor: 'pointer' }} onClick={() => openCard(c.cardId)}>
-                    <CardImgById cardId={c.cardId} name={c.name} />
-                    <div className="row" style={{ justifyContent: 'space-between' }}>
-                      <span className="badge" style={{ fontSize: 9, padding: '1px 5px' }}>{c.isHit ? 'HIT' : '—'}</span>
-                      <span className="faint small">{fmtUsd(c.value)}</span>
-                    </div>
-                  </div>
-                ))}
+        <div className="stream-live-grid">
+          <div className="stream-live-main">
+            <section className="stream-panel">
+              <div className="stream-sec-head">
+                <h3><Icon name="camera" size={15} /> Last pack on camera</h3>
+                {lastRip?.cards?.length ? <span className="stream-sec-note">{lastRip.cards.length} cards</span> : null}
               </div>
-            )}
-            {lastRip?.donations && lastRip.donations.length > 0 && (
-              <div className="stream-donation mt8">
-                💰 {lastRip.donations.map((d) => `${d.who} tipped ${fmtUsd(d.amount)} — ${d.text}`).join(' · ')}
-              </div>
-            )}
+              {!lastRip ? (
+                <UiEmpty icon="tv" title="Open your first pack on stream" text="Chat is waiting. Don't fumble the shuffle." />
+              ) : (
+                <div className="stream-rip-grid">
+                  {lastRip.cards?.map((c, i) => (
+                    <button type="button" key={i} className="stream-rip-card" onClick={() => openCard(c.cardId)} aria-label={`Open ${c.name}`}>
+                      <CardImgById cardId={c.cardId} name={c.name} />
+                      <span className="stream-rip-foot">
+                        <span className="stream-tag">{c.isHit ? 'HIT' : '—'}</span>
+                        <span className="stream-rip-price">{fmtUsd(c.value)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {lastRip?.donations && lastRip.donations.length > 0 && (
+                <div className="stream-callout is-tip">
+                  <Icon name="hand-coins" size={15} />
+                  <span>{lastRip.donations.map((d) => `${d.who} tipped ${fmtUsd(d.amount)} — ${d.text}`).join(' · ')}</span>
+                </div>
+              )}
+            </section>
           </div>
-          <div className="battle-chat" style={{ width: 270, flexShrink: 0 }}>
-            <b className="small">💬 Stream chat</b>
+          <aside className="stream-chat-panel">
+            <div className="stream-sec-head">
+              <h3><Icon name="message-circle" size={15} /> Stream chat</h3>
+              <span className="stream-sec-note">live</span>
+            </div>
             <ChatBox lines={chat} />
-          </div>
+          </aside>
         </div>
       </div>
     )
-  }
-
-  if (status === 'error') {
-    return <LoadFailure what="your channel" sub="The local server did not answer. You are not live and nothing was sold." onRetry={() => { setStatus('loading'); loadChannel(); loadBreak() }} />
-  }
-  if (!channel) {
-    return <EmptyState icon="📡" text="Opening the stream room…" sub="Reading your channel, your break status and the products you can rip." />
   }
 
   // Offline — channel hub + go-live setup.
@@ -626,38 +695,37 @@ export function StreamView() {
   const selPerBox = Math.max(1, product?.packs ?? 1)
 
   return (
-    <div>
+    <div className="stream-page">
       <StreamHead />
-      <div className="kpi-row mt14" style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }}>
-        <div><div className="faint small">FOLLOWERS</div><b>{channel.followers}</b></div>
-        <div><div className="faint small">STREAMS</div><b>{channel.totalStreams}</b></div>
-        <div><div className="faint small">PACKS RIPPED LIVE</div><b>{channel.totalPacks}</b></div>
-        <div><div className="faint small">TIPS EARNED</div><b style={{ color: 'var(--green)' }}>{fmtUsd(channel.totalDonations)}</b></div>
-        <div>
-          <div className="faint small">CHANNEL BEST PULL</div>
-          <b>{channel.bestCardName ? `${channel.bestCardName} · ${fmtUsd(channel.bestCardValue ?? 0)}` : '—'}</b>
-        </div>
+      <div className="stream-stats">
+        <StatTile icon="users" label="Followers" value={channel.followers} note="Channel audience" />
+        <StatTile icon="radio" label="Streams" value={channel.totalStreams} note="Broadcasts run" />
+        <StatTile icon="package" label="Packs ripped live" value={channel.totalPacks} note="Opened on stream" />
+        <StatTile icon="banknote" label="Tips earned" value={fmtUsd(channel.totalDonations)} tone="positive" note="From viewers" />
+        <StatTile icon="trophy" label="Channel best pull" value={channel.bestCardName ?? '—'} note={channel.bestCardName ? fmtUsd(channel.bestCardValue ?? 0) : 'No pulls yet'} />
       </div>
 
       {breakState && breakState.status === 'selling' && (
-        <div className="panel mt14" style={{ borderColor: 'var(--yellow)' }}>
-          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <section className="stream-panel is-warn">
+          <div className="stream-sec-head">
             <div>
-              <b>📦 Break pending — {breakState.productName}</b>
-              <div className="small faint">
-                {breakState.packs} pack{breakState.packs === 1 ? '' : 's'} · {breakState.spotsTotal} spots · go live to put them on
-                sale. Product cost {fmtUsd(breakState.productCost)} is already out of pocket.
-              </div>
+              <span className="stream-kicker"><Icon name="package" size={13} /> Break pending</span>
+              <h3>{breakState.productName}</h3>
             </div>
             <button className="small" onClick={cancelBreak}>Cancel break (refund)</button>
           </div>
+          <p className="stream-lead">
+            {breakState.packs} pack{breakState.packs === 1 ? '' : 's'} · {breakState.spotsTotal} spots · go live to put them on
+            sale. Product cost {fmtUsd(breakState.productCost)} is already out of pocket.
+          </p>
           {/* The number is yours before the room exists — nothing has been
               shown or sold, so a bad ask gets fixed here, not mid-stream. */}
-          <div className="row mt10" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="small">
+          <div className="stream-inline-form">
+            <span className="stream-price-line">
               <b>{fmtUsd(breakState.spotPrice)}</b> a spot · even split <b>{fmtUsd(breakState.evenSplit)}</b>
             </span>
             <input
+              className="stream-input is-price"
               type="number"
               min="0.25"
               step="0.25"
@@ -666,7 +734,6 @@ export function StreamView() {
               onChange={(e) => setCutInput(e.target.value)}
               placeholder={breakState.spotPrice.toFixed(2)}
               disabled={busy}
-              style={{ width: 92, padding: '5px 8px', fontSize: 12 }}
             />
             <button
               className="small"
@@ -675,157 +742,181 @@ export function StreamView() {
             >
               {Number(cutInput) > breakState.spotPrice ? 'Raise the ask' : 'Set the ask'}
             </button>
-            <span className="faint small">nothing is sold yet — set it or cut it before you go live</span>
+            <span className="stream-hint">nothing is sold yet — set it or cut it before you go live</span>
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="panel mt14">
-        <b>Open a case break</b>
-        <div className="small faint" style={{ margin: '4px 0 8px' }}>
-          <TipList
-            items={[
-              { icon: '💳', label: 'Buy first', text: <>the product is out of pocket before a spot sells</> },
-              { icon: '🎟️', label: `Sell ${SPOT_MIN}–${SPOT_MAX} spots`, text: <>at your price; every pull goes to that Pokémon's holder</> },
-              { icon: '📉', label: 'Unsold spots', text: <>mean the house keeps those pulls; a full sellout is pure margin</> },
-            ]}
-          />
-        </div>
-        {products.length === 0 ? (
-          <EmptyState icon="📦" text="Nothing to break" sub="Seed the pack shop catalog first."
-          />
-        ) : (
-          <div className="row mt8" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select
-              value={selProduct}
-              onChange={(e) => {
-                setSelProduct(e.target.value)
-                setPriceInput('')
-              }}
-              style={{ minWidth: 280 }}
-            >
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — {fmtUsd(p.market_price ?? p.msrp)}
-                </option>
-              ))}
-            </select>
-            <label className="small">
-              spots{' '}
-              <input
-                type="number"
-                aria-label="Break spots"
-                min={SPOT_MIN}
-                max={SPOT_MAX}
-                value={spotsInput}
-                onChange={(e) => setSpotsInput(Math.max(SPOT_MIN, Math.min(SPOT_MAX, Number(e.target.value) || SPOT_MIN)))}
-                style={{ width: 60 }}
-              />
-            </label>
-            <label className="small" title="Boxes are bought now — a bundle holds 6 packs, an ETB 9, a half display 18, a display 36, and the break rips every pack inside. The suggested ask splits the whole box across the board">
-              boxes{' '}
-              <input
-                type="number"
-                aria-label="Break boxes"
-                min={1}
-                max={20}
-                value={breakPacks}
-                onChange={(e) => setBreakPacks(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
-                style={{ width: 60 }}
-              />
-            </label>
-            <label className="small" title="Leave blank for the suggested ask: even split + 10% house margin">
-              spot price{' '}
-              <input
-                type="number"
-                min={0.25}
-                step={0.25}
-                placeholder={`auto · ${(() => {
-                  const p = products.find((x) => x.id === selProduct)
-                  const unit = p ? p.market_price ?? p.msrp : 0
-                  return fmtUsd(Math.max(0.5, Math.ceil(((unit * breakPacks * 1.1) / Math.max(SPOT_MIN, Math.min(SPOT_MAX, spotsInput))) * 2) / 2))
-                })()}`}
-                value={priceInput}
-                onChange={(e) => setPriceInput(e.target.value)}
-                style={{ width: 90 }}
-              />
-            </label>
-            <button className="primary" disabled={busy || !selProduct} onClick={() => { void createBreak() }}>
-              {busy ? 'Listing…' : '📦 Open the break'}
-            </button>
-            <span className="faint small">
-              out of pocket{' '}
-              {fmtUsd(
-                (products.find((p) => p.id === selProduct)?.market_price ?? products.find((p) => p.id === selProduct)?.msrp ?? 0) *
-                  breakPacks,
-              )}{' '}
-              for {breakPacks} box{breakPacks === 1 ? '' : 'es'} — {breakPacks * selPerBox} pack{breakPacks * selPerBox === 1 ? '' : 's'}
-            </span>
+      <div className="stream-desk">
+        <section className="stream-panel">
+          <div className="stream-sec-head">
+            <div>
+              <span className="stream-kicker"><Icon name="package" size={13} /> Case breaks</span>
+              <h3>Open a case break</h3>
+            </div>
           </div>
-        )}
-        {confirm === 'break' && (
-          <div className="row mt10" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="small">
-              This spends <b>{fmtUsd(breakCost)}</b> on {breakPacks} box{breakPacks === 1 ? '' : 'es'} ({breakPacks * selPerBox} packs) — {pctOfCash(breakCost)}% of your cash.
-            </span>
-            <button className="primary small" disabled={busy} onClick={() => { void createBreak(true) }}>Yes, buy the packs</button>
-            <button className="small" onClick={() => setConfirm(null)}>Not now</button>
+          <div className="stream-tips-list">
+            <div className="stream-tip"><span className="stream-tip-icon"><Icon name="card" size={14} /></span><span><b>Buy first</b> — the product is out of pocket before a spot sells</span></div>
+            <div className="stream-tip"><span className="stream-tip-icon"><Icon name="ticket" size={14} /></span><span><b>Sell {SPOT_MIN}–{SPOT_MAX} spots</b> — at your price; every pull goes to that Pokémon's holder</span></div>
+            <div className="stream-tip"><span className="stream-tip-icon"><Icon name="chart" size={14} /></span><span><b>Unsold spots</b> — mean the house keeps those pulls; a full sellout is pure margin</span></div>
           </div>
-        )}
-      </div>
-
-      <div className="panel mt14">
-        <b>Go live</b>
-        <div className="small faint">The cards stay yours unless you put one on the block — a stream pays in tips, followers and whatever actually sells. Cost below is just buying the product.</div>
-        {products.length === 0 ? (
-          <EmptyState icon="📦" text="No streamable products" sub="Seed the pack shop catalog first." />
-        ) : (
-          <div className="row mt8" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select value={selProduct} onChange={(e) => setSelProduct(e.target.value)} style={{ minWidth: 280 }}>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — {fmtUsd(p.market_price ?? p.msrp)}
-                </option>
-              ))}
-            </select>
-            {breakWaiting && breakState ? (
-              <span className="small">
-                packs <b>{breakState.packs}</b> — bought with the break
+          {products.length === 0 ? (
+            <UiEmpty icon="package" title="Nothing to break" text="Seed the pack shop catalog first." />
+          ) : (
+            <>
+              <div className="stream-form">
+                <label className="stream-field is-wide">
+                  <span className="stream-label">Product</span>
+                  <select
+                    className="stream-select"
+                    value={selProduct}
+                    onChange={(e) => {
+                      setSelProduct(e.target.value)
+                      setPriceInput('')
+                    }}
+                  >
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} — {fmtUsd(p.market_price ?? p.msrp)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="stream-field is-num">
+                  <span className="stream-label">Spots</span>
+                  <input
+                    className="stream-input"
+                    type="number"
+                    aria-label="Break spots"
+                    min={SPOT_MIN}
+                    max={SPOT_MAX}
+                    value={spotsInput}
+                    onChange={(e) => setSpotsInput(Math.max(SPOT_MIN, Math.min(SPOT_MAX, Number(e.target.value) || SPOT_MIN)))}
+                  />
+                </label>
+                <label className="stream-field is-num" title="Boxes are bought now — a bundle holds 6 packs, an ETB 9, a half display 18, a display 36, and the break rips every pack inside. The suggested ask splits the whole box across the board">
+                  <span className="stream-label">Boxes</span>
+                  <input
+                    className="stream-input"
+                    type="number"
+                    aria-label="Break boxes"
+                    min={1}
+                    max={20}
+                    value={breakPacks}
+                    onChange={(e) => setBreakPacks(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+                  />
+                </label>
+                <label className="stream-field is-num" title="Leave blank for the suggested ask: even split + 10% house margin">
+                  <span className="stream-label">Spot price</span>
+                  <input
+                    className="stream-input"
+                    type="number"
+                    min={0.25}
+                    step={0.25}
+                    placeholder={`auto · ${(() => {
+                      const p = products.find((x) => x.id === selProduct)
+                      const unit = p ? p.market_price ?? p.msrp : 0
+                      return fmtUsd(Math.max(0.5, Math.ceil(((unit * breakPacks * 1.1) / Math.max(SPOT_MIN, Math.min(SPOT_MAX, spotsInput))) * 2) / 2))
+                    })()}`}
+                    value={priceInput}
+                    onChange={(e) => setPriceInput(e.target.value)}
+                  />
+                </label>
+                <div className="stream-form-action">
+                  <button className="primary" disabled={busy || !selProduct} onClick={() => { void createBreak() }}>
+                    {busy ? 'Listing…' : <><Icon name="package" size={15} /> Open the break</>}
+                  </button>
+                </div>
+              </div>
+              <div className="stream-cost-line">
+                out of pocket{' '}
+                {fmtUsd(
+                  (products.find((p) => p.id === selProduct)?.market_price ?? products.find((p) => p.id === selProduct)?.msrp ?? 0) *
+                    breakPacks,
+                )}{' '}
+                for {breakPacks} box{breakPacks === 1 ? '' : 'es'} — {breakPacks * selPerBox} pack{breakPacks * selPerBox === 1 ? '' : 's'}
+              </div>
+            </>
+          )}
+          {confirm === 'break' && (
+            <div className="stream-confirm">
+              <span>
+                This spends <b>{fmtUsd(breakCost)}</b> on {breakPacks} box{breakPacks === 1 ? '' : 'es'} ({breakPacks * selPerBox} packs) — {pctOfCash(breakCost)}% of your cash.
               </span>
-            ) : (
-              <label className="small" title="Boxes, not packs — a display of 36 queued to rip all 36">
-                boxes{' '}
-                <input
-                  type="number"
-                  aria-label="Stream boxes"
-                  min={1}
-                  max={20}
-                  value={packs}
-                  onChange={(e) => setPacks(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
-                  style={{ width: 60 }}
-                />
+              <div className="stream-confirm-actions">
+                <button className="primary small" disabled={busy} onClick={() => { void createBreak(true) }}>Yes, buy the packs</button>
+                <button className="small" onClick={() => setConfirm(null)}>Not now</button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="stream-panel stream-go-live">
+          <div className="stream-sec-head">
+            <div>
+              <span className="stream-kicker"><Icon name="signal" size={13} /> Broadcast setup</span>
+              <h3>Go live</h3>
+            </div>
+          </div>
+          <p className="stream-lead">The cards stay yours unless you put one on the block — a stream pays in tips, followers and whatever actually sells. Cost below is just buying the product.</p>
+          {products.length === 0 ? (
+            <UiEmpty icon="package" title="No streamable products" text="Seed the pack shop catalog first." />
+          ) : (
+            <div className="stream-form">
+              <label className="stream-field is-wide">
+                <span className="stream-label">Product</span>
+                <select className="stream-select" value={selProduct} onChange={(e) => setSelProduct(e.target.value)}>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {fmtUsd(p.market_price ?? p.msrp)}
+                    </option>
+                  ))}
+                </select>
               </label>
-            )}
-            <span className="faint small">
-              cost {fmtUsd(cost)}{breakWaiting ? '' : ` for ${packs * selPerBox} pack${packs * selPerBox === 1 ? '' : 's'}`}
-            </span>
-            <button className="primary" disabled={busy || !selProduct} onClick={() => { void goLive() }}>
-              {busy ? 'Starting…' : breakState && breakState.status === 'selling' ? '🔴 Go live — open the break' : '🔴 Go live'}
-            </button>
-            {breakState && breakState.status === 'selling' && (
-              <span className="faint small">the break rides this stream — its packs are already paid for</span>
-            )}
+              {breakWaiting && breakState ? (
+                <div className="stream-field is-wide">
+                  <span className="stream-label">Packs</span>
+                  <span className="stream-buy-note">packs <b>{breakState.packs}</b> — bought with the break</span>
+                </div>
+              ) : (
+                <label className="stream-field is-num" title="Boxes, not packs — a display of 36 queued to rip all 36">
+                  <span className="stream-label">Boxes</span>
+                  <input
+                    className="stream-input"
+                    type="number"
+                    aria-label="Stream boxes"
+                    min={1}
+                    max={20}
+                    value={packs}
+                    onChange={(e) => setPacks(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+                  />
+                </label>
+              )}
+              <div className="stream-form-action">
+                <button className="primary" disabled={busy || !selProduct} onClick={() => { void goLive() }}>
+                  {busy ? 'Starting…' : <><Icon name={breakState && breakState.status === 'selling' ? 'signal' : 'play'} size={15} /> {breakState && breakState.status === 'selling' ? 'Go live — open the break' : 'Go live'}</>}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="stream-cost-line">
+            cost {fmtUsd(cost)}{breakWaiting ? '' : ` for ${packs * selPerBox} pack${packs * selPerBox === 1 ? '' : 's'}`}
           </div>
-        )}
-        {confirm === 'live' && (
-          <div className="row mt10" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="small">
-              Going live spends <b>{fmtUsd(cost)}</b> on {packs} box{packs === 1 ? '' : 'es'} ({packs * selPerBox} packs) — {pctOfCash(cost)}% of your cash.
-            </span>
-            <button className="primary small" disabled={busy} onClick={() => { void goLive(true) }}>Yes, go live</button>
-            <button className="small" onClick={() => setConfirm(null)}>Not now</button>
-          </div>
-        )}
+          {breakState && breakState.status === 'selling' && (
+            <div className="stream-hint">the break rides this stream — its packs are already paid for</div>
+          )}
+          {confirm === 'live' && (
+            <div className="stream-confirm">
+              <span>
+                Going live spends <b>{fmtUsd(cost)}</b> on {packs} box{packs === 1 ? '' : 'es'} ({packs * selPerBox} packs) — {pctOfCash(cost)}% of your cash.
+              </span>
+              <div className="stream-confirm-actions">
+                <button className="primary small" disabled={busy} onClick={() => { void goLive(true) }}>Yes, go live</button>
+                <button className="small" onClick={() => setConfirm(null)}>Not now</button>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
 
       <SponsorSection
@@ -838,8 +929,10 @@ export function StreamView() {
 
       <AnalyticsSection followers={channel.followers} />
 
-      <h2 className="mt14">Recent streams</h2>
-      <StreamHistory />
+      <section className="stream-section">
+        <h2 className="stream-section-title"><Icon name="history" size={17} /> Recent streams</h2>
+        <StreamHistory />
+      </section>
     </div>
   )
 }
@@ -930,72 +1023,71 @@ function LotBoard({ lots, busy, pick, setPick, start, setStart, reserve, setRese
   }, [quote?.market, mode])
 
   return (
-    <div className="panel mt14">
-      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+    <section className="stream-panel stream-lot-panel">
+      <div className="stream-sec-head">
         <div>
-          <b>🔨 Sell live</b>
-          <div className="faint small">
-            The room bids what it thinks the card is worth — a lot under your reserve goes straight back to the binder. A stack sells 10–40 junk cards as one pile.
-          </div>
+          <span className="stream-kicker"><Icon name="gavel" size={13} /> Live selling</span>
+          <h3>Sell live</h3>
         </div>
         {totals && totals.listed > 0 && (
-          <div className="row small" style={{ gap: 14, flexWrap: 'wrap' }}>
+          <div className="stream-lot-totals">
             <span>{totals.sold}/{totals.listed} sold · {totals.sellThrough}%</span>
-            <span>net <b style={{ color: 'var(--green)' }}>{fmtUsd(totals.net)}</b> <span className="faint">after {totals.feePct}%</span></span>
+            <span>net <b className="is-good">{fmtUsd(totals.net)}</b> <span className="stream-faint">after {totals.feePct}%</span></span>
           </div>
         )}
       </div>
+      <p className="stream-lead">
+        The room bids what it thinks the card is worth — a lot under your reserve goes straight back to the binder. A stack sells 10–40 junk cards as one pile.
+      </p>
 
-      <div className="row mt8" style={{ gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div className="panel" style={{ margin: 0, width: 250, textAlign: 'center', borderColor: lot ? 'var(--yellow)' : undefined }}>
-          <div className="faint small">ON THE BLOCK</div>
-          {lot ? (
-            <>
-              {lot.kind === 'stack' ? (
-                <div className="small mt8" style={{ color: 'var(--yellow)' }}>
-                  {lot.cards} cards · one buyer takes the whole pile
+      <div className="stream-board-grid">
+        <div className="stream-board-side">
+          <div className={`stream-block-card${lot ? ' is-live' : ''}`}>
+            <div className="stream-block-label">On the block</div>
+            {lot ? (
+              <>
+                {lot.kind === 'stack' ? (
+                  <div className="stream-block-stack"><Icon name="layers" size={18} /> {lot.cards} cards · one buyer takes the whole pile</div>
+                ) : lot.image ? (
+                  <button type="button" className="stream-block-art" onClick={() => onOpen(lot.cardId)} aria-label={`Open ${lot.name}`}>
+                    <img src={lot.image} alt={lot.name} />
+                  </button>
+                ) : null}
+                <div className="stream-block-name">{lot.name}</div>
+                <div className="stream-block-meta">market {fmtUsd(lot.market)}</div>
+                <div className="stream-block-stats">
+                  <div className="stream-block-stat"><span>Bid</span><b>{lot.bids > 0 ? fmtUsd(bid) : '—'}</b></div>
+                  <div className="stream-block-stat"><span>Bids</span><b>{lot.bids}</b></div>
+                  <div className="stream-block-stat"><span>Left</span><b className={secs < 12 ? 'is-bad' : undefined}>{secs}s</b></div>
                 </div>
-              ) : lot.image ? (
-                <img
-                  src={lot.image}
-                  alt={lot.name}
-                  onClick={() => onOpen(lot.cardId)}
-                  style={{ maxHeight: 168, display: 'block', margin: '4px auto', cursor: 'pointer' }}
-                />
-              ) : null}
-              <div><b>{lot.name}</b></div>
-              <div className="faint small">market {fmtUsd(lot.market)}</div>
-              <div className="row mt8" style={{ justifyContent: 'center', gap: 14 }}>
-                <div><div className="faint small">BID</div><b>{lot.bids > 0 ? fmtUsd(bid) : '—'}</b></div>
-                <div><div className="faint small">BIDS</div><b>{lot.bids}</b></div>
-                <div><div className="faint small">LEFT</div><b style={{ color: secs < 12 ? 'var(--red)' : undefined }}>{secs}s</b></div>
-              </div>
-              <div className="faint small mt8">reserve {fmtUsd(lot.reserve)}</div>
-              <div className="small" style={{ color: met ? 'var(--green)' : 'var(--yellow)' }}>
-                {met ? 'reserve met — it sells at the hammer' : `needs ${fmtUsd(lot.reserve - bid)} more to sell`}
-              </div>
-            </>
-          ) : (
-            <div className="faint small mt8">Nothing up. Pick a card and put it on.</div>
+                <div className="stream-block-meta">reserve {fmtUsd(lot.reserve)}</div>
+                <div className={`stream-block-state${met ? ' is-good' : ' is-warn'}`}>
+                  {met ? 'reserve met — it sells at the hammer' : `needs ${fmtUsd(lot.reserve - bid)} more to sell`}
+                </div>
+              </>
+            ) : (
+              <div className="stream-block-empty">Nothing up. Pick a card and put it on.</div>
+            )}
+          </div>
+
+          {queued && (
+            <div className="stream-block-card">
+              <div className="stream-block-label">Next up</div>
+              <div className="stream-block-name">{queued.name}</div>
+              <div className="stream-block-meta">market {fmtUsd(queued.market)}</div>
+              <div className="stream-block-meta">opens {fmtUsd(queued.start)} · reserve {fmtUsd(queued.reserve)}</div>
+              <div className="stream-block-state is-warn">waits for the hammer</div>
+            </div>
           )}
         </div>
 
-        {queued && (
-          <div className="panel" style={{ margin: 0, width: 250, textAlign: 'center' }}>
-            <div className="faint small">NEXT UP</div>
-            <div><b>{queued.name}</b></div>
-            <div className="faint small">market {fmtUsd(queued.market)}</div>
-            <div className="faint small">opens {fmtUsd(queued.start)} · reserve {fmtUsd(queued.reserve)}</div>
-            <div className="small" style={{ color: 'var(--yellow)' }}>waits for the hammer</div>
-          </div>
-        )}
-
-        <div className="grow" style={{ minWidth: 260 }}>
-          <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-            <b className="small">Put it up</b>
+        <div className="stream-builder">
+          <div className="stream-builder-top">
+            <b className="stream-builder-title">Put it up</b>
             <button
               type="button"
               className={mode === 'single' ? 'primary small' : 'small'}
+              aria-pressed={mode === 'single'}
               disabled={busy}
               onClick={() => { setMode('single'); setStackIds([]) }}
             >
@@ -1004,29 +1096,34 @@ function LotBoard({ lots, busy, pick, setPick, start, setStart, reserve, setRese
             <button
               type="button"
               className={mode === 'stack' ? 'primary small' : 'small'}
+              aria-pressed={mode === 'stack'}
               disabled={busy}
               onClick={() => { setMode('stack'); setStackIds([]) }}
             >
               A stack
             </button>
-            <span className="faint small">
+            <span className="stream-hint">
               {mode === 'stack' ? '10–40 cards, none over $2, sold as one pile' : 'one card, one ask'}
             </span>
           </div>
-          <div className="lot-pick">
-            <input
-              className="lot-search"
-              type="search"
-              value={q}
-              placeholder={mode === 'stack' ? 'Search the cheap end — name, set or card id' : 'Search the binder — name, set or card id'}
-              aria-label="Search your binder"
-              disabled={blocked}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <div className="lot-results" role="listbox" aria-label="Cards you can sell">
-              {loading && rows.length === 0 && <div className="lot-empty faint small">Reading the binder…</div>}
+
+          <div className="stream-picker">
+            <div className="stream-search-wrap">
+              <Icon name="search" size={15} className="stream-search-ico" />
+              <input
+                className="stream-search"
+                type="search"
+                value={q}
+                placeholder={mode === 'stack' ? 'Search the cheap end — name, set or card id' : 'Search the binder — name, set or card id'}
+                aria-label="Search your binder"
+                disabled={blocked}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+            <div className="stream-results" role="listbox" aria-label="Cards you can sell">
+              {loading && rows.length === 0 && <div className="stream-result-empty">Reading the binder…</div>}
               {!loading && rows.length === 0 && (
-                <div className="lot-empty faint small">
+                <div className="stream-result-empty">
                   {q ? `No ungraded card matches “${q}”.` : 'No free cards in the binder — everything is listed, graded or already escrowed.'}
                 </div>
               )}
@@ -1036,7 +1133,7 @@ function LotBoard({ lots, busy, pick, setPick, start, setStart, reserve, setRese
                   type="button"
                   role="option"
                   aria-selected={mode === 'stack' ? stackIds.includes(s.id) : pick === s.id}
-                  className={`lot-row ${(mode === 'stack' ? stackIds.includes(s.id) : pick === s.id) ? 'on' : ''}`}
+                  className={`stream-result ${(mode === 'stack' ? stackIds.includes(s.id) : pick === s.id) ? 'is-on' : ''}`}
                   disabled={blocked}
                   onClick={() => {
                     if (mode === 'stack') {
@@ -1048,30 +1145,31 @@ function LotBoard({ lots, busy, pick, setPick, start, setStart, reserve, setRese
                     setReserve(String(Math.round(s.market * 0.65 * 100) / 100))
                   }}
                 >
-                  {s.image ? <img src={s.image} alt="" /> : <span className="lot-row-ph" />}
-                  <span className="lot-row-n">
+                  {s.image ? <img src={s.image} alt="" /> : <span className="stream-result-ph" />}
+                  <span className="stream-result-main">
                     <b>{s.name}</b>
                     <em>
                       {s.set}{s.number ? ` · ${s.number}` : ''}{s.quantity > 1 ? ` · ×${s.quantity}` : ''}
                     </em>
                   </span>
-                  <span className="lot-row-p">{fmtUsd(s.market)}</span>
+                  <span className="stream-result-price">{fmtUsd(s.market)}</span>
                 </button>
               ))}
             </div>
-            <div className="faint small lot-count">
+            <div className="stream-picker-count">
               {mode === 'stack'
                 ? `${total} ${total === 1 ? 'copy' : 'copies'} under $2${truncated ? ` · showing the ${rows.length} cheapest` : ''}`
                 : `${total} ungraded ${total === 1 ? 'copy' : 'copies'} in the binder${truncated ? ` · showing the ${rows.length} most valuable — search to narrow it` : ''}`}
             </div>
           </div>
+
           {mode === 'stack' && (
-            <div className="panel" style={{ margin: '8px 0', padding: 8, borderColor: stackIds.length >= 10 ? 'var(--yellow)' : undefined }}>
-              <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <span className="small">
+            <div className={`stream-stack-box${stackIds.length >= 10 ? ' is-ready' : ''}`}>
+              <div className="stream-stack-head">
+                <span>
                   <b>{stackIds.length}</b> picked{quote ? ` · market ${fmtUsd(quote.market)} across ${quote.distinctSets} set${quote.distinctSets === 1 ? '' : 's'}` : ''}
                 </span>
-                <span className="row" style={{ gap: 6 }}>
+                <span className="stream-stack-actions">
                   <button
                     type="button"
                     className="small"
@@ -1091,77 +1189,78 @@ function LotBoard({ lots, busy, pick, setPick, start, setStart, reserve, setRese
                 </span>
               </div>
               {quote ? (
-                <div className="small mt8">
+                <div className="stream-hint">
                   the room looks like <b>{fmtUsd(quote.band.low)}–{fmtUsd(quote.band.high)}</b>
-                  <span className="faint"> · the buylist pays {fmtUsd(quote.buylist.low)}–{fmtUsd(quote.buylist.high)} now{quote.viewers === 0 ? ' · nobody watching yet, so no froth' : ''}</span>
+                  <span className="stream-faint"> · the buylist pays {fmtUsd(quote.buylist.low)}–{fmtUsd(quote.buylist.high)} now{quote.viewers === 0 ? ' · nobody watching yet, so no froth' : ''}</span>
                 </div>
               ) : (
-                <div className="faint small mt8">Pick at least 10 cards under $2. A stack only pays while a room is watching.</div>
+                <div className="stream-hint">Pick at least 10 cards under $2. A stack only pays while a room is watching.</div>
               )}
             </div>
           )}
-          <div className="lot-form">
-            <label className="lot-field">
-              <span>opens at</span>
-              <input type="number" min={0.99} step={0.5} value={start} onChange={(e) => setStart(e.target.value)} disabled={blocked} />
+
+          <div className="stream-lot-form">
+            <label className="stream-field is-num">
+              <span className="stream-label">Opens at</span>
+              <input className="stream-input" type="number" min={0.99} step={0.5} value={start} onChange={(e) => setStart(e.target.value)} disabled={blocked} />
             </label>
-            <label className="lot-field">
-              <span>reserve</span>
-              <input type="number" min={0.99} step={0.5} value={reserve} onChange={(e) => setReserve(e.target.value)} disabled={blocked} />
+            <label className="stream-field is-num">
+              <span className="stream-label">Reserve</span>
+              <input className="stream-input" type="number" min={0.99} step={0.5} value={reserve} onChange={(e) => setReserve(e.target.value)} disabled={blocked} />
             </label>
           </div>
-          <div className="lot-actions">
+          <div className="stream-lot-actions">
             {queued ? (
-              <span className="faint small">One pile is already waiting for the hammer — it takes the block when this lot settles.</span>
+              <span className="stream-hint">One pile is already waiting for the hammer — it takes the block when this lot settles.</span>
             ) : mode === 'stack' ? (
               <button className="primary" disabled={busy || stackIds.length < 10} onClick={() => { onStackList(stackIds, start, reserve); setStackIds([]) }}>
                 {lot ? 'Queue the stack behind this lot' : 'Put the stack on the block'}
               </button>
             ) : lot ? (
-              <span className="faint small">One lot at a time — hammer what is on camera before the next single goes up. A stack can be queued behind it.</span>
+              <span className="stream-hint">One lot at a time — hammer what is on camera before the next single goes up. A stack can be queued behind it.</span>
             ) : (
               <button className="primary" disabled={busy || !pick} onClick={onList}>
                 Put it on the block
               </button>
             )}
             {mode === 'single' && picked && Number(reserve) > 0 && (
-              <span className="faint small">at the reserve you'd net {fmtUsd(Number(reserve) * 0.92)}</span>
+              <span className="stream-hint">at the reserve you'd net {fmtUsd(Number(reserve) * 0.92)}</span>
             )}
           </div>
-          <div className="faint small mt8">
+          <div className="stream-hint">
             A thin room has a low ceiling: real sales need an audience. Tips, followers and sales all land when you wrap.
           </div>
         </div>
       </div>
 
       {lots && lots.recent.length > 0 && (
-        <div className="row mt8" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="stream-lot-recent">
           {lots.recent.map((r) => (
-            <span
-              key={r.id}
-              className="badge"
-              style={{ padding: '3px 8px', borderColor: r.status === 'sold' ? 'var(--green)' : 'var(--red)' }}
-            >
+            <span key={r.id} className={`stream-lot-pill${r.status === 'sold' ? ' is-sold' : ' is-passed'}`}>
               {r.status === 'sold' ? `SOLD · ${r.name} · ${fmtUsd(r.soldPrice ?? 0)}` : `PASSED · ${r.name}`}
             </span>
           ))}
         </div>
       )}
-    </div>
+    </section>
   )
 }
 
-function StreamHead() {
+function StreamHead({ live = false }: { live?: boolean }) {
   return (
-    <div className="page-head desk">
-      <div className="ph-id">
-        <span className="ph-mark" aria-hidden>📡</span>
-        <div>
-          <h1>Stream</h1>
-          <div className="sub">Run your own pack-opening stream — real product, real rips, a card on the block and chat that never sleeps.</div>
-        </div>
+    <header className="stream-hero">
+      <span className="stream-hero-mark" aria-hidden><Icon name="mic" size={24} /></span>
+      <div className="stream-hero-main">
+        <span className="stream-kicker"><Icon name="radio" size={13} /> Broadcast studio</span>
+        <h1 className="stream-title">Stream</h1>
+        <div className="stream-sub">Run your own pack-opening stream — real product, real rips, a card on the block and chat that never sleeps.</div>
       </div>
-    </div>
+      <div className="stream-hero-side">
+        <span className={`stream-status-chip${live ? ' is-live' : ''}`}>
+          <Icon name={live ? 'signal' : 'radio'} size={14} /> {live ? 'On air' : 'Studio ready'}
+        </span>
+      </div>
+    </header>
   )
 }
 
@@ -1180,42 +1279,44 @@ function SponsorSection({
 }) {
   const safeOffers = offers ?? []
   return (
-    <div className="mt14">
+    <div className="stream-sponsor-wrap">
       {contract && (
-        <div className="panel" style={{ borderColor: 'var(--yellow)' }}>
-          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <section className="stream-panel stream-sponsor">
+          <div className="stream-sec-head">
             <div>
-              <b>💼 {contract.brand}</b>
-              <div className="small faint">
-                Open {contract.packsRequired} {contract.kind} pack{contract.packsRequired === 1 ? '' : 's'} on stream — {fmtUsd(contract.payoutPerPack)} each + {contract.followerBonus} followers on completion
-              </div>
+              <span className="stream-kicker"><Icon name="briefcase" size={13} /> Sponsor deal</span>
+              <h3>{contract.brand}</h3>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <b style={{ color: contract.remaining === 0 ? 'var(--green)' : undefined }}>
-                {contract.remaining === 0 ? '✅ Delivered — pays at stream end' : `${contract.packsDelivered}/${contract.packsRequired} delivered · ${contract.remaining} to go`}
-              </b>
-              <div className="faint small">worth {fmtUsd(contract.payoutPerPack * contract.packsRequired)} total</div>
-            </div>
+            <span className={`stream-status-pill${contract.remaining === 0 ? ' is-good' : ''}`}>
+              {contract.remaining === 0
+                ? <><Icon name="circle-check" size={13} /> Delivered — pays at stream end</>
+                : `${contract.packsDelivered}/${contract.packsRequired} delivered · ${contract.remaining} to go`}
+            </span>
           </div>
-        </div>
+          <p className="stream-lead">
+            Open {contract.packsRequired} {contract.kind} pack{contract.packsRequired === 1 ? '' : 's'} on stream — {fmtUsd(contract.payoutPerPack)} each + {contract.followerBonus} followers on completion
+          </p>
+          <ProgressBar value={Math.min(contract.packsDelivered, contract.packsRequired)} max={Math.max(1, contract.packsRequired)} tone={contract.remaining === 0 ? 'positive' : 'accent'} label="Sponsor packs delivered" />
+          <div className="stream-meta">worth {fmtUsd(contract.payoutPerPack * contract.packsRequired)} total</div>
+        </section>
       )}
       {safeOffers.length > 0 && (
-        <div>
-          <b className="small">📩 Sponsor offers</b>
-          <div className="grid cols2 mt8">
+        <section className="stream-section">
+          <h3 className="stream-section-title"><Icon name="inbox" size={16} /> Sponsor offers</h3>
+          <div className="stream-offers-grid">
             {safeOffers.map((o) => (
-              <div key={o.id} className="panel" style={{ margin: 0 }}>
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div key={o.id} className="stream-offer">
+                <div className="stream-offer-head">
                   <div>
                     <b>{o.brand}</b>
-                    <div className="faint small" style={{ fontStyle: 'italic' }}>"{o.tagline}"</div>
+                    <div className="stream-quote">"{o.tagline}"</div>
                   </div>
-                  <span className="badge">{o.kind}</span>
+                  <span className="stream-tag">{o.kind}</span>
                 </div>
-                <div className="small mt8">
-                  <b>{o.packsRequired}</b> × {o.kind} pack{o.packsRequired === 1 ? '' : 's'} · <b style={{ color: 'var(--green)' }}>{fmtUsd(o.totalPayout)}</b> ({fmtUsd(o.payoutPerPack)}/pack) · +{o.followerBonus} followers
+                <div className="stream-offer-facts">
+                  <b>{o.packsRequired}</b> × {o.kind} pack{o.packsRequired === 1 ? '' : 's'} · <b className="is-good">{fmtUsd(o.totalPayout)}</b> ({fmtUsd(o.payoutPerPack)}/pack) · +{o.followerBonus} followers
                 </div>
-                <div className="row mt8" style={{ justifyContent: 'flex-end', gap: 8 }}>
+                <div className="stream-offer-actions">
                   <button className="small" disabled={busy} onClick={() => onDecline(o.id)}>Pass</button>
                   <button className="primary small" disabled={busy || !!contract} onClick={() => onAccept(o.id)}>
                     {contract ? 'Deal active' : 'Sign deal'}
@@ -1224,7 +1325,7 @@ function SponsorSection({
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
     </div>
   )
@@ -1240,48 +1341,48 @@ function AnalyticsSection({ followers }: { followers: number }) {
   const maxFpp = Math.max(...data.ranking.map((r) => r.followersPerPack), 0.001)
 
   return (
-    <div className="panel mt14">
-      <b>📊 Channel analytics</b>
-      <div className="row mt8" style={{ gap: 22, flexWrap: 'wrap' }}>
-        <div><div className="faint small">FOLLOWERS / STREAM</div><b>+{data.totals.followersPerStream}</b></div>
-        <div><div className="faint small">AVG PEAK VIEWERS</div><b>{data.totals.avgPeak}</b></div>
-        <div><div className="faint small">FOLLOWERS GAINED</div><b style={{ color: 'var(--green)' }}>+{data.totals.followersGained}</b></div>
-        <div><div className="faint small">CURRENT FOLLOWERS</div><b>{followers}</b></div>
+    <section className="stream-panel stream-analytics">
+      <div className="stream-sec-head">
+        <div>
+          <span className="stream-kicker"><Icon name="chart" size={13} /> Performance</span>
+          <h3>Channel analytics</h3>
+        </div>
+      </div>
+      <div className="stream-mini-stats">
+        <div className="stream-mini-stat"><span>Followers / stream</span><b>+{data.totals.followersPerStream}</b></div>
+        <div className="stream-mini-stat"><span>Avg peak viewers</span><b>{data.totals.avgPeak}</b></div>
+        <div className="stream-mini-stat"><span>Followers gained</span><b className="is-good">+{data.totals.followersGained}</b></div>
+        <div className="stream-mini-stat"><span>Current followers</span><b>{followers}</b></div>
       </div>
 
       {data.history.length > 1 && (
-        <div className="mt14">
-          <b className="small">Viewer history (peak per stream)</b>
-          <div className="row mt8" style={{ alignItems: 'flex-end', gap: 4, height: 90 }}>
+        <div className="stream-analytics-block">
+          <b className="stream-subhead">Viewer history (peak per stream)</b>
+          <div className="stream-bars">
             {[...data.history].reverse().map((h) => (
-              <div key={h.id} style={{ flex: 1, minWidth: 8 }} title={`${h.product} — peak ${h.peak}, +${h.gain ?? '?'} followers`}>
-                <div
-                  style={{
-                    height: `${Math.max(6, (h.peak / maxPeak) * 90)}px`,
-                    background: 'linear-gradient(180deg, var(--green), transparent)',
-                    borderRadius: '3px 3px 0 0',
-                  }}
-                />
+              <div key={h.id} className="stream-bar-wrap" title={`${h.product} — peak ${h.peak}, +${h.gain ?? '?'} followers`}>
+                <div className="stream-bar" style={{ height: `${Math.max(6, (h.peak / maxPeak) * 90)}px` }} />
               </div>
             ))}
           </div>
-          <div className="faint small">oldest → newest · {data.history.length} streams · followers {followers - data.totals.followersGained} → {followers}</div>
+          <div className="stream-bars-caption">oldest → newest · {data.history.length} streams · followers {followers - data.totals.followersGained} → {followers}</div>
         </div>
       )}
 
       {data.ranking.length > 0 && (
-        <div className="mt14">
-          <b className="small">Growth by product (followers per pack opened)</b>
-          <div className="mt8">
+        <div className="stream-analytics-block">
+          <b className="stream-subhead">Growth by product (followers per pack opened)</b>
+          <div className="stream-rankings">
             {data.ranking.map((r, i) => (
-              <div key={r.product} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '4px 0' }}>
-                <span className="small" style={{ flex: '0 0 auto', maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.product}>
-                  {i === 0 && '⭐ '}{r.product}
+              <div key={r.product} className="stream-rank-row">
+                <span className="stream-rank-name" title={r.product}>
+                  {i === 0 && <Icon name="star" size={12} className="stream-star" />}
+                  {r.product}
                 </span>
-                <div style={{ flex: 1, height: 8, background: 'color-mix(in srgb, var(--green) 15%, transparent)', borderRadius: 4, overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.max(4, (r.followersPerPack / maxFpp) * 100)}%`, height: '100%', background: 'var(--green)', borderRadius: 4 }} />
+                <div className="stream-rank-track">
+                  <div className="stream-rank-fill" style={{ width: `${Math.max(4, (r.followersPerPack / maxFpp) * 100)}%` }} />
                 </div>
-                <span className="faint small" style={{ flex: '0 0 auto' }}>
+                <span className="stream-rank-meta">
                   +{r.followersPerPack}/pack · {r.streams} stream{r.streams === 1 ? '' : 's'} · peak {r.avgPeak}
                 </span>
               </div>
@@ -1289,7 +1390,7 @@ function AnalyticsSection({ followers }: { followers: number }) {
           </div>
         </div>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -1299,10 +1400,16 @@ function StreamHistory() {
     api.streamHistory().then(setRows).catch(() => setRows([]))
   }, [])
   if (!rows) return null
-  if (rows.length === 0) return <div className="faint small">No streams yet — your first broadcast writes itself here.</div>
+  if (rows.length === 0) {
+    return (
+      <div className="stream-empty-line">
+        <Icon name="radio" size={15} /> No streams yet — your first broadcast writes itself here.
+      </div>
+    )
+  }
   return (
-    <div className="table-wrap mt8">
-      <table>
+    <div className="stream-table-wrap">
+      <table className="stream-table">
         <thead>
           <tr><th>Product</th><th>Packs</th><th>Peak viewers</th><th>Tips</th><th>Best pull</th><th>Date</th></tr>
         </thead>
@@ -1314,7 +1421,7 @@ function StreamHistory() {
               <td>{r.peakViewers}</td>
               <td>{fmtUsd(r.donationsTotal)}</td>
               <td>{r.best ? `${r.best.name} (${fmtUsd(r.best.value)})` : '—'}</td>
-              <td className="faint small">{new Date(r.startedAt).toLocaleDateString()}</td>
+              <td className="stream-table-muted">{new Date(r.startedAt).toLocaleDateString()}</td>
             </tr>
           ))}
         </tbody>
@@ -1323,18 +1430,31 @@ function StreamHistory() {
   )
 }
 
+const CHAT_ICONS: IconName[] = ['user', 'users', 'heart', 'star', 'eye', 'message-circle', 'flame', 'zap', 'ghost', 'sparkles', 'trophy', 'crown']
+
+function chatAvatarIcon(line: StreamChat): IconName {
+  if (line.who === 'STREAM' || line.avatar === '\u{1F4E3}') return 'megaphone'
+  if (line.who === 'anonymous tip' || line.avatar === '\u{1F4B0}') return 'coins'
+  if (line.avatar === '\u{1F528}') return 'gavel'
+  if (line.avatar === '\u{1F6AB}') return 'x-circle'
+  if (line.avatar === '\u{1F914}') return 'message-circle'
+  let sum = 0
+  for (let i = 0; i < line.who.length; i += 1) sum = (sum + line.who.charCodeAt(i)) % CHAT_ICONS.length
+  return CHAT_ICONS[sum]
+}
+
 function ChatBox({ lines }: { lines: StreamChat[] }) {
   const ref = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     ref.current?.scrollTo({ top: 999999, behavior: 'smooth' })
   }, [lines.length])
   return (
-    <div className="chat-box" ref={ref}>
-      {lines.length === 0 && <div className="faint small">Chat is quiet… rip a pack.</div>}
+    <div className="stream-chat-box" ref={ref}>
+      {lines.length === 0 && <div className="stream-chat-empty"><Icon name="message-circle" size={15} /> Chat is quiet… rip a pack.</div>}
       {lines.map((l, i) => (
-        <div key={i} className={`chat-line${l.who === 'anonymous tip' ? ' donation' : ''}${l.who === 'STREAM' ? ' system' : ''}`}>
-          <span className="chat-avatar">{l.avatar}</span>
-          <div className="grow"><b>{l.who}</b> <span>{l.text}</span></div>
+        <div key={i} className={`stream-chat-line${l.who === 'anonymous tip' ? ' is-donation' : ''}${l.who === 'STREAM' ? ' is-system' : ''}`}>
+          <span className="stream-chat-avatar"><Icon name={chatAvatarIcon(l)} size={13} /></span>
+          <div className="stream-chat-body"><b>{l.who}</b> <span>{l.text}</span></div>
         </div>
       ))}
     </div>

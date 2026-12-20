@@ -70,7 +70,7 @@ export function stats() {
     .map((line) => ({ line, revenue: round2(series.reduce((a, d) => a + d[line], 0)) }))
     .sort((a, b) => b.revenue - a.revenue)[0]
 
-  const LINE_LABEL: Record<string, string> = { cases: '🪞 Case sales', bulk: '🗑️ Dollar bins', bags: '🎁 Grab bags' }
+  const LINE_LABEL: Record<string, string> = { cases: 'Case sales', bulk: 'Dollar bins', bags: 'Grab bags' }
 
   return {
     open: true as const,

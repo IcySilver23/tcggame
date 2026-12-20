@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { api } from './api'
+import { setSoundEnabled, soundEnabled } from './audio'
 import { installClientClock } from './lib/clock'
 import type { CardDetailResponse, GameStateResponse } from './types'
 
@@ -26,7 +27,9 @@ function announceNewReleases(state: GameStateResponse | null) {
   const u = s.updatedSets.length
   const names = s.newSets.slice(0, 2).map((x) => x.name).join(' & ')
   useStore.getState().toast(
-    `🆕 ${n > 0 ? `New release${n > 1 ? 's' : ''}: ${names}${n > 2 ? ` +${n - 2} more` : ''}` : `Catalog update: ${s.updatedSets[0].name}${u > 1 ? ` +${u - 1} more` : ''} gained new cards`}`,
+    n > 0
+      ? `New release${n > 1 ? 's' : ''}: ${names}${n > 2 ? ` +${n - 2} more` : ''}`
+      : `Catalog update: ${s.updatedSets[0].name}${u > 1 ? ` +${u - 1} more` : ''} gained new cards`,
     'good',
   )
 }
@@ -34,9 +37,12 @@ function announceNewReleases(state: GameStateResponse | null) {
 /** How card grids render — persisted across sessions. */
 export type Density = 'comfortable' | 'compact' | 'list'
 const DENSITY_KEY = 'tcglife.density'
-export function loadDensity(): Density {
+export function storedDensity(): Density | null {
   const v = localStorage.getItem(DENSITY_KEY)
-  return v === 'compact' || v === 'list' ? v : 'comfortable'
+  return v === 'comfortable' || v === 'compact' || v === 'list' ? v : null
+}
+export function loadDensity(): Density {
+  return storedDensity() ?? 'comfortable'
 }
 
 /**
@@ -74,7 +80,7 @@ export function loadBrowseMode(): BrowseMode {
 export type Theme = 'dark' | 'light' | 'ember' | 'tide' | 'sakura' | 'forest' | 'nebula' | 'graphite' | 'frost' | 'parchment'
 export type ThemeInfo = { id: Theme; label: string; blurb: string; light: boolean; swatch: string[] }
 export const THEMES: ThemeInfo[] = [
-  { id: 'dark', label: 'Midnight', blurb: 'the night chrome: card art carries the colour.', light: false, swatch: ['#0d1230', '#1a2247', '#6f9bff'] },
+  { id: 'dark', label: 'Midnight', blurb: 'the night chrome: card art carries the colour.', light: false, swatch: ['#101217', '#1B1F27', '#E8B86D'] },
   { id: 'light', label: 'Daylight', blurb: 'the paper TCG look: white cards on a blue-checked playmat.', light: true, swatch: ['#e8f0fd', '#ffffff', '#2e6ad1'] },
   { id: 'ember', label: 'Ember', blurb: 'a warm dark: charcoal shelves under amber lamps.', light: false, swatch: ['#1a1110', '#2a1c1a', '#ffb066'] },
   { id: 'tide', label: 'Tide', blurb: 'a deep-sea dark: teal boards under a cold shop light.', light: false, swatch: ['#071c22', '#0f2c33', '#5fe0cf'] },
@@ -107,11 +113,34 @@ function initTheme(): Theme {
   return t
 }
 
+/** Reduced motion: an in-app switch that also follows the system setting. */
+const MOTION_KEY = 'tcglife.motion'
+function loadReduceMotion(): boolean {
+  const v = localStorage.getItem(MOTION_KEY)
+  if (v === 'on') return true
+  if (v === 'off') return false
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
+function applyReduceMotion(on: boolean) {
+  const el = document.documentElement
+  if (on) el.dataset.reduceMotion = '1'
+  else delete el.dataset.reduceMotion
+}
+function initReduceMotion(): boolean {
+  const on = loadReduceMotion()
+  applyReduceMotion(on)
+  return on
+}
+
 type Store = {
   state: GameStateResponse | null
   toasts: Toast[]
   theme: Theme
   setTheme: (t: Theme) => void
+  soundOn: boolean
+  setSoundOn: (on: boolean) => void
+  reduceMotion: boolean
+  setReduceMotion: (on: boolean) => void
   density: Density
   setDensity: (d: Density) => void
   browse: BrowseMode
@@ -140,6 +169,17 @@ export const useStore = create<Store>((set, get) => ({
     localStorage.setItem(THEME_KEY, t)
     applyTheme(t)
     set({ theme: t })
+  },
+  soundOn: soundEnabled(),
+  setSoundOn: (on) => {
+    setSoundEnabled(on)
+    set({ soundOn: on })
+  },
+  reduceMotion: initReduceMotion(),
+  setReduceMotion: (on) => {
+    localStorage.setItem(MOTION_KEY, on ? 'on' : 'off')
+    applyReduceMotion(on)
+    set({ reduceMotion: on })
   },
   density: loadDensity(),
   setDensity: (d) => {

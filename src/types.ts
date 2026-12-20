@@ -35,10 +35,10 @@ export type CardRow = {
   set_release_date?: string
   set_total?: number | null
   price?: ResolvedPrice
+  /** Real 7-day quote move (fraction, e.g. 0.05 = +5%). Null when there is no week-old quote to compare. */
+  change7d?: number | null
   /** Copies you hold in a labelled printing (a stamped reverse, a Sequin copy) — plain copies are not listed. */
   ownedVariants?: { variant: string; label: string; qty: number }[]
-  market_price?: number | null
-  market_at?: string | null
   ownedQty?: number
 }
 
@@ -206,6 +206,8 @@ export type ProductDetail = {
     avg: number
     p50: number
     p90: number
+    /** Number of simulated packs behind p50/p90 (300). */
+    runs?: number
     topChases: { id: string; name: string; rarity: string; value: number }[]
   }
   /** A General Mills mini pack's Sequin contents and odds; null otherwise. */
@@ -343,6 +345,16 @@ export type PullRow = {
   opened_at: string
   name: string
   set_name: string
+}
+
+export type PullHistoryPage = {
+  pulls: PullRow[]
+  /** Rows matching the current search and Hits-only filter. */
+  total: number
+  /** All player pulls, before filters. */
+  allTotal: number
+  offset: number
+  limit: number
 }
 
 export type ActivityRow = { id: number; kind: string; message: string; amount: number | null; created_at: string; href?: string | null }

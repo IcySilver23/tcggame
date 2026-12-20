@@ -9,8 +9,10 @@ import {
   type TcgTournamentOpponent,
   type TcgTournamentStatus,
 } from '../api'
-import { EmptyState, LoadFailure, fmtUsd } from '../components'
+import { LoadFailure, fmtUsd } from '../components'
 import { useStore } from '../store'
+import { Button, EmptyState as UiEmpty } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { BattleBoard } from './TcgBattle'
 
 // ---------------------------------------------------------------------------
@@ -24,6 +26,19 @@ import { BattleBoard } from './TcgBattle'
 type ActiveStatus = Extract<TcgTournamentStatus, { active: true }>
 type InactiveStatus = Extract<TcgTournamentStatus, { active: false }>
 
+// Opponent rows carry an id; render a typed icon instead of the server's
+// avatar emoji so the bracket stays consistent with the icon set.
+const OPPONENT_ICON: Record<string, IconName> = {
+  rookie: 'user',
+  veteran: 'academy',
+  champion: 'crown',
+  ace: 'star',
+  scout: 'search',
+  rival: 'user',
+  master: 'trophy',
+}
+const opponentIcon = (id?: string | null): IconName => OPPONENT_ICON[id ?? ''] ?? 'bot'
+
 function fmtCountdown(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000))
   const m = Math.floor(total / 60)
@@ -33,23 +48,27 @@ function fmtCountdown(ms: number): string {
 
 function TournamentResult({ last }: { last: TcgTournamentLast }) {
   const won = last.status === 'won'
+  const label = won ? 'Champion' : last.status === 'abandoned' ? 'Withdrew' : 'Eliminated'
   return (
-    <div className={`panel tcg-tournament-result${won ? ' win' : ''}`}>
-      <div className="home-sec-head">
-        <b className="small">
-          {won ? '🏆 Champion — ' : last.status === 'abandoned' ? 'Withdrew — ' : 'Eliminated — '}
-          {last.title}
-        </b>
-        <span className="faint small">{last.size} players · locked deck {last.deckName}</span>
+    <section className={`panel tcg-tournament-result${won ? ' win' : ''}`} aria-label="Last tournament result">
+      <div className="tcg-result-head">
+        <span className="tcg-result-mark" aria-hidden>
+          <Icon name={won ? 'trophy' : last.status === 'abandoned' ? 'undo' : 'alert-circle'} size={21} />
+        </span>
+        <div className="tcg-result-title-wrap">
+          <div className="tcg-kicker">{label}</div>
+          <h2 className="tcg-result-title">{last.title}</h2>
+        </div>
+        <span className="tcg-result-meta">{last.size} players · locked deck {last.deckName}</span>
       </div>
-      <div className="small">
+      <p className="tcg-result-copy">
         {won
           ? `Prize: 1× ${last.prizeName} added to sealed stock.`
           : last.status === 'abandoned'
             ? 'Entry fee forfeited.'
             : `Knocked out in the ${last.roundLabel}.`}
-      </div>
-    </div>
+      </p>
+    </section>
   )
 }
 
@@ -62,14 +81,22 @@ function TcgBracketView({
   opponents: TcgTournamentOpponent[]
   roundLabels: string[]
 }) {
-  const nameOf = (id: string | null) => {
-    if (!id) return '—'
-    if (id === '__you__') return 'You'
+  const renderName = (id: string | null) => {
+    if (!id) return <span className="tcg-bracket-empty">—</span>
+    if (id === '__you__') {
+      return <span className="tcg-bracket-opp is-you"><Icon name="user" size={12} /> You</span>
+    }
     const opponent = opponents.find((entry) => entry.id === id)
-    return opponent ? `${opponent.avatar} ${opponent.name}` : id
+    if (!opponent) return <span className="tcg-bracket-opp">{id}</span>
+    return (
+      <span className="tcg-bracket-opp">
+        <span className="tcg-mini-avatar" aria-hidden><Icon name={opponentIcon(opponent.id)} size={12} /></span>
+        {opponent.name}
+      </span>
+    )
   }
   return (
-    <div className="tcg-bracket">
+    <div className="tcg-bracket" role="group" aria-label="Tournament bracket">
       {bracket.map((round, ri) => (
         <div className="tcg-bracket-round" key={ri}>
           <div className="tcg-bracket-round-name">
@@ -86,7 +113,10 @@ function TcgBracketView({
                     const out = slot.winner != null && slot.winner !== id
                     return (
                       <div className={`tcg-bracket-line${won ? ' won' : ''}${out ? ' out' : ''}`} key={side}>
-                        <span>{won ? '✓ ' : ''}{nameOf(id)}</span>
+                        <span className="tcg-bracket-name">
+                          {won && <Icon name="check" size={12} className="tcg-bracket-check" />}
+                          {renderName(id)}
+                        </span>
                       </div>
                     )
                   })}
@@ -114,42 +144,63 @@ function ActiveTournament({
   onAbandon: () => void
 }) {
   const expired = remainingMs === 0
+  const urgent = !expired && remainingMs != null && remainingMs <= 5 * 60_000
   return (
-    <div className="panel tcg-tournament-active">
-      <div className="home-sec-head">
-        <b className="small">🏆 {status.title}</b>
-        <span className="faint small">
-          {status.size} players · {fmtUsd(status.entry)} entry · 1× {status.prizeName} prize
-        </span>
-      </div>
-      <div className="tcg-tournament-facts">
-        <div><span className="faint small">Round</span><b>{status.roundLabel}</b></div>
-        <div><span className="faint small">Locked deck</span><b>{status.deckName}</b></div>
-        <div><span className="faint small">Round timer</span><b>{remainingMs != null ? fmtCountdown(remainingMs) : '—'}</b></div>
-        <div>
-          <span className="faint small">Next opponent</span>
-          <b>{status.nextOpponent ? `${status.nextOpponent.avatar} ${status.nextOpponent.name}` : '—'}</b>
+    <section className={`panel tcg-tournament-active${expired ? ' is-expired' : ''}`} aria-label="Active tournament">
+      <div className="tcg-panel-head">
+        <div className="tcg-panel-title">
+          <span className="tcg-panel-mark" aria-hidden><Icon name="trophy" size={19} /></span>
+          <div>
+            <div className="tcg-kicker">Bracket in progress</div>
+            <h2>{status.title}</h2>
+          </div>
+        </div>
+        <div className="tcg-head-facts">
+          <span><Icon name="users" size={13} /> {status.size} players</span>
+          <span><Icon name="banknote" size={13} /> {fmtUsd(status.entry)} entry</span>
+          <span><Icon name="gift" size={13} /> 1× {status.prizeName}</span>
         </div>
       </div>
-      <div className="small" style={{ marginTop: 8 }}>
+      <div className="tcg-tournament-facts">
+        <div><span><Icon name="swords" size={12} /> Round</span><b>{status.roundLabel}</b></div>
+        <div><span><Icon name="lock" size={12} /> Locked deck</span><b>{status.deckName}</b></div>
+        <div className={expired ? 'is-expired' : urgent ? 'is-urgent' : ''}>
+          <span><Icon name="timer" size={12} /> Round timer</span>
+          <b>{remainingMs != null ? fmtCountdown(remainingMs) : '—'}</b>
+        </div>
+        <div>
+          <span><Icon name="target" size={12} /> Next opponent</span>
+          <b>
+            {status.nextOpponent ? (
+              <>
+                <span className="tcg-avatar" aria-hidden><Icon name={opponentIcon(status.nextOpponent.id)} size={13} /></span>
+                {status.nextOpponent.name}
+              </>
+            ) : '—'}
+          </b>
+        </div>
+      </div>
+      <p className={`tcg-tournament-note${expired ? ' is-expired' : ''}`}>
         {expired
           ? 'The round timer expired. The bracket will close this round as a loss.'
           : status.nextOpponent
             ? 'Your deck is locked for the whole bracket. Win this round to advance.'
             : 'No match is ready in this round.'}
-      </div>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-        <button
-          className="primary small"
+      </p>
+      <div className="tcg-actions">
+        <Button
+          variant="primary"
+          size="sm"
+          icon="play"
           disabled={busy || !status.nextOpponent || expired}
           onClick={onPlay}
         >
           {busy ? 'Starting…' : `Play ${status.roundLabel}`}
-        </button>
-        <button className="small ghost" disabled={busy} onClick={onAbandon}>Withdraw</button>
+        </Button>
+        <Button variant="ghost" size="sm" icon="door" disabled={busy} onClick={onAbandon}>Withdraw</Button>
       </div>
       <TcgBracketView bracket={status.bracket} opponents={status.opponents} roundLabels={status.rounds} />
-    </div>
+    </section>
   )
 }
 
@@ -170,69 +221,96 @@ function TournamentLobby({
 }) {
   const legalDecks = decks.decks.filter((deck) => deck.validation?.ok)
   return (
-    <div className="panel tcg-tournament-lobby">
-      <div className="home-sec-head">
-        <b className="small">🏆 TCG tournaments</b>
-        <span className="faint small">Single elimination · locked deck · 30-minute round timer</span>
+    <section className="panel tcg-tournament-lobby" aria-label="TCG tournaments">
+      <div className="tcg-panel-head">
+        <div className="tcg-panel-title">
+          <span className="tcg-panel-mark" aria-hidden><Icon name="trophy" size={19} /></span>
+          <div>
+            <div className="tcg-kicker">Single elimination</div>
+            <h2>TCG tournaments</h2>
+          </div>
+        </div>
+        <div className="tcg-head-facts">
+          <span><Icon name="lock" size={13} /> Locked deck</span>
+          <span><Icon name="timer" size={13} /> 30-minute rounds</span>
+        </div>
       </div>
-      <div className="small">
+      <p className="tcg-panel-copy">
         Choose a legal saved deck. The deck is locked when you enter and cannot change during the bracket.
         Entry is paid in cash; the prize is an existing Pack Shop product added to sealed stock. No exclusive cards.
-      </div>
+      </p>
       <div className="tcg-tournament-decks">
-        <b className="small">Locked deck</b>
+        <div className="tcg-subhead"><Icon name="lock" size={15} /> Locked deck</div>
         {legalDecks.length === 0 ? (
-          <EmptyState
-            icon="🗂"
-            text="No legal saved deck"
-            sub="Build a legal 60-card deck on the TCG Battle tab before you enter a tournament."
-            action={{ label: 'Open TCG Battle', onClick: () => { window.location.hash = '#/tcg' } }}
+          <UiEmpty
+            icon="library"
+            title="No legal saved deck"
+            text="Build a legal 60-card deck on the TCG Battle tab before you enter a tournament."
+            action={
+              <Button variant="primary" size="sm" icon="swords" onClick={() => { window.location.hash = '#/tcg' }}>
+                Open TCG Battle
+              </Button>
+            }
           />
         ) : (
-          <div className="stack" style={{ marginTop: 6 }}>
+          <div className="tcg-deck-choices" role="group" aria-label="Saved decks">
             {legalDecks.map((deck) => (
-              <div
+              <button
+                type="button"
                 key={deck.id}
                 className={`tcg-deck-row${selectedDeckId === deck.id ? ' on' : ''}`}
+                aria-pressed={selectedDeckId === deck.id}
                 onClick={() => onSelectDeck(deck.id)}
               >
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="small">
+                <span className="tcg-deck-icon" aria-hidden>
+                  <Icon name={selectedDeckId === deck.id ? 'circle-check' : 'layers'} size={17} />
+                </span>
+                <span className="tcg-deck-info">
+                  <span className="tcg-deck-name">
                     <b>{deck.name}</b> <span className="badge">{deck.format}</span>{' '}
-                    <span className="faint">{deck.cards.length} / 60</span>
-                  </div>
-                  <div className="small" style={{ color: 'var(--green)' }}>✓ Legal — ready to lock</div>
-                </div>
-              </div>
+                    <span className="faint small">{deck.cards.length} / 60</span>
+                  </span>
+                  <span className="tcg-deck-note"><Icon name="circle-check" size={13} /> Legal — ready to lock</span>
+                </span>
+              </button>
             ))}
           </div>
         )}
       </div>
       <div className="tcg-tournament-formats">
-        {status.formats.map((format) => (
-          <div className="panel tcg-tournament-format" key={format.size}>
-            <div className="home-sec-head">
-              <b className="small">{format.title}</b>
-              <span className="badge">{format.size} players</span>
-            </div>
-            <div className="small">{format.rounds.join(' → ')}</div>
-            <div className="small">Entry {fmtUsd(format.entry)} · Prize 1× {format.prizeName}</div>
-            <div className="faint small">
-              {format.windowOpen
-                ? `${format.windowLabel} window is open now.`
-                : `${format.windowLabel} window is closed — check the Calendar.`}
-            </div>
-            <button
-              className="primary small"
-              disabled={busy || !format.windowOpen || legalDecks.length === 0 || !selectedDeckId}
-              onClick={() => onJoin(format.size)}
-            >
-              {format.windowOpen ? `Enter ${format.title}` : `${format.title} window closed`}
-            </button>
-          </div>
-        ))}
+        {status.formats.map((format) => {
+          const open = format.windowOpen
+          return (
+            <article key={format.size} className={`panel tcg-tournament-format${open ? ' is-open' : ' is-closed'}`}>
+              <div className="tcg-format-head">
+                <h3><Icon name="trophy" size={15} /> {format.title}</h3>
+                <span className="badge">{format.size} players</span>
+              </div>
+              <div className="tcg-format-rounds">{format.rounds.join(' → ')}</div>
+              <div className="tcg-format-meta">
+                <span><Icon name="banknote" size={13} /> Entry {fmtUsd(format.entry)}</span>
+                <span><Icon name="gift" size={13} /> Prize 1× {format.prizeName}</span>
+              </div>
+              <div className={`tcg-format-window${open ? ' is-open' : ''}`}>
+                <Icon name={open ? 'circle-check' : 'lock'} size={13} />
+                {open
+                  ? `${format.windowLabel} window is open now.`
+                  : `${format.windowLabel} window is closed — check the Calendar.`}
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={open ? 'play' : 'lock'}
+                disabled={busy || !format.windowOpen || legalDecks.length === 0 || !selectedDeckId}
+                onClick={() => onJoin(format.size)}
+              >
+                {format.windowOpen ? `Enter ${format.title}` : `${format.title} window closed`}
+              </Button>
+            </article>
+          )
+        })}
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -395,20 +473,24 @@ export function TcgTournamentTab() {
 
   if (loadState === 'error') {
     return (
-      <LoadFailure
-        what="TCG tournaments"
-        sub="The local server did not answer. No entry was paid."
-        onRetry={() => { setLoadState('loading'); load() }}
-      />
+      <div className="tcg-hub tcg-state-wrap">
+        <LoadFailure
+          what="TCG tournaments"
+          sub="The local server did not answer. No entry was paid."
+          onRetry={() => { setLoadState('loading'); load() }}
+        />
+      </div>
     )
   }
   if (loadState === 'loading' || !status || !decks) {
     return (
-      <EmptyState
-        icon="🏆"
-        text="Opening TCG tournaments…"
-        sub="Reading the bracket windows, saved decks and your last result."
-      />
+      <div className="tcg-hub tcg-state-wrap">
+        <UiEmpty
+          icon="trophy"
+          title="Opening TCG tournaments…"
+          text="Reading the bracket windows, saved decks and your last result."
+        />
+      </div>
     )
   }
 
@@ -416,12 +498,13 @@ export function TcgTournamentTab() {
     if (!status.active && !battle.finished) {
       return (
         <div className="tcg-hub">
-          <div className="panel">
-            <div className="home-sec-head"><b className="small">⏱ Round timer expired</b></div>
-            <div className="small">This tournament round is no longer active. Close the battle to return to the bracket.</div>
-            <div className="row" style={{ gap: 8, marginTop: 8 }}>
-              <button className="small primary" disabled={busy} onClick={clearBattle}>Back to bracket</button>
+          <div className="panel tcg-notice is-warn">
+            <span className="tcg-notice-mark" aria-hidden><Icon name="timer" size={18} /></span>
+            <div className="tcg-notice-main">
+              <b>Round timer expired</b>
+              <div className="small">This tournament round is no longer active. Close the battle to return to the bracket.</div>
             </div>
+            <Button variant="primary" size="sm" disabled={busy} onClick={clearBattle}>Back to bracket</Button>
           </div>
         </div>
       )
@@ -444,16 +527,22 @@ export function TcgTournamentTab() {
   if (battle && battle.mode !== 'tournament') {
     return (
       <div className="tcg-hub">
-        <div className="panel">
-          <div className="home-sec-head"><b className="small">⚔️ Another TCG battle is active</b></div>
-          <div className="small">
-            Finish or clear your current {battle.mode} TCG battle before you enter a tournament.
+        <div className="panel tcg-notice">
+          <span className="tcg-notice-mark" aria-hidden><Icon name="swords" size={18} /></span>
+          <div className="tcg-notice-main">
+            <b>Another TCG battle is active</b>
+            <div className="small">
+              Finish or clear your current {battle.mode} TCG battle before you enter a tournament.
+            </div>
           </div>
-          <div className="row" style={{ gap: 8, marginTop: 8 }}>
-            <button className="small primary" onClick={() => { window.location.hash = '#/tcg' }}>
-              Open TCG Battle →
-            </button>
-          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            iconRight="arrow-right"
+            onClick={() => { window.location.hash = '#/tcg' }}
+          >
+            Open TCG Battle
+          </Button>
         </div>
       </div>
     )

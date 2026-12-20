@@ -458,7 +458,7 @@ function productId(p: ProductDef): string {
 // Pack value estimation (for the shop UI, labeled ESTIMATED)
 // ---------------------------------------------------------------------------
 
-type PackEstimate = { avg: number; p50: number; p90: number; topChases: { id: string; name: string; rarity: string; value: number }[] }
+type PackEstimate = { avg: number; p50: number; p90: number; runs: number; topChases: { id: string; name: string; rarity: string; value: number }[] }
 
 // Memoized per set — the simulation is too heavy to recompute on every shop
 // request (502 sets × 300 packs × per-card price lookups). Cleared whenever
@@ -673,6 +673,9 @@ export function estimatePackValue(setId: string): PackEstimate {
     avg: round2(expected),
     p50: p(0.5),
     p90: p(0.9),
+    // The number of simulated packs behind p50/p90, so a confirmation can say
+    // how many test rolls the typical return came from.
+    runs: 300,
     topChases: chases.map((c) => ({ id: c.id, name: c.name, rarity: c.rarity, value: round2(c.market) })),
   }
   estimateCache.set(setId, result)
@@ -1223,7 +1226,8 @@ function openTillPack(row: { id: number; product_id: string; cost: number; quant
     for (const c of cards) {
       insertPull.run(sessionId, tillgift.TILL_PACK_PRODUCT, c.cardId, c.variant || 'normal', c.value, c.rarity ?? null, 0, now, 'player')
     }
-    logActivity('pack', `Opened ${product.name} — ${cards.length} promo cards, value ≈ $${totalValue.toFixed(2)}`, -row.cost)
+    // Opening stock is not a cash outflow — the buy row already carries the cost.
+    logActivity('pack', `Opened ${product.name} — ${cards.length} promo cards, value ≈ $${totalValue.toFixed(2)}`, 0)
   })()
   return {
     sessionId,
@@ -1302,6 +1306,11 @@ export function rollProductPack(
   // pack is the three-card Classic Collection pack.
   const per = spec?.cardsPerPack ?? cardsPerPack
   return rollPack(setId, sessionId, 'booster', per, owner)
+}
+
+/** True when the product name already states its pack count, e.g. "(4 packs)". */
+function nameStatesPacks(name: string, packs: number): boolean {
+  return new RegExp(`\\b${packs}\\s*-?\\s*packs?\\b`, 'i').test(name)
 }
 
 export function openSealed(productId: string) {
@@ -1411,7 +1420,9 @@ export function openSealed(productId: string) {
   if (keepCount < cards.length) {
     logActivity('storage', `${product.name}: the shelf is full — ${cards.length - keepCount} of the ${cards.length} pulls stayed in the wrapper. Rent a locker before the next rip.`, 0)
   }
-  logActivity('pack', `Opened ${product.name}${packsInBox > 1 ? ` (${packsInBox} packs)` : ''} — ${cards.length} cards, value ≈ $${totalValue.toFixed(2)}`, -row.cost)
+  // Opening stock is not a cash outflow — the buy row already carries the cost.
+  const packCount = packsInBox > 1 && !nameStatesPacks(product.name, packsInBox) ? ` (${packsInBox} packs)` : ''
+  logActivity('pack', `Opened ${product.name}${packCount} — ${cards.length} cards, value ≈ $${totalValue.toFixed(2)}`, 0)
   return {
     sessionId: sessions[0].sessionId,
     sessionIds: sessions.map((s) => s.sessionId),
@@ -1770,7 +1781,8 @@ function ripNextPack(box: BoxRow) {
   else db.prepare('UPDATE sealed_box_open SET packs_left = ? WHERE id = ?').run(packsLeft, box.id)
 
   const totalValue = round2(packCards.reduce((a, c) => a + c.value, 0))
-  logActivity('pack', `Opened ${product?.name ?? 'a pack'} — pack ${packIndex} of ${box.packs_total}: ${packCards.length} cards, value ≈ $${totalValue.toFixed(2)}`, -box.per_pack_cost)
+  // Opening stock is not a cash outflow — the buy row already carries the cost.
+  logActivity('pack', `Opened ${product?.name ?? 'a pack'} — pack ${packIndex} of ${box.packs_total}: ${packCards.length} cards, value ≈ $${totalValue.toFixed(2)}`, 0)
 
   return {
     sessionId,

@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react'
 import { INVENTORY_MODES_META, inventoryModeLabel, isInventoryMode, type InventoryModeId } from '../route-meta'
+import { Tabs } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { InventoryView } from './Inventory'
 import { StorageUnitsView } from './StorageUnits'
 
@@ -22,7 +24,7 @@ export { inventoryModeLabel, isInventoryMode }
 export type InventoryMode = {
   id: InventoryModeId
   label: string
-  icon: string
+  icon: IconName
   /** What this mode is for. Hover-only: the tabs stay uncluttered. */
   verb: string
   Component: ComponentType
@@ -44,22 +46,19 @@ export function InventoryHubView({ mode }: { mode?: string }) {
   const Body = active.Component
 
   return (
-    <div className="hub">
-      <div className="hub-bar">
-        <div className="tab-bar hub-tabs" role="tablist" aria-label="Inventory modes">
-          {INVENTORY_MODES.map((m) => (
-            <button
-              key={m.id}
-              role="tab"
-              aria-selected={m.id === active.id}
-              className={`tab ${m.id === active.id ? 'on' : ''}`}
-              title={`${m.label} — ${m.verb}`}
-              onClick={() => go(m.id)}
-            >
-              <span aria-hidden>{m.icon}</span> {m.label}
-            </button>
-          ))}
-        </div>
+    <div className="inv-hub">
+      <div className="inv-bar">
+        <span className="inv-bar-mark">
+          <Icon name="warehouse" size={16} />
+          <span>Stockroom</span>
+        </span>
+        <Tabs<InventoryModeId>
+          items={INVENTORY_MODES.map((m) => ({ id: m.id, label: m.label, icon: m.icon, title: `${m.label} — ${m.verb}` }))}
+          value={active.id}
+          onChange={go}
+          ariaLabel="Inventory modes"
+          className="inv-hub-tabs"
+        />
       </div>
       <Body />
     </div>

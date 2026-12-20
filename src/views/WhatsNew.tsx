@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type ChangelogEntry } from '../api'
 import { verNewer } from '../changelog-badge'
+import { Icon } from '../ui/icons'
 
 export { useWhatsNewBadge } from '../changelog-badge'
 
@@ -76,7 +77,7 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <div className="modal" style={{ width: 'min(560px, 94vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}>
         <div className="modal-head">
           <div>
-            <h2 style={{ margin: 0 }}>{full ? '✨ Full changelog' : "✨ What's New"}</h2>
+            <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="sparkles" size={18} />{full ? 'Full changelog' : "What's New"}</h2>
             <div className="faint small">
               {full
                 ? `${log?.entries.length ?? 0} updates, every item — running v${log?.current ?? ''}`

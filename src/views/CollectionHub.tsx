@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react'
-import { COLLECTION_MODES_META, collectionModeLabel, isCollectionMode, type CollectionModeId } from '../route-meta'
+import { COLLECTION_MODES_META, type CollectionModeId } from '../route-meta'
+import { Tabs } from '../ui/components'
+import type { IconName } from '../ui/icons'
 import { CollectionView } from './Collection'
 import { BindersView } from './Binders'
 import { SetsGalleryView } from './SetDetail'
@@ -18,18 +20,6 @@ import { WishlistView } from './Wishlist'
  * in this hub is available from the first card you own — so the bar carries
  * nothing but the modes themselves.
  */
-export type { CollectionModeId }
-export { collectionModeLabel, isCollectionMode }
-
-export type CollectionMode = {
-  id: CollectionModeId
-  label: string
-  icon: string
-  /** What this mode is for. Hover-only: the tabs stay uncluttered. */
-  verb: string
-  Component: ComponentType
-}
-
 const COLLECTION_COMPONENTS: Record<CollectionModeId, ComponentType> = {
   cards: CollectionView,
   binders: BindersView,
@@ -37,33 +27,35 @@ const COLLECTION_COMPONENTS: Record<CollectionModeId, ComponentType> = {
   wishlist: WishlistView,
 }
 
-export const COLLECTION_MODES: CollectionMode[] = COLLECTION_MODES_META.map((m) => ({ ...m, Component: COLLECTION_COMPONENTS[m.id] }))
+const MODE_ICONS: Record<CollectionModeId, IconName> = {
+  cards: 'grid',
+  binders: 'book',
+  sets: 'layers',
+  wishlist: 'star',
+}
 
 const go = (id: CollectionModeId) => {
   window.location.hash = `#/collection/${id}`
 }
 
 export function CollectionHubView({ mode }: { mode?: string }) {
-  const active = COLLECTION_MODES.find((m) => m.id === mode) ?? COLLECTION_MODES[0]
-  const Body = active.Component
+  const active = COLLECTION_MODES_META.find((m) => m.id === mode) ?? COLLECTION_MODES_META[0]
+  const Body = COLLECTION_COMPONENTS[active.id]
 
   return (
-    <div className="hub">
-      <div className="hub-bar">
-        <div className="tab-bar hub-tabs" role="tablist" aria-label="Collection modes">
-          {COLLECTION_MODES.map((m) => (
-            <button
-              key={m.id}
-              role="tab"
-              aria-selected={m.id === active.id}
-              className={`tab ${m.id === active.id ? 'on' : ''}`}
-              title={`${m.label} — ${m.verb}`}
-              onClick={() => go(m.id)}
-            >
-              <span aria-hidden>{m.icon}</span> {m.label}
-            </button>
-          ))}
-        </div>
+    <div className="hub cg-hub">
+      <div className="cg-hub-bar">
+        <Tabs<CollectionModeId>
+          ariaLabel="Collection modes"
+          value={active.id}
+          onChange={go}
+          items={COLLECTION_MODES_META.map((m) => ({
+            id: m.id,
+            label: m.label,
+            icon: MODE_ICONS[m.id],
+            title: `${m.label} — ${m.verb}`,
+          }))}
+        />
       </div>
       <Body />
     </div>

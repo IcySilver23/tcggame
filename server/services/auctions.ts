@@ -243,7 +243,7 @@ export function consignCard(inventoryId: number) {
   if (!row) return { ok: false, error: 'Card not available to consign' }
   // AUTH META: known fakes trade nowhere but the training wall — and no
   // auction house is authenticating on the player's word.
-  if (row.fake_revealed || row.is_fake) return { ok: false, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → 🛡 Authentication)' }
+  if (row.fake_revealed || row.is_fake) return { ok: false, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)' }
   const anchor = row.graded_grade ? gradedPriceOf(row.card_id, row.graded_grade).usd : valueOf(row.card_id, 'normal', (row.condition as Condition) || 'NM')
   if (anchor <= 0) return { ok: false, error: 'No market data for that card yet' }
 

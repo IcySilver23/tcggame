@@ -241,7 +241,12 @@ function recordDeals(deals: ReadonlyMap<string, DealTerms>): void {
     // A history row must never keep the shop from opening or a deal from being
     // bought. The next process gets another chance to write the snapshot.
   }
-  if (recorded) recordedKey = key
+  if (recorded) {
+    recordedKey = key
+    // The deal board is also a shelf EV input: check it after recording so a
+    // day's discounts are always covered by the one-per-day exception rule.
+    void import('./shelf-ev').then((m) => m.scheduleShelfEvCheck('daily deals')).catch(() => {})
+  }
 }
 
 function claimedProductIds(): Set<string> {

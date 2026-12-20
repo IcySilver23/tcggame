@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type AchievementRow, type AchievementsStatus } from '../api'
 import { EmptyState, fmtDate, LoadFailure } from '../components'
+import { Icon, type IconName } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
 // Achievements — the trophy shelf.
@@ -16,13 +17,46 @@ import { EmptyState, fmtDate, LoadFailure } from '../components'
 // plate — description, progress, when it landed.
 // ---------------------------------------------------------------------------
 
+const ACHIEVEMENT_ICON: Record<string, IconName> = {
+  '🃏': 'card',
+  '📚': 'library',
+  '🏛': 'landmark',
+  '🧩': 'grid',
+  '🎰': 'coins',
+  '🐋': 'crown',
+  '💵': 'banknote',
+  '💎': 'star',
+  '📈': 'trending',
+  '🧾': 'receipt',
+  '⭐': 'star',
+  '🌟': 'sparkles',
+  '🔑': 'key',
+  '✨': 'sparkles',
+  '💠': 'medal',
+  '🎯': 'target',
+  '🔥': 'flame',
+  '⚡': 'zap',
+  '🌋': 'flame',
+  '🏪': 'store',
+  '🛰': 'signal',
+  '🧭': 'map',
+  '🌎': 'map',
+  '⚔️': 'swords',
+  '🏆': 'trophy',
+  '🥇': 'medal',
+}
+
+function achievementIcon(icon: string): IconName {
+  return ACHIEVEMENT_ICON[icon] ?? 'trophy'
+}
+
 const GROUP_LABEL: Record<string, string> = {
-  collection: '📚 Collection',
-  business: '💼 Business',
-  grading: '⚖ Grading',
-  streaks: '🔥 Streaks',
-  empire: '🌎 Empire',
-  battle: '⚔️ TCG Battle',
+  collection: 'Collection',
+  business: 'Business',
+  grading: 'Grading',
+  streaks: 'Streaks',
+  empire: 'Empire',
+  battle: 'TCG Battle',
 }
 
 /** Screens are narrow here; three trophies per plank keeps the names legible. */
@@ -47,7 +81,7 @@ function Trophy({ row, onOpen }: { row: AchievementRow; onOpen: () => void }) {
       {/* The plinth lives on the icon's own box, not the tile — a two-line
           title used to shift the icon out of a disc pinned to the tile top. */}
       <span className="trophy-spot">
-        <span className="trophy-icon" aria-hidden>{row.icon}</span>
+        <span className="trophy-icon" aria-hidden><Icon name={achievementIcon(row.icon)} size={30} /></span>
       </span>
       <span className="trophy-name">{row.title}</span>
       {/* Meter under the label, not between the icon and it — as a bar in the
@@ -67,16 +101,16 @@ function TrophyPlate({ row, onClose }: { row: AchievementRow; onClose: () => voi
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal" style={{ width: 'min(440px, 96vw)' }}>
         <div className="modal-head">
-          <h2>🏆 {done ? 'On the shelf' : row.isNext ? 'Closest to the shelf' : 'Not yet earned'}</h2>
-          <button className="ghost" onClick={onClose}>✕</button>
+          <h2><Icon name="trophy" size={18} /> {done ? 'On the shelf' : row.isNext ? 'Closest to the shelf' : 'Not yet earned'}</h2>
+          <button className="ghost" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
         </div>
         <div className={`trophy-plate${done ? ' is-done' : ''}`}>
-          <div className={`trophy-plate-icon${done ? '' : ' is-locked'}`} aria-hidden>{row.icon}</div>
+          <div className={`trophy-plate-icon${done ? '' : ' is-locked'}`} aria-hidden><Icon name={achievementIcon(row.icon)} size={50} /></div>
           <b className="trophy-plate-title">{row.title}</b>
           <div className="home-mini" style={{ textAlign: 'center' }}>{row.desc}</div>
           {done ? (
             <div className="small" style={{ color: 'var(--green)', fontWeight: 700, marginTop: 8 }}>
-              ✓ Earned {fmtDate(row.unlockedAt)}
+              <Icon name="check" size={13} /> Earned {fmtDate(row.unlockedAt)}
             </div>
           ) : (
             <>
@@ -109,7 +143,7 @@ export function AchievementsView() {
   useEffect(() => { load() }, [])
 
   if (status === 'error') return <LoadFailure what="the trophy case" onRetry={load} />
-  if (!data) return <EmptyState icon="🏆" text="Polishing the trophy case…" sub="Counting every shelf and every unlock." />
+  if (!data) return <EmptyState iconName="trophy" text="Polishing the trophy case…" sub="Counting every shelf and every unlock." />
 
   const pct = Math.round((data.unlockedCount / data.total) * 100)
   const nextUp = data.rows.find((r) => r.isNext && !r.unlockedAt)
@@ -118,7 +152,7 @@ export function AchievementsView() {
     <div>
       <div className="page-head desk">
         <div className="ph-id">
-          <span className="ph-mark" aria-hidden>🏆</span>
+          <span className="ph-mark" aria-hidden><Icon name="trophy" size={19} /></span>
           <div style={{ minWidth: 0 }}>
             <h1>Achievements</h1>
             <div className="sub">{data.total} trophies on {data.groups.length} shelves. Every one you own is lit; the rest are the shape of what's missing.</div>
@@ -134,7 +168,7 @@ export function AchievementsView() {
           </div>
           <div className="right">
             <div className="small">{pct}% of the case</div>
-            {nextUp && <div className="faint small">next: {nextUp.icon} {nextUp.title}</div>}
+            {nextUp && <div className="faint small">next: {nextUp.title}</div>}
           </div>
         </div>
         <div className="bar" style={{ height: 10, marginTop: 10 }}>
@@ -142,7 +176,7 @@ export function AchievementsView() {
         </div>
         {data.recent.length > 0 && (
           <div className="home-mini" style={{ marginTop: 8 }}>
-            Recently shelved: {data.recent.slice(0, 3).map((r) => `${r.icon} ${r.title}`).join(' · ')}
+            Recently shelved: {data.recent.slice(0, 3).map((r) => r.title).join(' · ')}
           </div>
         )}
       </div>

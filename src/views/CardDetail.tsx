@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { useStore } from '../store'
-import { CardImg, ConditionBadge, EyeSkill, fmtDate, fmtUsd, LoadFailure, Modal, OverflowMenu, PriceChart, PriceTag, RarityBadge, slabLabel, SlabCard, SourceBadge, SubStatBars } from '../components'
+import { ConditionBadge, EyeSkill, fmtDate, fmtUsd, OverflowMenu, PriceChart, RarityBadge, slabLabel, SlabCard, SourceBadge, SubStatBars } from '../components'
 import type { Condition } from '../types'
 import { variantTag } from '../variant-label'
+import { Icon } from '../ui/icons'
+import { Badge, Button, EmptyState as UiEmptyState, IconButton, LoadingState, useFocusTrap } from '../ui/components'
 import { CardTradePanel } from './CardTradePanel'
 import { SellRoutes } from './SellRoutes'
 
@@ -15,6 +18,43 @@ const CONDITION_LABEL: Record<Condition, string> = {
 // Same order the server uses for its real comp ladder, so an estimated rung a
 // slab needs (CGC Pristine with no published comp) still lands beside CGC 10.
 const GRADE_SORT = ['PSA10', 'BGS10BL', 'BGS10', 'CGC10P', 'CGC10', 'SGC10', 'PSA9', 'BGS9', 'CGC9', 'SGC9', 'PSA8', 'BGS8', 'PSA7']
+
+/** Full-screen details sheet; matches CardInspect and the Collection gallery. */
+function DetailShell({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  useFocusTrap(true, dialogRef)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Let the overflow menu close itself first when it is open.
+      if (e.key === 'Escape' && !document.querySelector('.ovf-menu')) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return createPortal(
+    <div className="cd-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div
+        className="cd-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title ? `Card details: ${title}` : 'Card details'}
+        tabIndex={-1}
+        ref={dialogRef}
+      >
+        <header className="cd-top">
+          <div className="cd-top-title">
+            <Icon name="library" size={14} />
+            <span>Card details</span>
+            {title && <b>{title}</b>}
+          </div>
+          <IconButton icon="x" label="Close card details" variant="secondary" onClick={onClose} data-autofocus />
+        </header>
+        <div className="cd-scroll">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
 
 export function CardDetailModal() {
   const { detail, detailCardId, detailLoading, closeCard, toast, refreshState, refreshDetail, openCard } = useStore()
@@ -57,14 +97,14 @@ export function CardDetailModal() {
         {read ? (
           <div>
             <div className="small faint">
-              👁 {read.summary}
+              {read.summary}
               {read.error > 0 && ` · ±${read.error} (eye ${read.skill}%)`}
               {read.error === 0 && ' · mastered eye'}
             </div>
             <SubStatBars stats={read.stats} />
           </div>
         ) : (
-          <button className="small ghost" style={{ marginTop: 3 }} onClick={() => inspectCopy(o.id)}>👁 Inspect this copy</button>
+          <Button className="cd-copy-btn" size="sm" variant="ghost" icon="search" onClick={() => void inspectCopy(o.id)}>Inspect this copy</Button>
         )}
         {c && c.copyKnown && c.copyValue != null && (
           <div className="small faint" style={{ marginTop: 3 }}>
@@ -141,21 +181,22 @@ export function CardDetailModal() {
 
   if (detailLoading) {
     return (
-      <Modal onClose={closeCard} wide>
-        <div className="empty"><span className="spinner" /> Loading card…</div>
-      </Modal>
+      <DetailShell onClose={closeCard}>
+        <LoadingState text="Loading card…" />
+      </DetailShell>
     )
   }
   // The store drops detailLoading on a failed read, so this used to spin forever.
   if (!detail) {
     return (
-      <Modal onClose={closeCard} wide>
-        <LoadFailure
-          what="this card"
-          sub="The card sheet did not load. Nothing was changed."
-          onRetry={() => { if (detailCardId) openCard(detailCardId) }}
+      <DetailShell onClose={closeCard}>
+        <UiEmptyState
+          icon="alert"
+          title="Couldn't load this card"
+          text="The card sheet did not load. Nothing was changed."
+          action={<Button variant="primary" onClick={() => { if (detailCardId) openCard(detailCardId) }}>Try again</Button>}
         />
-      </Modal>
+      </DetailShell>
     )
   }
 
@@ -171,30 +212,24 @@ export function CardDetailModal() {
   const ownedSlabs = detail.owned.filter((o) => o.graded_grade)
 
   return (
-    <Modal onClose={closeCard} wide>
-      <div className="modal-head">
-        <div>
-          <h1>{card.name}</h1>
-          <div className="sub muted">{card.set_name} · {card.number}/{card.set_total ?? '?'} · {card.rarity ?? '—'}</div>
-          {card.artist && <div className="faint small">Illustrated by {card.artist}</div>}
-        </div>
-        <button className="ghost" onClick={closeCard}>✕</button>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) 1fr', gap: 22 }}>
-        <div>
-          <SlabCard src={card.image_large} alt={card.name} grade={firstOwnedSlab?.graded_grade} setName={card.set_name} cardNo={card.number} cardId={card.id} rarity={card.rarity} variant={compareRow?.variant ?? firstOwnedSlab?.variant ?? null} />
-          <div className="row mt8">
-            <RarityBadge rarity={card.rarity} />
-            {card.types && <span className="badge">{JSON.parse(card.types).join(' / ')}</span>}
-            {card.hp && <span className="badge">{card.hp} HP</span>}
+    <DetailShell onClose={closeCard} title={card.name}>
+      <div className="cd-grid">
+        <div className="cd-art-col">
+          <div className="cd-art-stage">
+            <SlabCard src={card.image_large} alt={card.name} grade={firstOwnedSlab?.graded_grade} setName={card.set_name} cardNo={card.number} cardId={card.id} rarity={card.rarity} variant={compareRow?.variant ?? firstOwnedSlab?.variant ?? null} />
           </div>
+          <div className="ci-badges cd-badges">
+            <RarityBadge rarity={card.rarity} />
+            {card.types && <Badge>{JSON.parse(card.types).join(' / ')}</Badge>}
+            {card.hp && <Badge>{card.hp} HP</Badge>}
+          </div>
+          {card.artist && <div className="cd-art-note">Illustrated by {card.artist}</div>}
 
           {/* Where copies come from. Only cards the catalogue has a recorded route
               for show this — an empty panel would imply we know and are hiding it. */}
           {detail.acquisitions && detail.acquisitions.length > 0 && (
-            <div className="panel" style={{ margin: '12px 0 0', padding: '10px 12px' }}>
-              <div className="faint small" style={{ letterSpacing: 1, marginBottom: 8 }}>■ WHERE COPIES COME FROM</div>
+            <div className="cd-panel">
+              <div className="cd-label"><Icon name="info" size={13} /> Where copies come from</div>
               {detail.acquisitions.map((a, i) => (
                 <div key={`${a.route}-${a.place}-${i}`} style={{ marginTop: i ? 9 : 0 }}>
                   <div className="small" style={{ fontWeight: 650 }}>
@@ -210,16 +245,16 @@ export function CardDetailModal() {
                   {a.source && <div className="faint small" style={{ overflowWrap: 'anywhere' }}>Source: {a.source}</div>}
                 </div>
               ))}
-              <div className="faint small" style={{ marginTop: 8, opacity: 0.8 }}>
+              <div className="cd-note">
                 Recorded routes only — the catalogue does not guess where a card could be found.
               </div>
             </div>
           )}
 
-          {compareRow && <SellRoutes inventoryId={compareRow.id} compact onSold={() => { refreshState(); refreshDetail(); closeCard() }} />}
+          {compareRow && <div className="cd-routes"><SellRoutes inventoryId={compareRow.id} compact onSold={() => { refreshState(); refreshDetail(); closeCard() }} /></div>}
           {ownedSlabs.length > 0 && (
-            <div className="panel" style={{ margin: '12px 0 0', padding: '10px 12px' }}>
-              <div className="faint small" style={{ letterSpacing: 1, marginBottom: 8 }}>■ SLAB CERTIFIER</div>
+            <div className="cd-panel">
+              <div className="cd-label"><Icon name="check-circle" size={13} /> Slab certifier</div>
               {ownedSlabs.map((s, idx) => {
                 const L = slabLabel(card.name, s.graded_grade)
                 if (!L) return null
@@ -271,7 +306,7 @@ export function CardDetailModal() {
                     </div>
                     <div className="grow" style={{ minWidth: 0 }}>
                       <div className="small" style={{ fontWeight: 650 }}>{L.abbr} {L.num}{L.word ? ` · ${L.word}` : ''}</div>
-                      <div className="faint small">CERT #{L.cert} · registration valid ✓</div>
+                      <div className="faint small">CERT #{L.cert} · registration valid</div>
                       <div className="row" style={{ marginTop: 6, gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                         <div>
                           <div className="faint small">EST. RESALE</div>
@@ -296,47 +331,47 @@ export function CardDetailModal() {
           )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="panel" style={{ margin: 0 }}>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div className="cd-main-col">
+          <div className="cd-titleblock">
+            <h1>{card.name}</h1>
+            <div className="cd-sub">{card.set_name} · {card.number}/{card.set_total ?? '?'} · {card.rarity ?? '—'}</div>
+          </div>
+          <div className="cd-price-panel">
+            <div className="cd-price-top">
               <div>
-                <div className="faint small" style={{ letterSpacing: 1 }}>MARKET PRICE (Near Mint)</div>
-                <div style={{ fontSize: 30, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                  {fmtUsd(price?.usd)}
-                </div>
-                <div className="row mt8" style={{ gap: 6 }}>
+                <div className="cd-label">Market price (Near Mint)</div>
+                <div className="cd-price-val">{fmtUsd(price?.usd)}</div>
+                <div className="cd-price-meta">
                   <SourceBadge price={price} />
                   {price?.source === 'model' && (
-                    <div className="faint small" style={{ marginTop: 4 }}>
-                      Estimated from comparable cards — no market data published yet.
-                    </div>
+                    <span className="cd-price-note">Estimated from comparable cards — no market data published yet.</span>
                   )}
-                  {price?.retrievedAt && <span className="faint small">retrieved {fmtDate(price.retrievedAt)}</span>}
+                  {price?.retrievedAt && <span className="cd-price-note">retrieved {fmtDate(price.retrievedAt)}</span>}
                 </div>
               </div>
               {price?.source !== 'model' && (
-                <div className="right">
-                  <div className="faint small">{price?.kind === 'ebay' ? 'eBay listing range' : price?.kind === 'pricecharting' ? 'PriceCharting raw price' : 'TCGplayer low–high'}</div>
-                  <div className="small">{fmtUsd(price?.low)} – {fmtUsd(price?.high)}</div>
+                <div className="cd-price-range">
+                  <span>{price?.kind === 'ebay' ? 'eBay listing range' : price?.kind === 'pricecharting' ? 'PriceCharting raw price' : 'TCGplayer low–high'}</span>
+                  <b>{fmtUsd(price?.low)} – {fmtUsd(price?.high)}</b>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button className="primary" disabled={buying || !price?.usd} onClick={doBuy}>BUY</button>
-            <button disabled={!detail.owned.some((o) => o.status === 'collection')} onClick={doSell}>SELL</button>
+          <div className="cd-actions">
+            <Button variant="primary" icon="bag" loading={buying} disabled={!price?.usd} onClick={() => void doBuy()}>Buy</Button>
+            <Button variant="secondary" icon="tag" disabled={!detail.owned.some((o) => o.status === 'collection')} onClick={() => void doSell()}>Sell</Button>
             {/* The three secondary actions live behind one control — five
                 buttons in a row pushed the buy/sell pair off the fold. */}
             <OverflowMenu
               title="More actions for this card"
               items={[
                 {
-                  label: detail.wishlisted ? '★ Remove from wishlist' : '★ Add to wishlist',
+                  label: detail.wishlisted ? 'Remove from wishlist' : 'Add to wishlist',
                   hint: detail.wishlisted ? 'Stop pinging me about it' : 'Ping when a listing hits your price',
                   onClick: toggleWishlist,
                 },
-                { label: '♥ Favorite', hint: 'Star it in your collection', onClick: toggleFavorite },
+                { label: 'Favorite', hint: 'Star it in your collection', onClick: toggleFavorite },
                 { label: 'See market listings →', hint: 'Open the full market', onClick: () => (window.location.hash = '#/market') },
               ]}
             />
@@ -388,14 +423,15 @@ export function CardDetailModal() {
             const best = cands.length ? cands.reduce((a, b) => (b.roi > a.roi ? b : a)) : null
             const bestCode = best?.serviceId === 'beckett' ? 'BGS10' : best?.serviceId === 'cgc' ? 'CGC10P' : 'PSA10'
             return (
-              <div>
-                <div className="faint small" style={{ letterSpacing: 1, marginBottom: 6 }}>
+              <div className="cd-block">
+                <div className="cd-label">
                   {refL ? (
-                    <>COMP LADDER <span className="badge est">quoted rungs + your slab · vs {fmtUsd(refCost)} cost</span></>
+                    <>Comp ladder <span className="badge est">quoted rungs + your slab · vs {fmtUsd(refCost)} cost</span></>
                   ) : (
-                    <>REAL GRADED PRICES <span className="badge live">PriceCharting</span></>
+                    <>Real graded prices <span className="badge live">PriceCharting</span></>
                   )}
                 </div>
+                <div className="cd-table-wrap" tabIndex={0} role="region" aria-label={refL ? 'Comp ladder' : 'Real graded prices'}>
                 <table className="table">
                   <thead><tr><th>Grade</th><th className="right">Est. resale</th><th>Source</th>{refL && <th className="right">vs cost</th>}</tr></thead>
                   <tbody>
@@ -413,9 +449,9 @@ export function CardDetailModal() {
                             }[g.grade]
                             ?? g.grade.replace(/^(PSA|BGS|CGC|SGC)(\d+)(BL|P)?$/, '$1 $2')
                           }
-                            {mine && <span className="badge hit" style={{ marginLeft: 6 }}>◂ your slab</span>}
+                            {mine && <span className="badge hit" style={{ marginLeft: 6 }}>your slab</span>}
                             {best?.recommended && g.grade === bestCode && (
-                              <span className="badge hit" style={{ marginLeft: 6 }} title={`Best ROI route to this rung: ${best.serviceName} at ${fmtUsd(best.cost)}`}>🎯 best chase</span>
+                              <span className="badge hit" style={{ marginLeft: 6 }} title={`Best ROI route to this rung: ${best.serviceName} at ${fmtUsd(best.cost)}`}>best chase</span>
                             )}
                           </td>
                           <td className="num">{fmtUsd(g.usd)}</td>
@@ -434,14 +470,15 @@ export function CardDetailModal() {
                     })}
                   </tbody>
                 </table>
+                </div>
                 {rows.some((g) => g.estimated) && (
                   <div className="faint small" style={{ marginTop: 6 }}>
                     Estimate rungs are this game's model, not a sold comp. CGC Pristine is 1.45× the CGC 10 quote because PriceCharting has no Pristine column.
                   </div>
                 )}
                 {best != null && (
-                  <div className="small" style={{ marginTop: 8, padding: '8px 12px', background: 'rgba(255,203,5,.06)', border: '1px solid rgba(255,203,5,.22)', borderRadius: 8 }}>
-                    🎯 <b>Best chase:</b> submit your raw copy with <b>{best.serviceName}</b> ({fmtUsd(best.cost)}) —
+                  <div className="cd-chase small">
+                    <Icon name="trending" size={14} /> <b>Best chase:</b> submit your raw copy with <b>{best.serviceName}</b> ({fmtUsd(best.cost)}) —
                     EV {fmtUsd(best.evNet)} net of fees, <b style={{ color: best.roi >= 0 ? 'var(--green)' : 'var(--red)' }}>{Math.round(best.roi * 100)}% on the fee</b>, {best.gemChance}% gem odds
                     {best.pristineChance == null
                       ? best.serviceId === 'cgc' ? ', inspect for Pristine odds' : ''
@@ -453,13 +490,14 @@ export function CardDetailModal() {
             )
           })()}
 
-          <div>
-            <div className="faint small" style={{ letterSpacing: 1, marginBottom: 6 }}>
-              CONDITION TIERS
-                {price?.source === 'model'
-                  ? <span className="badge model">all tiers estimated from model</span>
-                  : <span className="badge est">NM = LIVE · others ESTIMATED</span>}
-              </div>
+          <div className="cd-block">
+            <div className="cd-label">
+              Condition tiers
+              {price?.source === 'model'
+                ? <span className="badge model">all tiers estimated from model</span>
+                : <span className="badge est">NM = LIVE · others ESTIMATED</span>}
+            </div>
+            <div className="cd-table-wrap" tabIndex={0} role="region" aria-label="Condition tiers">
             <table className="table">
               <thead>
                 <tr><th>Condition</th><th className="right">Est. Value</th><th className="right">vs NM</th></tr>
@@ -478,17 +516,24 @@ export function CardDetailModal() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
 
-          <div>
-            <div className="faint small" style={{ letterSpacing: 1, marginBottom: 6 }}>
-              PRICE HISTORY <span className="badge est">our snapshot log</span>
+          <div className="cd-block">
+            <div className="cd-label">
+              Price history <span className="badge est">our snapshot log</span>
             </div>
-            <div className="chip-row mb8">
+            <div className="cg-seg cd-range" role="group" aria-label="Price history range">
               {[7, 30, 90, null].map((n) => (
-                <span key={String(n)} className={`chip ${histRange === n ? 'on' : ''}`} onClick={() => setHistRange(n)}>
+                <button
+                  key={String(n)}
+                  type="button"
+                  className={histRange === n ? 'is-on' : ''}
+                  aria-pressed={histRange === n}
+                  onClick={() => setHistRange(n)}
+                >
                   {n ? `${n}D` : 'ALL'}
-                </span>
+                </button>
               ))}
             </div>
             <PriceChart history={history} />
@@ -500,8 +545,9 @@ export function CardDetailModal() {
           </div>
 
           {detail.owned.length > 0 && (
-            <div>
-              <div className="faint small" style={{ letterSpacing: 1, marginBottom: 6 }}>YOUR COPIES</div>
+            <div className="cd-block">
+              <div className="cd-label">Your copies</div>
+              <div className="cd-table-wrap" tabIndex={0} role="region" aria-label="Your copies">
               <table className="table">
                 <thead>
                   <tr>
@@ -527,18 +573,19 @@ export function CardDetailModal() {
                       <td className="num faint">{fmtUsd(o.cost_basis)}</td>
                       <td className="num">{fmtUsd(o.status === 'listed' ? o.listing_price : marketValueFor(o.condition))}</td>
                       {o.status === 'listed' ? (
-                        <td className="right"><button className="small" onClick={async () => { await api.cancelListing(o.id); refresh() }}>Cancel</button></td>
+                        <td className="right"><Button size="sm" variant="secondary" onClick={async () => { await api.cancelListing(o.id); await refresh() }}>Cancel</Button></td>
                       ) : (
-                        <td className="right" style={{ whiteSpace: 'nowrap' }}>
-                          <button className="small" onClick={doSell}>Sell</button>{' '}
+                        <td className="right cd-row-actions">
+                          <Button size="sm" variant="secondary" onClick={() => void doSell()}>Sell</Button>
                           {(o.quantity as number) === 1 && !o.graded_grade && (
-                            <button
-                              className={`small ${tradeInvId === o.id ? 'primary' : ''}`}
+                            <Button
+                              size="sm"
+                              variant={tradeInvId === o.id ? 'primary' : 'secondary'}
                               title="Offer this copy to a collector"
                               onClick={() => setTradeInvId(tradeInvId === o.id ? null : o.id)}
                             >
                               Trade
-                            </button>
+                            </Button>
                           )}
                         </td>
                       )}
@@ -546,9 +593,10 @@ export function CardDetailModal() {
                   ))}
                 </tbody>
               </table>
+              </div>
               {tradeRow && (
-                <div style={{ marginTop: 8 }}>
-                  <div className="faint small" style={{ letterSpacing: 1, marginBottom: 6 }}>PROPOSE A TRADE</div>
+                <div className="cd-trade">
+                  <div className="cd-label">Propose a trade</div>
                   <CardTradePanel
                     inventoryId={tradeRow.id}
                     cardName={card.name}
@@ -561,7 +609,7 @@ export function CardDetailModal() {
           )}
         </div>
       </div>
-    </Modal>
+    </DetailShell>
   )
 
   function marketValueFor(cond: string) {

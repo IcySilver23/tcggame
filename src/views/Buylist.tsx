@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import type { BuylistOfferRow, BuylistOffers, BuylistSection, BuylistShelf, BuylistShopOut } from '../api'
 import { useStore } from '../store'
-import { EmptyState, FirstUseTip, fmtUsd, LoadFailure, TipList } from '../components'
+import { FirstUseTip, fmtUsd } from '../components'
+import { EmptyState as UiEmpty } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
 // 🧾 The Buylist — the counter (roadmap: one verb per venue).
@@ -25,9 +27,9 @@ import { EmptyState, FirstUseTip, fmtUsd, LoadFailure, TipList } from '../compon
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 type Bucket = 'all' | 'wants' | 'cheap' | 'big' | 'worn'
-const BUCKETS: { id: Bucket; label: string; hint: string }[] = [
+const BUCKETS: { id: Bucket; label: string; hint: string; icon?: IconName }[] = [
   { id: 'all', label: 'Everything', hint: 'Every card on this shop’s sheet' },
-  { id: 'wants', label: '🔥 Wants', hint: 'Only the cards this shop is hunting — they pay a premium' },
+  { id: 'wants', label: 'Wants', icon: 'flame', hint: 'Only the cards this shop is hunting — they pay a premium' },
   { id: 'cheap', label: 'Under $2', hint: 'Bulk under $2 of market — the usual dump' },
   { id: 'big', label: '$25+', hint: 'The big cards, where the haircut costs the most' },
   { id: 'worn', label: 'LP or worse', hint: 'Played copies — the shop discounts these hardest' },
@@ -47,6 +49,27 @@ const SPLITS: { label: string; value: number }[] = [
   { label: 'All credit', value: 1 },
 ]
 
+const COUNTER_TIPS: { icon: IconName; label: string; text: string }[] = [
+  { icon: 'banknote', label: 'Flat rate', text: 'every buyer pays 55–75% of market — their cut is what instant money costs.' },
+  { icon: 'flame', label: 'Want lists', text: 'four cards each, paying a premium over their usual rate — sell into demand.' },
+  { icon: 'store', label: 'Store credit', text: 'the credit leg pays a bonus rate at that shop, but only spends on that shop’s shelf.' },
+  { icon: 'layers', label: 'Bare cards', text: 'a raw card with no sleeve is quoted under a protected copy — the counter pays for how it is stored, not just what it is.' },
+  { icon: 'receipt', label: 'The receipt', text: 'the sheet is an offer; the register is the truth, so the quote is re-checked when you sell.' },
+]
+
+const BUYLIST_PAGE = 40
+
+type OfferStack = {
+  key: string
+  offers: BuylistOfferRow[]
+  first: BuylistOfferRow
+  count: number
+}
+
+// Copies with the same card, printing, condition and quote are one row.
+const stackKey = (o: BuylistOfferRow) =>
+  [o.cardId, o.variant, o.condition, o.market, o.payoutCash, o.payoutCredit].join('|')
+
 export function BuylistView() {
   const { toast, refreshState, openCard } = useStore()
   const [data, setData] = useState<BuylistSection | null>(null)
@@ -59,6 +82,7 @@ export function BuylistView() {
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [split, setSplit] = useState(0)
   const [sort, setSort] = useState<'spread' | 'payout' | 'name'>('spread')
+  const [visibleCount, setVisibleCount] = useState(BUYLIST_PAGE)
   const [tab, setTab] = useState<'sell' | 'spend'>('sell')
   const [busy, setBusy] = useState(false)
   const [loadingSheets, setLoadingSheets] = useState(true)
@@ -93,6 +117,7 @@ export function BuylistView() {
   // Voicing a new shop re-quotes the sheet, so a stale split/pick set can't
   // ride along from the previous counter.
   useEffect(() => { setPicked(new Set()) }, [shopId])
+  useEffect(() => { setVisibleCount(BUYLIST_PAGE) }, [shopId, sort])
 
   const shop: BuylistShopOut | undefined = data?.shops.find((s) => s.id === shopId)
   const offers: BuylistOfferRow[] = useMemo(
@@ -100,12 +125,27 @@ export function BuylistView() {
     [sheets, shopId],
   )
 
-  const rows = useMemo(() => {
-    const arr = [...offers]
-    if (sort === 'payout') arr.sort((a, b) => b.payoutCash - a.payoutCash)
-    else if (sort === 'name') arr.sort((a, b) => a.name.localeCompare(b.name))
+  const stacks = useMemo(() => {
+    const map = new Map<string, BuylistOfferRow[]>()
+    for (const o of offers) {
+      const key = stackKey(o)
+      const list = map.get(key)
+      if (list) list.push(o)
+      else map.set(key, [o])
+    }
+    const arr: OfferStack[] = [...map.entries()].map(([key, group]) => ({
+      key, offers: group, first: group[0], count: group.length,
+    }))
+    if (sort === 'payout') arr.sort((a, b) => b.first.payoutCash - a.first.payoutCash)
+    else if (sort === 'name') {
+      arr.sort((a, b) =>
+        a.first.name.localeCompare(b.first.name)
+        || a.first.condition.localeCompare(b.first.condition)
+        || b.first.payoutCash - a.first.payoutCash)
+    }
     return arr
   }, [offers, sort])
+  const shownStacks = stacks.slice(0, visibleCount)
 
   const pickedRows = useMemo(() => offers.filter((o) => picked.has(o.inventoryId)), [offers, picked])
   const grossCash = round2(pickedRows.reduce((a, o) => a + o.payoutCash, 0))
@@ -130,8 +170,20 @@ export function BuylistView() {
   const activeTotal = stackTotals.find((t) => t.shop.id === shopId)?.cash ?? 0
   const beatBy = best && shopId !== best.shop.id ? round2(best.cash - activeTotal) : 0
 
-  const toggle = (id: number) =>
-    setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const stackQty = (stack: OfferStack) => stack.offers.reduce((n, o) => n + (picked.has(o.inventoryId) ? 1 : 0), 0)
+
+  const setStackQty = (stack: OfferStack, qty: number) => {
+    const n = Math.max(0, Math.min(stack.count, qty))
+    setPicked((prev) => {
+      const next = new Set(prev)
+      // Every copy in a stack has the same quote, so the first n IDs pay the same.
+      stack.offers.forEach((o, i) => {
+        if (i < n) next.add(o.inventoryId)
+        else next.delete(o.inventoryId)
+      })
+      return next
+    })
+  }
 
   const doSell = async () => {
     if (shopId == null || picked.size === 0) return
@@ -179,117 +231,159 @@ export function BuylistView() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h1>🧾 The Buylist</h1>
-          <div className="sub">
+    <div className="bl-page">
+      <section className="bl-hero">
+        <div className="bl-hero-main">
+          <span className="bl-kicker"><Icon name="receipt" size={13} /> Buylist · the counter</span>
+          <h1>The Buylist</h1>
+          <p>
             Six shops buy outright — instant cash, no listing wait, no sell fee, and they keep a cut. Build a stack,
             watch the receipt, take part of it in store credit if the bonus is worth it.
+          </p>
+        </div>
+        <div className="bl-hero-side">
+          <div className="bl-seg" role="group" aria-label="Buylist mode">
+            <button
+              type="button"
+              className={`bl-seg-btn ${tab === 'sell' ? 'is-on' : ''}`}
+              aria-pressed={tab === 'sell'}
+              onClick={() => setTab('sell')}
+            >
+              <Icon name="inbox" size={15} /> Dump cards
+            </button>
+            <button
+              type="button"
+              className={`bl-seg-btn ${tab === 'spend' ? 'is-on' : ''}`}
+              aria-pressed={tab === 'spend'}
+              onClick={() => setTab('spend')}
+            >
+              <Icon name="wallet" size={15} /> Spend credit{shop?.credit ? ` · ${fmtUsd(shop.credit)}` : ''}
+            </button>
           </div>
         </div>
-        <div className="chip-row">
-          <button className={tab === 'sell' ? 'primary small' : 'small'} onClick={() => setTab('sell')}>Dump cards</button>
-          <button className={tab === 'spend' ? 'primary small' : 'small'} onClick={() => setTab('spend')}>
-            Spend credit{shop?.credit ? ` · ${fmtUsd(shop.credit)}` : ''}
-          </button>
-        </div>
-      </div>
+      </section>
 
       <FirstUseTip surface="buylist">
-        <TipList
-          title="The counter rules"
-          items={[
-            { icon: '💵', label: 'Flat rate', text: 'every buyer pays 55–75% of market — their cut is what instant money costs.' },
-            { icon: '🔥', label: 'Want lists', text: 'four cards each, paying a premium over their usual rate — sell into demand.' },
-            { icon: '🏪', label: 'Store credit', text: 'the credit leg pays a bonus rate at that shop, but only spends on that shop’s shelf.' },
-            { icon: '🀄', label: 'Bare cards', text: 'a raw card with no sleeve is quoted under a protected copy — the counter pays for how it is stored, not just what it is.' },
-            { icon: '🧾', label: 'The receipt', text: 'the sheet is an offer; the register is the truth, so the quote is re-checked when you sell.' },
-          ]}
-        />
+        <div className="bl-tips">
+          <b className="bl-tips-title">The counter rules</b>
+          {COUNTER_TIPS.map((it) => (
+            <div key={it.label} className="bl-tip-row">
+              <span className="bl-tip-ic"><Icon name={it.icon} size={15} /></span>
+              <span><b>{it.label}</b> — {it.text}</span>
+            </div>
+          ))}
+        </div>
       </FirstUseTip>
 
       {status === 'error' ? (
-        <LoadFailure what="the buylist" onRetry={() => loadSheets(true)} />
+        <UiEmpty
+          icon="alert"
+          title="Couldn't load the buylist"
+          text="The local server did not answer. Nothing was changed."
+          action={<button type="button" className="bl-btn bl-btn-primary" onClick={() => loadSheets(true)}>Try again</button>}
+        />
       ) : !data || loadingSheets ? (
-        <EmptyState icon="🧾" text="Counting the tills…" sub="Every shop is quoting your collection." />
+        <UiEmpty icon="receipt" title="Counting the tills…" text="Every shop is quoting your collection." />
       ) : data.shops.length === 0 ? (
-        <EmptyState
-          icon="🧾"
-          text="No shop is buying today"
-          sub="The counters rotate their sheets — try again in a moment."
-          action={{ label: 'Try again', onClick: () => loadSheets(true) }}
+        <UiEmpty
+          icon="receipt"
+          title="No shop is buying today"
+          text="The counters rotate their sheets — try again in a moment."
+          action={<button type="button" className="bl-btn bl-btn-primary" onClick={() => loadSheets(true)}>Try again</button>}
         />
       ) : tab === 'sell' ? (
-        <div className="counter">
+        <div className="bl-counter">
           {/* BUYER RAIL — ranked by what they'd pay for the stack in hand. */}
-          <div className="counter-rail">
-            <div className="counter-rail-head">
+          <aside className="bl-rail" aria-label="Buyers">
+            <div className="bl-rail-head">
               <span>{picked.size > 0 ? 'Who pays most for this stack' : 'Who pays most for everything'}</span>
             </div>
+            <div className="bl-rail-list">
             {stackTotals.map(({ shop: s, cash }) => {
               const active = s.id === shopId
               return (
                 <button
+                  type="button"
                   key={s.id}
-                  className={`counter-shop ${active ? 'on' : ''}`}
+                  className={`bl-shop ${active ? 'is-active' : ''}`}
                   onClick={() => setShopId(s.id)}
                   title={s.blurb}
                 >
-                  <span className="counter-shop-name">
+                  <span className="bl-shop-name">
                     {s.name}
-                    {best && s.id === best.shop.id && <span className="counter-best">BEST</span>}
+                    {best && s.id === best.shop.id && <span className="bl-best">BEST</span>}
                   </span>
-                  <span className="counter-shop-rate">
+                  <span className="bl-shop-rate">
                     {Math.round(s.basePct)}% cash{s.bonusRate > 0 ? ` · credit +${Math.round(s.bonusRate)}%` : ''}
                   </span>
-                  <span className="counter-shop-quote">{fmtUsd(cash)}</span>
-                  {s.credit > 0 && <span className="counter-shop-credit">{fmtUsd(s.credit)} credit</span>}
+                  <span className="bl-shop-quote">{fmtUsd(cash)}</span>
+                  {s.credit > 0 && <span className="bl-shop-credit">{fmtUsd(s.credit)} credit</span>}
                 </button>
               )
             })}
-          </div>
+            </div>
+          </aside>
 
           {/* THE SHEET — buckets first, because dumping is bulk work. */}
-          <div className="counter-main">
-            <div className="counter-wants">
-              <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <b>🔥 {shop?.name} is hunting</b>
-                <span className="faint small">rotates weekly · pays over their usual rate</span>
+          <div className="bl-main">
+            <section className="bl-wants">
+              <div className="bl-wants-head">
+                <b><Icon name="flame" size={15} /> {shop?.name} is hunting</b>
+                <span className="bl-note">rotates weekly · pays over their usual rate</span>
               </div>
-              <div className="counter-wants-row">
+              <div className="bl-wants-row">
                 {(shop?.wants ?? []).map((w) => {
                   const est = w.market * Math.min(1.15, ((shop?.basePct ?? 0) / 100) * (1 + w.premium / 100))
                   return (
-                    <button key={w.cardId} className="want-chip" onClick={() => openCard(w.cardId)} title={`Market ${fmtUsd(w.market)} · they pay ≈${fmtUsd(est)}`}>
+                    <button
+                      type="button"
+                      key={w.cardId}
+                      className="bl-want-chip"
+                      onClick={() => openCard(w.cardId)}
+                      title={`Market ${fmtUsd(w.market)} · they pay ≈${fmtUsd(est)}`}
+                    >
                       <b>{w.name}</b>
-                      <span>≈{fmtUsd(est)} <span className="faint">+{Math.round(w.premium)}%</span></span>
+                      <span>≈{fmtUsd(est)} <span className="bl-want-bonus">+{Math.round(w.premium)}%</span></span>
                     </button>
                   )
                 })}
               </div>
-            </div>
+            </section>
 
-            <div className="counter-sheet">
-              <div className="counter-sheet-head">
-                <div className="buckets">
+            <section className="bl-sheet">
+              <div className="bl-sheet-head">
+                <div className="bl-buckets" role="group" aria-label="Select cards by group">
                   {BUCKETS.map((b) => {
                     const ids = offers.filter((o) => inBucket(o, b.id)).map((o) => o.inventoryId)
                     const on = ids.length > 0 && ids.every((id) => picked.has(id))
                     return (
                       <button
+                        type="button"
                         key={b.id}
-                        className={`bucket ${on ? 'on' : ''}`}
+                        className={`bl-bucket ${on ? 'is-on' : ''}`}
+                        aria-pressed={on}
                         title={`${b.hint} — ${ids.length} card${ids.length === 1 ? '' : 's'}`}
                         onClick={() => setPicked(new Set(ids))}
                       >
-                        {b.label} <span className="faint">{ids.length}</span>
+                        {b.icon && <Icon name={b.icon} size={13} />} {b.label} <span className="bl-bucket-count">{ids.length}</span>
                       </button>
                     )
                   })}
-                  <button className="bucket ghost" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>Clear</button>
+                  <button
+                    type="button"
+                    className="bl-bucket is-ghost"
+                    onClick={() => setPicked(new Set())}
+                    disabled={picked.size === 0}
+                  >
+                    Clear
+                  </button>
                 </div>
-                <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort the sheet" className="list-sort">
+                <select
+                  className="bl-select"
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as typeof sort)}
+                  aria-label="Sort the sheet"
+                >
                   <option value="spread">Sort: Best relative deal</option>
                   <option value="payout">Sort: Biggest payout</option>
                   <option value="name">Sort: Name A→Z</option>
@@ -297,151 +391,260 @@ export function BuylistView() {
               </div>
 
               {offers.length === 0 ? (
-                <EmptyState icon="🧾" text="Nothing on your sheet they'd buy" sub="Pull cards, grade them, or wait — offers refresh with your collection." />
+                <UiEmpty
+                  icon="receipt"
+                  title="Nothing on your sheet they'd buy"
+                  text="Pull cards, grade them, or wait — offers refresh with your collection."
+                />
               ) : (
-                <div className="sheet">
-                  <div className="sheet-head">
+                <div className="bl-table" role="group" aria-label="Buylist sheet">
+                  <div className="bl-sheet-row is-head">
                     <span />
                     <span>Card</span>
-                    <span className="right">Market</span>
-                    <span className="right">They pay</span>
-                    <span className="right">Rate</span>
+                    <span className="bl-right">Market</span>
+                    <span className="bl-right">They pay each</span>
+                    <span className="bl-right">Rate</span>
                   </div>
-                  {rows.map((o) => {
-                    const on = picked.has(o.inventoryId)
+                  {shownStacks.map((stack) => {
+                    const o = stack.first
+                    const count = stackQty(stack)
                     const rate = o.market > 0 ? Math.round((o.payoutCash / o.market) * 100) : 0
                     return (
-                      <label key={o.inventoryId} className={`sheet-row ${on ? 'on' : ''}`}>
-                        <input type="checkbox" checked={on} onChange={() => toggle(o.inventoryId)} />
-                        <span className="sheet-name">
-                          <b onClick={(e) => { e.preventDefault(); openCard(o.cardId) }}>{o.name}</b>
-                          <span className="faint">
-                            {o.condition}
-                            {o.want && <span className="sheet-want">🔥 want</span>}
+                      <div key={stack.key} className={`bl-sheet-row ${count > 0 ? 'is-on' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={count > 0 && count === stack.count}
+                          ref={(el) => { if (el) el.indeterminate = count > 0 && count < stack.count }}
+                          aria-label={stack.count === 1 ? `Select ${o.name}` : `Select all ${stack.count} copies of ${o.name}`}
+                          onChange={() => setStackQty(stack, count === stack.count ? 0 : stack.count)}
+                        />
+                        <span className="bl-sheet-name">
+                          <span className="bl-name-line">
+                            <button type="button" className="bl-card-link" onClick={() => openCard(o.cardId)}>{o.name}</button>
+                            {stack.count > 1 && <span className="bl-stack-qty">×{stack.count}</span>}
                           </span>
+                          <span className="bl-sheet-sub">
+                            {o.condition}
+                            {o.want && <span className="bl-want-tag"><Icon name="flame" size={11} /> want</span>}
+                          </span>
+                          {stack.count > 1 && (
+                            <span className="bl-stack-controls" role="group" aria-label={`How many ${o.name} copies to sell`}>
+                              <button
+                                type="button"
+                                className="bl-qty-btn"
+                                disabled={count <= 0}
+                                aria-label={`Sell one fewer ${o.name}`}
+                                title="Sell one fewer"
+                                onClick={() => setStackQty(stack, count - 1)}
+                              >−</button>
+                              <span className="bl-stack-count">{count} of {stack.count}</span>
+                              <button
+                                type="button"
+                                className="bl-qty-btn"
+                                disabled={count >= stack.count}
+                                aria-label={`Sell one more ${o.name}`}
+                                title="Sell one more"
+                                onClick={() => setStackQty(stack, count + 1)}
+                              >+</button>
+                              <button
+                                type="button"
+                                className="bl-stack-all"
+                                disabled={count >= stack.count}
+                                aria-label={`Sell all ${stack.count} copies of ${o.name}`}
+                                title={`Sell all ${stack.count} copies`}
+                                onClick={() => setStackQty(stack, stack.count)}
+                              >All</button>
+                            </span>
+                          )}
                         </span>
-                        <span className="right faint">{fmtUsd(o.market)}</span>
-                        <span className="right sheet-pay">{fmtUsd(o.payoutCash)}</span>
-                        <span className={`right sheet-rate ${rate < 55 ? 'low' : rate > 75 ? 'high' : ''}`} title={`${rate}% of market in cash`}>{rate}%</span>
-                      </label>
+                        <span className="bl-right bl-muted">{fmtUsd(o.market)}</span>
+                        <span className="bl-right bl-pay">{fmtUsd(o.payoutCash)}</span>
+                        <span
+                          className={`bl-right bl-rate ${rate < 55 ? 'is-low' : rate > 75 ? 'is-high' : ''}`}
+                          title={`${rate}% of market in cash`}
+                        >
+                          {rate}%
+                        </span>
+                      </div>
                     )
                   })}
                 </div>
               )}
-            </div>
+              {stacks.length > shownStacks.length && (
+                <div className="bl-more-bar">
+                  <span className="bl-more-count">Showing {shownStacks.length} of {stacks.length} stacks</span>
+                  <button type="button" className="bl-btn" onClick={() => setVisibleCount((n) => n + BUYLIST_PAGE)}>
+                    Show {BUYLIST_PAGE} more
+                  </button>
+                </div>
+              )}
+            </section>
           </div>
 
           {/* THE RECEIPT — the number you walk out with, always visible. */}
-          <aside className="receipt">
-            <div className="receipt-head">Receipt</div>
-            <div className="receipt-line"><span>Picked</span><b>{picked.size} card{picked.size === 1 ? '' : 's'}</b></div>
-            <div className="receipt-line"><span>Market value</span><b>{fmtUsd(marketTotal)}</b></div>
-            <div className="receipt-line"><span>{shop?.name ?? 'Shop'} pays</span><b>{fmtUsd(grossCash)}</b></div>
+          <aside className="bl-receipt">
+            <div className="bl-receipt-head"><Icon name="receipt" size={14} /> Receipt</div>
+            <div className="bl-receipt-line"><span>Picked</span><b>{picked.size} card{picked.size === 1 ? '' : 's'}</b></div>
+            <div className="bl-receipt-line"><span>Market value</span><b>{fmtUsd(marketTotal)}</b></div>
+            <div className="bl-receipt-line"><span>{shop?.name ?? 'Shop'} pays</span><b>{fmtUsd(grossCash)}</b></div>
 
-            <div className="receipt-splits">
-              <div className="faint small" style={{ marginBottom: 4 }}>PAYOUT SPLIT</div>
-              {SPLITS.map((s) => (
-                <button key={s.label} className={`split ${split === s.value ? 'on' : ''}`} onClick={() => setSplit(s.value)}>{s.label}</button>
-              ))}
-              <div className="faint small" style={{ marginTop: 4 }}>
+            <div className="bl-splits">
+              <div className="bl-mini-label">PAYOUT SPLIT</div>
+              <div className="bl-split-row">
+                {SPLITS.map((s) => (
+                  <button
+                    type="button"
+                    key={s.label}
+                    className={`bl-split ${split === s.value ? 'is-on' : ''}`}
+                    aria-pressed={split === s.value}
+                    onClick={() => setSplit(s.value)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <div className="bl-split-note">
                 Credit leg pays {shop ? `+${Math.round(shop.bonusRate)}%` : 'a bonus'} at this shop, and spends only here.
               </div>
             </div>
 
-            <div className="receipt-total">
-              <div className="faint small">YOU WALK OUT WITH</div>
-              <div className="receipt-cash">{fmtUsd(cashOut)}</div>
-              {creditOut > 0 && <div className="receipt-credit">+ {fmtUsd(creditOut)} store credit</div>}
+            <div className="bl-total">
+              <div className="bl-mini-label">YOU WALK OUT WITH</div>
+              <div className="bl-total-cash">{fmtUsd(cashOut)}</div>
+              {creditOut > 0 && <div className="bl-total-credit">+ {fmtUsd(creditOut)} store credit</div>}
             </div>
-            <div className="receipt-line"><span>The shop keeps</span><b className="faint">{fmtUsd(kept)}</b></div>
+            <div className="bl-receipt-line"><span>The shop keeps</span><b className="bl-muted">{fmtUsd(kept)}</b></div>
 
             {beatBy > 0 && (
-              <div className="receipt-tip" onClick={() => best && setShopId(best.shop.id)} role="button" title={`${best?.shop.name} pays ${fmtUsd(best?.cash ?? 0)} for this stack`}>
-                💡 {best?.shop.name} pays <b>{fmtUsd(beatBy)} more</b> for this stack — switch counter.
-              </div>
+              <button
+                type="button"
+                className="bl-tip"
+                onClick={() => best && setShopId(best.shop.id)}
+                title={`${best?.shop.name} pays ${fmtUsd(best?.cash ?? 0)} for this stack`}
+              >
+                <Icon name="info" size={14} />
+                <span>{best?.shop.name} pays <b>{fmtUsd(beatBy)} more</b> for this stack — switch counter.</span>
+              </button>
             )}
 
-            <button className="primary receipt-go" disabled={picked.size === 0 || busy} onClick={doSell}>
+            <button
+              type="button"
+              className="bl-btn bl-btn-primary bl-receipt-go"
+              disabled={picked.size === 0 || busy}
+              onClick={doSell}
+            >
               {picked.size === 0 ? 'Pick a stack' : busy ? '…' : `CASH OUT ${fmtUsd(cashOut + creditOut)}`}
             </button>
-            <div className="faint small" style={{ marginTop: 6, lineHeight: 1.4 }}>
+            <div className="bl-note bl-receipt-note">
               Instant — no fee, no wait. The quote is re-checked at the register in case a want rotated.
             </div>
           </aside>
         </div>
       ) : (
-        <div className="counter counter-spend">
-          <div className="counter-rail">
-            <div className="counter-rail-head"><span>Spend at</span></div>
+        <div className="bl-counter">
+          <aside className="bl-rail" aria-label="Shops">
+            <div className="bl-rail-head"><span>Spend at</span></div>
+            <div className="bl-rail-list">
             {(data?.shops ?? []).map((s) => (
-              <button key={s.id} className={`counter-shop ${s.id === shopId ? 'on' : ''}`} onClick={() => setShopId(s.id)} title={s.blurb}>
-                <span className="counter-shop-name">{s.name}</span>
-                <span className="counter-shop-rate">{Math.round(s.basePct)}% buylist rate</span>
-                <span className="counter-shop-quote">{fmtUsd(s.credit)}</span>
-                <span className="counter-shop-credit">store credit</span>
+              <button
+                type="button"
+                key={s.id}
+                className={`bl-shop ${s.id === shopId ? 'is-active' : ''}`}
+                onClick={() => setShopId(s.id)}
+                title={s.blurb}
+              >
+                <span className="bl-shop-name">{s.name}</span>
+                <span className="bl-shop-rate">{Math.round(s.basePct)}% buylist rate</span>
+                <span className="bl-shop-quote">{fmtUsd(s.credit)}</span>
+                <span className="bl-shop-credit">store credit</span>
               </button>
             ))}
-          </div>
+            </div>
+          </aside>
 
-          <div className="counter-main">
-            <div className="counter-sheet">
-              <div className="counter-sheet-head">
-                <b>{shelf?.shop.name ?? shop?.name}’s shelf</b>
-                <span className="small muted">Credit here: <b>{fmtUsd(shelf?.credit ?? shop?.credit ?? 0)}</b> · cash works too</span>
+          <div className="bl-main">
+            <section className="bl-sheet">
+              <div className="bl-sheet-head">
+                <b className="bl-shelf-title">{shelf?.shop.name ?? shop?.name}’s shelf</b>
+                <span className="bl-note">
+                  Credit here: <b>{fmtUsd(shelf?.credit ?? shop?.credit ?? 0)}</b> · cash works too
+                </span>
               </div>
               {!shelf || shelf.rows.length === 0 ? (
-                <EmptyState icon="🏪" text="The shelf is empty right now" sub="Shops restock weekly — check back after the next rotation." />
+                <UiEmpty
+                  icon="store"
+                  title="The shelf is empty right now"
+                  text="Shops restock weekly — check back after the next rotation."
+                />
               ) : (
-                <div className="sheet">
-                  <div className="sheet-head">
+                <div className="bl-table" role="group" aria-label="Shop shelf">
+                  <div className="bl-sheet-row is-head">
                     <span />
                     <span>Card</span>
-                    <span className="right">Market</span>
-                    <span className="right">Price</span>
-                    <span className="right">Buy</span>
+                    <span className="bl-right">Market</span>
+                    <span className="bl-right">Price</span>
+                    <span className="bl-right">Buy</span>
                   </div>
                   {shelf.rows.map((r) => (
-                    <div key={r.id} className="sheet-row">
+                    <div key={r.id} className="bl-sheet-row is-shelf">
                       <span />
-                      <span className="sheet-name">
-                        <b onClick={() => openCard(r.cardId)}>{r.name}</b>
-                        <span className="faint">
+                      <span className="bl-sheet-name">
+                        <b className="bl-card-link" onClick={() => openCard(r.cardId)}>{r.name}</b>
+                        <span className="bl-sheet-sub">
                           {r.condition}
-                          {r.wantStock && <span className="sheet-want">🔥 stocked for their wants</span>}
+                          {r.wantStock && <span className="bl-want-tag"><Icon name="flame" size={11} /> stocked for their wants</span>}
                         </span>
                       </span>
-                      <span className="right faint">{fmtUsd(r.market)}</span>
-                      <span className={`right sheet-pay ${r.price < r.market * 0.95 ? 'deal' : ''}`}>{fmtUsd(r.price)}</span>
-                      <span className="right" style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                        <button className="small primary" disabled={busy || (shelf.credit < r.price)} onClick={() => doBuy(r.id, true)} title="Pay with store credit">Credit</button>
-                        <button className="small" disabled={busy} onClick={() => doBuy(r.id, false)} title="Pay cash">Cash</button>
+                      <span className="bl-right bl-muted">{fmtUsd(r.market)}</span>
+                      <span className={`bl-right bl-pay ${r.price < r.market * 0.95 ? 'is-deal' : ''}`}>{fmtUsd(r.price)}</span>
+                      <span className="bl-buy-actions">
+                        <button
+                          type="button"
+                          className="bl-btn bl-btn-sm bl-btn-primary"
+                          disabled={busy || (shelf.credit < r.price)}
+                          onClick={() => doBuy(r.id, true)}
+                          title="Pay with store credit"
+                        >
+                          Credit
+                        </button>
+                        <button
+                          type="button"
+                          className="bl-btn bl-btn-sm"
+                          disabled={busy}
+                          onClick={() => doBuy(r.id, false)}
+                          title="Pay cash"
+                        >
+                          Cash
+                        </button>
                       </span>
                     </div>
                   ))}
                 </div>
               )}
               {(shelf?.history.length ?? 0) > 0 && (
-                <div className="small faint" style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-soft)' }}>
+                <div className="bl-history">
                   {shelf!.history.slice(0, 5).map((h, i) => (
                     <div key={i}>{h.delta >= 0 ? '+' : ''}{fmtUsd(h.delta)} — {h.note}</div>
                   ))}
                 </div>
               )}
-            </div>
+            </section>
           </div>
 
-          <aside className="receipt">
-            <div className="receipt-head">Credit</div>
-            <div className="receipt-line"><span>At {shop?.name ?? 'this shop'}</span><b>{fmtUsd(shop?.credit ?? 0)}</b></div>
-            <div className="receipt-total">
-              <div className="faint small">SPENDABLE HERE</div>
-              <div className="receipt-cash">{fmtUsd(shelf?.credit ?? shop?.credit ?? 0)}</div>
+          <aside className="bl-receipt">
+            <div className="bl-receipt-head"><Icon name="receipt" size={14} /> Credit</div>
+            <div className="bl-receipt-line"><span>At {shop?.name ?? 'this shop'}</span><b>{fmtUsd(shop?.credit ?? 0)}</b></div>
+            <div className="bl-total">
+              <div className="bl-mini-label">SPENDABLE HERE</div>
+              <div className="bl-total-cash">{fmtUsd(shelf?.credit ?? shop?.credit ?? 0)}</div>
             </div>
-            <div className="faint small" style={{ lineHeight: 1.45 }}>
+            <div className="bl-note bl-spend-note">
               Credit is siloed to the shop that paid it. Dump a stack with part of the payout as credit and this
               balance grows — the credit leg pays a bonus rate, which is the whole point.
             </div>
-            <button className="primary receipt-go" onClick={() => setTab('sell')}>Build a stack to earn credit</button>
+            <button type="button" className="bl-btn bl-btn-primary bl-receipt-go" onClick={() => setTab('sell')}>
+              Build a stack to earn credit
+            </button>
           </aside>
         </div>
       )}

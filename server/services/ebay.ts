@@ -112,7 +112,7 @@ export function list(inventoryId: number, ask: number): { ok: boolean; error?: s
   if (row.graded_grade) return { ok: false, error: 'Graded slabs sell at the auction house — BidBay is for raw cardboard' }
   // AUTH META: known fakes trade nowhere but the training wall.
   const fakeErr = (db.prepare('SELECT fake_revealed FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number } | undefined)?.fake_revealed
-    ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → 🛡 Authentication)'
+    ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)'
     : null
   if (fakeErr) return { ok: false, error: fakeErr }
   if (!ask || ask <= 0) return { ok: false, error: 'Set a per-unit price first' }
@@ -412,7 +412,7 @@ function payOutShipped() {
     pnlAppend('overhead', -(l.fee ?? 0), 'BidBay seller fees')
     pnlAppend('overhead', -(l.shipping ?? 0), 'BidBay shipping')
     const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(l.card_id) as { name: string }).name
-    logActivity('ebay', `BidBay payout: $${(l.net ?? 0).toFixed(2)} for ${name} (after $${(l.fee ?? 0).toFixed(2)} fee + $${(l.shipping ?? 0).toFixed(2)} shipping)`, l.net ?? 0)
+    logActivity('ebay', `BidBay payout: ${(l.net ?? 0) < 0 ? '-' : ''}$${Math.abs(l.net ?? 0).toFixed(2)} for ${name} (after $${(l.fee ?? 0).toFixed(2)} fee + $${(l.shipping ?? 0).toFixed(2)} shipping)`, l.net ?? 0)
   }
 }
 
@@ -478,7 +478,7 @@ export function startAuction(inventoryId: number, startBid?: number): { ok: bool
   if (row.graded_grade) return { ok: false, error: 'Graded slabs belong at the auction house — BidBay is raw cardboard' }
   // AUTH META: known fakes trade nowhere but the training wall.
   const fakeErr = (db.prepare('SELECT fake_revealed FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number } | undefined)?.fake_revealed
-    ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → 🛡 Authentication)'
+    ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)'
     : null
   if (fakeErr) return { ok: false, error: fakeErr }
   const open = db.prepare(`SELECT COUNT(*) AS n FROM ebay_auctions WHERE inventory_id = ? AND status = 'live'`).get(inventoryId) as { n: number }
@@ -624,7 +624,7 @@ function payOutAuctionShipped() {
     pnlAppend('overhead', -(a.fee ?? 0), 'BidBay auction fee')
     pnlAppend('overhead', -(a.shipping ?? 0), 'BidBay shipping')
     const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(a.card_id) as { name: string }).name
-    logActivity('ebay', `BidBay auction payout: $${(a.net ?? 0).toFixed(2)} for ${name} (after $${(a.fee ?? 0).toFixed(2)} house fee + $${(a.shipping ?? 0).toFixed(2)} shipping)`, a.net ?? 0)
+    logActivity('ebay', `BidBay auction payout: ${(a.net ?? 0) < 0 ? '-' : ''}$${Math.abs(a.net ?? 0).toFixed(2)} for ${name} (after $${(a.fee ?? 0).toFixed(2)} house fee + $${(a.shipping ?? 0).toFixed(2)} shipping)`, a.net ?? 0)
   }
 }
 
@@ -738,7 +738,7 @@ export function bidNpcAuction(id: number, maxBid: number): { ok: boolean; error?
     if (msLeft < 30_000 && getMeta(`npcSnipe:${a.id}`) !== '1') {
       setMeta(`npcSnipe:${a.id}`, '1')
       db.prepare(`UPDATE ebay_npc_auctions SET closes_at = ? WHERE id = ?`).run(new Date(Date.now() + 30_000).toISOString(), a.id)
-      return { ok: true, message: `You lead at $${lead.toFixed(2)} — escrowed. ⏱️ Extended 30s!` }
+      return { ok: true, message: `You lead at $${lead.toFixed(2)} — escrowed. Extended 30s!` }
     }
     return { ok: true, message: `You lead at $${lead.toFixed(2)} — escrowed. Rivals can still counter.` }
   }

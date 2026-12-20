@@ -120,7 +120,7 @@ function settleTable(t: VendorTable) {
   if (t.buyer_count > 0) {
     logActivity(
       'convention',
-      `Packed up the ${t.location} table: ${t.buyer_count} sale${t.buyer_count === 1 ? '' : 's'}, $${t.revenue.toFixed(2)} gross ($${profit.toFixed(2)} after rent & cost). ${rows.length} card${rows.length === 1 ? '' : 's'} back in the binder.`,
+      `Packed up the ${t.location} table: ${t.buyer_count} sale${t.buyer_count === 1 ? '' : 's'}, $${t.revenue.toFixed(2)} gross (${profit < 0 ? '-' : ''}$${Math.abs(profit).toFixed(2)} after rent & cost). ${rows.length} card${rows.length === 1 ? '' : 's'} back in the binder.`,
       profit,
     )
   } else if (rows.length > 0) {
@@ -260,7 +260,7 @@ export function settleHostTable(t: { id: number; revenue: number; cost_out: numb
   db.prepare(`UPDATE inventory SET status = 'collection', listing_price = NULL, listed_at = NULL, vendor_table_id = NULL WHERE status = 'at_table' AND vendor_table_id = ?`).run(t.id)
   db.prepare(`UPDATE vendor_tables SET settled = 1 WHERE id = ?`).run(t.id)
   const profit = round2(t.revenue - t.cost_out - tablePrice)
-  const usd = (n: number) => `$${n.toFixed(2)}`
+  const usd = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
   if (t.buyer_count > 0) {
     logActivity('show', `Packed up your booth: ${t.buyer_count} sale${t.buyer_count === 1 ? '' : 's'}, ${usd(t.revenue)} gross — the spot cost you a ${usd(tablePrice)} dealer table, netting ${profit >= 0 ? '+' : ''}${usd(profit)} after cost. ${rows.length} card${rows.length === 1 ? '' : 's'} back in the binder.`, profit)
   } else if (rows.length > 0) {
@@ -467,7 +467,7 @@ function runBuyers(table: VendorTable, show: { id?: number; opened_at: string; c
     cashIn += proceeds
     sales++
     const ratioNote = ratio < 0.85 ? ' — priced to move' : ratio > 1.15 ? ' (paid over market!)' : ''
-    logActivity('sale', `${table.host_show_id != null ? 'Booth sale' : 'Table sale'}: ${r.quantity > 1 ? `${r.quantity}× ` : ''}${name} → ${buyer} for $${proceeds.toFixed(2)} (${profit >= 0 ? '+' : ''}$${profit.toFixed(2)} vs cost)${ratioNote}`, proceeds)
+    logActivity('sale', `${table.host_show_id != null ? 'Booth sale' : 'Table sale'}: ${r.quantity > 1 ? `${r.quantity}× ` : ''}${name} → ${buyer} for $${proceeds.toFixed(2)} (${profit >= 0 ? '+' : '-'}$${Math.abs(profit).toFixed(2)} vs cost)${ratioNote}`, proceeds)
   }
   if (cashIn > 0) db.prepare(`UPDATE game_state SET cash = cash + ? WHERE id = 1`).run(round2(cashIn))
   void sales

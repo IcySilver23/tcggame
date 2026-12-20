@@ -295,7 +295,7 @@ export function buySpot(breakId: number, team: string) {
   return { ok: true as const, holder: who, spotsSold: sold + 1, spotsTotal: b.spots_total, chat: { who, avatar: pick(VIEWER_AVATARS), text: pick([
     `claimed ${team} — let's GO`,
     `${team} mine. rip it.`,
-    `in for ${team} 🙏`,
+    `in for ${team}`,
     `${team} spot secured, no refunds`,
   ]) } }
 }
@@ -390,7 +390,7 @@ export function ripBreak(): { ok: false; error: string } | BreakRip {
   for (const c of out) {
     if (c.spot && c.value >= 8) {
       chat.push({ at, who: c.holder!, avatar: pick(VIEWER_AVATARS), text: pick([
-        `THAT'S MY ${c.spot.toUpperCase()}!!! 🚨`,
+        `THAT'S MY ${c.spot.toUpperCase()}!!!`,
         `${c.spot} SPOT WINS AGAIN`,
         `holder of ${c.spot} here — I FREADED OUT`,
       ]) })
@@ -492,7 +492,7 @@ export function settleBreak(streamId: number) {
   const unsold = b.spots_total - b.spots_sold
   logActivity(
     'stream',
-    `📦 Break settled: ${b.spots_sold}/${b.spots_total} spots sold, $${b.gross.toFixed(2)} gross − $${b.product_cost.toFixed(2)} product = ${net >= 0 ? '+' : ''}$${net.toFixed(2)} net${unsold > 0 ? ` · the house kept ${unsold} spot${unsold === 1 ? '' : 's'} (${houseCards.length} cards pulled)` : ' · sold out — pure margin'}.${best ? ` Best pull: ${best.name} ($${best.value.toFixed(2)})${best.holder ? ` to ${best.holder} (${best.team})` : ' — house kept it'}.` : ''}`,
+    `📦 Break settled: ${b.spots_sold}/${b.spots_total} spots sold, $${b.gross.toFixed(2)} gross − $${b.product_cost.toFixed(2)} product = ${net >= 0 ? '+' : '-'}$${Math.abs(net).toFixed(2)} net${unsold > 0 ? ` · the house kept ${unsold} spot${unsold === 1 ? '' : 's'} (${houseCards.length} cards pulled)` : ' · sold out — pure margin'}.${best ? ` Best pull: ${best.name} ($${best.value.toFixed(2)})${best.holder ? ` to ${best.holder} (${best.team})` : ' — house kept it'}.` : ''}`,
     net,
   )
 

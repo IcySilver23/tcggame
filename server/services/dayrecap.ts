@@ -50,7 +50,7 @@ export function dayRecapTick(): void {
       const parts: string[] = []
       let total = 0
       for (const r of daily.slice(0, 6)) {
-        const name = r.label.replace(/^💾 /, '').toLowerCase()
+        const name = r.label.toLowerCase()
         if (r.firedKey === '1') {
           if (r.amount != null && r.amount > 0) {
             total += r.amount

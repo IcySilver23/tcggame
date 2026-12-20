@@ -2,28 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { EstateSaleListing, EstateBuyoutsSection, EstateBuyoutResult } from '../api'
 import { useStore } from '../store'
-import { CardImg, EmptyState, FirstUseTip, fmtUsd, TipList } from '../components'
+import { CardImg, FirstUseTip, fmtUsd } from '../components'
+import { EmptyState, useEscape, useFocusTrap } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import cardBack from '../assets/card-back.png'
 
 // ---------------------------------------------------------------------------
-// 📑 ESTATE BUYOUTS — roadmap 5.0: "negotiation first, reveal second".
+// ESTATE BUYOUTS — negotiation first, reveal second.
 //
-// The verb is GAMBLING SIGHT-UNSEEN, and the decision needs two things side
-// by side: what the photo shows, and what the heirs are asking. So each
-// estate is one table — the photo on the left, the money ledger on the right,
-// and the thread underneath where they answer you. Everything on that ledger
-// is already on the wire (claim, ask, your offer, counters left, mood, the
-// clock); it was just never laid out as a decision.
-//
-// Then the reveal is a ceremony: paid / claimed / appraises, the verdict, and
-// the drumroll where the face-down cards' conditions roll one at a time —
-// server rolled them at buy, this is only the showing.
-//
-// Mechanics untouched: same /api/estate-sales payload, same floor/counter
-// math, same condition roll, same apology, same first-refusal window.
+// The verb is gambling sight-unseen, and the decision needs two things side
+// by side: what the photo shows, and what the heirs are asking. Each estate
+// is one table — the photo on the left, the money ledger on the right, and
+// the thread underneath where they answer you. Mechanics untouched: same
+// /api/estate-sales payload, same floor/counter math, same condition roll,
+// same apology, same first-refusal window.
 // ---------------------------------------------------------------------------
 
-const MOOD_FACE = (m: number) => (m >= 70 ? '😊' : m >= 40 ? '😐' : '😠')
+const MOOD_ICON = (m: number): IconName => (m >= 70 ? 'heart' : m >= 40 ? 'users' : 'alert')
 const COND_STYLE: Record<string, string> = { NM: 'var(--green)', LP: 'var(--gold)', MP: 'var(--gold)', HP: 'var(--orange, var(--gold))', DM: 'var(--red)' }
 const COND_COLOR = (c: string) => COND_STYLE[c] ?? 'var(--text-faint)'
 const ROLL_CYCLE = ['NM', 'LP', 'MP', 'HP', 'DM']
@@ -41,14 +36,15 @@ function Photo({ s }: { s: EstateSaleListing }) {
   const hidden = Math.max(0, s.card_count - shown)
   const backs = Math.min(5, hidden)
   return (
-    <div className="es-photo">
-      <div className="es-photo-h">
-        📸 The photo <span className="faint">{shown} of {s.card_count} showing</span>
+    <div className="est-photo">
+      <div className="est-photo-h">
+        <span><Icon name="eye" size={15} /> The photo</span>
+        <span className="est-dim">{shown} of {s.card_count} showing</span>
       </div>
 
-      <div className="es-glimpses">
+      <div className="est-glimpses">
         {s.glimpses.map((g) => (
-          <figure className="es-glimpse" key={g.card_id}>
+          <figure className="est-glimpse" key={g.card_id}>
             <CardImg src={g.image_small} alt={g.name} cardId={g.card_id} />
             <figcaption>
               <b title={g.name}>{g.name}</b>
@@ -59,20 +55,20 @@ function Photo({ s }: { s: EstateSaleListing }) {
       </div>
 
       {hidden > 0 && (
-        <div className="es-facedown">
-          <div className="es-backs" aria-hidden>
+        <div className="est-facedown">
+          <div className="est-backs" aria-hidden>
             {Array.from({ length: backs }).map((_, i) => (
               <img key={i} src={cardBack} alt="" />
             ))}
-            {hidden > backs && <span className="es-backs-more">+{hidden - backs}</span>}
+            {hidden > backs && <span className="est-backs-more">+{hidden - backs}</span>}
           </div>
-          <span className="faint small">
+          <span className="est-dim est-sm">
             {hidden} face down — their conditions roll <b>only when the binder opens</b>
           </span>
         </div>
       )}
 
-      <p className="es-note">{s.glimpse_note}</p>
+      <p className="est-note">{s.glimpse_note}</p>
     </div>
   )
 }
@@ -84,24 +80,24 @@ function Ledger({ s }: { s: EstateSaleListing }) {
   const price = s.dealPrice ?? s.ask
   const markup = s.estimate > 0 ? Math.round((s.ask / s.estimate - 1) * 100) : 0
   return (
-    <div className="es-ledger">
-      <div className="es-price-block">
-        <span className="es-price-lbl">{agreed ? 'Hand shaken on' : 'Asking'}</span>
-        <b className="es-price">{fmtUsd(price)}</b>
-        <div className="es-price-sub">
-          {agreed && <s className="faint">{fmtUsd(s.ask)}</s>}
-          {s.ask < s.opening_ask && <span className="faint">opened at {fmtUsd(s.opening_ask)}</span>}
+    <div className="est-ledger">
+      <div className="est-price-block">
+        <span className="est-price-lbl">{agreed ? 'Hand shaken on' : 'Asking'}</span>
+        <b className="est-price">{fmtUsd(price)}</b>
+        <div className="est-price-sub">
+          {agreed && <s className="est-dim">{fmtUsd(s.ask)}</s>}
+          {s.ask < s.opening_ask && <span className="est-dim">opened at {fmtUsd(s.opening_ask)}</span>}
         </div>
       </div>
 
-      <dl className="es-nums">
+      <dl className="est-nums">
         <div title="The heirs' number — a Facebook post, not a comp">
           <dt>They claim</dt>
           <dd>{fmtUsd(s.estimate)}</dd>
         </div>
         <div title={`The ask sits ${markup}% above their own claim`}>
           <dt>Ask vs claim</dt>
-          <dd className={markup > 25 ? 'es-hot' : undefined}>{markup > 0 ? '+' : ''}{markup}%</dd>
+          <dd className={markup > 25 ? 'est-hot' : undefined}>{markup > 0 ? '+' : ''}{markup}%</dd>
         </div>
         <div>
           <dt>Your offer</dt>
@@ -109,7 +105,7 @@ function Ledger({ s }: { s: EstateSaleListing }) {
         </div>
         <div title="Two counters, then their final number">
           <dt>Counters used</dt>
-          <dd className={s.countersUsed >= COUNTER_MAX ? 'es-hot' : undefined}>{s.countersUsed}/{COUNTER_MAX}</dd>
+          <dd className={s.countersUsed >= COUNTER_MAX ? 'est-hot' : undefined}>{s.countersUsed}/{COUNTER_MAX}</dd>
         </div>
         <div>
           <dt>Stack</dt>
@@ -163,22 +159,23 @@ function Thread({
   const price = s.dealPrice ?? s.ask
 
   return (
-    <div className="es-thread">
+    <div className="est-thread">
       {s.refusal && (
-        <div className="es-refusal">
-          📩 <b>First refusal</b> — the heirs are holding this lot for you until tomorrow. Move before it goes public to everyone.
+        <div className="est-refusal">
+          <Icon name="mail" size={15} /> <b>First refusal</b> — the heirs are holding this lot for you until tomorrow. Move before it goes public to everyone.
         </div>
       )}
 
       {agreed && (
-        <div className="es-shook">
-          🤝 Deal sealed at <b>{fmtUsd(price)}</b> — the Pay button charges that, not the ask.
+        <div className="est-shook">
+          <Icon name="handshake" size={15} /> Deal sealed at <b>{fmtUsd(price)}</b> — the Pay button charges that, not the ask.
         </div>
       )}
 
-      <div className="es-thread-row">
+      <div className="est-thread-row">
         <input
           type="text"
+          className="est-input"
           inputMode="decimal"
           placeholder={s.yourOffer != null ? `Last: ${fmtUsd(s.yourOffer)}` : `Under ${fmtUsd(s.ask)}`}
           value={offer}
@@ -187,11 +184,12 @@ function Thread({
           onChange={(e) => setOffer(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && Number(offer)) sendOffer() }}
         />
-        <button className="es-offer" disabled={busy || !Number(offer)} onClick={sendOffer}>
+        <button type="button" className="est-btn est-btn-secondary" disabled={busy || !Number(offer)} onClick={sendOffer}>
           Offer
         </button>
         <button
-          className="es-pay"
+          type="button"
+          className="est-btn est-btn-primary"
           disabled={busy}
           title={agreed ? 'Close at the number they already shook on' : 'Pay the ask — no haggling, no waiting'}
           onClick={() =>
@@ -208,11 +206,12 @@ function Thread({
             )
           }
         >
-          💰 Pay {fmtUsd(price)}
+          <Icon name="banknote" size={15} /> Pay {fmtUsd(price)}
         </button>
         {s.finalSaid && (
           <button
-            className="es-sorry"
+            type="button"
+            className="est-btn est-btn-ghost"
             disabled={busy}
             title="Grovel — resets their counters and buys one more conversation"
             onClick={() =>
@@ -222,12 +221,12 @@ function Thread({
               })
             }
           >
-            🙇 Apologize
+            <Icon name="heart" size={15} /> Apologize
           </button>
         )}
       </div>
 
-      {reply && <div className="es-reply">{reply}</div>}
+      {reply && <div className="est-reply">{reply}</div>}
     </div>
   )
 
@@ -278,35 +277,35 @@ function RollStack({ cards, condBand }: { cards: NonNullable<EstateBuyoutResult[
   const band = condBand ?? { lo: 0.05, hi: 400 }
 
   if (total === 0) {
-    return <p className="es-roll-none">The glimpses told the whole truth — every card's condition was already showing.</p>
+    return <p className="est-roll-none">The glimpses told the whole truth — every card's condition was already showing.</p>
   }
 
   const rows: (typeof cards) = [...waiting.slice(0, 3), ...pending]
   const rolling = done < total
 
   return (
-    <div className="es-roll">
-      <div className="es-roll-h">
+    <div className="est-roll">
+      <div className="est-roll-h">
         <span>{rolling ? 'Rolling conditions' : 'All settled'}</span>
-        <b className={rolling ? 'es-roll-count' : 'es-roll-count done'}>{done}/{total}</b>
-        <span className="faint">· {waiting.length} glimpses already showing</span>
+        <b className={rolling ? 'est-roll-count' : 'est-roll-count is-done'}>{done}/{total}</b>
+        <span className="est-dim">· {waiting.length} glimpses already showing</span>
       </div>
 
-      <ol className="es-roll-list">
+      <ol className="est-roll-list">
         {rows.map((c, i) => {
           const idx = c.rolled ? pending.indexOf(c) : -1
           const settled = idx >= 0 && idx < done
           const face = !c.rolled ? c.condition : settled ? c.condition : ROLL_CYCLE[spin % ROLL_CYCLE.length]
           return (
-            <li className="es-roll-row" key={c.card_id} style={{ animationDelay: `${Math.min(600, i * 45)}ms` }}>
-              <CardImg src={c.image_small} alt={c.name} cardId={c.card_id} className="es-roll-img" />
-              <span className="es-roll-name">
+            <li className="est-roll-row" key={c.card_id} style={{ animationDelay: `${Math.min(600, i * 45)}ms` }}>
+              <CardImg src={c.image_small} alt={c.name} cardId={c.card_id} className="est-roll-img" />
+              <span className="est-roll-name">
                 <b>{c.name}</b>
-                <em className="faint">{c.set_name}</em>
+                <em className="est-dim">{c.set_name}</em>
               </span>
-              <span className="es-roll-right">
+              <span className="est-roll-right">
                 <b
-                  className="es-cond"
+                  className="est-cond"
                   data-spinning={c.rolled && !settled ? '1' : undefined}
                   style={{ color: settled ? COND_COLOR(face) : 'var(--text-faint)' }}
                 >
@@ -328,38 +327,43 @@ function RollStack({ cards, condBand }: { cards: NonNullable<EstateBuyoutResult[
 
 // --- the ceremony -----------------------------------------------------------
 
-function RevealModal({ r, onClose }: { r: EstateBuyoutResult; onClose: () => void }) {
+function RevealModal({ r, onClose, fallbackFocus }: { r: EstateBuyoutResult; onClose: () => void; fallbackFocus?: () => HTMLElement | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(true, ref, fallbackFocus)
+  useEscape(true, onClose)
   const pct = r.pct ?? 0
   const good = (r.profit ?? 0) >= 0
   const rolling = (r.rolledCount ?? 0) > 0
   return (
-    <div className="es-reveal-back" onClick={onClose}>
-      <div className="es-reveal" role="dialog" aria-label="The inherited binder" onClick={(e) => e.stopPropagation()}>
-        <header className="es-reveal-head">
-          <b>📑 The inherited binder</b>
-          <button className="ghost small" onClick={onClose}>close</button>
+    <div className="est-reveal-back" onClick={onClose}>
+      <div ref={ref} className="est-reveal" role="dialog" aria-modal="true" aria-label="The inherited binder" onClick={(e) => e.stopPropagation()}>
+        <header className="est-reveal-head">
+          <b><Icon name="book" size={18} /> The inherited binder</b>
+          <button type="button" className="est-btn est-btn-ghost est-btn-sm" onClick={onClose}>close</button>
         </header>
 
-        <div className="es-tally">
+        <div className="est-tally">
           <div><span>Paid</span><b>{fmtUsd(r.paid ?? 0)}</b></div>
           <div><span>They claimed</span><b>{fmtUsd(r.estimate ?? 0)}</b></div>
-          <div><span>Appraises at</span><b className={good ? 'es-good' : 'es-bad'}>{fmtUsd(r.realized ?? 0)}</b></div>
-          <div><span>Result</span><b className={good ? 'es-good' : 'es-bad'}>{pct >= 0 ? '+' : ''}{pct}%</b></div>
+          <div><span>Appraises at</span><b className={good ? 'est-good' : 'est-bad'}>{fmtUsd(r.realized ?? 0)}</b></div>
+          <div><span>Result</span><b className={good ? 'est-good' : 'est-bad'}>{pct >= 0 ? '+' : ''}{pct}%</b></div>
         </div>
 
-        <div className="es-verdict">
+        <div className="est-verdict">
           <b>{r.verdict ?? ''}</b>
           {(r.leftBehind ?? 0) > 0 && (
-            <span className="faint">
+            <span className="est-dim">
               The shelf held {r.admitted} cards — {r.leftBehind} stayed with the estate. Cash is spent either way; that's the deal you made.
             </span>
           )}
-          {rolling && <span className="faint">Conditions rolled as the binder opened.</span>}
+          {rolling && <span className="est-dim">Conditions rolled as the binder opened.</span>}
         </div>
 
         <RollStack cards={r.cards ?? []} condBand={r.condBand} />
 
-        <button className="primary es-reveal-go" onClick={onClose}>Into the collection →</button>
+        <button type="button" className="est-btn est-btn-primary est-reveal-go" onClick={onClose}>
+          Into the collection <Icon name="arrow-right" size={15} />
+        </button>
       </div>
     </div>
   )
@@ -379,84 +383,99 @@ export function EstateSalesView() {
 
   const st = data?.stats
   const open = data?.listings ?? []
+  const restoreEstateFocus = () => {
+    const next = document.querySelector<HTMLElement>('.est-page .est-thread-row .est-btn-primary:not(:disabled)')
+    if (next) { next.focus(); return next }
+    const hero = document.querySelector<HTMLElement>('.est-hero h1')
+    if (hero) { hero.tabIndex = -1; hero.focus(); return hero }
+    return null
+  }
 
   if (err && !data) {
     return (
-      <EmptyState
-        icon="📡"
-        text="Couldn't reach probate"
-        sub="The estate notices didn't come back. Nothing was spent."
-        action={{ label: 'Try again', onClick: load }}
-      />
+      <div className="est-page">
+        <EmptyState
+          icon="alert"
+          title="Couldn't reach probate"
+          text="The estate notices didn't come back. Nothing was spent."
+          action={<button type="button" className="est-btn est-btn-primary" onClick={load}>Try again</button>}
+        />
+      </div>
     )
   }
 
   if (data === null) {
     return (
-      <div className="es-loading">
-        {[0, 1].map((i) => <div className="es-table skeleton" key={i} />)}
+      <div className="est-page">
+        <div className="est-loading" aria-hidden>
+          {[0, 1].map((i) => <div className="est-table is-skeleton" key={i} />)}
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="es">
-      <div className="page-head">
-        <div>
-          <h1>📑 Estate Buyouts</h1>
-          <div className="sub">Whole collections, one photo, one number. What you see is the top of the stack — the rest you inherit.</div>
+    <div className="est-page">
+      <section className="est-hero">
+        <div className="est-hero-main">
+          <span className="est-kicker"><Icon name="landmark" size={13} /> Probate notices · sight unseen</span>
+          <h1>Estate Buyouts</h1>
+          <p>Whole collections, one photo, one number. What you see is the top of the stack — the rest you inherit.</p>
         </div>
-      </div>
+        <div className="est-hero-mark" aria-hidden><Icon name="book" size={30} /></div>
+      </section>
 
       <FirstUseTip surface="estate">
-        <TipList
-          title="📑 Buy the stack, not the story"
-          items={[
-            { icon: '📸', label: 'The photo', text: <><b>2–3 real cards</b> at real conditions — a strong top can hide junk, a weak top can hide a whale</> },
-            { icon: '💬', label: 'They claim, they ask', text: <>the heirs' number is a Facebook post and the ask opens <b>above it</b> — offers walk it down</> },
-            { icon: '🗣', label: 'Two counters', text: <>then their final number; lowball past that and they <b>walk</b> — 🙇 apologizing buys one more talk</> },
-            { icon: '🎲', label: 'Sight unseen', text: <>face-down conditions roll <b>only when the binder opens</b> — the gamble is the product</> },
-            { icon: '📦', label: 'Vault room', text: <>the collection lands at an even per-card cost basis — clear shelf space first</> },
-          ]}
-        />
+        <div className="est-guide">
+          <div className="est-guide-head"><Icon name="info" size={14} /> Buy the stack, not the story</div>
+          <ul className="est-guide-list">
+            <li><Icon name="eye" size={14} /><span><b>The photo</b> — <b>2–3 real cards</b> at real conditions — a strong top can hide junk, a weak top can hide a whale</span></li>
+            <li><Icon name="messages" size={14} /><span><b>They claim, they ask</b> — the heirs' number is a Facebook post and the ask opens <b>above it</b> — offers walk it down</span></li>
+            <li><Icon name="handshake" size={14} /><span><b>Two counters</b> — then their final number; lowball past that and they <b>walk</b> — apologizing buys one more talk</span></li>
+            <li><Icon name="sparkles" size={14} /><span><b>Sight unseen</b> — face-down conditions roll <b>only when the binder opens</b> — the gamble is the product</span></li>
+            <li><Icon name="package" size={14} /><span><b>Vault room</b> — the collection lands at an even per-card cost basis — clear shelf space first</span></li>
+          </ul>
+        </div>
       </FirstUseTip>
 
       {st && st.bought > 0 && (
-        <div className="es-record" aria-label="Your probate record">
-          <span className="es-record-h">Your record</span>
-          <span><b>{st.bought}</b> <em>buyouts</em></span>
-          <span><b>{st.cardsInherited}</b> <em>cards inherited</em></span>
-          <span><b>{fmtUsd(st.spent)}</b> <em>spent</em></span>
-          <span><b>{fmtUsd(st.realized)}</b> <em>now worth</em></span>
-          <span className={st.net >= 0 ? 'es-good' : 'es-bad'}><b>{st.net >= 0 ? '+' : ''}{fmtUsd(st.net)}</b> <em>net</em></span>
+        <div className="est-record" role="group" aria-label="Your probate record">
+          <span className="est-record-h">Your record</span>
+          <span className="est-record-stat"><b>{st.bought}</b><em>buyouts</em></span>
+          <span className="est-record-stat"><b>{st.cardsInherited}</b><em>cards inherited</em></span>
+          <span className="est-record-stat"><b>{fmtUsd(st.spent)}</b><em>spent</em></span>
+          <span className="est-record-stat"><b>{fmtUsd(st.realized)}</b><em>now worth</em></span>
+          <span className={`est-record-stat ${st.net >= 0 ? 'est-good' : 'est-bad'}`}><b>{st.net >= 0 ? '+' : ''}{fmtUsd(st.net)}</b><em>net</em></span>
         </div>
       )}
 
       {open.length === 0 ? (
         <EmptyState
-          icon="🗂"
-          text="No estates on the market"
-          sub="Probate moves slowly. New collections surface on the game clock — and other collectors read the same notices."
+          icon="book"
+          title="No estates on the market"
+          text="Probate moves slowly. New collections surface on the game clock — and other collectors read the same notices."
         />
       ) : (
         open.map((s) => (
-          <section className="es-table" key={s.id} aria-label={`${s.seller_name} — ${s.card_count} cards`}>
-            <header className="es-head">
-              <div className="es-head-main">
-                <div className="es-heir">
+          <section className="est-table" key={s.id} aria-label={`${s.seller_name} — ${s.card_count} cards`}>
+            <header className="est-head">
+              <div className="est-head-main">
+                <div className="est-heir">
                   <b>{s.seller_name}</b>
-                  <span className="es-persona">{s.persona_label}</span>
-                  <span className="es-mood" title={`mood ${s.mood}/100`}>{MOOD_FACE(s.mood)}</span>
+                  <span className="est-persona">{s.persona_label}</span>
+                  <span className="est-mood" title={`mood ${s.mood}/100`} aria-label={`mood ${s.mood}/100`}>
+                    <Icon name={MOOD_ICON(s.mood)} size={14} />
+                  </span>
                 </div>
-                <div className="es-blurb faint">{s.persona_blurb}</div>
+                <div className="est-blurb">{s.persona_blurb}</div>
               </div>
-              <div className="es-clock" data-soon={s.hoursLeft < 12 || undefined}>
-                <span className="es-clock-num">{closeLabel(s)}</span>
-                <span className="es-clock-lbl">until probate closes</span>
+              <div className="est-clock" data-soon={s.hoursLeft < 12 || undefined}>
+                <span className="est-clock-num">{closeLabel(s)}</span>
+                <span className="est-clock-lbl">until probate closes</span>
               </div>
             </header>
 
-            <div className="es-grid">
+            <div className="est-grid">
               <Photo s={s} />
               <Ledger s={s} />
             </div>
@@ -466,7 +485,7 @@ export function EstateSalesView() {
         ))
       )}
 
-      {reveal && <RevealModal r={reveal} onClose={() => setReveal(null)} />}
+      {reveal && <RevealModal r={reveal} onClose={() => setReveal(null)} fallbackFocus={restoreEstateFocus} />}
     </div>
   )
 }

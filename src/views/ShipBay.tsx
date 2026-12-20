@@ -2,13 +2,30 @@ import { useEffect, useState } from 'react'
 import { api, type ShipmentRow, type ShipMethodInfo, type PackLevelInfo, type SuppliesStatus } from '../api'
 import { useStore } from '../store'
 import { CardImg, EmptyState, FirstUseTip, fmtUsd, LoadFailure } from '../components'
+import { Dialog } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
-// 📮 To-ship & disputes — a BidBay sale isn't money until the envelope lands.
+// To-ship & disputes — a BidBay sale isn't money until the envelope lands.
 // Pick postage, burn real packing supplies (or ship bare and gamble), take
 // pack-out photos, and pray the arrival dice are kind. Lost disputes refund
 // the buyer IN FULL and the card never comes back.
 // ---------------------------------------------------------------------------
+
+const METHOD_ICONS: Record<string, IconName> = { economy: 'mailbox', standard: 'package', priority: 'truck' }
+const methodIcon = (id: string): IconName => METHOD_ICONS[id] ?? 'mailbox'
+
+const PACK_ICONS: Record<string, IconName> = { bare: 'mail', sleeved: 'package', toploaded: 'package-check', museum: 'shield-check' }
+const packIcon = (id: string): IconName => PACK_ICONS[id] ?? 'package'
+
+function ShipItemTitle({ sh }: { sh: ShipmentRow }) {
+  return (
+    <>
+      {sh.quantity > 1 ? `${sh.quantity}× ` : ''}
+      {sh.name}
+    </>
+  )
+}
 
 export function ShipSection() {
   const { toast, refreshState } = useStore()
@@ -66,82 +83,160 @@ export function ShipSection() {
   const disputes = (data?.inFlight ?? []).filter((s) => s.status === 'disputed')
   const transit = (data?.inFlight ?? []).filter((s) => s.status === 'in_transit')
   const history = data?.history ?? []
+  const quiet = toShip.length === 0 && disputes.length === 0 && transit.length === 0 && history.length === 0
 
   if (!data) {
     return status === 'error'
       ? <LoadFailure what="the ship bay" sub="The to-ship queue did not load. No shipment was changed." onRetry={load} />
-      : <EmptyState icon="📮" text="Checking the to-ship queue…" />
+      : <EmptyState icon="mailbox" text="Checking the to-ship queue…" />
   }
 
   return (
-    <div>
+    <div className="sb-page">
       <FirstUseTip surface="shipping">
-        <b>📮 Every sale needs shipping now.</b> A sold order isn't money yet — it waits in <b>To-ship</b>. Pick a postage speed, pack the card from your real supplies stock (or ship it bare and gamble), and snap pack-out photos. When it lands, a damaged-arrival dispute may hit: your <b>photos and packing</b> are the evidence. Lose one and the refund comes out of your pocket — and the card is gone for good.
+        <b className="sb-tip-lead"><Icon name="mailbox" size={15} /> Every sale needs shipping now.</b> A sold order isn't money yet — it waits in <b>To-ship</b>. Pick a postage speed, pack the card from your real supplies stock (or ship it bare and gamble), and snap pack-out photos. When it lands, a damaged-arrival dispute may hit: your <b>photos and packing</b> are the evidence. Lose one and the refund comes out of your pocket — and the card is gone for good.
       </FirstUseTip>
 
+      {quiet && (
+        <div className="sb-empty">
+          <span className="sb-empty-icon"><Icon name="package-check" size={22} /></span>
+          <div>
+            <b>The mailroom is clear</b>
+            <p>No orders waiting to ship, no disputes and no parcels in transit. New sales land here as soon as they leave escrow.</p>
+          </div>
+        </div>
+      )}
+
       {toShip.length > 0 && (
-        <>
-          <h2 style={{ margin: '18px 0 8px' }}>📦 To-ship ({toShip.length})</h2>
-          {toShip.map((sh) => (
-            <div key={sh.id} className="panel" style={{ marginBottom: 10, padding: '10px 14px', display: 'flex', gap: 12, alignItems: 'center', borderColor: 'var(--yellow)' }}>
-              <CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b className="small">{sh.quantity > 1 ? `${sh.quantity}× ` : ''}{sh.name}</b>
-                <div className="faint small">{sh.buyer} · gross {fmtUsd(sh.gross)} · fee −{fmtUsd(sh.fee)} → escrowed <b style={{ color: 'var(--gold)' }}>{fmtUsd(sh.net)}</b></div>
-                <div className="faint small">sleeves {stock('sleeve')} · toploaders {stock('toploader')} · one-touches {stock('one_touch')} · mailers {stock('mailer')}</div>
-              </div>
-              <button className="primary small" onClick={() => setShipFor(sh)}>Pack & ship</button>
-            </div>
-          ))}
-        </>
+        <section className="sb-sec" aria-label="To ship">
+          <header className="sb-sec-head">
+            <span className="sb-sec-icon is-due"><Icon name="package" size={16} /></span>
+            <h2>To-ship</h2>
+            <span className="sb-count">{toShip.length}</span>
+            <span className="sb-sec-note">Sales waiting on a mailbox run.</span>
+          </header>
+          <div className="sb-list">
+            {toShip.map((sh) => (
+              <article key={sh.id} className="sb-row is-due">
+                <div className="sb-thumb"><CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} /></div>
+                <div className="sb-row-main">
+                  <b className="sb-row-title"><ShipItemTitle sh={sh} /></b>
+                  <div className="sb-row-meta">
+                    <span>{sh.buyer}</span>
+                    <span>gross {fmtUsd(sh.gross)}</span>
+                    <span>fee −{fmtUsd(sh.fee)}</span>
+                    <span className="sb-escrow">escrowed <b>{fmtUsd(sh.net)}</b></span>
+                  </div>
+                  <div className="sb-stock">
+                    <span><Icon name="package" size={12} /> sleeves {stock('sleeve')}</span>
+                    <span><Icon name="layers" size={12} /> toploaders {stock('toploader')}</span>
+                    <span><Icon name="shield-check" size={12} /> one-touches {stock('one_touch')}</span>
+                    <span><Icon name="mailbox" size={12} /> mailers {stock('mailer')}</span>
+                  </div>
+                </div>
+                <div className="sb-row-act">
+                  <button className="primary small" onClick={() => setShipFor(sh)}>
+                    <Icon name="send" size={14} /> Pack &amp; ship
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {disputes.length > 0 && (
-        <>
-          <h2 style={{ margin: '18px 0 8px', color: 'var(--red)' }}>⚖️ Disputes ({disputes.length})</h2>
-          {disputes.map((sh) => (
-            <div key={sh.id} className="panel" style={{ marginBottom: 10, padding: '10px 14px', display: 'flex', gap: 12, alignItems: 'center', borderColor: 'var(--red)' }}>
-              <CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b className="small">{sh.quantity > 1 ? `${sh.quantity}× ` : ''}{sh.name}</b>
-                <div className="faint small">{sh.buyer} claims it arrived damaged · pack: <b>{sh.pack}</b> · {sh.photos ? '📷 photos attached' : <b style={{ color: 'var(--red)' }}>no photos</b>} · {fmtUsd(sh.net)} at stake</div>
-              </div>
-              <button className="small" style={{ borderColor: 'var(--red)' }} disabled={busy} onClick={() => resolve(sh)}>Present evidence</button>
-            </div>
-          ))}
-        </>
+        <section className="sb-sec" aria-label="Disputes">
+          <header className="sb-sec-head is-bad">
+            <span className="sb-sec-icon is-bad"><Icon name="scale" size={16} /></span>
+            <h2>Disputes</h2>
+            <span className="sb-count is-bad">{disputes.length}</span>
+            <span className="sb-sec-note">Buyers claim the parcel arrived damaged.</span>
+          </header>
+          <div className="sb-list">
+            {disputes.map((sh) => (
+              <article key={sh.id} className="sb-row is-dispute">
+                <div className="sb-thumb"><CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} /></div>
+                <div className="sb-row-main">
+                  <b className="sb-row-title"><ShipItemTitle sh={sh} /></b>
+                  <div className="sb-row-meta">
+                    <span>{sh.buyer} claims it arrived damaged</span>
+                    <span>pack: <b>{sh.pack}</b></span>
+                    <span className={sh.photos ? 'sb-photos' : 'sb-photos is-missing'}>
+                      <Icon name="camera" size={13} /> {sh.photos ? 'photos attached' : 'no photos'}
+                    </span>
+                    <span className="sb-at-stake">{fmtUsd(sh.net)} at stake</span>
+                  </div>
+                </div>
+                <div className="sb-row-act">
+                  <button className="small sb-btn-danger" disabled={busy} onClick={() => resolve(sh)}>
+                    <Icon name="shield-alert" size={14} /> Present evidence
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {transit.length > 0 && (
-        <>
-          <h2 style={{ margin: '18px 0 8px' }}>🚚 In transit</h2>
-          {transit.map((sh) => (
-            <div key={sh.id} className="panel" style={{ marginBottom: 10, padding: '10px 14px', display: 'flex', gap: 12, alignItems: 'center' }}>
-              <CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b className="small">{sh.quantity > 1 ? `${sh.quantity}× ` : ''}{sh.name}</b>
-                <div className="faint small">{sh.buyer} · {sh.method} · {sh.pack}{sh.photos ? ' · 📷' : ''} · arrives shortly</div>
-              </div>
-              <span className="faint small">{fmtUsd(sh.net)} on arrival</span>
-            </div>
-          ))}
-        </>
+        <section className="sb-sec" aria-label="In transit">
+          <header className="sb-sec-head">
+            <span className="sb-sec-icon"><Icon name="truck" size={16} /></span>
+            <h2>In transit</h2>
+            <span className="sb-count">{transit.length}</span>
+            <span className="sb-sec-note">Parcels on the way to the buyer.</span>
+          </header>
+          <div className="sb-list">
+            {transit.map((sh) => (
+              <article key={sh.id} className="sb-row">
+                <div className="sb-thumb"><CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} /></div>
+                <div className="sb-row-main">
+                  <b className="sb-row-title"><ShipItemTitle sh={sh} /></b>
+                  <div className="sb-row-meta">
+                    <span>{sh.buyer}</span>
+                    <span>{sh.method}</span>
+                    <span>{sh.pack}</span>
+                    {sh.photos && <span className="sb-photos" title="Pack-out photos attached"><Icon name="camera" size={13} /> photos</span>}
+                    <span>arrives shortly</span>
+                  </div>
+                </div>
+                <div className="sb-row-end">
+                  <span className="sb-flight"><Icon name="clock" size={13} /> {fmtUsd(sh.net)} on arrival</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {history.length > 0 && (
-        <>
-          <h2 style={{ margin: '18px 0 8px' }}>📚 Shipment history</h2>
-          {history.map((sh) => (
-            <div key={sh.id} className="panel" style={{ marginBottom: 8, padding: '8px 14px', display: 'flex', gap: 12, alignItems: 'center' }}>
-              <CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b className="small">{sh.quantity > 1 ? `${sh.quantity}× ` : ''}{sh.name}</b>
-                <div className="faint small">{sh.buyer} · {sh.method} · {sh.pack}{sh.photos ? ' · 📷' : ''} · postage {fmtUsd(sh.postage)}</div>
-              </div>
-              <ShipmentBadge sh={sh} />
-            </div>
-          ))}
-        </>
+        <section className="sb-sec" aria-label="Shipment history">
+          <header className="sb-sec-head">
+            <span className="sb-sec-icon"><Icon name="history" size={16} /></span>
+            <h2>Shipment history</h2>
+            <span className="sb-count">{history.length}</span>
+            <span className="sb-sec-note">Delivered, lost and resolved parcels.</span>
+          </header>
+          <div className="sb-list">
+            {history.map((sh) => (
+              <article key={sh.id} className="sb-row is-history">
+                <div className="sb-thumb"><CardImg src={sh.image_small ?? null} alt={sh.name ?? ''} className="row-thumb" cardId={sh.card_id} /></div>
+                <div className="sb-row-main">
+                  <b className="sb-row-title"><ShipItemTitle sh={sh} /></b>
+                  <div className="sb-row-meta">
+                    <span>{sh.buyer}</span>
+                    <span>{sh.method}</span>
+                    <span>{sh.pack}</span>
+                    {sh.photos && <span className="sb-photos" title="Pack-out photos attached"><Icon name="camera" size={13} /> photos</span>}
+                    <span>postage {fmtUsd(sh.postage)}</span>
+                  </div>
+                </div>
+                <div className="sb-row-end"><ShipmentBadge sh={sh} /></div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {shipFor && (
@@ -160,10 +255,16 @@ export function ShipSection() {
 }
 
 function ShipmentBadge({ sh }: { sh: ShipmentRow }) {
-  if (sh.outcome === 'won_dispute') return <span className="badge at" style={{ fontSize: 10, padding: '2px 8px' }}>⚖️ dispute won</span>
-  if (sh.outcome === 'refund') return <span className="badge above" style={{ fontSize: 10, padding: '2px 8px' }}>💸 refunded</span>
-  if (sh.status === 'lost') return <span className="badge above" style={{ fontSize: 10, padding: '2px 8px' }}>📬 lost</span>
-  return <span className="badge below" style={{ fontSize: 10, padding: '2px 8px' }}>delivered {fmtUsd(sh.net)}</span>
+  if (sh.outcome === 'won_dispute') {
+    return <span className="sb-badge is-good"><Icon name="shield-check" size={12} /> dispute won</span>
+  }
+  if (sh.outcome === 'refund') {
+    return <span className="sb-badge is-bad"><Icon name="undo" size={12} /> refunded</span>
+  }
+  if (sh.status === 'lost') {
+    return <span className="sb-badge is-bad"><Icon name="alert-circle" size={12} /> lost</span>
+  }
+  return <span className="sb-badge"><Icon name="circle-check" size={12} /> delivered {fmtUsd(sh.net)}</span>
 }
 
 function ShipModal({ sh, methods, packs, stock, busy, onClose, onShip }: {
@@ -190,55 +291,76 @@ function ShipModal({ sh, methods, packs, stock, busy, onClose, onShip }: {
   const short = shortOf(chosenPack)
 
   return (
-    <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal" style={{ width: 'min(560px, 94vw)', maxHeight: '88vh', overflowY: 'auto' }}>
-        <div className="modal-head">
-          <div>
-            <h2 style={{ margin: 0 }}>📮 Pack & ship — {sh.quantity > 1 ? `${sh.quantity}× ` : ''}{sh.name}</h2>
-            <div className="faint small">{sh.buyer} · escrowed {fmtUsd(sh.net)} after fee {fmtUsd(sh.fee)}</div>
-          </div>
-          <button className="ghost" onClick={onClose}>✕</button>
+    <Dialog
+      open
+      onClose={onClose}
+      size="md"
+      className="sb-dialog"
+      title={`Pack & ship — ${sh.quantity > 1 ? `${sh.quantity}× ` : ''}${sh.name}`}
+      subtitle={`${sh.buyer} · escrowed ${fmtUsd(sh.net)} after fee ${fmtUsd(sh.fee)}`}
+      footer={(
+        <div className="sb-dialog-foot">
+          <span className="sb-due">
+            Postage due: <b>{fmtUsd(est)}</b> · net on delivery <b>{fmtUsd(sh.gross - sh.fee - est)}</b>
+          </span>
+          <button className="primary" disabled={busy || !!short} onClick={() => onShip(method, pack, photos)}>
+            {short ? `Restock ${short}` : <><Icon name={methodIcon(method)} size={15} /> Ship it</>}
+          </button>
         </div>
-
-        <b className="small">Postage</b>
-        <div className="grid cols3 mt8">
+      )}
+    >
+      <div className="sb-field">
+        <span className="sb-field-label">Postage</span>
+        <div className="sb-methods" role="group" aria-label="Postage">
           {methods.map((m) => (
-            <div key={m.id} className="panel" style={{ margin: 0, cursor: 'pointer', padding: 10, borderColor: method === m.id ? 'var(--yellow)' : undefined }} onClick={() => setMethod(m.id)}>
-              <b className="small">{m.icon} {m.label}</b>
-              <div className="faint small" style={{ marginTop: 4 }}>{fmtUsd(m.base + sh.gross * m.pct)}</div>
-              <div className="faint small" style={{ marginTop: 4 }}>{m.blurb}</div>
-            </div>
+            <button
+              key={m.id}
+              type="button"
+              className={`sb-opt${method === m.id ? ' is-on' : ''}`}
+              aria-pressed={method === m.id}
+              onClick={() => setMethod(m.id)}
+            >
+              <span className="sb-opt-title"><Icon name={methodIcon(m.id)} size={15} /> {m.label}</span>
+              <span className="sb-opt-price">{fmtUsd(m.base + sh.gross * m.pct)}</span>
+              <span className="sb-opt-blurb">{m.blurb}</span>
+            </button>
           ))}
         </div>
+      </div>
 
-        <b className="small" style={{ display: 'block', marginTop: 14 }}>Packing</b>
-        <div className="grid cols2 mt8">
+      <div className="sb-field">
+        <span className="sb-field-label">Packing</span>
+        <div className="sb-packs" role="group" aria-label="Packing">
           {packs.map((p) => {
             const missing = shortOf(p)
             return (
-              <div key={p.id} className="panel" style={{ margin: 0, cursor: 'pointer', padding: 10, borderColor: pack === p.id ? 'var(--yellow)' : undefined, opacity: missing ? 0.55 : 1 }} onClick={() => !missing && setPack(p.id)}>
-                <b className="small">{p.icon} {p.label}</b>
-                <div className="faint small" style={{ marginTop: 4 }}>{p.blurb}</div>
-                <div className="faint small" style={{ marginTop: 4, color: missing ? 'var(--red)' : undefined }}>
+              <button
+                key={p.id}
+                type="button"
+                className={`sb-opt${pack === p.id ? ' is-on' : ''}${missing ? ' is-off' : ''}`}
+                aria-pressed={pack === p.id}
+                disabled={!!missing}
+                onClick={() => !missing && setPack(p.id)}
+              >
+                <span className="sb-opt-title"><Icon name={packIcon(p.id)} size={15} /> {p.label}</span>
+                <span className="sb-opt-blurb">{p.blurb}</span>
+                <span className={`sb-opt-need${missing ? ' is-short' : ''}`}>
                   {p.perCard.length === 0 ? 'uses nothing' : p.perCard.map((pc) => `${pc.n * sh.quantity}× ${pc.kind}`).join(' + ')} + 1 mailer{missing ? ` — short ${missing}!` : ''}
-                </div>
-              </div>
+                </span>
+              </button>
             )
           })}
         </div>
-
-        <label className="row mt14" style={{ gap: 8, cursor: 'pointer', alignItems: 'center' }}>
-          <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} />
-          <span className="small">📷 Take pack-out photos <span className="faint">(free — your evidence in any dispute)</span></span>
-        </label>
-
-        <div className="row mt14" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="small">Postage due: <b style={{ color: 'var(--gold)' }}>{fmtUsd(est)}</b> · net on delivery <b>{fmtUsd(sh.gross - sh.fee - est)}</b></span>
-          <button className="primary" disabled={busy || !!short} onClick={() => onShip(method, pack, photos)}>
-            {short ? `Restock ${short}` : `Ship it ${method === 'priority' ? '🚚' : method === 'standard' ? '📦' : '📬'}`}
-          </button>
-        </div>
       </div>
-    </div>
+
+      <label className="sb-photo-toggle">
+        <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} />
+        <span className="sb-photo-box" aria-hidden><Icon name="camera" size={15} /></span>
+        <span className="sb-photo-text">
+          <b>Take pack-out photos</b>
+          <span>free — your evidence in any dispute</span>
+        </span>
+      </label>
+    </Dialog>
   )
 }

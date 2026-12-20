@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type AuctionLot } from '../api'
 import { useStore } from '../store'
 import {
-  byNum, byStr, CardImg, EmptyState, FirstUseTip, fmtUsd, LoadFailure, matchesQuery,
-  SearchInput, SlabCard, SortSelect, TipList,
+  byNum, byStr, CardImg, FirstUseTip, fmtUsd, matchesQuery,
+  SlabCard,
 } from '../components'
+import { EmptyState as UiEmpty } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
 // 🔨 Auction House — the room (roadmap: one verb per venue).
@@ -50,6 +52,13 @@ function heatOf(lot: AuctionLot): 'cool' | 'hot' | 'frenzy' {
 const leaderLabel = (lot: AuctionLot) =>
   lot.leader === 'you' ? 'you lead' : lot.leader ? `${lot.leader} leads` : 'no bids yet'
 
+const AUCTION_TIPS: { icon: IconName; label: string; text: string }[] = [
+  { icon: 'gavel', label: 'Hidden max', text: 'you enter the most you will pay; the house bids for you one increment at a time and never spends the rest.' },
+  { icon: 'coins', label: 'Escrow', text: 'your max is held up front and returned in full if the room beats it.' },
+  { icon: 'timer', label: 'Snipe guard', text: 'a bid inside the last 45 seconds extends the lot — no last-second steals.' },
+  { icon: 'tag', label: 'Consigning', text: 'free to list, the house keeps 15% of the hammer.' },
+]
+
 /** The bid desk: a hidden max, priced against the live min and the estimate. */
 function BidDesk({ lot, onBid }: { lot: AuctionLot; onBid: (id: number, max: number) => void }) {
   const { toast } = useStore()
@@ -74,10 +83,12 @@ function BidDesk({ lot, onBid }: { lot: AuctionLot; onBid: (id: number, max: num
   }
 
   return (
-    <div>
-      <div className="bid-desk">
+    <div className="au-desk">
+      <div className="au-desk-row">
         <input
           type="number"
+          className="au-bid-input"
+          aria-label="Hidden maximum bid"
           min={minBid}
           step="0.5"
           value={val}
@@ -85,20 +96,20 @@ function BidDesk({ lot, onBid }: { lot: AuctionLot; onBid: (id: number, max: num
           onKeyDown={(e) => { if (e.key === 'Enter') submit() }}
           title={`Minimum ${fmtUsd(minBid)} — this is your hidden maximum, not your next bid`}
         />
-        <button className="primary" onClick={submit} disabled={lot.bid_count < 0}>
-          {leading ? 'RAISE MY MAX' : 'PLACE MAX BID'}
+        <button type="button" className="au-btn au-btn-primary" onClick={submit} disabled={lot.bid_count < 0}>
+          <Icon name="gavel" size={15} /> {leading ? 'RAISE MY MAX' : 'PLACE MAX BID'}
         </button>
-        <div className="bid-quick">
-          {quick.map((q) => (
-            <button key={q.label} className="small ghost" onClick={() => setVal(q.v.toFixed(2))} title={`Set my max to ${fmtUsd(q.v)}`}>
-              {q.label}
-            </button>
-          ))}
-        </div>
       </div>
-      <div className="house-foot small faint">
+      <div className="au-quick">
+        {quick.map((q) => (
+          <button type="button" key={q.label} className="au-quick-btn" onClick={() => setVal(q.v.toFixed(2))} title={`Set my max to ${fmtUsd(q.v)}`}>
+            {q.label}
+          </button>
+        ))}
+      </div>
+      <div className="au-desk-note">
         {lot.my_escrow > 0
-          ? <>Your max is <b style={{ color: 'var(--gold)' }}>{fmtUsd(lot.my_escrow)}</b>, escrowed — proxy bids for you only as far as it must, and the whole max comes back if the room beats it.</>
+          ? <>Your max is <b className="au-gold">{fmtUsd(lot.my_escrow)}</b>, escrowed — proxy bids for you only as far as it must, and the whole max comes back if the room beats it.</>
           : <>Your bid is a <b>hidden max</b>. The house escrows it and bids for you one increment at a time; nothing above the winning price is spent.</>}
       </div>
     </div>
@@ -110,21 +121,22 @@ function RailLot({ lot, active, onPick }: { lot: AuctionLot; active: boolean; on
   const cd = useCountdown(lot.closes_at)
   return (
     <button
-      className={`rail-lot ${active ? 'on' : ''}`}
+      type="button"
+      className={`au-rail-row ${active ? 'is-active' : ''}`}
       onClick={onPick}
       title={`${lot.name} — ${fmtUsd(lot.current_bid)} · ${lot.bid_count} bid${lot.bid_count === 1 ? '' : 's'}`}
     >
-      <span className={`lot-timer ${cd.secs < 45 ? 'frenzy' : heatOf(lot)}`}>{cd.expired ? 'HAMMER' : cd.label}</span>
+      <span className={`au-rail-timer ${cd.secs < 45 ? 'is-frenzy' : `is-${heatOf(lot)}`}`}>{cd.expired ? 'HAMMER' : cd.label}</span>
       <img src={lot.image_small ?? ''} alt="" onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden' }} />
-      <span className="rail-main">
+      <span className="au-rail-main">
         <b>{lot.name}</b>
-        <span className="faint" style={{ fontSize: 10 }}>
+        <span className="au-rail-sub">
           {lot.graded_grade ?? lot.condition}{lot.seller === 'you' ? ' · YOUR LOT' : ''}{lot.leader === 'you' ? ' · LEADING' : ''}
         </span>
       </span>
-      <span className="rail-bid">
+      <span className="au-rail-bid">
         {fmtUsd(lot.current_bid)}
-        <span className="faint small"> {lot.bid_count}b</span>
+        <span className="au-rail-count"> {lot.bid_count}b</span>
       </span>
     </button>
   )
@@ -216,103 +228,106 @@ export function AuctionView() {
   }, [data])
 
   return (
-    <div>
-      <div className="page-head desk">
-        <div className="ph-id">
-          <span className="ph-mark" aria-hidden>🔨</span>
-          <div>
-            <h1>Auction House</h1>
-            <div className="sub">
-              One lot under the hammer at a time — hidden maxes, proxy bidding and a 45-second snipe guard.
-              The hammer settles against real market.
-            </div>
-          </div>
+    <div className="au-page">
+      <section className="au-hero">
+        <div className="au-hero-main">
+          <span className="au-kicker"><Icon name="gavel" size={13} /> Auction House · live room</span>
+          <h1>Auction House</h1>
+          <p>
+            One lot under the hammer at a time — hidden maxes, proxy bidding and a 45-second snipe guard.
+            The hammer settles against real market.
+          </p>
         </div>
-        <div className="chip-row">
-          <span className="faint small">{live.length} live lots</span>
+        <div className="au-hero-side">
+          <span className="au-live-chip"><span className="au-live-dot" aria-hidden /> {live.length} live lots</span>
         </div>
-      </div>
+      </section>
 
       <FirstUseTip surface="auction">
-        <TipList
-          title="How the room works"
-          items={[
-            { icon: '🎯', label: 'Hidden max', text: 'you enter the most you will pay; the house bids for you one increment at a time and never spends the rest.' },
-            { icon: '💰', label: 'Escrow', text: 'your max is held up front and returned in full if the room beats it.' },
-            { icon: '⏱️', label: 'Snipe guard', text: 'a bid inside the last 45 seconds extends the lot — no last-second steals.' },
-            { icon: '🏷️', label: 'Consigning', text: 'free to list, the house keeps 15% of the hammer.' },
-          ]}
-        />
+        <div className="au-tips">
+          <b className="au-tips-title">How the room works</b>
+          {AUCTION_TIPS.map((it) => (
+            <div key={it.label} className="au-tip">
+              <span className="au-tip-ic"><Icon name={it.icon} size={15} /></span>
+              <span><b>{it.label}</b> — {it.text}</span>
+            </div>
+          ))}
+        </div>
       </FirstUseTip>
 
       {status === 'error' ? (
-        <LoadFailure what="the auction room" onRetry={() => load(true)} />
+        <UiEmpty
+          icon="alert"
+          title="Couldn't load the auction room"
+          text="The local server did not answer. Nothing was changed."
+          action={<button type="button" className="au-btn au-btn-primary" onClick={() => load(true)}>Try again</button>}
+        />
       ) : !data ? (
-        <EmptyState icon="🔨" text="Opening the doors…" sub="Fetching tonight's lots from the house." />
+        <UiEmpty icon="gavel" title="Opening the doors…" text="Fetching tonight's lots from the house." />
       ) : live.length === 0 ? (
-        <EmptyState
-          icon="🔨"
-          text="No live lots right now"
-          sub="The house keeps a rolling floor of lots — check back in a moment, or consign one of your own to open the room."
+        <UiEmpty
+          icon="gavel"
+          title="No live lots right now"
+          text="The house keeps a rolling floor of lots — check back in a moment, or consign one of your own to open the room."
         />
       ) : (
-        <div className="house-room">
+        <div className="au-room">
           {focused && (
-            <div className="house-stage">
-              <div className="house-lights" aria-hidden />
-              <div className="house-stage-head">
-                <span className="house-kicker">On the block</span>
-                <span className="faint small">Lot {focusIndex + 1} of {live.length}</span>
-                {focused.seller === 'you' && <span className="badge warn">YOUR CONSIGNMENT</span>}
-                {focused.leader === 'you' && <span className="badge auth-ok">YOU LEAD</span>}
-                <span className="grow" />
-                <span className={`lot-timer ${cd.secs < 45 ? 'frenzy' : heatOf(focused)}`} title="Time until the hammer">
+            <section className="au-stage">
+              <div className="au-lights" aria-hidden />
+              <div className="au-stage-head">
+                <span className="au-kicker">On the block</span>
+                <span className="au-stage-count">Lot {focusIndex + 1} of {live.length}</span>
+                {focused.seller === 'you' && <span className="au-badge is-warn">YOUR CONSIGNMENT</span>}
+                {focused.leader === 'you' && <span className="au-badge is-good">YOU LEAD</span>}
+                <span className="au-grow" />
+                <span className={`au-timer ${cd.secs < 45 ? 'is-frenzy' : `is-${heatOf(focused)}`}`} title="Time until the hammer">
                   {cd.expired ? 'HAMMER FALLING…' : cd.label}
                 </span>
               </div>
 
-              <div className="house-stage-body">
-                <div className="house-art" onClick={() => openCard(focused.card_id)} title="Open the card">
+              <div className="au-stage-body">
+                <button type="button" className="au-art" onClick={() => openCard(focused.card_id)} title="Open the card" aria-label={`Open ${focused.name}`}>
                   {focused.graded_grade
                     ? <SlabCard src={focused.image_small} alt={focused.name} grade={focused.graded_grade} setName={focused.set_name} cardId={focused.card_id} />
                     : <CardImg src={focused.image_small} alt={focused.name} cardId={focused.card_id} />}
-                </div>
-                <div className="house-info">
+                </button>
+                <div className="au-info">
                   <h2>{focused.name}</h2>
-                  <div className="small muted">
+                  <div className="au-info-meta">
                     {focused.set_name}
                     {focused.rarity ? ` · ${focused.rarity}` : ''} · {focused.graded_grade ?? focused.condition}
                   </div>
 
-                  <div className="house-bid">
-                    <div className="faint small">CURRENT BID</div>
-                    <div className="house-bid-num">{fmtUsd(focused.current_bid)}</div>
-                    <div className="small faint">
+                  <div className="au-bid">
+                    <div className="au-label">CURRENT BID</div>
+                    <div className="au-bid-num">{fmtUsd(focused.current_bid)}</div>
+                    <div className="au-bid-sub">
                       {focused.bid_count} bid{focused.bid_count === 1 ? '' : 's'} · {leaderLabel(focused)}
                     </div>
                   </div>
 
-                  <div className="house-est">
+                  <div className="au-est">
                     EST. {fmtUsd(focused.estimate_low)}–{fmtUsd(focused.estimate_high)} · ANCHOR {fmtUsd(focused.anchor)}
                     {focused.current_bid > focused.estimate_high && (
-                      <b style={{ color: 'var(--amber)' }}> · already past the high estimate</b>
+                      <b className="au-est-warn"> · already past the high estimate</b>
                     )}
                     {focused.current_bid < focused.anchor * 0.9 && (
-                      <b style={{ color: 'var(--green)' }}> · still under market</b>
+                      <b className="au-est-good"> · still under market</b>
                     )}
                   </div>
 
                   {focused.seller === 'you' ? (
-                    <div className="house-foot small">
+                    <div className="au-foot">
                       Your lot is on the block. You can't bid on it — the hammer takes 15%, you keep the rest.
                     </div>
                   ) : cd.expired ? (
-                    <div className="house-foot small">
-                      <b style={{ color: 'var(--amber)' }}>The hammer is falling on this lot.</b>{' '}
+                    <div className="au-foot">
+                      <b className="au-est-warn">The hammer is falling on this lot.</b>{' '}
                       Bids are closed while it settles — the result posts on the next house tick.
                       {nextOpenLot && (
-                        <div style={{ marginTop: 6 }}>
-                          <button className="small" onClick={() => setFocusId(nextOpenLot.id)}>
+                        <div className="au-next-wrap">
+                          <button type="button" className="au-btn au-btn-sm" onClick={() => setFocusId(nextOpenLot.id)}>
                             Next lot: {nextOpenLot.name} →
                           </button>
                         </div>
@@ -323,32 +338,44 @@ export function AuctionView() {
                   )}
                 </div>
               </div>
-            </div>
+            </section>
           )}
 
-          <aside className="house-rail">
-            <div className="house-rail-head">
-              <span>Up next</span>
+          <aside className="au-rail">
+            <div className="au-rail-head">
+              <span><Icon name="gavel" size={13} /> Up next</span>
               <span>{shownLots.length} lot{shownLots.length === 1 ? '' : 's'}</span>
             </div>
-            <div className="house-rail-filters">
-              <SearchInput value={q} onChange={setQ} placeholder="Find a lot…" />
-              <SortSelect
-                value={sort}
-                onChange={setSort}
-                options={[
-                  { value: 'closing', label: 'Closing soonest' },
-                  { value: 'bid_desc', label: 'Bid high→low' },
-                  { value: 'bid_asc', label: 'Bid low→high' },
-                  { value: 'est_desc', label: 'Estimate high→low' },
-                  { value: 'name_asc', label: 'Name A→Z' },
-                ]}
-              />
-              <span className={`chip ${mineOnly ? 'on' : ''}`} onClick={() => setMineOnly(!mineOnly)}>🎯 Mine</span>
+            <div className="au-rail-filters">
+              <label className="au-search">
+                <Icon name="search" size={14} />
+                <input
+                  type="search"
+                  aria-label="Find a lot"
+                  placeholder="Find a lot…"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              </label>
+              <select className="au-sort" aria-label="Sort lots" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="closing">Closing soonest</option>
+                <option value="bid_desc">Bid high→low</option>
+                <option value="bid_asc">Bid low→high</option>
+                <option value="est_desc">Estimate high→low</option>
+                <option value="name_asc">Name A→Z</option>
+              </select>
+              <button
+                type="button"
+                className={`au-chip ${mineOnly ? 'is-on' : ''}`}
+                aria-pressed={mineOnly}
+                onClick={() => setMineOnly(!mineOnly)}
+              >
+                <Icon name="user" size={13} /> Mine
+              </button>
             </div>
-            <div className="house-rail-list">
+            <div className="au-rail-list">
               {shownLots.length === 0 ? (
-                <div className="faint small" style={{ padding: 12 }}>No lots match that — clear the search or the Mine filter.</div>
+                <div className="au-rail-empty">No lots match that — clear the search or the Mine filter.</div>
               ) : (
                 shownLots.map((lot) => (
                   <RailLot key={lot.id} lot={lot} active={focused?.id === lot.id} onPick={() => setFocusId(lot.id)} />
@@ -360,52 +387,66 @@ export function AuctionView() {
       )}
 
       {yours.length > 0 && (
-        <div className="panel" style={{ marginTop: 14 }}>
-          <h2 style={{ marginBottom: 6 }}>Your consignments</h2>
-          <div className="small">
+        <section className="au-panel">
+          <div className="au-panel-head">
+            <h2><Icon name="tag" size={15} /> Your consignments</h2>
+          </div>
+          <div className="au-list">
             {yours.map((l) => (
-              <div key={l.id} className="row" style={{ justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border-soft)' }}>
+              <div key={l.id} className="au-row">
                 <span><b>{l.name}</b> · {l.graded_grade ?? l.condition}</span>
-                <span className="faint">
+                <span className="au-row-sub">
                   {fmtUsd(l.current_bid)} current · {l.bid_count} bid{l.bid_count === 1 ? '' : 's'}
                   {l.leader === 'you' ? '' : l.leader ? ` · ${l.leader} leading` : ' · no bids yet'}
                 </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="panel house-consign">
-        <b>Consign a card:</b>
-        <select value={consignId} onChange={(e) => setConsignId(e.target.value ? Number(e.target.value) : '')} style={{ flex: 1, minWidth: 240 }}>
+      <section className="au-panel au-consign">
+        <div className="au-consign-head">
+          <Icon name="gavel" size={15} />
+          <b>Consign a card:</b>
+        </div>
+        <select
+          className="au-select"
+          aria-label="Choose a card to consign"
+          value={consignId}
+          onChange={(e) => setConsignId(e.target.value ? Number(e.target.value) : '')}
+        >
           <option value="">Choose from your collection…</option>
           {collection.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
-        <button className="primary" disabled={!consignId || busy} onClick={consign}>{busy ? '…' : 'Put on the block'}</button>
-        <span className="faint small">Free to list · the house keeps 15% of the hammer</span>
-      </div>
+        <button type="button" className="au-btn au-btn-primary" disabled={!consignId || busy} onClick={consign}>
+          {busy ? '…' : 'Put on the block'}
+        </button>
+        <span className="au-note">Free to list · the house keeps 15% of the hammer</span>
+      </section>
 
       {data && data.closed.length > 0 && (
-        <div className="panel" style={{ marginTop: 14 }}>
-          <h2 style={{ marginBottom: 8 }}>Hammered</h2>
-          <div className="hammered">
+        <section className="au-panel">
+          <div className="au-panel-head">
+            <h2><Icon name="hammer" size={15} /> Hammered</h2>
+          </div>
+          <div>
             {data.closed.map((lot) => (
-              <div key={lot.id} className="row small" style={{ justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid var(--border-soft)' }}>
+              <div key={lot.id} className="au-row">
                 <span>
                   <b>{lot.name}</b>{(lot.graded_grade ?? lot.condition) ? ` (${lot.graded_grade ?? lot.condition})` : ''}
                   {' — '}
-                  <span style={{ color: lot.leader === 'you' ? 'var(--green)' : 'var(--text)', fontWeight: lot.leader === 'you' ? 750 : 400 }}>
+                  <span className={lot.leader === 'you' ? 'au-win' : ''}>
                     {lot.status === 'passed' ? 'passed (no bids)' : `${fmtUsd(lot.final_bid ?? 0)} to ${lot.leader === 'you' ? 'YOU' : lot.leader}`}
                   </span>
                 </span>
-                <span className="faint small">
+                <span className="au-row-sub">
                   {lot.seller === 'you' ? 'your consignment' : `est ${fmtUsd(lot.estimate_low)}–${fmtUsd(lot.estimate_high)}`}
                 </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
     </div>
   )

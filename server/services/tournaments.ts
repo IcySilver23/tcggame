@@ -128,7 +128,7 @@ export function joinTournament(size: number) {
   if (existing) return { ok: false as const, error: 'Finish your current bracket first' }
   // The bracket scene runs on the event calendar — Wednesday minis, Friday grands.
   const window = schedule.tournamentAllowed()
-  if (!window) return { ok: false as const, error: 'No tournament window is open — check the 📅 Calendar for bracket nights' }
+  if (!window) return { ok: false as const, error: 'No tournament window is open — check the Calendar for bracket nights' }
   if (window !== (size === 4 ? 'mini' : 'grand')) return { ok: false as const, error: `This window is for the ${window === 'mini' ? 'Mini Invitational (4-player)' : 'Grand Slam (8-player)'} — the ${size === 4 ? 'Grand Slam runs Friday evening' : 'Mini runs Wednesday evening'}` }
 
   // One flat entry covers the whole bracket (see ENTRY).

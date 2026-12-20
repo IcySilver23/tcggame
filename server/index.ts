@@ -15,6 +15,7 @@ import * as market from './services/market'
 import * as daypass from './services/daypass'
 import * as deliveries from './services/deliveries'
 import { portfolio } from './services/portfolio'
+import { marketMoves } from './services/price-moves'
 import { refreshBenchmarkCache, benchmarkStatus } from './services/benchmark'
 import * as packs from './services/packs'
 import * as productManifest from './services/product-manifest'
@@ -81,6 +82,7 @@ import * as shipping from './services/shipping'
 import * as schedule from './services/schedule'
 import * as sealed from './services/sealed'
 import * as dailydeals from './services/dailydeals'
+import * as shelfEv from './services/shelf-ev'
 import * as tillgift from './services/tillgift'
 import { PROMO_SET_SQL, PROMO_SETLIST_ID, isPromoSetId } from './catalog/promo-sets'
 import * as shopCatalog from './services/shop-catalog'
@@ -821,14 +823,16 @@ app.get('/api/cards/search', (c) => {
   if (promoEventOnly) { where.push(acquisitions.promoEventCardSql('c.id')) }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
 
+  // Sort on the raw TCGplayer quote as a fast ordering key. The price carried in
+  // the response is always the resolved price below, so lists and card sheets
+  // cannot show two different values for one card.
+  const rawMarketPriceSql = `(SELECT market FROM price_records pr WHERE pr.card_id = c.id AND pr.kind = 'tcgplayer' AND pr.market IS NOT NULL ORDER BY pr.retrieved_at DESC LIMIT 1)`
   const orderSql: Record<string, string> = {
-    price_desc: 'market_price DESC', price_asc: 'market_price ASC', name_asc: 'c.name COLLATE NOCASE ASC',
+    price_desc: `${rawMarketPriceSql} DESC`, price_asc: `${rawMarketPriceSql} ASC`, name_asc: 'c.name COLLATE NOCASE ASC',
     set_desc: 's.release_date DESC', number_asc: 's.release_date DESC, c.position ASC',
   }
   const sql = `
-    SELECT c.*, s.name AS set_name, s.series AS set_series,
-           (SELECT market FROM price_records pr WHERE pr.card_id = c.id AND pr.kind = 'tcgplayer' AND pr.market IS NOT NULL ORDER BY retrieved_at DESC LIMIT 1) AS market_price,
-           (SELECT retrieved_at FROM price_records pr WHERE pr.card_id = c.id AND pr.kind = 'tcgplayer' AND pr.market IS NOT NULL ORDER BY retrieved_at DESC LIMIT 1) AS market_at
+    SELECT c.*, s.name AS set_name, s.series AS set_series
     FROM cards c JOIN sets s ON s.id = c.set_id
     ${whereSql}
     ORDER BY ${orderSql[sort] ?? orderSql.price_desc} NULLS LAST
@@ -868,7 +872,12 @@ app.get('/api/cards/search', (c) => {
     ownedQty: ownedMap.get(r.id as string) ?? 0,
     ownedVariants: variantMap.get(r.id as string) ?? [],
   }))
-  return c.json({ total: totalRow.n, cards: priced })
+  // Real 7-day move from stored quotes (no simulated prices). Null when the
+  // card has no quote a week old or no fresh quote to compare with.
+  const ids = rows.map((r) => String(r.id))
+  const moves = marketMoves(ids)
+  const cards = priced.map((r, i) => ({ ...r, change7d: moves.get(ids[i])?.changePct ?? null }))
+  return c.json({ total: totalRow.n, cards })
 })
 
 // Rarity/set for a batch of card ids. The client uses it to decide which foil a
@@ -1075,9 +1084,9 @@ app.get('/api/inventory', (c) => {
     const substatNote = !substat
       ? null
       : substat.adjustment <= -1
-        ? (gradingHint ? ' 😬 rough copy (inspect before grading)' : ' 😬 rough copy — not worth grading')
+        ? (gradingHint ? ' rough copy (inspect before grading)' : ' rough copy — not worth grading')
         : substat.adjustment >= 0.5
-          ? (gradingHint ? ' ✨ gem candidate' : ' ✨ gem candidate — grading may pay')
+          ? (gradingHint ? ' gem candidate' : ' gem candidate — grading may pay')
           : null
     // CONDITION WARS: every raw single shows its copy-grade comps — the band
     // value, the copy's drift once its read is public, and what the market
@@ -1343,7 +1352,8 @@ app.post('/api/inventory/reprice-bulk', async (c) => {
 })
 
 function fmtUsd2(n: number): string {
-  return `$${(Math.round(n * 100) / 100).toFixed(2)}`
+  const value = Math.round(n * 100) / 100
+  return `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`
 }
 
 app.post('/api/inventory/cancel', (c) => {
@@ -1525,12 +1535,47 @@ app.get('/api/pulls', (c) => {
   // Player-attributed rips only: the live wing's host rips, battle opponents,
   // and tournament NPC matches share this table as a world log (owner='other')
   // and must never appear in the player's history.
-  return c.json(db.prepare(`
+  const q = (c.req.query('q') || '').trim()
+  const hitsOnly = c.req.query('hits') === '1'
+  const sort = c.req.query('sort') || 'recent'
+  const rawLimit = Math.floor(Number(c.req.query('limit') || 400))
+  const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 400, 1), 400)
+  const rawOffset = Math.floor(Number(c.req.query('offset') || 0))
+  const offset = Math.max(Number.isFinite(rawOffset) ? rawOffset : 0, 0)
+
+  const where = [`ph.owner = 'player'`]
+  const params: unknown[] = []
+  if (q) {
+    where.push(`(c.name LIKE ? OR s.name LIKE ? OR ph.rarity LIKE ?)`)
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`)
+  }
+  if (hitsOnly) where.push('ph.is_hit = 1')
+  const whereSql = `WHERE ${where.join(' AND ')}`
+  const orderSql = new Map<string, string>([
+    ['recent', 'ph.opened_at DESC, ph.id DESC'],
+    ['oldest', 'ph.opened_at ASC, ph.id ASC'],
+    ['value_desc', 'ph.value DESC, ph.id DESC'],
+    ['value_asc', 'ph.value ASC, ph.id ASC'],
+    ['name_asc', 'c.name COLLATE NOCASE ASC, ph.id DESC'],
+  ])
+  const pulls = db.prepare(`
     SELECT ph.id, ph.value, ph.rarity, ph.is_hit, ph.opened_at, c.name, s.name AS set_name
     FROM pull_history ph JOIN cards c ON c.id = ph.card_id JOIN sets s ON s.id = c.set_id
+    ${whereSql}
+    ORDER BY ${orderSql.get(sort) ?? 'ph.opened_at DESC, ph.id DESC'}
+    LIMIT ? OFFSET ?
+  `).all(...params, limit, offset)
+  const total = db.prepare(`
+    SELECT COUNT(*) AS n
+    FROM pull_history ph JOIN cards c ON c.id = ph.card_id JOIN sets s ON s.id = c.set_id
+    ${whereSql}
+  `).get(...params) as { n: number }
+  const all = db.prepare(`
+    SELECT COUNT(*) AS n
+    FROM pull_history ph JOIN cards c ON c.id = ph.card_id JOIN sets s ON s.id = c.set_id
     WHERE ph.owner = 'player'
-    ORDER BY ph.id DESC LIMIT 400
-  `).all())
+  `).get() as { n: number }
+  return c.json({ pulls, total: total.n, allTotal: all.n, offset, limit })
 })
 
 app.get('/api/pulls/best', (c) => {
@@ -3347,6 +3392,12 @@ breaks.settleOrphanBreaks()
 streaming.backfillFollowersGain()
 sealed.ensureSealedTable()
 sealed.startSealedBackfill()
+// VIS-6: rebuild the trade-offer bell from live pending offers and clear old
+// stacked trade notices before the UI reads the list.
+notify.syncTradeOffers()
+// Verify the shelf EV rule once at boot; later price syncs, catalogue changes
+// and daily deal boards schedule the same check.
+shelfEv.scheduleShelfEvCheck('boot')
 // Real pack wrapper art: match TCGplayer's sealed catalog to our generated
 // pack_products (one fetch per unmatched set — after that, only new sets).
 setTimeout(() => {

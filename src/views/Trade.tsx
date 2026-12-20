@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import type { TradeOfferRow, TradeReply, TraderRow } from '../api'
+import type { TradeHistoryRow, TradeOfferRow, TradeReply, TraderRow } from '../api'
 import { useStore } from '../store'
-import { CardImg, EmptyState, fmtUsd, LoadFailure } from '../components'
+import { CardImg, fmtUsd } from '../components'
+import { Button, EmptyState, Tabs, type TabItem } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { variantTag } from '../variant-label'
 
 // ---------------------------------------------------------------------------
@@ -17,18 +19,36 @@ import { variantTag } from '../variant-label'
 // offers) that simply ran off the right edge — the "Avg / trade" column was
 // clipped mid-number. The haggling slider also shared a line with its two
 // labels, which at this width squeezed the track to nothing. Rows and a mode
-// bar fix both without touching the negotiation maths.
+// bar fix both without touching the negotiation maths. Phase 5 rebuilds the
+// table, roster and ledger with the shared design system and Lucide icons.
 // ---------------------------------------------------------------------------
+
+/** Trader avatars are stored as emoji; render their meaning as a typed icon. */
+const AVATAR_ICON: Record<string, IconName> = {
+  '🏆': 'trophy',
+  '📑': 'book',
+  '📈': 'trending',
+  '✨': 'sparkles',
+  '🕰️': 'clock',
+  '💰': 'banknote',
+}
+
+export function TraderAvatar({ avatar, size = 'md' }: { avatar: string | null | undefined; size?: 'sm' | 'md' | 'lg' }) {
+  const icon = (avatar && AVATAR_ICON[avatar]) || 'user'
+  return (
+    <span className={`tr-avatar tr-avatar-${size}`} aria-hidden>
+      <Icon name={icon} size={size === 'sm' ? 16 : size === 'lg' ? 24 : 19} />
+    </span>
+  )
+}
 
 /** Lifetime value won/lost trading with this NPC, colored. */
 function EvCell({ v, per }: { v: number; per?: number }) {
-  const cls = v > 0.5 ? 'below' : v < -0.5 ? 'above' : 'at'
+  const tone = v > 0.5 ? 'win' : v < -0.5 ? 'loss' : 'even'
   return (
-    <span style={{ color: v > 0.5 ? 'var(--green)' : v < -0.5 ? 'var(--red)' : undefined, whiteSpace: 'nowrap' }}>
-      {v >= 0 ? '+' : '−'}{fmtUsd(Math.abs(v))}{per !== undefined && <span className="faint"> /trade</span>}
-      <span className={`badge ${cls}`} style={{ fontSize: 9, padding: '1px 6px', marginLeft: 6 }}>
-        {v > 0.5 ? 'WIN' : v < -0.5 ? 'LOSS' : 'EVEN'}
-      </span>
+    <span className={`tr-ev is-${tone}`}>
+      {v >= 0 ? '+' : '−'}{fmtUsd(Math.abs(v))}{per !== undefined && <span className="tr-ev-per"> /trade</span>}
+      <span className="tr-ev-badge">{v > 0.5 ? 'WIN' : v < -0.5 ? 'LOSS' : 'EVEN'}</span>
     </span>
   )
 }
@@ -43,7 +63,13 @@ export const ARCH_LABEL: Record<string, string> = {
 }
 
 // Stance chips: warm → neutral → cold, matching the badge palette.
-const STANCE_CLS: Record<string, string> = { Trusted: 'live', Friendly: 'live', Neutral: 'at', Wary: 'above', Hostile: 'above' }
+const STANCE_TONE: Record<string, 'good' | 'flat' | 'warn' | 'bad'> = {
+  Trusted: 'good',
+  Friendly: 'good',
+  Neutral: 'flat',
+  Wary: 'warn',
+  Hostile: 'bad',
+}
 const REP_SUMMARY: Record<string, string> = {
   Trusted: 'Best prices, soft counters, they seek you out',
   Friendly: 'Better prices, they initiate often',
@@ -56,9 +82,8 @@ export function StanceChip({ stance, rep }: { stance: string; rep: number }) {
   const sign = rep > 0 ? '+' : ''
   return (
     <span
-      className={`badge ${STANCE_CLS[stance] ?? 'at'}`}
+      className={`tr-stance tr-stance-${STANCE_TONE[stance] ?? 'flat'}`}
       title={REP_SUMMARY[stance] ?? ''}
-      style={{ fontSize: 9, padding: '2px 7px' }}
     >
       {stance} {sign}{rep.toFixed(1)}
     </span>
@@ -67,13 +92,11 @@ export function StanceChip({ stance, rep }: { stance: string; rep: number }) {
 
 function CardChip({ cardId, name, image, value, condition }: { cardId?: string; name: string; image: string | null; value: number; condition?: string }) {
   return (
-    <div className="offer-card-chip">
-      <CardImg src={image} alt={name} cardId={cardId} className="offer-chip-art" />
-      <div style={{ minWidth: 0 }}>
-        <div className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
-        <div className="faint small">
-          {condition ? `${condition} · ` : ''}<span style={{ color: 'var(--gold)' }}>{fmtUsd(value)}</span>
-        </div>
+    <div className="tr-cardchip">
+      <CardImg src={image} alt={name} cardId={cardId} className="tr-cardchip-art" />
+      <div className="tr-cardchip-main">
+        <b title={name}>{name}</b>
+        <span>{condition ? `${condition} · ` : ''}<em>{fmtUsd(value)}</em></span>
       </div>
     </div>
   )
@@ -89,30 +112,41 @@ function CounterFairness({ lineupValue, yourValue, netCash, variant = 'counter' 
   if (yourValue <= 0) return null
   const landed = (lineupValue + netCash) / yourValue
   const pct = Math.round(landed * 100)
-  const color = landed >= 0.9 ? 'var(--green)' : landed >= 0.8 ? 'var(--gold)' : 'var(--red)'
+  const tone = landed >= 0.9 ? 'good' : landed >= 0.8 ? 'warn' : 'bad'
   return (
-    <div className="small" style={{ marginTop: 8, padding: '8px 10px', background: 'var(--panel2)', borderRadius: 6, border: '1px solid var(--border-soft)' }}>
-      <div style={{ fontWeight: 600, marginBottom: 4 }}>⚖ Why this number</div>
-      <div className="faint small">Their cards at market: <b style={{ color: 'var(--gold)' }}>${lineupValue.toFixed(2)}</b> · your card at market: ${yourValue.toFixed(2)} · {netCash > 0 ? <>they add <b style={{ color: 'var(--green)' }}>${netCash.toFixed(2)}</b></> : netCash < 0 ? <>you add ${(-netCash).toFixed(2)}</> : 'no cash moves'}</div>
-      <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ flex: 1, height: 6, background: 'var(--track, #2a2a35)', borderRadius: 3, overflow: 'hidden' }}>
-          <div style={{ width: `${Math.min(100, Math.max(0, pct))}%`, height: '100%', background: color }} />
-        </div>
-        <b style={{ color, fontSize: 12 }}>{pct}%</b>
+    <div className={`tr-fair is-${tone}`}>
+      <div className="tr-fair-head"><Icon name="scale" size={14} /> Why this number</div>
+      <div className="tr-fair-math">
+        Their cards at market: <b className="is-gold">${lineupValue.toFixed(2)}</b> · your card at market: ${yourValue.toFixed(2)} ·{' '}
+        {netCash > 0 ? <>they add <b className="is-up">${netCash.toFixed(2)}</b></> : netCash < 0 ? <>you add ${(-netCash).toFixed(2)}</> : 'no cash moves'}
       </div>
-      <div className="faint small" style={{ marginTop: 4 }}>
+      <div className="tr-fair-meter">
+        <div
+          className="tr-meter-track"
+          role="progressbar"
+          aria-label="Share of your card's market value"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.min(100, Math.max(0, pct))}
+          aria-valuetext={`${pct}% of your card's market value`}
+        >
+          <span className="tr-meter-fill" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+        </div>
+        <b className="tr-fair-pct">{pct}%</b>
+      </div>
+      <div className="tr-fair-note">
         {variant === 'counter' ? (
           landed >= 0.9 ? (
-            <>Accepting lands you at <b style={{ color }}>{pct}%</b> of your card's market value — counters are capped so you never dip below ~90%.</>
+            <>Accepting lands you at <b>{pct}%</b> of your card's market value — counters are capped so you never dip below ~90%.</>
           ) : (
-            <>Accepting lands you at <b style={{ color }}>{pct}%</b> of your card's market value — that's below the ~90% fairness cap, so this trader is squeezing you.</>
+            <>Accepting lands you at <b>{pct}%</b> of your card's market value — that's below the ~90% fairness cap, so this trader is squeezing you.</>
           )
         ) : landed > 1.05 ? (
-          <>They're offering <b style={{ color }}>{pct}%</b> of your card's market value — they want this card badly. Take the money.</>
+          <>They're offering <b>{pct}%</b> of your card's market value — they want this card badly. Take the money.</>
         ) : landed >= 0.9 ? (
-          <>A fair opening number — <b style={{ color }}>{pct}%</b> of your card's market value across cards and cash.</>
+          <>A fair opening number — <b>{pct}%</b> of your card's market value across cards and cash.</>
         ) : (
-          <>A lowball at <b style={{ color }}>{pct}%</b> of your card's market value — traders open cheap hoping you don't check the math. No guarantee here; counter by proposing your card back to them.</>
+          <>A lowball at <b>{pct}%</b> of your card's market value — traders open cheap hoping you don't check the math. No guarantee here; counter by proposing your card back to them.</>
         )}
       </div>
     </div>
@@ -126,9 +160,9 @@ function OfferDelta({ total, anchor }: { total: number; anchor: number }) {
   // Trade semantics, not price semantics: an OVERPAY is a windfall for you
   // (green), a LOWBALL shortchanges you (red) — so both map opposite to the
   // app's price-oriented below/above palette.
-  const cls = delta > 0.1 ? 'below' : delta > -0.1 ? 'at' : 'above'
+  const tone = delta > 0.1 ? 'win' : delta > -0.1 ? 'flat' : 'loss'
   return (
-    <span className={`badge ${cls}`} style={{ fontSize: 10, padding: '2px 8px' }}>
+    <span className={`tr-delta is-${tone}`}>
       {label} {delta >= 0 ? '+' : ''}{(delta * 100).toFixed(0)}%
     </span>
   )
@@ -136,7 +170,7 @@ function OfferDelta({ total, anchor }: { total: number; anchor: number }) {
 
 /**
  * Live haggle slider on any pending thread. On counters it's clamped at the
- * bottom by the fairness floor (the 90%-of-fair guarantee the ⚖ block
+ * bottom by the fairness floor (the 90%-of-fair guarantee the scale block
  * explains — dragging below it is impossible). On incoming offers it starts
  * at the current sweetener and asks for more — the trader's patience decides
  * concede or walk. The patience ceiling is deliberately NOT shown: push and
@@ -159,7 +193,7 @@ function HaggleBar({ offer, onChanged }: { offer: TradeOfferRow; onChanged: () =
   const pct = yourV > 0 ? Math.round(((lineup + v) / yourV) * 100) : 100
   const showFloorPct = !h.incoming
   const pctFloor = yourV > 0 ? Math.round(((lineup + floor) / yourV) * 100) : 100
-  const color = pct >= 90 ? 'var(--green)' : pct >= 80 ? 'var(--gold)' : 'var(--red)'
+  const tone = pct >= 90 ? 'good' : pct >= 80 ? 'warn' : 'bad'
   const go = async () => {
     setBusy(true)
     try {
@@ -184,10 +218,10 @@ function HaggleBar({ offer, onChanged }: { offer: TradeOfferRow; onChanged: () =
   // real haggle attempt, so this block shows until the mechanics have been
   // exercised once (any outcome — even a walk teaches the lesson).
   return (
-    <div className="haggle">
+    <div className="tr-haggle">
       {showTutorial && (
-        <div className="faint small" style={{ marginBottom: 8, lineHeight: 1.5 }}>
-          <b style={{ color: 'var(--gold)' }}>🤝 First time haggling?</b> Drag to name your cash number — <b style={{ color: 'var(--green)' }}>green</b> means they pay you, red means you add.
+        <div className="tr-haggle-tut">
+          <b><Icon name="handshake" size={14} /> First time haggling?</b> Drag to name your cash number — <b className="is-up">green</b> means they pay you, red means you add.
           Every trader has their own patience: a polite ask gets a counter-offer back (<i>"Best I can do is…"</i>),
           but push too hard and they'll <b>walk away for good</b>, taking the deal with them — and word gets around.
           {showFloorPct && <> The slider's bottom stop is a hard fairness floor: the game never lets a counter dip below <b>90%</b> of your card's worth.</>}
@@ -195,15 +229,21 @@ function HaggleBar({ offer, onChanged }: { offer: TradeOfferRow; onChanged: () =
       )}
       {/* Label and number on one line, track on its own — sharing a row squeezed
           the slider to nothing at this width. */}
-      <div className="haggle-row">
-        <span className="small">🤝 Haggle cash</span>
-        <b className="small">
-          {v > 0 ? <>they pay <span style={{ color: 'var(--green)' }}>{fmtUsd(v)}</span></> : v < 0 ? <>you add {fmtUsd(-v)}</> : 'no cash'}
+      <div className="tr-haggle-row">
+        <span className="tr-haggle-lbl"><Icon name="handshake" size={14} /> Haggle cash</span>
+        <b>
+          {v > 0 ? <>they pay <span className="is-up">{fmtUsd(v)}</span></> : v < 0 ? <>you add {fmtUsd(-v)}</> : 'no cash'}
         </b>
       </div>
       <input
         type="range"
-        className="haggle-slider"
+        className="tr-range"
+        aria-label="Haggle cash"
+        aria-valuetext={v > 0
+          ? `They pay ${fmtUsd(v)} — ${pct}% of your card's worth`
+          : v < 0
+            ? `You add ${fmtUsd(-v)} — ${pct}% of your card's worth`
+            : `No cash moves — ${pct}% of your card's worth`}
         min={floor}
         max={ceil}
         step={0.05}
@@ -211,21 +251,27 @@ function HaggleBar({ offer, onChanged }: { offer: TradeOfferRow; onChanged: () =
         disabled={busy}
         onChange={(e) => setVal(Number(e.target.value))}
       />
-      <div className="haggle-foot">
-        <span className="faint small">
-          Lands at <b style={{ color }}>{pct}%</b> of your card's worth
+      <div className="tr-haggle-foot">
+        <span>
+          Lands at <b className={`is-${tone}`}>{pct}%</b> of your card's worth
           {showFloorPct && <> · floor {pctFloor}%</>}
         </span>
-        <button className="primary small" disabled={busy || v === h.current} onClick={go}>
+        <Button
+          variant="primary"
+          size="sm"
+          loading={busy}
+          disabled={busy || v === h.current}
+          onClick={go}
+        >
           {/* Zero on an incoming offer used to print "Ask for $0.00" — with no
               number named, the button is simply taking their offer. */}
-          {busy ? '…'
+          {busy ? 'Haggling…'
             : h.incoming
               ? (v > 0 ? `Ask for ${fmtUsd(v)}` : v < 0 ? `Ask to add ${fmtUsd(-v)}` : 'Take their offer')
               : (v > 0 ? `Ask ${fmtUsd(v)}` : v < 0 ? `Ask to add ${fmtUsd(-v)}` : 'Accept as-is')}
-        </button>
+        </Button>
       </div>
-      {msg && <div className="small" style={{ marginTop: 6, fontStyle: 'italic' }}>{msg}</div>}
+      {msg && <div className="tr-haggle-msg">{msg}</div>}
     </div>
   )
 }
@@ -271,56 +317,91 @@ function OfferCard({ o, onChanged }: { o: TradeOfferRow; onChanged: () => void }
   }
 
   return (
-    <article className={`offer${isCounter ? ' is-counter' : ''}`}>
-      <header className="offer-head">
-        <span className="offer-avatar">{o.avatar}</span>
-        <div className="offer-who">
-          <b className="small">{o.trader_name}</b>
-          <div className="faint small">{o.handle}</div>
+    <article
+      className={`tr-offer${isCounter ? ' is-counter' : ''}`}
+      aria-label={isCounter ? `Counter offer with ${o.trader_name}` : `Offer from ${o.trader_name}`}
+    >
+      <header className="tr-offer-head">
+        <TraderAvatar avatar={o.avatar} size="sm" />
+        <div className="tr-offer-who">
+          <b>{o.trader_name}</b>
+          <span>{o.handle}</span>
         </div>
         {isCounter ? (
           o.their_cash > 0
-            ? <span className="badge warn" style={{ fontSize: 10, padding: '2px 8px' }}>counter — wants {fmtUsd(o.their_cash)}</span>
-            : <span className="badge live" style={{ fontSize: 10, padding: '2px 8px' }}>counter — adds {fmtUsd(-o.their_cash)}</span>
+            ? <span className="tr-tag is-warn">counter — wants {fmtUsd(o.their_cash)}</span>
+            : <span className="tr-tag is-good">counter — adds {fmtUsd(-o.their_cash)}</span>
         ) : (
-          o.rounds > 0 && <span className="badge" style={{ fontSize: 10, padding: '2px 8px' }}>improved ×{o.rounds}</span>
+          o.rounds > 0 && <span className="tr-tag is-muted">improved ×{o.rounds}</span>
         )}
       </header>
 
-      <div className="offer-side">
-        <div className="offer-side-label">They give</div>
-        {o.their_cards.map((c) => (
-          <CardChip key={c.cardId} cardId={c.cardId} name={c.name} image={c.image} value={c.value} condition={c.condition} />
-        ))}
-        {cashToYou > 0 && <div className="small" style={{ color: 'var(--green)' }}>+ {fmtUsd(cashToYou)} cash</div>}
+      <div className="tr-sides">
+        <section className="tr-side tr-side-them" aria-label="They give">
+          <div className="tr-side-lbl"><Icon name="arrow-left-right" size={13} /> They give</div>
+          {o.their_cards.map((c) => (
+            <CardChip key={c.cardId} cardId={c.cardId} name={c.name} image={c.image} value={c.value} condition={c.condition} />
+          ))}
+          {cashToYou > 0 && <div className="tr-cash-line is-in"><Icon name="banknote" size={13} /> + {fmtUsd(cashToYou)} cash</div>}
+        </section>
+
+        <section className="tr-side tr-side-you" aria-label="You give">
+          <div className="tr-side-lbl"><Icon name="arrow-left-right" size={13} /> You give</div>
+          {o.your_items.map((i) => (
+            <CardChip key={i.inventoryId} cardId={i.cardId} name={i.name} image={i.image} value={i.value} condition={i.condition} />
+          ))}
+          {cashFromYou > 0 && <div className="tr-cash-line is-out"><Icon name="banknote" size={13} /> + {fmtUsd(cashFromYou)} cash</div>}
+        </section>
       </div>
 
-      <div className="offer-side">
-        <div className="offer-side-label">You give</div>
-        {o.your_items.map((i) => (
-          <CardChip key={i.inventoryId} cardId={i.cardId} name={i.name} image={i.image} value={i.value} condition={i.condition} />
-        ))}
-        {cashFromYou > 0 && <div className="small" style={{ color: 'var(--red)' }}>+ {fmtUsd(cashFromYou)} cash</div>}
-      </div>
-
-      <div className="offer-total">
+      <div className="tr-offer-total">
         <OfferDelta total={theirTotal} anchor={yourValue} />
-        <span className="faint small">{fmtUsd(theirTotal)} vs {fmtUsd(yourValue)}</span>
+        <span className="tr-total-nums">{fmtUsd(theirTotal)} <em>vs</em> {fmtUsd(yourValue)}</span>
       </div>
 
       {!reply && (
-        <div className="offer-actions">
+        <div className="tr-offer-actions">
           {isCounter ? (
             <>
-              <button className="primary small" disabled={busy} onClick={() => act(() => api.tradeAcceptCounter(o.id), 'Counter accepted — deal done')}>
+              <Button
+                variant="primary"
+                size="sm"
+                icon="check"
+                disabled={busy}
+                onClick={() => act(() => api.tradeAcceptCounter(o.id), 'Counter accepted — deal done')}
+              >
                 {netCash < 0 ? `Accept & pay ${fmtUsd(-netCash)}` : netCash > 0 ? `Accept & take ${fmtUsd(netCash)}` : 'Accept'}
-              </button>
-              <button className="small" disabled={busy} onClick={() => act(() => api.tradeDeclineCounter(o.id), 'Walked away')}>Walk away</button>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="x"
+                disabled={busy}
+                onClick={() => act(() => api.tradeDeclineCounter(o.id), 'Walked away')}
+              >
+                Walk away
+              </Button>
             </>
           ) : (
             <>
-              <button className="primary small" disabled={busy} onClick={() => act(() => api.tradeAcceptIncoming(o.id), 'Trade accepted')}>Accept</button>
-              <button className="small" disabled={busy} onClick={() => act(() => api.tradeRejectIncoming(o.id), 'Offer rejected')}>Reject</button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon="check"
+                disabled={busy}
+                onClick={() => act(() => api.tradeAcceptIncoming(o.id), 'Trade accepted')}
+              >
+                Accept
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="x"
+                disabled={busy}
+                onClick={() => act(() => api.tradeRejectIncoming(o.id), 'Offer rejected')}
+              >
+                Reject
+              </Button>
             </>
           )}
         </div>
@@ -328,8 +409,8 @@ function OfferCard({ o, onChanged }: { o: TradeOfferRow; onChanged: () => void }
 
       <CounterFairness lineupValue={theirCards} yourValue={yourValue} netCash={cashToYou} variant={isCounter ? 'counter' : 'incoming'} />
       <HaggleBar offer={o} onChanged={onChanged} />
-      <div className="faint small" style={{ marginTop: 8, fontStyle: 'italic' }}>{o.message}</div>
-      {reply && <div className="trade-bubble" style={{ marginTop: 8 }}>{reply}</div>}
+      <p className="tr-offer-msg">{o.message}</p>
+      {reply && <div className="tr-reply"><Icon name="handshake" size={14} /><span>{reply}</span></div>}
     </article>
   )
 }
@@ -392,8 +473,6 @@ function TradersPanel({ traders, onChanged }: { traders: TraderRow[]; onChanged:
           onChanged()
           refreshState()
         }
-        // After any reply, refresh the trader list (their lineup may have changed)
-        api.traders().then(() => {})
       } else if (res.error) {
         toast(res.error, 'bad')
       }
@@ -403,174 +482,218 @@ function TradersPanel({ traders, onChanged }: { traders: TraderRow[]; onChanged:
   }
 
   return (
-    <>
-      <div className="panel">
-        <div className="home-sec-head">
-          <b className="small">🤝 The traders</b>
-          <span className="faint small">{traders.length} regulars</span>
+    <div className="tr-negotiation">
+      <aside className="tr-panel tr-roster">
+        <div className="tr-sec-head">
+          <div className="tr-sec-title">
+            <span className="tr-sec-ico"><Icon name="handshake" size={16} /></span>
+            <h2>The traders</h2>
+            <span className="tr-sec-meta">{traders.length} regulars</span>
+          </div>
+          <p className="tr-sec-sub">Every trader values your cards through their own obsession.</p>
         </div>
-        <div className="home-mini" style={{ marginBottom: 8 }}>Every trader values your cards through their own obsession.</div>
-        <div className="pf-rows">
+        <div className="tr-roster-list">
           {traders.map((t) => (
-            <div
+            <button
+              type="button"
               key={t.id}
-              className={`trade-trader${traderId === t.id ? ' sel' : ''}`}
+              className={`tr-trader${traderId === t.id ? ' is-sel' : ''}`}
+              aria-pressed={traderId === t.id}
               onClick={() => { setTraderId(t.id); setReply(null) }}
             >
-              <span style={{ fontSize: 20, flex: 'none' }}>{t.avatar}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <b className="small">{t.name}</b>
+              <TraderAvatar avatar={t.avatar} size="md" />
+              <span className="tr-trader-main">
+                <span className="tr-trader-top">
+                  <b>{t.name}</b>
                   <StanceChip stance={t.stance} rep={t.reputation} />
-                </div>
-                <div className="faint small">
+                </span>
+                <span className="tr-trader-meta">
                   {ARCH_LABEL[t.archetype] ?? t.archetype} · {t.card_count} cards · {t.trade_count} trades
                   {t.trade_count > 0 && <> · <EvCell v={t.ev_net} /></>}
-                </div>
+                </span>
                 {(t.guarding || t.generous) && (
-                  <div className="row" style={{ gap: 4, marginTop: 2, flexWrap: 'wrap' }}>
-                    {t.guarding && <span className="badge above" style={{ fontSize: 9, padding: '1px 6px' }}>🔒 guarding binder</span>}
-                    {t.generous && <span className="badge live" style={{ fontSize: 9, padding: '1px 6px' }}>🤝 back of the binder</span>}
-                  </div>
+                  <span className="tr-trader-tags">
+                    {t.guarding && <span className="tr-tag is-warn"><Icon name="lock" size={11} /> guarding binder</span>}
+                    {t.generous && <span className="tr-tag is-good"><Icon name="handshake" size={11} /> back of the binder</span>}
+                  </span>
                 )}
-              </div>
-              <div className="small" style={{ color: 'var(--gold)', flex: 'none' }}>{fmtUsd(t.cash)}</div>
-            </div>
+              </span>
+              <span className="tr-trader-cash" title="Trader's cash"><b>{fmtUsd(t.cash)}</b></span>
+            </button>
           ))}
         </div>
-      </div>
+      </aside>
 
-      <div className="panel mt14">
+      <section className="tr-panel tr-table">
         {!trader ? (
-          <div className="home-mini">Pick a trader above to open negotiations.</div>
+          <div className="tr-table-empty">
+            <span className="tr-empty-ico"><Icon name="handshake" size={22} /></span>
+            <b>Pick a trader above to open negotiations.</b>
+          </div>
         ) : (
           <>
-            <div className="row" style={{ gap: 10, alignItems: 'flex-start', marginBottom: 8 }}>
-              <span style={{ fontSize: 24, flex: 'none' }}>{trader.avatar}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <b>{trader.name}</b>
-                  <span className="faint small">{trader.handle}</span>
+            <header className="tr-trader-head">
+              <TraderAvatar avatar={trader.avatar} size="lg" />
+              <div className="tr-trader-info">
+                <div className="tr-trader-title">
+                  <h2>{trader.name}</h2>
+                  <span>{trader.handle}</span>
                   <StanceChip stance={trader.stance} rep={trader.reputation} />
                 </div>
-                <div className="faint small">{ARCH_LABEL[trader.archetype] ?? trader.archetype} — {trader.blurb}</div>
-                <div className="faint small" style={{ marginTop: 2 }}>
+                <p className="tr-trader-blurb">
+                  <b>{ARCH_LABEL[trader.archetype] ?? trader.archetype}</b> — {trader.blurb}
+                </p>
+                <p className="tr-trader-rel">
                   {trader.stance === 'Neutral' && trader.trade_count === 0
                     ? 'No history yet — trades build trust, walk-aways sour it.'
                     : `${trader.stance} · reputation ${trader.reputation > 0 ? '+' : ''}${trader.reputation.toFixed(1)} — ${REP_SUMMARY[trader.stance] ?? ''}`}
                   {trader.walked_away > 0 ? ` · turned you away ${trader.walked_away}× lately` : ''}
-                </div>
+                </p>
                 {trader.guarding && (
-                  <div className="small" style={{ marginTop: 2, color: 'var(--gold)' }}>
-                    🔒 You're way up on them lifetime — they keep their best cards in the binder. Trade fair to open it back up.
-                  </div>
+                  <p className="tr-trader-alert is-warn">
+                    <Icon name="lock" size={14} /> You're way up on them lifetime — they keep their best cards in the binder. Trade fair to open it back up.
+                  </p>
                 )}
                 {trader.generous && (
-                  <div className="small" style={{ marginTop: 2, color: 'var(--green)' }}>
-                    🤝 You've had the rough end against them — they're courting your business: best cards surface, lineups get sweeter.
-                  </div>
+                  <p className="tr-trader-alert is-good">
+                    <Icon name="handshake" size={14} /> You've had the rough end against them — they're courting your business: best cards surface, lineups get sweeter.
+                  </p>
                 )}
                 {(trader.trade_count > 0 || trader.offer_accept_rate !== null) && (
-                  <div className="small" style={{ marginTop: 3 }}>
+                  <p className="tr-trader-lifetime">
                     Lifetime vs you: <EvCell v={trader.ev_net} per={trader.avg_ev} />
-                    {trader.offer_accept_rate !== null && <span className="faint small"> · took {trader.offer_accept_rate}% of their offers</span>}
-                  </div>
+                    {trader.offer_accept_rate !== null && <span>· took {trader.offer_accept_rate}% of their offers</span>}
+                  </p>
                 )}
               </div>
-            </div>
+            </header>
 
-            <div className="offer-side-label">Their binder ({trader.cards.length})</div>
-            <div className="trade-cards">
+            <div className="tr-binder-head">
+              <h3>Their binder ({trader.cards.length})</h3>
+              <span>Select a card to inspect</span>
+            </div>
+            <div className="tr-binder" role="group" aria-label={`${trader.name}'s binder`} tabIndex={0}>
               {trader.cards.map((c) => (
-                <div key={c.id} className="trade-card" onClick={() => openCard(c.card_id)}>
-                  <CardImg src={c.image_small} alt={c.name} cardId={c.card_id} />
-                  <div className="small" style={{ padding: '4px 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div>
-                  <div className="faint small" style={{ padding: '0 6px 6px' }}>{c.condition} · {fmtUsd(c.value)}</div>
-                </div>
+                <button
+                  type="button"
+                  key={c.id}
+                  className="tr-binder-card"
+                  onClick={() => openCard(c.card_id)}
+                  aria-label={`Open ${c.name}`}
+                >
+                  <span className="tr-binder-art">
+                    <CardImg src={c.image_small} alt={c.name} cardId={c.card_id} />
+                  </span>
+                  <span className="tr-binder-name">{c.name}</span>
+                  <span className="tr-binder-meta">{c.condition} · {fmtUsd(c.value)}</span>
+                </button>
               ))}
             </div>
 
-            <div className="offer-side-label" style={{ marginTop: 12 }}>Your offer</div>
-            <div className="trade-propose">
-              <select
-                value=""
-                disabled={offerFull}
-                onChange={(e) => {
-                  const id = Number(e.target.value)
-                  if (id && !offerFull) setOffered((o) => (o.includes(id) ? o : [...o, id]))
-                  e.currentTarget.value = ''
-                }}
-              >
-                <option value="">
-                  {offerFull
-                    ? `Offer is full — ${maxOffer} cards`
-                    : offered.length === 0 ? 'Choose a card from your collection…' : 'Add another card…'}
-                </option>
-                {collection
-                  .filter((c) => !offered.includes(c.id))
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>{c.name} — {fmtUsd(c.value)}</option>
-                  ))}
-              </select>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                placeholder="+ cash"
-                value={cash}
-                onChange={(e) => setCash(e.target.value)}
-                style={{ width: 92 }}
-              />
-              <button className="primary" disabled={offered.length === 0 || busy} onClick={propose}>
-                {busy ? 'Negotiating…' : offered.length > 1 ? `Propose trade · ${offered.length} cards` : 'Propose trade'}
-              </button>
-            </div>
-            {offerFull && (
-              <div className="small" style={{ marginTop: 6, color: 'var(--gold)' }}>
-                That's the whole offer — one trade holds up to {maxOffer} of your cards. Click a chip above to take one back off.
+            <div className="tr-offer-builder">
+              <div className="tr-builder-head">
+                <h3>Your offer</h3>
+                {maxOffer > 0 && <span>Up to {maxOffer} cards</span>}
               </div>
-            )}
-            {offeredCards.length > 0 && (
-              <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                {offeredCards.map((c) => (
-                  <span
-                    key={c.id}
-                    className="chip on"
-                    title={`Remove ${c.name} from the offer`}
-                    onClick={() => setOffered((o) => o.filter((id) => id !== c.id))}
+              <div className="tr-propose">
+                <div className="tr-propose-select">
+                  <Icon name="layers" size={15} />
+                  <select
+                    value=""
+                    aria-label="Add a card to your offer"
+                    disabled={offerFull}
+                    onChange={(e) => {
+                      const id = Number(e.target.value)
+                      if (id && !offerFull) setOffered((o) => (o.includes(id) ? o : [...o, id]))
+                      e.currentTarget.value = ''
+                    }}
                   >
-                    {c.name} — {fmtUsd(c.value)} ×
-                  </span>
-                ))}
+                    <option value="">
+                      {offerFull
+                        ? `Offer is full — ${maxOffer} cards`
+                        : offered.length === 0 ? 'Choose a card from your collection…' : 'Add another card…'}
+                    </option>
+                    {collection
+                      .filter((c) => !offered.includes(c.id))
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>{c.name} — {fmtUsd(c.value)}</option>
+                      ))}
+                  </select>
+                </div>
+                <div className="tr-propose-cash">
+                  <span aria-hidden>$</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    placeholder="+ cash"
+                    aria-label="Cash to add"
+                    value={cash}
+                    onChange={(e) => setCash(e.target.value)}
+                  />
+                </div>
+                <Button
+                  variant="primary"
+                  icon="handshake"
+                  disabled={offered.length === 0 || busy}
+                  onClick={propose}
+                >
+                  {busy ? 'Negotiating…' : offered.length > 1 ? `Propose trade · ${offered.length} cards` : 'Propose trade'}
+                </Button>
               </div>
-            )}
-            {offeredCards.length > 0 && (
-              <div className="faint small" style={{ marginTop: 6 }}>
-                Offering {offeredCards.length === 1 ? offeredCards[0].name : `${offeredCards.length}${maxOffer > 0 ? ` of ${maxOffer}` : ''} cards`} (market {fmtUsd(offerValue)}){Number(cash) > 0 ? ` + ${fmtUsd(Number(cash))} cash` : ''}{offeredCards.length > 1 ? ' — the trader values the bundle as one offer.' : ''}
-              </div>
-            )}
+              {offerFull && (
+                <div className="tr-note is-warn">
+                  That's the whole offer — one trade holds up to {maxOffer} of your cards. Click a chip above to take one back off.
+                </div>
+              )}
+              {offeredCards.length > 0 && (
+                <div className="tr-offer-chips">
+                  {offeredCards.map((c) => (
+                    <button
+                      type="button"
+                      key={c.id}
+                      className="tr-offer-chip"
+                      title={`Remove ${c.name} from the offer`}
+                      aria-label={`Remove ${c.name} from the offer`}
+                      onClick={() => setOffered((o) => o.filter((id) => id !== c.id))}
+                    >
+                      <span>{c.name} — {fmtUsd(c.value)}</span>
+                      <Icon name="x" size={13} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {offeredCards.length > 0 && (
+                <div className="tr-offer-summary">
+                  Offering {offeredCards.length === 1 ? offeredCards[0].name : `${offeredCards.length}${maxOffer > 0 ? ` of ${maxOffer}` : ''} cards`} (market {fmtUsd(offerValue)}){Number(cash) > 0 ? ` + ${fmtUsd(Number(cash))} cash` : ''}{offeredCards.length > 1 ? ' — the trader values the bundle as one offer.' : ''}
+                </div>
+              )}
+            </div>
 
             {reply?.reply && (
-              <div className="trade-bubble" style={{ marginTop: 12 }}>
-                {reply.reply}
-                {reply.accepted && reply.gained !== undefined && reply.gave !== undefined && (
-                  <div className="small" style={{ marginTop: 6, color: reply.gained >= reply.gave ? 'var(--green)' : 'var(--red)' }}>
-                    Received {fmtUsd(reply.gained)} in value · gave {fmtUsd(reply.gave)}
-                  </div>
-                )}
+              <div className="tr-reply is-trader">
+                <Icon name="handshake" size={15} />
+                <div>
+                  {reply.reply}
+                  {reply.accepted && reply.gained !== undefined && reply.gave !== undefined && (
+                    <div className={`tr-reply-result ${reply.gained >= reply.gave ? 'is-up' : 'is-down'}`}>
+                      Received {fmtUsd(reply.gained)} in value · gave {fmtUsd(reply.gave)}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   )
 }
 
 export function TradeView() {
   const [traders, setTraders] = useState<TraderRow[]>([])
   const [offers, setOffers] = useState<TradeOfferRow[]>([])
-  const [history, setHistory] = useState<{ id: number; message: string; created_at: string }[]>([])
+  const [history, setHistory] = useState<TradeHistoryRow[]>([])
   const [tab, setTab] = useState<'offers' | 'traders' | 'ledger'>('offers')
   const { state } = useStore()
   // A dead server used to read as "0 traders in town" and "nothing on the
@@ -605,137 +728,176 @@ export function TradeView() {
   )
   const netEv = lifetime.reduce((a, t) => a + t.ev_net, 0)
 
+  const tabItems: TabItem<'offers' | 'traders' | 'ledger'>[] = [
+    { id: 'offers', label: 'Offers', icon: 'inbox', badge: offers.length, title: 'Offers on the table — incoming approaches and counters' },
+    { id: 'traders', label: 'Traders', icon: 'users', badge: traders.length, title: 'Walk up to a trader and open negotiations' },
+    { id: 'ledger', label: 'Ledger', icon: 'chart', title: "How you've done against each trader, and the trade log" },
+  ]
+
   if (status === 'error') {
-    return <LoadFailure what="the trading post" sub="The local server did not answer. No offer was answered." onRetry={() => { setStatus('loading'); load() }} />
+    return (
+      <div className="tr">
+        <div className="tr-state-wrap">
+          <EmptyState
+            icon="alert"
+            title="Couldn't load the trading post"
+            text="The local server did not answer. No offer was answered."
+            action={<Button variant="primary" icon="repeat" onClick={() => { setStatus('loading'); load() }}>Try again</Button>}
+          />
+        </div>
+      </div>
+    )
   }
   if (status === 'loading') {
-    return <EmptyState icon="🤝" text="Opening the trading post…" sub="Reading the traders, the offers on the table and your trade log." />
+    return (
+      <div className="tr">
+        <div className="tr-state-wrap">
+          <EmptyState
+            icon="handshake"
+            title="Opening the trading post…"
+            text="Reading the traders, the offers on the table and your trade log."
+          />
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <div style={{ minWidth: 0 }}>
+    <div className="tr">
+      <header className="tr-hero">
+        <div className="tr-hero-main">
+          <span className="tr-kicker"><Icon name="handshake" size={14} /> Face-to-face · Collectors</span>
           <h1>Trading Post</h1>
-          <div className="sub">Negotiate with collectors — real prices, personal obsessions.</div>
+          <p>Negotiate with collectors — real prices, personal obsessions.</p>
+        </div>
+        <span className="tr-hero-mark" aria-hidden><Icon name="handshake" size={28} /></span>
+      </header>
+
+      <div className="tr-stats" role="group" aria-label="Trading post totals">
+        <div className="tr-stat">
+          <span className="tr-stat-icon"><Icon name="repeat" size={17} /></span>
+          <span className="tr-stat-lbl">Trades done</span>
+          <b className="tr-stat-val">{totalTrades}</b>
+          <span className="tr-stat-note">{traders.length} traders in town</span>
+        </div>
+        <div className="tr-stat">
+          <span className="tr-stat-icon"><Icon name="inbox" size={17} /></span>
+          <span className="tr-stat-lbl">On the table</span>
+          <b className="tr-stat-val">{offers.length}</b>
+          <span className="tr-stat-note">{offers.length === 0 ? 'nothing waiting' : 'offers expire'}</span>
+        </div>
+        <div className="tr-stat">
+          <span className="tr-stat-icon"><Icon name="trending" size={17} /></span>
+          <span className="tr-stat-lbl">Lifetime vs them</span>
+          <b className={`tr-stat-val ${netEv > 0.5 ? 'is-up' : netEv < -0.5 ? 'is-down' : ''}`}>{fmtUsd(netEv)}</b>
+          <span className="tr-stat-note">{lifetime.length} with history</span>
+        </div>
+        <div className="tr-stat">
+          <span className="tr-stat-icon"><Icon name="wallet" size={17} /></span>
+          <span className="tr-stat-lbl">Cash</span>
+          <b className="tr-stat-val">{fmtUsd(state?.cash)}</b>
+          <span className="tr-stat-note">yours to sweeten offers</span>
         </div>
       </div>
 
-      <div className="pf-stats" style={{ marginBottom: 12 }}>
-        <div className="pf-stat">
-          <div className="lbl">Trades done</div>
-          <div className="val">{totalTrades}</div>
-          <div className="note">{traders.length} traders in town</div>
-        </div>
-        <div className="pf-stat">
-          <div className="lbl">On the table</div>
-          <div className="val">{offers.length}</div>
-          <div className="note">{offers.length === 0 ? 'nothing waiting' : 'offers expire'}</div>
-        </div>
-        <div className="pf-stat">
-          <div className="lbl">Lifetime vs them</div>
-          <div className="val" style={{ color: netEv > 0.5 ? 'var(--green)' : netEv < -0.5 ? 'var(--red)' : undefined }}>{fmtUsd(netEv)}</div>
-          <div className="note">{lifetime.length} with history</div>
-        </div>
-        <div className="pf-stat">
-          <div className="lbl">Cash</div>
-          <div className="val">{fmtUsd(state?.cash)}</div>
-          <div className="note">yours to sweeten offers</div>
-        </div>
-      </div>
-
-      <div className="seg-bar" role="tablist" aria-label="Trading post modes">
-        <button role="tab" aria-selected={tab === 'offers'} className={`seg-item${tab === 'offers' ? ' on' : ''}`}
-          title="Offers on the table — incoming approaches and counters" onClick={() => setTab('offers')}>
-          📥 Offers<span className="seg-count">{offers.length}</span>
-        </button>
-        <button role="tab" aria-selected={tab === 'traders'} className={`seg-item${tab === 'traders' ? ' on' : ''}`}
-          title="Walk up to a trader and open negotiations" onClick={() => setTab('traders')}>
-          🤝 Traders<span className="seg-count">{traders.length}</span>
-        </button>
-        <button role="tab" aria-selected={tab === 'ledger'} className={`seg-item${tab === 'ledger' ? ' on' : ''}`}
-          title="How you've done against each trader, and the trade log" onClick={() => setTab('ledger')}>
-          📊 Ledger
-        </button>
-      </div>
+      <Tabs
+        items={tabItems}
+        value={tab}
+        onChange={setTab}
+        ariaLabel="Trading post modes"
+        className="tr-tabs"
+      />
 
       {tab === 'offers' && (
-        <div className="panel">
-          <div className="home-sec-head">
-            <b className="small">📥 On the table</b>
-            <span className="faint small">answered offers disappear</span>
+        <section className="tr-panel">
+          <div className="tr-sec-head">
+            <div className="tr-sec-title">
+              <span className="tr-sec-ico"><Icon name="inbox" size={16} /></span>
+              <h2>On the table</h2>
+              <span className="tr-sec-meta">answered offers disappear</span>
+            </div>
           </div>
           {offers.length === 0 ? (
-            <div className="home-mini">
-              No offers right now. Traders approach when you're active — or open negotiations yourself from the Traders tab.
+            <div className="tr-empty-inline">
+              <span className="tr-empty-ico"><Icon name="inbox" size={20} /></span>
+              <p>No offers right now. Traders approach when you're active — or open negotiations yourself from the Traders tab.</p>
             </div>
           ) : (
-            <div className="offer-list">
+            <div className="tr-offer-list">
               {offers.map((o) => <OfferCard key={o.id} o={o} onChanged={load} />)}
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {tab === 'traders' && <TradersPanel traders={traders} onChanged={load} />}
 
       {tab === 'ledger' && (
         <>
-          <div className="panel">
-            <div className="home-sec-head">
-              <b className="small">📊 Trader report card</b>
-              <span className="faint small">{lifetime.length} with history</span>
-            </div>
-            <div className="home-mini" style={{ marginBottom: 8 }}>
-              Lifetime value won or lost against each trader — positive means their offers and haggles have favoured you.
-              "Took" is how often you accepted what they put on the table.
+          <section className="tr-panel">
+            <div className="tr-sec-head">
+              <div className="tr-sec-title">
+                <span className="tr-sec-ico"><Icon name="chart" size={16} /></span>
+                <h2>Trader report card</h2>
+                <span className="tr-sec-meta">{lifetime.length} with history</span>
+              </div>
+              <p className="tr-sec-sub">
+                Lifetime value won or lost against each trader — positive means their offers and haggles have favoured you.
+                "Took" is how often you accepted what they put on the table.
+              </p>
             </div>
             {lifetime.length === 0 ? (
-              <div className="home-mini">No history yet. Your first trade writes this card.</div>
+              <p className="tr-empty-copy">No history yet. Your first trade writes this card.</p>
             ) : (
-              <div className="pf-rows">
+              <div className="tr-ledger-list">
                 {lifetime.map((t) => (
-                  <div key={t.id} className="pf-row">
-                    <div className="pf-row-main">
-                      <b className="pf-row-name">{t.avatar} {t.name}</b>
-                      <div className="faint small">
+                  <div key={t.id} className="tr-ledger-row">
+                    <TraderAvatar avatar={t.avatar} size="sm" />
+                    <div className="tr-ledger-main">
+                      <b>{t.name}</b>
+                      <span>
                         {ARCH_LABEL[t.archetype] ?? t.archetype} · {t.trade_count} trade{t.trade_count === 1 ? '' : 's'}
                         {t.offer_accept_rate !== null ? ` · took ${t.offer_accept_rate}% of theirs` : ''}
-                      </div>
+                      </span>
                     </div>
-                    <div className="pf-row-nums">
+                    <div className="tr-ledger-nums">
                       <EvCell v={t.ev_net} />
-                      <div className="faint small">avg <EvCell v={t.avg_ev} /></div>
+                      <span className="tr-ledger-avg">avg <EvCell v={t.avg_ev} /></span>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="panel mt14">
-            <div className="home-sec-head">
-              <b className="small">📜 Trade log</b>
-              <span className="faint small">{history.length} entries</span>
+          <section className="tr-panel">
+            <div className="tr-sec-head">
+              <div className="tr-sec-title">
+                <span className="tr-sec-ico"><Icon name="history" size={16} /></span>
+                <h2>Trade log</h2>
+                <span className="tr-sec-meta">{history.length} entries</span>
+              </div>
             </div>
             {history.length === 0 ? (
-              <div className="home-mini">Nothing logged yet.</div>
+              <p className="tr-empty-copy">Nothing logged yet.</p>
             ) : (
-              <div className="stack">
+              <div className="tr-log">
                 {history.slice(0, 20).map((h) => (
-                  <div key={h.id} className="faint small" style={{ padding: '4px 0', borderBottom: '1px solid var(--border-soft)' }}>
-                    {h.message}
+                  <div key={h.id} className="tr-log-row">
+                    <span className="tr-log-dot" aria-hidden />
+                    <span className="tr-log-msg">{h.message}</span>
+                    <time className="tr-log-date" dateTime={h.created_at}>{new Date(h.created_at).toLocaleDateString()}</time>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </>
       )}
 
-      <div className="faint small mt14">
+      <footer className="tr-foot">
         Card values anchor to real TCGplayer / PriceCharting / eBay data; each trader's opinion of them is their own.
-      </div>
+      </footer>
     </div>
   )
 }

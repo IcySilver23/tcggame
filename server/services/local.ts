@@ -650,7 +650,8 @@ function revealOf(kind: LocalKind, lot: LotItem[], slab: SlabRoll | null, paid: 
 }
 
 function fmt(n: number): string {
-  return `$${round2(n).toFixed(2)}`
+  const value = round2(n)
+  return `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`
 }
 
 // ---------------------------------------------------------------------------
@@ -692,7 +693,7 @@ export function listMine(inventoryId: number, ask: number): { ok: boolean; error
   if (row.graded_grade) return { ok: false, error: 'Graded slabs sell at the auction house — the locals want raw cardboard' }
   // AUTH META: known fakes (corner-test or USPA verdict) stay off the feed —
   // the buylist training wall is the only market that will touch them.
-  if (row.is_fake || row.fake_revealed) return { ok: false, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → 🛡 Authentication)' }
+  if (row.is_fake || row.fake_revealed) return { ok: false, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)' }
   const allowed = NOT_YET(ask)
   if (!allowed.ok) return allowed
   // One sale path at a time, same as BidBay.

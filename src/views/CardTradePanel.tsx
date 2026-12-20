@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type TradeReply, type TraderRow } from '../api'
 import { useStore } from '../store'
 import { fmtUsd } from '../components'
-import { ARCH_LABEL, StanceChip } from './Trade'
+import { ARCH_LABEL, StanceChip, TraderAvatar } from './Trade'
 
 /**
  * Inline negotiation from the card-detail modal: pick a trader, optionally
@@ -72,7 +72,7 @@ export function CardTradePanel({ inventoryId, cardName, cardValue, onDone }: {
             style={{ padding: '6px 8px', minWidth: 0, flex: '1 1 180px' }}
             onClick={() => { setTraderId(t.id); setReply(null) }}
           >
-            <span style={{ fontSize: 18 }}>{t.avatar}</span>
+            <TraderAvatar avatar={t.avatar} size="sm" />
             <div style={{ flex: 1, minWidth: 0 }}>
               <b className="small">{t.name.split(' ')[0]}</b>
               <div className="faint small" style={{ fontSize: 10 }}>{ARCH_LABEL[t.archetype] ?? t.archetype}</div>

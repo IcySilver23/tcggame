@@ -521,7 +521,7 @@ function serviceRollups(): ServiceRow[] {
       `SELECT grading_service, COUNT(*) AS submitted, COALESCE(SUM(grading_cost), 0) AS spent,
               SUM(CASE WHEN graded_grade IS NOT NULL THEN 1 ELSE 0 END) AS returned,
               SUM(CASE WHEN graded_grade IN ('PSA10','BGS10BL','BGS10','CGC10P','CGC10','SGC10') THEN 1 ELSE 0 END) AS gems
-       FROM inventory WHERE grading_service IS NOT NULL OR grading_cost IS NOT NULL
+       FROM inventory WHERE grading_service IS NOT NULL OR grading_cost IS NOT NULL OR graded_grade IS NOT NULL
        GROUP BY grading_service`,
     )
     .all() as { grading_service: string | null; submitted: number; spent: number; returned: number; gems: number }[]
@@ -596,9 +596,18 @@ export function gradingStats(candidates?: ReturnType<typeof gradingCandidates>) 
               SUM(CASE WHEN graded_grade IS NOT NULL THEN 1 ELSE 0 END) AS returned,
               SUM(CASE WHEN graded_grade IN ('PSA10','BGS10BL','BGS10','CGC10P','CGC10','SGC10') THEN 1 ELSE 0 END) AS gems,
               SUM(CASE WHEN status = 'grading' THEN 1 ELSE 0 END) AS pending
-       FROM inventory WHERE grading_service IS NOT NULL OR grading_cost IS NOT NULL`,
+       FROM inventory WHERE grading_service IS NOT NULL OR grading_cost IS NOT NULL OR graded_grade IS NOT NULL`,
     )
     .get() as { submitted: number; spent: number; returned: number; gems: number; pending: number }
+
+  // Slabs still on the shelf — the same set the unrealized value is summed over.
+  // A sold slab keeps its grade for its gem rate, so held cannot be returned − sold.
+  const held = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM inventory
+       WHERE graded_grade IS NOT NULL AND status IN ('collection', 'listed')`,
+    )
+    .get() as { n: number }
 
   const sold = db
     .prepare(
@@ -656,6 +665,7 @@ export function gradingStats(candidates?: ReturnType<typeof gradingCandidates>) 
       returned: totals.returned ?? 0,
       gems: totals.gems ?? 0,
       pending: totals.pending ?? 0,
+      heldCount: held.n,
       soldCount: sold.n,
       revenue: round2(sold.revenue),
       fees: round2(sold.fees),

@@ -174,7 +174,7 @@ export function ship(ref: SaleRef, method: ShipMethod, pack: PackLevel, photos: 
   for (const need of needs) {
     if (supplyQty(need.kind) < need.n) {
       const label = need.kind === 'mailer' ? 'bubble mailers' : need.kind
-      return { ok: false, error: `Not enough ${label} (need ${need.n}, have ${supplyQty(need.kind)}) — restock in Inventory 🛡 or ship bare` }
+      return { ok: false, error: `Not enough ${label} (need ${need.n}, have ${supplyQty(need.kind)}) — restock in Inventory → Authentication or ship bare` }
     }
   }
 

@@ -1209,7 +1209,10 @@ async function main() {
     prepare(noCondition)
     loadCards(noCondition, ['me2pt5-86', 'sve-5', 'sve-1', 'sv1-112', 'sv1-119'])
     noCondition.players.player.active = pokemonFor(noCondition, engine, 'me2pt5-86', ['sve-5', 'sve-1'])
-    noCondition.players.opponent.active = pokemonFor(noCondition, engine, 'sv1-112')
+    const calmFoe = pokemonFor(noCondition, engine, 'sv1-112')
+    calmFoe.maxHp = 400
+    calmFoe.hp = 400
+    noCondition.players.opponent.active = calmFoe
     const safeBench = pokemonFor(noCondition, engine, 'sv1-119')
     safeBench.hp = 80
     noCondition.players.opponent.bench = [safeBench]
@@ -1224,6 +1227,8 @@ async function main() {
     loadCards(mistState, ['me2pt5-86', 'sve-5', 'sve-1', 'sv1-112', 'sv1-119', 'sv5-161'])
     mistState.players.player.active = pokemonFor(mistState, engine, 'me2pt5-86', ['sve-5', 'sve-1'])
     const activeFoe = pokemonFor(mistState, engine, 'sv1-112')
+    activeFoe.maxHp = 400
+    activeFoe.hp = 400
     activeFoe.status.poisoned = true
     mistState.players.opponent.active = activeFoe
     const mistBench = pokemonFor(mistState, engine, 'sv1-119', ['sv5-161'])

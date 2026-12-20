@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react'
 import { LEGACY_EVENT_ROUTES, EVENTS_MODES_META, eventsModeLabel, isEventsMode, type EventsModeId } from '../route-meta'
+import { Button, Tabs } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { CalendarView } from './Calendar'
 import { ConventionView } from './Convention'
 import { CardShowsView } from './CardShows'
@@ -43,6 +45,12 @@ const EVENTS_COMPONENTS: Record<EventsModeId, ComponentType> = {
 
 export const EVENTS_MODES: EventsMode[] = EVENTS_MODES_META.map((m) => ({ ...m, Component: EVENTS_COMPONENTS[m.id] }))
 
+const MODE_ICONS: Record<EventsModeId, IconName> = {
+  calendar: 'calendar',
+  conventions: 'tent',
+  shows: 'trophy',
+}
+
 const go = (id: EventsModeId) => {
   window.location.hash = `#/events/${id}`
 }
@@ -52,32 +60,42 @@ export function EventsHubView({ mode }: { mode?: string }) {
   const Body = active.Component
 
   return (
-    <div className="hub">
-      <div className="hub-bar">
-        <div className="tab-bar hub-tabs" role="tablist" aria-label="Events modes">
-          {EVENTS_MODES.map((m) => (
-            <button
-              key={m.id}
-              role="tab"
-              aria-selected={m.id === active.id}
-              className={`tab ${m.id === active.id ? 'on' : ''}`}
-              title={`${m.label} — ${m.verb}`}
-              onClick={() => go(m.id)}
-            >
-              <span aria-hidden>{m.icon}</span> {m.label}
-            </button>
-          ))}
+    <div className="ev-hub">
+      <div className="ev-hub-bar">
+        <div className="ev-hub-modes">
+          <span className="ev-hub-kicker">
+            <Icon name="ticket" size={13} />
+            Events
+          </span>
+          <Tabs
+            items={EVENTS_MODES.map((m) => ({
+              id: m.id,
+              label: m.label,
+              icon: MODE_ICONS[m.id],
+              title: `${m.label} — ${m.verb}`,
+            }))}
+            value={active.id}
+            onChange={go}
+            ariaLabel="Events modes"
+            className="ev-hub-tabs"
+          />
         </div>
-        <button className="small primary" style={{ marginLeft: 'auto' }} onClick={() => { window.location.hash = '#/tcg' }}>
-          ⚔️ TCG Battle
-        </button>
-        <button className="small" onClick={() => { window.location.hash = '#/tcg/events' }}>
-          🎯 TCG Events
-        </button>
-        <button className="small" onClick={() => { window.location.hash = '#/tcg/tournament' }}>
-          🏆 TCG Tournament
-        </button>
+        <div className="ev-hub-shortcuts" role="group" aria-label="TCG shortcuts">
+          <Button variant="primary" size="sm" icon="swords" onClick={() => { window.location.hash = '#/tcg' }}>
+            TCG Battle
+          </Button>
+          <Button variant="secondary" size="sm" icon="timer" onClick={() => { window.location.hash = '#/tcg/events' }}>
+            TCG Events
+          </Button>
+          <Button variant="secondary" size="sm" icon="trophy" onClick={() => { window.location.hash = '#/tcg/tournament' }}>
+            TCG Tournament
+          </Button>
+        </div>
       </div>
+      <p className="ev-hub-verb">
+        <Icon name={MODE_ICONS[active.id]} size={14} />
+        <span>{active.verb}</span>
+      </p>
       <Body />
     </div>
   )

@@ -1,23 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
-import { TearPack, RecordMoment, glowClass, CardImg, EmptyState, FirstUseTip, fmtUsd, LoadFailure, TipList } from '../components'
+import { TearPack, RecordMoment, glowClass, CardImg, FirstUseTip, fmtUsd } from '../components'
 import type { LiveItem, LiveSection, LiveChannel, LiveBreakBoard } from '../api'
 import { useStore } from '../store'
+import { Icon, type IconName } from '../ui/icons'
+import { EmptyState as UIEmptyState, Tabs as UITabs, useEscape, useFocusTrap, type TabItem } from '../ui/components'
 
 // ---------------------------------------------------------------------------
-// 📺 Live Shopping — the Whatnot wing, drawn 1:1 on Whatnot's own chrome:
-// a dark home grid of LIVE show cards (For You / Following, category chips),
-// then a room: video stage with the host overlay and viewer pill, chat along
-// the bottom-left, the pinned product bar with the Bid/Buy button, and the
-// show's listings rail on the right. Six formats ride underneath unchanged —
-// rip streams, rapid auctions, $1 sudden death (skull on the timer), team
-// breaks, rip-it-or-ship-it and sealed mystery boxes.
+// Live Shopping — the Whatnot wing: a live studio hub of rooms (For You /
+// Following, category chips), then a room with a video stage, host overlay,
+// pinned lot bar, listings rail and chat. Six formats ride underneath
+// unchanged — rip streams, rapid auctions, $1 sudden death, team breaks,
+// rip-it-or-ship-it and sealed mystery boxes.
 // ---------------------------------------------------------------------------
 
-const STYLE_ICON: Record<string, string> = { rip: '🎞', auction: '🔨', mystery: '🎁', sudden: '💵', teambreak: '🧩', ripship: '🚚' }
+const STYLE_ICON: Record<string, IconName> = { rip: 'clapperboard', auction: 'gavel', mystery: 'gift', sudden: 'zap', teambreak: 'boxes', ripship: 'truck' }
 const STYLE_LABEL: Record<string, string> = { rip: 'Rip streams', auction: 'Auctions', mystery: 'Mystery boxes', sudden: 'Sudden death', teambreak: 'Team breaks', ripship: 'Rip it or ship it' }
 /** Chip order on the home grid — fixed, so muscle memory holds. */
 const CAT_ORDER = ['rip', 'auction', 'mystery', 'sudden', 'teambreak', 'ripship']
+
+const FEED_TABS: TabItem<'foryou' | 'following'>[] = [
+  { id: 'foryou', label: 'For You', icon: 'sparkles' },
+  { id: 'following', label: 'Following', icon: 'heart' },
+]
+
+const LIVE_TIPS: { icon: IconName; label: string; text: string }[] = [
+  { icon: 'gavel', label: 'Auctions', text: 'anti-snipe — every late bid extends the clock' },
+  { icon: 'zap', label: 'Sudden death', text: 'no extensions; the last bid wins' },
+  { icon: 'boxes', label: 'Team breaks', text: 'claim a species — every pull of it is yours' },
+  { icon: 'truck', label: 'Rip or ship', text: 'keep the card or send it home' },
+  { icon: 'gift', label: 'Mystery boxes', text: 'a sealed unknown with a hit already inside' },
+]
 
 const hueOf = (s: string) => {
   let h = 0
@@ -51,34 +64,50 @@ function readFollow(): string[] {
   try { return JSON.parse(localStorage.getItem(FOLLOW_KEY) ?? '[]') as string[] } catch { return [] }
 }
 
+function HostAvatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const h = hueOf(name)
+  return (
+    <span
+      className={`ls-ava ls-ava-${size}`}
+      style={{ background: `linear-gradient(140deg,hsl(${h} 45% 32%),hsl(${(h + 40) % 360} 45% 20%))` }}
+      aria-hidden="true"
+    >
+      <Icon name="user" size={size === 'lg' ? 22 : size === 'sm' ? 13 : 16} />
+    </span>
+  )
+}
+
 // Sealed/no-card lots stay inert — there's nothing to inspect behind the box.
 // Card-lot thumbs arm CardImg's built-in hover-zoom + click-to-open via cardId.
 function ZoomThumb({ item, small }: { item: LiveItem; small?: boolean }) {
-  if (!item.image || !item.cardId) return <CardImg src={item.image} alt={item.name} className={small ? 'live-thumb-sm' : 'live-thumb'} />
-  return <CardImg src={item.image} alt={item.name} className={small ? 'live-thumb-sm' : 'live-thumb'} cardId={item.cardId} />
+  if (!item.image || !item.cardId) return <CardImg src={item.image} alt={item.name} className={small ? 'ls-thumb-sm' : 'ls-thumb'} />
+  return <CardImg src={item.image} alt={item.name} className={small ? 'ls-thumb-sm' : 'ls-thumb'} cardId={item.cardId} />
 }
 
 // The HIT-CAM — full-screen pull art when a hit comes out of YOUR pack (or the
 // room's). One hit at a time; Next steps through multi-hit packs. Chat-eruption
 // flavor runs along the bottom like the real thing.
-function HitCam({ hits, idx, onNext }: { hits: { name: string; image: string | null; value: number }[]; idx: number; onNext: () => void }) {
+function HitCam({ hits, idx, onNext, onClose, fallbackFocus }: { hits: { name: string; image: string | null; value: number }[]; idx: number; onNext: () => void; onClose: () => void; fallbackFocus?: () => HTMLElement | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(true, ref, fallbackFocus)
+  useEscape(true, onClose)
   const hit = hits[idx]
   if (!hit) return null
   const more = idx + 1 < hits.length
   return (
-    <div className="hitcam" onClick={onNext}>
-      <div className="hitcam-tag">🔥 HIT-CAM</div>
-      <div className="hitcam-glow" />
-      <div className="hitcam-card">
+    <div ref={ref} className="ls-hitcam" onClick={onNext} role="dialog" aria-modal="true" aria-label="Hit cam">
+      <div className="ls-hitcam-tag"><Icon name="flame" size={20} /> HIT-CAM</div>
+      <div className="ls-hitcam-glow" aria-hidden="true" />
+      <div className="ls-hitcam-card">
         <CardImg src={hit.image} alt={hit.name} />
       </div>
-      <div className="hitcam-name">{hit.name}</div>
-      <div className="hitcam-value">market {fmtUsd(hit.value)}</div>
-      <div className="hitcam-chat">
+      <div className="ls-hitcam-name">{hit.name}</div>
+      <div className="ls-hitcam-value">market {fmtUsd(hit.value)}</div>
+      <div className="ls-hitcam-chat">
         <span>LETS GOOO</span><span>clip it clip it clip it</span><span>NO WAY</span><span>chat im shaking</span><span>THE ROOM IS ON FIRE</span>
       </div>
-      <button className="btn hitcam-btn" onClick={(e) => { e.stopPropagation(); onNext() }}>
-        {more ? `Next hit (${idx + 2}/${hits.length}) →` : 'Back to the stream'}
+      <button type="button" className="ls-cta ls-hitcam-btn" onClick={(e) => { e.stopPropagation(); onNext() }}>
+        {more ? <>Next hit ({idx + 2}/{hits.length}) <Icon name="arrow-right" size={14} /></> : 'Back to the stream'}
       </button>
     </div>
   )
@@ -106,6 +135,29 @@ export function LiveShoppingView() {
   // Chat you type yourself — the room echoes it locally, no server write.
   const [myChat, setMyChat] = useState<{ at: number; who: string; avatar: string; text: string }[]>([])
   const [draft, setDraft] = useState('')
+  const rootRef = useRef<HTMLDivElement>(null)
+  const tearRef = useRef<HTMLDivElement>(null)
+  const revealRef = useRef<HTMLDivElement>(null)
+  const restoreRoomFocus = () => {
+    const modal = document.querySelector<HTMLElement>('.ls-modal-backdrop [role=dialog]')
+    if (modal) {
+      const btn = modal.querySelector<HTMLElement>('button')
+      if (btn) { btn.focus(); return btn }
+      modal.tabIndex = -1
+      modal.focus()
+      return modal
+    }
+    const next = document.querySelector<HTMLElement>('.ls-room .ls-cta:not(:disabled), .ls-side .ls-cta:not(:disabled)')
+    if (next) { next.focus(); return next }
+    const back = document.querySelector<HTMLElement>('.ls-back')
+    if (back) { back.focus(); return back }
+    if (rootRef.current) { rootRef.current.tabIndex = -1; rootRef.current.focus(); return rootRef.current }
+    return null
+  }
+  useFocusTrap(!!tearing, tearRef, restoreRoomFocus)
+  useFocusTrap(!!reveal, revealRef, restoreRoomFocus)
+  useEscape(!!tearing, () => setTearing(null))
+  useEscape(!!reveal, () => setReveal(null))
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const load = () => api.live(watched ?? undefined)
@@ -147,6 +199,11 @@ export function LiveShoppingView() {
   useEffect(() => {
     if (watched != null && !watchedShow) setWatched(null) // channel wrapped — snap back home
   }, [watched, watchedShow])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    const target = rootRef.current?.querySelector<HTMLElement>(watched == null ? '.ls-logo' : '.ls-back')
+    target?.focus({ preventScroll: true })
+  }, [watched])
 
   const toggleFollow = (host: string) => {
     setFollowing((prev) => {
@@ -196,7 +253,7 @@ export function LiveShoppingView() {
   const onSnipe = (id: number) => {
     if (snipedRef.current.has(id)) return
     snipedRef.current.add(id)
-    run(() => api.liveSnipe(id), (r) => r.stolen ? `⚡ SNIPE! Stolen at the buzzer for ${fmtUsd(r.paid)} — ${r.card} is yours.` : `Bid landed at ${fmtUsd(r.paid)} — the window hadn't opened yet.`)
+    run(() => api.liveSnipe(id), (r) => r.stolen ? `SNIPE! Stolen at the buzzer for ${fmtUsd(r.paid)} — ${r.card} is yours.` : `Bid landed at ${fmtUsd(r.paid)} — the window hadn't opened yet.`)
       .then(() => { setTimeout(() => snipedRef.current.delete(id), 4000) })
   }
   const onBin = (id: number) => run(() => api.liveBin(id), (r) => `Won — ${r.card} for ${fmtUsd(r.paid)}. In the binder.`)
@@ -207,7 +264,7 @@ export function LiveShoppingView() {
   const sendChat = () => {
     const text = draft.trim()
     if (!text) return
-    setMyChat((m) => [...m, { at: Date.now(), who: 'you', avatar: '🧢', text }])
+    setMyChat((m) => [...m, { at: Date.now(), who: 'you', avatar: '', text }])
     setDraft('')
   }
 
@@ -221,62 +278,78 @@ export function LiveShoppingView() {
   })
 
   return (
-    <div className="wn">
+    <div ref={rootRef} className="ls">
       {watched == null ? (
         // ------------------------------------------------------------- HOME
         <>
-          <header className="wn-top">
-            <span className="wn-logo">whatnot</span>
-            <div className="wn-search">
-              <span aria-hidden>🔍</span>
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search shows, sellers and cards" />
+          <header className="ls-hero">
+            <div className="ls-hero-main">
+              <span className="ls-kicker"><span className="ls-live-dot" aria-hidden="true" /> <Icon name="tv" size={13} /> Live rooms · six formats</span>
+              <h1 className="ls-logo" tabIndex={-1}>Live Shopping</h1>
+              <p className="ls-hero-sub">Pick a room, watch the host, and pounce before the clock runs out.</p>
+              <div className="ls-search">
+                <Icon name="search" size={16} />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search shows, sellers and cards" aria-label="Search shows, sellers and cards" />
+              </div>
             </div>
+            <span className="ls-hero-mark" aria-hidden="true"><Icon name="tv" size={28} /></span>
           </header>
 
           <FirstUseTip surface="live">
-            <TipList
-              title="📺 Pick a room"
-              items={[
-                { icon: '🔨', label: 'Auctions', text: <>anti-snipe — every late bid extends the clock</> },
-                { icon: '💀', label: 'Sudden death', text: <>no extensions; the last bid wins</> },
-                { icon: '🧩', label: 'Team breaks', text: <>claim a species — every pull of it is yours</> },
-                { icon: '🚚', label: 'Rip or ship', text: <>keep the card or send it home</> },
-                { icon: '🎁', label: 'Mystery boxes', text: <>a sealed unknown with a hit already inside</> },
-              ]}
-            />
+            <div className="ls-tips">
+              <div className="ls-tips-title"><Icon name="tv" size={15} /> Pick a room</div>
+              <div className="ls-tip-grid">
+                {LIVE_TIPS.map((t) => (
+                  <div key={t.label} className="ls-tip">
+                    <span className="ls-tip-icon" aria-hidden="true"><Icon name={t.icon} size={14} /></span>
+                    <span><b>{t.label}</b> — {t.text}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </FirstUseTip>
 
-          <div className="wn-tabs" role="tablist" aria-label="Feed">
-            {(['foryou', 'following'] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={`wn-tab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
-                {t === 'foryou' ? 'For You' : 'Following'}
-              </button>
-            ))}
-          </div>
+          <UITabs ariaLabel="Feed" value={tab} onChange={setTab} items={FEED_TABS} className="ls-tabs" />
 
-          <div className="wn-cats">
+          <div className="ls-cats" role="group" aria-label="Show categories">
             {[['all', 'All'], ...catList.map((s) => [s, STYLE_LABEL[s]])].map(([id, label]) => (
-              <button key={id} className={`wn-chip ${cat === id ? 'on' : ''}`} onClick={() => setCat(id)}>
-                <span aria-hidden>{id === 'all' ? '✨' : STYLE_ICON[id]}</span> {label}
+              <button key={id} type="button" className={`ls-chip${cat === id ? ' is-on' : ''}`} aria-pressed={cat === id} onClick={() => setCat(id)}>
+                <Icon name={id === 'all' ? 'sparkles' : STYLE_ICON[id] ?? 'tv'} size={14} />
+                <span>{label}</span>
               </button>
             ))}
           </div>
 
           {status === 'error' && channels.length === 0 ? (
-            <LoadFailure what="the shopping channels" sub="The room list did not load. Nothing was bought." onRetry={load} />
+            <div className="ls-state">
+              <UIEmptyState
+                icon="alert"
+                title="Couldn't load the shopping channels"
+                text="The room list did not load. Nothing was bought."
+                action={<button type="button" className="ui-btn ui-btn-primary ui-btn-md" onClick={load}><span>Try again</span></button>}
+              />
+            </div>
           ) : channels.length === 0 ? (
-            <EmptyState icon="📺" text="Channels warming up" sub="The pack catalog is still seeding — rooms open the moment there are products to rip. Three rooms are always live once it lands." />
+            <div className="ls-state">
+              <UIEmptyState
+                icon="tv"
+                title="Channels warming up"
+                text="The pack catalog is still seeding — rooms open the moment there are products to rip. Three rooms are always live once it lands."
+              />
+            </div>
           ) : gridChannels.length === 0 ? (
-            <EmptyState
-              icon={tab === 'following' ? '🫥' : '🔍'}
-              text={tab === 'following' ? "You're not following anyone yet" : 'Nothing matches that'}
-              sub={tab === 'following'
-                ? 'Follow a seller from any show card and their rooms land here first.'
-                : 'Clear the search or pick another category — six formats are running right now.'}
-              action={{ label: 'Show everything', onClick: () => { setQuery(''); setCat('all'); setTab('foryou') } }}
-            />
+            <div className="ls-state">
+              <UIEmptyState
+                icon={tab === 'following' ? 'users' : 'search'}
+                title={tab === 'following' ? "You're not following anyone yet" : 'Nothing matches that'}
+                text={tab === 'following'
+                  ? 'Follow a seller from any show card and their rooms land here first.'
+                  : 'Clear the search or pick another category — six formats are running right now.'}
+                action={<button type="button" className="ui-btn ui-btn-primary ui-btn-md" onClick={() => { setQuery(''); setCat('all'); setTab('foryou') }}><span>Show everything</span></button>}
+              />
+            </div>
           ) : (
-            <div className="wn-grid">
+            <div className="ls-grid">
               {gridChannels.map((c) => (
                 <ShowCard key={c.showId} c={c} now={now} following={followingSet.has(c.host)} onFollow={() => toggleFollow(c.host)} onEnter={() => enter(c.showId)} />
               ))}
@@ -284,18 +357,18 @@ export function LiveShoppingView() {
           )}
 
           {data && data.hosts.length > 0 && (
-            <section className="wn-shelf">
-              <h2 className="wn-shelf-h">Top sellers</h2>
-              <div className="wn-sellers">
+            <section className="ls-shelf">
+              <h2 className="ls-shelf-h"><Icon name="users" size={15} /> Top sellers</h2>
+              <div className="ls-sellers">
                 {data.hosts.map((h) => (
-                  <div key={h.name} className="wn-seller">
-                    <span className="wn-ava lg" style={{ background: `linear-gradient(140deg,hsl(${hueOf(h.name)} 45% 32%),hsl(${(hueOf(h.name) + 40) % 360} 45% 20%))` }}>{h.avatar}</span>
-                    <div className="wn-seller-b">
+                  <div key={h.name} className="ls-seller">
+                    <HostAvatar name={h.name} size="lg" />
+                    <div className="ls-seller-b">
                       <b>{h.name}</b>
-                      <span className="wn-dim">{STYLE_ICON[h.style] ?? '📺'} {STYLE_LABEL[h.style] ?? h.style} · {h.followers.toLocaleString()} followers · ★ {h.rating.toFixed(1)}</span>
-                      <span className="wn-dim wn-note">{h.note}</span>
+                      <span className="ls-dim"><Icon name={STYLE_ICON[h.style] ?? 'tv'} size={12} /> {STYLE_LABEL[h.style] ?? h.style} · {h.followers.toLocaleString()} followers · <Icon name="star" size={12} /> {h.rating.toFixed(1)}</span>
+                      <span className="ls-dim ls-note">{h.note}</span>
                     </div>
-                    <button className={`wn-follow ${followingSet.has(h.name) ? 'on' : ''}`} onClick={() => toggleFollow(h.name)}>
+                    <button type="button" className={`ls-follow${followingSet.has(h.name) ? ' is-on' : ''}`} aria-pressed={followingSet.has(h.name)} onClick={() => toggleFollow(h.name)}>
                       {followingSet.has(h.name) ? 'Following' : 'Follow'}
                     </button>
                   </div>
@@ -305,14 +378,14 @@ export function LiveShoppingView() {
           )}
 
           {data && data.recentShows.length > 0 && (
-            <section className="wn-shelf">
-              <h2 className="wn-shelf-h">Recent shows</h2>
-              <div className="wn-list">
+            <section className="ls-shelf">
+              <h2 className="ls-shelf-h"><Icon name="history" size={15} /> Recent shows</h2>
+              <div className="ls-list">
                 {data.recentShows.map((s) => (
-                  <div key={s.id} className="wn-line">
-                    <span className="wn-ava" style={{ background: `linear-gradient(140deg,hsl(${hueOf(s.host)} 45% 32%),hsl(${(hueOf(s.host) + 40) % 360} 45% 20%))` }}>{s.avatar}</span>
-                    <span className="wn-line-b"><b>{s.host}</b><span className="wn-dim">{s.rips} rips{s.bestPull ? ` · best ${s.bestPull.name} (${fmtUsd(s.bestPull.value)})` : ''}</span></span>
-                    <span className="wn-line-r">{fmtUsd(s.proceeds)} <span className="wn-dim">spent</span></span>
+                  <div key={s.id} className="ls-line">
+                    <HostAvatar name={s.host} />
+                    <span className="ls-line-b"><b>{s.host}</b><span className="ls-dim">{s.rips} rips{s.bestPull ? ` · best ${s.bestPull.name} (${fmtUsd(s.bestPull.value)})` : ''}</span></span>
+                    <span className="ls-line-r">{fmtUsd(s.proceeds)} <span className="ls-dim">spent</span></span>
                   </div>
                 ))}
               </div>
@@ -320,13 +393,13 @@ export function LiveShoppingView() {
           )}
 
           {data && data.wins.length > 0 && (
-            <section className="wn-shelf">
-              <h2 className="wn-shelf-h">Your wins</h2>
-              <div className="wn-list">
+            <section className="ls-shelf">
+              <h2 className="ls-shelf-h"><Icon name="trophy" size={15} /> Your wins</h2>
+              <div className="ls-list">
                 {data.wins.slice(0, 8).map((w, i) => (
-                  <div key={i} className="wn-line">
-                    <span className="wn-line-b"><b>{w.card}{w.variant !== 'normal' ? ` (${w.variant})` : ''}</b><span className="wn-dim">from {w.host}</span></span>
-                    <span className={`wn-line-r ${w.value >= w.paid ? 'up' : 'down'}`}>{fmtUsd(w.paid)} → {fmtUsd(w.value)}</span>
+                  <div key={i} className="ls-line">
+                    <span className="ls-line-b"><b>{w.card}{w.variant !== 'normal' ? ` (${w.variant})` : ''}</b><span className="ls-dim">from {w.host}</span></span>
+                    <span className={`ls-line-r ${w.value >= w.paid ? 'is-up' : 'is-down'}`}>{fmtUsd(w.paid)} → {fmtUsd(w.value)}</span>
                   </div>
                 ))}
               </div>
@@ -334,14 +407,14 @@ export function LiveShoppingView() {
           )}
 
           {data && data.upcoming.length > 0 && (
-            <section className="wn-shelf">
-              <h2 className="wn-shelf-h">Scheduled</h2>
-              <div className="wn-list">
+            <section className="ls-shelf">
+              <h2 className="ls-shelf-h"><Icon name="calendar" size={15} /> Scheduled</h2>
+              <div className="ls-list">
                 {data.upcoming.slice(0, 4).map((u, i) => (
-                  <div key={i} className="wn-line">
-                    <span className="wn-ava" style={{ background: `linear-gradient(140deg,hsl(${hueOf(u.host)} 45% 32%),hsl(${(hueOf(u.host) + 40) % 360} 45% 20%))` }}>{u.avatar}</span>
-                    <span className="wn-line-b"><b>{u.title}</b><span className="wn-dim">{u.host} · {new Date(u.start).toLocaleDateString([], { weekday: 'short' })} {localTime(u.start)}–{localTime(u.end)}</span></span>
-                    <span className={`wn-line-r ${u.now ? 'up' : ''}`}>{u.now ? 'LIVE' : `in ${countdown(u.start, now)}`}</span>
+                  <div key={i} className="ls-line">
+                    <HostAvatar name={u.host} />
+                    <span className="ls-line-b"><b>{u.title}</b><span className="ls-dim">{u.host} · {new Date(u.start).toLocaleDateString([], { weekday: 'short' })} {localTime(u.start)}–{localTime(u.end)}</span></span>
+                    <span className={`ls-line-r${u.now ? ' is-up' : ''}`}>{u.now ? 'LIVE' : `in ${countdown(u.start, now)}`}</span>
                   </div>
                 ))}
               </div>
@@ -351,33 +424,34 @@ export function LiveShoppingView() {
       ) : (
         // ------------------------------------------------------------- ROOM
         <>
-          <div className="wn-room-bar">
-            <button className="wn-back" onClick={() => setWatched(null)}>← All shows</button>
-            <span className="wn-dim">{watchedShow ? `${watchedShow.host}'s room · ${STYLE_LABEL[watchedShow.style] ?? 'live'}` : 'tuning in…'}</span>
+          <h1 className="sr-only">Live Shopping</h1>
+          <div className="ls-room-bar">
+            <button type="button" className="ls-back" onClick={() => setWatched(null)}><Icon name="chevron-left" size={15} /> All shows</button>
+            <span className="ls-dim ls-room-context"><Icon name="tv" size={14} /> {watchedShow ? `${watchedShow.host}'s room · ${STYLE_LABEL[watchedShow.style] ?? 'live'}` : 'tuning in…'}</span>
           </div>
 
           {roomPending || !show ? (
-            <div className="wn-tuning">
-              <span className="wn-tuning-dot" />
+            <div className="ls-tuning">
+              <span className="ls-live-dot" aria-hidden="true" />
               Tuning in…
             </div>
           ) : (
-            <div className="wn-room">
-              <div className="wn-stage" style={{ '--h': hueOf(show.host?.name ?? 'live') } as React.CSSProperties}>
+            <div className="ls-room">
+              <div className="ls-stage" style={{ '--h': hueOf(show.host?.name ?? 'live') } as React.CSSProperties}>
                 {/* THE CAMERA — what the host is holding up right now. A room
                     sells one thing at a time, so the item on the block fills the
                     stage and the rest of the board waits in Up next. */}
-                <div className="wn-cam">
-                  <div className="wn-cam-glow" />
+                <div className="ls-cam">
+                  <div className="ls-cam-glow" aria-hidden="true" />
                   {show.onCam && (show.onCam.imageLarge || show.onCam.image || show.product.image) ? (
                     <>
                       {/* A blind pile has no card to show, so the stage holds the
                           pack it came out of — the tag still names the lot. */}
-                      <img className="wn-cam-card" src={(show.onCam.imageLarge ?? show.onCam.image ?? show.product.image)!} alt={show.onCam.name} />
-                      <div className="wn-cam-tag">
-                        <span className="wn-cam-on">● ON CAMERA</span>
+                      <img className="ls-cam-card" src={(show.onCam.imageLarge ?? show.onCam.image ?? show.product.image)!} alt={show.onCam.name} />
+                      <div className="ls-cam-tag">
+                        <span className="ls-cam-on"><span className="ls-live-dot" aria-hidden="true" /> ON CAMERA</span>
                         <b>{show.onCam.name}</b>
-                        <span className="wn-cam-ask">
+                        <span className="ls-cam-ask">
                           {show.onCam.kind === 'auction' || show.onCam.kind === 'sudden' || show.onCam.kind === 'ripship'
                             ? <>bid {fmtUsd(show.onCam.currentBid ?? show.onCam.ask ?? 0)} · {show.onCam.bids} bids</>
                             : <>asking {fmtUsd(show.onCam.ask ?? 0)}</>}
@@ -387,39 +461,39 @@ export function LiveShoppingView() {
                   ) : (
                     <>
                       {show.product.image
-                        ? <img className="wn-cam-art" src={show.product.image} alt="" />
-                        : <span className="wn-cam-emoji">{show.host?.avatar ?? '📺'}</span>}
+                        ? <img className="ls-cam-art" src={show.product.image} alt="" />
+                        : <span className="ls-cam-fallback"><Icon name="tv" size={76} /></span>}
                       {/* Between lots. The room is live, the board is empty for a
                           moment, and the stage says so instead of floating a
                           wrapper in the dark with no label at all. */}
-                      <div className="wn-cam-tag">
-                        <span className="wn-cam-on dim">BETWEEN LOTS</span>
+                      <div className="ls-cam-tag">
+                        <span className="ls-cam-on is-dim">BETWEEN LOTS</span>
                         <b>{show.product.name}</b>
-                        <span className="wn-cam-ask">the next one is coming</span>
+                        <span className="ls-cam-ask">the next one is coming</span>
                       </div>
                     </>
                   )}
                 </div>
 
-                {/* host overlay, top-left */}
-                <div className="wn-ov">
-                  <span className="wn-live">LIVE</span>
-                  <span className="wn-ava sm">{show.host?.avatar}</span>
-                  <span className="wn-handle">{show.host?.name}</span>
-                  <button className={`wn-follow sm ${followingSet.has(show.host?.name ?? '') ? 'on' : ''}`} onClick={() => show.host && toggleFollow(show.host.name)}>
-                    {followingSet.has(show.host?.name ?? '') ? 'Following' : 'Follow'}
-                  </button>
-                  <span className="wn-pill">★ {show.host?.rating.toFixed(1)}</span>
-                </div>
-
-                {/* viewers, top-right — the viewer list lives behind this pill */}
-                <div className="wn-ov-r">
-                  <span className="wn-pill">👁 {show.viewers.toLocaleString()}</span>
-                  <span className="wn-pill">ends in {countdown(show.endsAt, now)}</span>
+                {/* host overlay + viewer pills */}
+                <div className="ls-stage-top">
+                  <div className="ls-ov">
+                    <span className="ls-live"><span className="ls-live-dot" aria-hidden="true" /> LIVE</span>
+                    <HostAvatar name={show.host?.name ?? ''} size="sm" />
+                    <span className="ls-handle">{show.host?.name}</span>
+                    <button type="button" className={`ls-follow ls-follow-sm${followingSet.has(show.host?.name ?? '') ? ' is-on' : ''}`} aria-pressed={followingSet.has(show.host?.name ?? '')} onClick={() => show.host && toggleFollow(show.host.name)}>
+                      {followingSet.has(show.host?.name ?? '') ? 'Following' : 'Follow'}
+                    </button>
+                    <span className="ls-pill"><Icon name="star" size={12} /> {show.host?.rating.toFixed(1)}</span>
+                  </div>
+                  <div className="ls-ov-r">
+                    <span className="ls-pill"><Icon name="eye" size={13} /> {show.viewers.toLocaleString()}</span>
+                    <span className="ls-pill"><Icon name="timer" size={13} /> ends in {countdown(show.endsAt, now)}</span>
+                  </div>
                 </div>
 
                 {/* chat ticker along the bottom-left, like the real overlay */}
-                <div className="wn-ticker">
+                <div className="ls-ticker">
                   {[...show.chat, ...myChat].slice(-2).map((c, i) => (
                     <div key={i}><b>{c.who}</b> {c.text}</div>
                   ))}
@@ -441,26 +515,26 @@ export function LiveShoppingView() {
                 />
               </div>
 
-              <aside className="wn-side">
+              <aside className="ls-side">
                 {show.justSold && show.justSold.length > 0 && (
-                  <div className="wn-panel wn-soldfeed">
-                    <div className="wn-panel-h"><b>Just sold</b><span className="wn-dim">the room's receipts</span></div>
+                  <div className="ls-panel ls-soldfeed">
+                    <div className="ls-panel-h"><b><Icon name="receipt" size={15} /> Just sold</b><span className="ls-dim">the room's receipts</span></div>
                     {show.justSold.map((s) => (
-                      <div key={s.id} className="wn-soldrow">
-                        <span className={`wn-stamp ${s.sold ? 'yes' : 'no'}`}>{s.sold ? 'SOLD' : 'PASSED'}</span>
-                        <span className="wn-soldrow-n">{s.name}</span>
-                        <span className="wn-soldrow-p">{s.sold ? fmtUsd(s.price) : '—'}</span>
+                      <div key={s.id} className="ls-soldrow">
+                        <span className={`ls-stamp ${s.sold ? 'is-yes' : 'is-no'}`}>{s.sold ? 'SOLD' : 'PASSED'}</span>
+                        <span className="ls-soldrow-n">{s.name}</span>
+                        <span className="ls-soldrow-p">{s.sold ? fmtUsd(s.price) : '—'}</span>
                       </div>
                     ))}
                   </div>
                 )}
-                <div className="wn-panel wn-listings">
-                  <div className="wn-panel-h">
-                    <b>Up next</b>
+                <div className="ls-panel ls-listings">
+                  <div className="ls-panel-h">
+                    <b><Icon name="ticket" size={15} /> Up next</b>
                     {/* Counted the way the rail counts: the lot on camera is not
                         queued, and the server's six-item preview is not the
                         room's total. */}
-                    <span className="wn-dim">
+                    <span className="ls-dim">
                       {(show.items ?? []).filter((i) =>
                         i.kind !== 'teamspot' && i.id !== show.onCam?.id && (i.status === 'open' || i.status === 'pending'),
                       ).length}{' '}waiting
@@ -481,22 +555,23 @@ export function LiveShoppingView() {
                   />
                 </div>
 
-                <div className="wn-panel wn-chat">
-                  <div className="wn-panel-h"><b>Chat</b><span className="wn-dim">{show.viewers.toLocaleString()} watching</span></div>
-                  <div className="wn-chat-log">
+                <div className="ls-panel ls-chat">
+                  <div className="ls-panel-h"><b><Icon name="message" size={15} /> Chat</b><span className="ls-dim">{show.viewers.toLocaleString()} watching</span></div>
+                  <div className="ls-chat-log">
                     {[...show.chat, ...myChat].slice(-40).map((c, i) => (
-                      <div key={i} className="wn-msg"><b>{c.who}</b> {c.text}</div>
+                      <div key={i} className="ls-msg"><b>{c.who}</b> {c.text}</div>
                     ))}
                   </div>
-                  <div className="wn-chat-in">
+                  <div className="ls-chat-in">
                     <input
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') sendChat() }}
                       placeholder="Say something…"
                       maxLength={120}
+                      aria-label="Chat message"
                     />
-                    <button className="wn-send" onClick={sendChat} aria-label="Send message">➤</button>
+                    <button type="button" className="ls-send" onClick={sendChat} aria-label="Send message"><Icon name="send" size={15} /></button>
                   </div>
                 </div>
               </aside>
@@ -506,12 +581,12 @@ export function LiveShoppingView() {
       )}
 
       {tearing && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60 }}>
-          <div className={`panel ${tearing.recordValue != null || tearing.packRecordValue != null ? glowClass(tearing.recordValue != null, tearing.packRecordValue != null) : ''}`} style={{ maxWidth: 420, width: '92vw', textAlign: 'center', padding: '18px 14px' }} onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ marginTop: 0 }}>📺 Ripped on stream</h2>
+        <div className="ls-modal-backdrop">
+          <div ref={tearRef} className={`ls-modal ls-modal-tear ${tearing.recordValue != null || tearing.packRecordValue != null ? glowClass(tearing.recordValue != null, tearing.packRecordValue != null) : ''}`} role="dialog" aria-modal="true" aria-label="Ripped on stream" onClick={(e) => e.stopPropagation()}>
+            <h2 className="ls-modal-title"><Icon name="tv" size={18} /> Ripped on stream</h2>
             {tearing.recordValue != null && <RecordMoment active value={tearing.recordValue} />}
             {tearing.packRecordValue != null && <RecordMoment active value={tearing.packRecordValue} variant="pack" />}
-            <div className="faint small" style={{ marginBottom: 6 }}>{tearing.recordValue != null ? 'A new best pull on record — tear it open' : tearing.packRecordValue != null ? 'A new best pack on record — tear it open' : 'Tear it open to see what the host pulled'}</div>
+            <div className="ls-modal-note">{tearing.recordValue != null ? 'A new best pull on record — tear it open' : tearing.packRecordValue != null ? 'A new best pack on record — tear it open' : 'Tear it open to see what the host pulled'}</div>
             <TearPack
               compact
               symbolUrl={tearing.symbol}
@@ -532,20 +607,20 @@ export function LiveShoppingView() {
       )}
 
       {hitcam && hitcam.length > 0 && (
-        <HitCam hits={hitcam} idx={camIdx} onNext={() => (camIdx + 1 < hitcam.length ? setCamIdx(camIdx + 1) : setHitcam(null))} />
+        <HitCam hits={hitcam} idx={camIdx} onNext={() => (camIdx + 1 < hitcam.length ? setCamIdx(camIdx + 1) : setHitcam(null))} onClose={() => setHitcam(null)} fallbackFocus={restoreRoomFocus} />
       )}
 
       {reveal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setReveal(null)}>
-          <div className="panel" style={{ maxWidth: 520, maxHeight: '80vh', overflow: 'auto', margin: 16 }} onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ marginTop: 0 }}>🎁 The reveal</h2>
-            <div className="faint small" style={{ marginBottom: 10 }}>Paid {fmtUsd(reveal.paid)} — worth {fmtUsd(reveal.total)} ({reveal.total >= reveal.paid ? '+' : ''}{fmtUsd(reveal.total - reveal.paid)}).</div>
+        <div className="ls-modal-backdrop" role="presentation" onClick={() => setReveal(null)}>
+          <div ref={revealRef} className="ls-modal ls-reveal" role="dialog" aria-modal="true" aria-label="The reveal" onClick={(e) => e.stopPropagation()}>
+            <h2 className="ls-modal-title"><Icon name="gift" size={18} /> The reveal</h2>
+            <div className="ls-dim ls-reveal-sub">Paid {fmtUsd(reveal.paid)} — worth {fmtUsd(reveal.total)} ({reveal.total >= reveal.paid ? '+' : ''}{fmtUsd(reveal.total - reveal.paid)}).</div>
             {reveal.cards.map((c, i) => (
-              <div key={i} className="row small" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--border)', padding: '6px 0' }}>
+              <div key={i} className="ls-reveal-row">
                 <span>{c.name}</span><span>{fmtUsd(c.value)}</span>
               </div>
             ))}
-            <button className="btn" style={{ marginTop: 10 }} onClick={() => setReveal(null)}>Sick. Close it.</button>
+            <button type="button" className="ls-cta ls-reveal-close" onClick={() => setReveal(null)}>Sick. Close it.</button>
           </div>
         </div>
       )}
@@ -560,27 +635,27 @@ export function LiveShoppingView() {
 function ShowCard({ c, now, following, onFollow, onEnter }: { c: LiveChannel; now: number; following: boolean; onFollow: () => void; onEnter: () => void }) {
   const h = hueOf(c.host)
   return (
-    <div className="wn-card">
-      <button className="wn-thumb" onClick={onEnter} style={{ '--h': h } as React.CSSProperties} title={`Watch ${c.host}`}>
+    <article className="ls-card">
+      <button type="button" className="ls-thumb" onClick={onEnter} style={{ '--h': h } as React.CSSProperties} title={`Watch ${c.host}`}>
         {c.image
-          ? <img className="wn-thumb-art" src={c.image} alt="" loading="lazy" />
-          : <span className="wn-thumb-ava">{c.avatar}</span>}
-        <span className="wn-live">LIVE</span>
-        <span className="wn-thumb-view">👁 {c.viewers.toLocaleString()}</span>
-        <span className="wn-thumb-title">{c.product}</span>
-        <span className="wn-thumb-foot">
-          <span aria-hidden>{STYLE_ICON[c.style] ?? '📺'}</span> {STYLE_LABEL[c.style] ?? c.style}
+          ? <img className="ls-thumb-art" src={c.image} alt="" loading="lazy" />
+          : <span className="ls-thumb-ava"><Icon name="tv" size={54} /></span>}
+        <span className="ls-live"><span className="ls-live-dot" aria-hidden="true" /> LIVE</span>
+        <span className="ls-thumb-view"><Icon name="eye" size={12} /> {c.viewers.toLocaleString()}</span>
+        <span className="ls-thumb-title">{c.product}</span>
+        <span className="ls-thumb-foot">
+          <Icon name={STYLE_ICON[c.style] ?? 'tv'} size={13} /> {STYLE_LABEL[c.style] ?? c.style}
         </span>
       </button>
-      <div className="wn-card-b">
-        <span className="wn-ava sm" style={{ background: `linear-gradient(140deg,hsl(${h} 45% 32%),hsl(${(h + 40) % 360} 45% 20%))` }}>{c.avatar}</span>
-        <span className="wn-card-names">
+      <div className="ls-card-b">
+        <HostAvatar name={c.host} />
+        <span className="ls-card-names">
           <b>{c.host}</b>
-          <span className="wn-dim">{c.followers.toLocaleString()} followers · ★ {c.rating.toFixed(1)} · ends in {countdown(c.endsAt, now)}</span>
+          <span className="ls-dim">{c.followers.toLocaleString()} followers · <Icon name="star" size={11} /> {c.rating.toFixed(1)} · ends in {countdown(c.endsAt, now)}</span>
         </span>
-        <button className={`wn-follow sm ${following ? 'on' : ''}`} onClick={onFollow}>{following ? 'Following' : 'Follow'}</button>
+        <button type="button" className={`ls-follow ls-follow-sm${following ? ' is-on' : ''}`} aria-pressed={following} onClick={onFollow}>{following ? 'Following' : 'Follow'}</button>
       </div>
-    </div>
+    </article>
   )
 }
 
@@ -626,47 +701,47 @@ function PinnedBar({ item, now, busy, bid, setBid, onBid, onSnipe, onBin, onMyst
   const price = isTimed ? (item.currentBid ?? item.ask ?? 0) : (item.ask ?? 0)
 
   return (
-    <div className={`wn-pin ${lead ? 'lead' : outbid ? 'out' : ''}`}>
+    <div className={`ls-pin${lead ? ' is-lead' : outbid ? ' is-out' : ''}`}>
       <ZoomThumb item={item} small />
-      <div className="wn-pin-b">
-        <b>{item.kind === 'ripship' && item.status === 'pending' ? `🏆 You won ${item.name}` : item.name}</b>
-        <span className="wn-dim">
+      <div className="ls-pin-b">
+        <b>{item.kind === 'ripship' && item.status === 'pending' ? <><Icon name="trophy" size={14} /> You won {item.name}</> : item.name}</b>
+        <span className="ls-dim">
           {item.kind === 'mystery' ? 'contents hidden — the host’s honesty is the only tell'
             : isTimed ? `${item.bids} bids · market ${fmtUsd(item.market)}`
             : <>market {fmtUsd(item.market)}{item.bids ? ` · ${item.bids} bids` : ''}</>}
         </span>
       </div>
-      <div className="wn-pin-price">
+      <div className="ls-pin-price">
         <b>{fmtUsd(price)}</b>
         {isTimed && (
-          <span className={`wn-clock ${endsMs < 15_000 ? 'hot' : ''}`}>
-            {isSudden && <span title="Sudden Death — no extensions">☠ </span>}
+          <span className={`ls-clock${endsMs < 15_000 ? ' is-hot' : ''}`}>
+            {isSudden && <span title="Sudden Death — no extensions" className="ls-clock-sudden"><Icon name="zap" size={11} /></span>}
             {endsMs <= 0 ? 'hammer…' : mmss(endsMs)}
           </span>
         )}
       </div>
-      <div className="wn-pin-act">
+      <div className="ls-pin-act">
         {item.kind === 'ripship' && item.status === 'pending' ? (
           <>
-            <button className="wn-cta" disabled={busy} onClick={() => onChoose(item.id, 'rip')}>Rip it on stream</button>
-            <button className="wn-cta ghost" disabled={busy} onClick={() => onChoose(item.id, 'ship')}>Ship it sealed</button>
+            <button type="button" className="ls-cta" disabled={busy} onClick={() => onChoose(item.id, 'rip')}><Icon name="tv" size={14} /> Rip it on stream</button>
+            <button type="button" className="ls-cta is-ghost" disabled={busy} onClick={() => onChoose(item.id, 'ship')}><Icon name="package" size={14} /> Ship it sealed</button>
           </>
         ) : isTimed ? (
           endsMs <= 0 ? (
-            <button className="wn-cta" disabled={busy}>Hammering…</button>
+            <button type="button" className="ls-cta" disabled={busy}>Hammering…</button>
           ) : isSudden && endsMs <= 2_000 ? (
-            <button className="wn-cta snipe" disabled={busy} onClick={() => onSnipe(item.id)}>⚡ Snipe {fmtUsd((item.currentBid ?? 0) + 1)}</button>
+            <button type="button" className="ls-cta is-snipe" disabled={busy} onClick={() => onSnipe(item.id)}><Icon name="zap" size={14} /> Snipe {fmtUsd((item.currentBid ?? 0) + 1)}</button>
           ) : (
             <>
-              <input className="wn-bidin" value={bid[item.id] ?? ''} placeholder={fmtUsd((item.currentBid ?? 0) + 1)}
+              <input className="ls-bidin" value={bid[item.id] ?? ''} placeholder={fmtUsd((item.currentBid ?? 0) + 1)} aria-label={`Bid amount for ${item.name}`}
                 onChange={(e) => setBid({ ...bid, [item.id]: e.target.value })} />
-              <button className="wn-cta" disabled={busy} onClick={() => onBid(item.id, Number(bid[item.id]) || (item.currentBid ?? 0) + 1)}>
+              <button type="button" className="ls-cta" disabled={busy} onClick={() => onBid(item.id, Number(bid[item.id]) || (item.currentBid ?? 0) + 1)}>
                 {lead ? 'Leading' : 'Bid'}
               </button>
             </>
           )
         ) : (
-          <button className="wn-cta" disabled={busy} onClick={() => (item.kind === 'mystery' ? onMystery(item.id) : onBin(item.id))}>
+          <button type="button" className="ls-cta" disabled={busy} onClick={() => (item.kind === 'mystery' ? onMystery(item.id) : onBin(item.id))}>
             {item.kind === 'mystery' ? 'Buy & reveal' : 'Buy now'}
           </button>
         )}
@@ -677,7 +752,7 @@ function PinnedBar({ item, now, busy, bid, setBid, onBid, onSnipe, onBin, onMyst
 
 // ---------------------------------------------------------------------------
 // LISTING RAIL — the right-hand "Show listings" panel: filter chips, then one
-// row per listing. Sudden Death rows carry the skull on the timer, because
+// row per listing. Sudden Death rows carry the bolt on the timer, because
 // that hammer never extends.
 // ---------------------------------------------------------------------------
 
@@ -731,22 +806,24 @@ function ListingRail({ show, now, busy, bid, setBid, onBid, onSnipe, onBin, onMy
   const showBoards = filt === 'all' || filt === 'break'
 
   const chips: [Filt, string][] = [
-    ['all', 'All'], ['buy', 'Buy it now'], ['auction', 'Auctions'], ['sudden', '☠ Sudden Death'], ['rip', 'Rip it or ship it'], ['break', 'Breaks'],
+    ['all', 'All'], ['buy', 'Buy it now'], ['auction', 'Auctions'], ['sudden', 'Sudden Death'], ['rip', 'Rip it or ship it'], ['break', 'Breaks'],
   ]
 
   return (
     <>
-      <div className="wn-filters">
+      <div className="ls-filters" role="group" aria-label="Listing filters">
         {chips.map(([id, label]) => (
-          <button key={id} className={`wn-chip sm ${filt === id ? 'on' : ''}`} onClick={() => setFilt(id)} disabled={counts[id] === 0 && id !== 'all'}>
-            {label}{counts[id] > 0 && <span className="wn-chip-n">{counts[id]}</span>}
+          <button type="button" key={id} className={`ls-chip ls-chip-sm${filt === id ? ' is-on' : ''}`} aria-pressed={filt === id} onClick={() => setFilt(id)} disabled={counts[id] === 0 && id !== 'all'}>
+            {id === 'sudden' && <Icon name="zap" size={12} />}
+            <span>{label}</span>
+            {counts[id] > 0 && <span className="ls-chip-n">{counts[id]}</span>}
           </button>
         ))}
       </div>
 
-      <div className="wn-rows">
+      <div className="ls-rows">
         {rows.length === 0 && !(showBoards && (show.boards ?? []).length > 0) && (
-          <div className="wn-empty">Nothing on the rails yet — the host is working up to the first rip.</div>
+          <div className="ls-empty">Nothing on the rails yet — the host is working up to the first rip.</div>
         )}
 
         {rows.map((it) => (
@@ -783,14 +860,14 @@ function RailRow({ it, now, busy, bid, setBid, onBid, onSnipe, onBin, onMystery,
 
   if (it.status === 'pending') {
     return (
-      <div className="wn-row won">
+      <div className="ls-row is-won">
         <ZoomThumb item={it} small />
-        <div className="wn-row-b">
-          <b className="wn-ell">🏆 You won — {it.name}</b>
-          <span className="wn-dim">Winner's call: rip it on stream, or it ships home sealed.</span>
-          <div className="wn-row-act">
-            <button className="wn-cta sm" disabled={busy} onClick={() => onChoose(it.id, 'rip')}>📺 Rip it</button>
-            <button className="wn-cta sm ghost" disabled={busy} onClick={() => onChoose(it.id, 'ship')}>📦 Ship it</button>
+        <div className="ls-row-b">
+          <b className="ls-ell ls-won-title"><Icon name="trophy" size={14} /><span>You won — {it.name}</span></b>
+          <span className="ls-dim">Winner's call: rip it on stream, or it ships home sealed.</span>
+          <div className="ls-row-act">
+            <button type="button" className="ls-cta ls-cta-sm" disabled={busy} onClick={() => onChoose(it.id, 'rip')}><Icon name="tv" size={13} /> Rip it</button>
+            <button type="button" className="ls-cta ls-cta-sm is-ghost" disabled={busy} onClick={() => onChoose(it.id, 'ship')}><Icon name="package" size={13} /> Ship it</button>
           </div>
         </div>
       </div>
@@ -798,33 +875,33 @@ function RailRow({ it, now, busy, bid, setBid, onBid, onSnipe, onBin, onMystery,
   }
 
   return (
-    <div className={`wn-row ${state}`}>
+    <div className={`ls-row${state ? ` is-${state}` : ''}`}>
       <ZoomThumb item={it} small />
-      <div className="wn-row-b">
-        <b className="wn-ell" title={it.name}>{it.name}</b>
-        <span className="wn-dim">
+      <div className="ls-row-b">
+        <b className="ls-ell" title={it.name}>{it.name}</b>
+        <span className="ls-dim">
           {it.kind === 'mystery' ? 'contents hidden' : <>market {fmtUsd(it.market)}</>}
-          {deal && <span className={`wn-deal ${deal === 'RICH' ? 'rich' : ''}`}>{deal === 'DEAL' ? 'DEAL' : 'OVERPRICED'}</span>}
-          {isSudden && <span className="wn-sd">Sudden Death</span>}
+          {deal && <span className={`ls-deal${deal === 'RICH' ? ' is-rich' : ''}`}>{deal === 'DEAL' ? 'DEAL' : 'OVERPRICED'}</span>}
+          {isSudden && <span className="ls-sd"><Icon name="zap" size={11} /> Sudden Death</span>}
         </span>
-        <div className="wn-row-act">
-          <span className="wn-price">
+        <div className="ls-row-act">
+          <span className="ls-price">
             {fmtUsd(price)}
-            {isTimed && <span className={`wn-clock ${endsMs < 15_000 ? 'hot' : ''}`}>{isSudden && '☠ '}{endsMs <= 0 ? 'hammer…' : mmss(endsMs)}</span>}
-            {it.leading && <span className="wn-flag lead">you're leading</span>}
-            {it.outbid && !it.leading && <span className="wn-flag out">outbid</span>}
+            {isTimed && <span className={`ls-clock${endsMs < 15_000 ? ' is-hot' : ''}`}>{isSudden && <Icon name="zap" size={11} />}{endsMs <= 0 ? 'hammer…' : mmss(endsMs)}</span>}
+            {it.leading && <span className="ls-flag is-lead">you're leading</span>}
+            {it.outbid && !it.leading && <span className="ls-flag is-out">outbid</span>}
           </span>
           {isTimed ? (
-            endsMs <= 0 ? <span className="wn-cta sm ghost">closing</span>
+            endsMs <= 0 ? <span className="ls-cta ls-cta-sm is-ghost">closing</span>
               : isSudden && endsMs <= 2_000
-                ? <button className="wn-cta sm snipe" disabled={busy} onClick={() => onSnipe(it.id)}>⚡ Snipe</button>
+                ? <button type="button" className="ls-cta ls-cta-sm is-snipe" disabled={busy} onClick={() => onSnipe(it.id)}><Icon name="zap" size={13} /> Snipe</button>
                 : <>
-                    <input className="wn-bidin sm" value={bid[it.id] ?? ''} placeholder={fmtUsd((it.currentBid ?? 0) + 1)}
+                    <input className="ls-bidin ls-bidin-sm" value={bid[it.id] ?? ''} placeholder={fmtUsd((it.currentBid ?? 0) + 1)} aria-label={`Bid amount for ${it.name}`}
                       onChange={(e) => setBid({ ...bid, [it.id]: e.target.value })} />
-                    <button className="wn-cta sm" disabled={busy} onClick={() => onBid(it.id, Number(bid[it.id]) || (it.currentBid ?? 0) + 1)}>Bid</button>
+                    <button type="button" className="ls-cta ls-cta-sm" disabled={busy} onClick={() => onBid(it.id, Number(bid[it.id]) || (it.currentBid ?? 0) + 1)}>Bid</button>
                   </>
           ) : (
-            <button className="wn-cta sm" disabled={busy} onClick={() => (it.kind === 'mystery' ? onMystery(it.id) : onBin(it.id))}>
+            <button type="button" className="ls-cta ls-cta-sm" disabled={busy} onClick={() => (it.kind === 'mystery' ? onMystery(it.id) : onBin(it.id))}>
               {it.kind === 'mystery' ? 'Reveal' : 'Buy'}
             </button>
           )}
@@ -837,18 +914,18 @@ function RailRow({ it, now, busy, bid, setBid, onBid, onSnipe, onBin, onMystery,
 function BoardCard({ b, busy, onSpot }: { b: LiveBreakBoard; busy: boolean; onSpot: (itemId: number, spotId: number) => void }) {
   const taken = b.spots.filter((s) => s.holder).length
   return (
-    <div className="wn-board">
-      <div className="wn-board-h">
-        <b>🧩 Team break</b>
-        <span className="wn-dim">{taken}/{b.spots.length} claimed · pulls pay the species owner at settle</span>
+    <div className="ls-board">
+      <div className="ls-board-h">
+        <b><Icon name="boxes" size={14} /> Team break</b>
+        <span className="ls-dim">{taken}/{b.spots.length} claimed · pulls pay the species owner at settle</span>
       </div>
-      <div className="wn-spots">
+      <div className="ls-spots">
         {b.spots.map((s) => (
-          <div key={s.id} className={`wn-spot ${s.mine ? 'mine' : ''} ${s.holder && !s.mine ? 'taken' : ''}`}>
-            <b className="wn-ell">{s.team}</b>
-            <span>{s.mine ? 'yours ✓' : s.holder ? s.holder : fmtUsd(s.ask)}</span>
+          <div key={s.id} className={`ls-spot${s.mine ? ' is-mine' : ''}${s.holder && !s.mine ? ' is-taken' : ''}`}>
+            <b className="ls-ell">{s.team}</b>
+            <span className="ls-spot-state">{s.mine ? <><Icon name="check" size={12} /> yours</> : s.holder ? s.holder : fmtUsd(s.ask)}</span>
             {!s.holder && (
-              <button className="wn-cta sm" disabled={busy} onClick={() => onSpot(b.itemId, s.id)}>Claim</button>
+              <button type="button" className="ls-cta ls-cta-sm" disabled={busy} onClick={() => onSpot(b.itemId, s.id)}>Claim</button>
             )}
           </div>
         ))}

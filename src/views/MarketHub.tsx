@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react'
 import { MARKET_MODES_META, marketModeLabel, isMarketMode, type MarketModeId } from '../route-meta'
+import { Tabs } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { MarketView } from './Market'
 import { AuctionView } from './Auctions'
 import { BuylistView } from './Buylist'
@@ -34,6 +36,12 @@ const MARKET_COMPONENTS: Record<MarketModeId, ComponentType> = {
   buylist: BuylistView,
 }
 
+const MODE_ICON: Record<MarketModeId, IconName> = {
+  feed: 'tag',
+  auctions: 'gavel',
+  buylist: 'receipt',
+}
+
 export const MARKET_MODES: MarketMode[] = MARKET_MODES_META.map((m) => ({ ...m, Component: MARKET_COMPONENTS[m.id] }))
 
 const go = (id: MarketModeId) => {
@@ -45,22 +53,19 @@ export function MarketHubView({ mode }: { mode?: string }) {
   const Body = active.Component
 
   return (
-    <div className="hub">
-      <div className="hub-bar">
-        <div className="tab-bar hub-tabs" role="tablist" aria-label="Market modes">
-          {MARKET_MODES.map((m) => (
-            <button
-              key={m.id}
-              role="tab"
-              aria-selected={m.id === active.id}
-              className={`tab ${m.id === active.id ? 'on' : ''}`}
-              title={`${m.label} — ${m.verb}`}
-              onClick={() => go(m.id)}
-            >
-              <span aria-hidden>{m.icon}</span> {m.label}
-            </button>
-          ))}
-        </div>
+    <div className="mh-hub">
+      <div className="mh-bar">
+        <span className="mh-mark">
+          <Icon name="store" size={16} />
+          <span>Market desk</span>
+        </span>
+        <Tabs<MarketModeId>
+          items={MARKET_MODES.map((m) => ({ id: m.id, label: m.label, icon: MODE_ICON[m.id], title: `${m.label} — ${m.verb}` }))}
+          value={active.id}
+          onChange={go}
+          ariaLabel="Market modes"
+          className="mh-tabs"
+        />
       </div>
       <Body />
     </div>

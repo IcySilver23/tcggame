@@ -7,8 +7,10 @@ import {
   type TcgEventInfo,
   type TcgEventStatus,
 } from '../api'
-import { EmptyState, LoadFailure } from '../components'
+import { LoadFailure } from '../components'
 import { useStore } from '../store'
+import { Button, EmptyState as UiEmpty } from '../ui/components'
+import { Icon, type IconName } from '../ui/icons'
 import { BattleBoard } from './TcgBattle'
 
 // ---------------------------------------------------------------------------
@@ -17,6 +19,19 @@ import { BattleBoard } from './TcgBattle'
 // Each event clears once per UTC week and grants cash or an existing Pack Shop
 // product added to sealed stock. The event battle uses the shared BattleBoard.
 // ---------------------------------------------------------------------------
+
+// Opponent tiers carry an id; render a typed icon instead of the server's
+// avatar emoji so the lobby stays consistent with the icon set.
+const OPPONENT_ICON: Record<string, IconName> = {
+  rookie: 'user',
+  veteran: 'academy',
+  champion: 'crown',
+  ace: 'star',
+  scout: 'search',
+  rival: 'user',
+  master: 'trophy',
+}
+const opponentIcon = (id?: string | null): IconName => OPPONENT_ICON[id ?? ''] ?? 'bot'
 
 function fmtReset(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000))
@@ -40,38 +55,46 @@ function EventCard({
   onStart: () => void
 }) {
   return (
-    <div className={`panel tcg-event-card${event.cleared ? ' cleared' : ''}`}>
-      <div className="home-sec-head">
-        <b className="small">🎯 {event.title}</b>
+    <article className={`panel tcg-event-card${event.cleared ? ' cleared' : ''}`}>
+      <div className="tcg-event-card-head">
+        <span className="tcg-event-mark" aria-hidden>
+          <Icon name={event.cleared ? 'circle-check' : 'target'} size={17} />
+        </span>
+        <h2 className="tcg-event-title">{event.title}</h2>
         <span className={`badge${event.cleared ? '' : ' live'}`}>
           {event.cleared ? 'Cleared this week' : 'Reward available'}
         </span>
       </div>
-      <div className="small">{event.blurb}</div>
+      <p className="tcg-event-blurb">{event.blurb}</p>
       <div className="tcg-event-meta">
         <div>
-          <span className="faint small">Opponent</span>
-          <b>{event.opponent.avatar} {event.opponent.name}</b>
+          <span className="tcg-meta-label"><Icon name="user" size={12} /> Opponent</span>
+          <b>
+            <span className="tcg-avatar" aria-hidden><Icon name={opponentIcon(event.opponent.id)} size={13} /></span>
+            {event.opponent.name}
+          </b>
         </div>
         <div>
-          <span className="faint small">Reward</span>
+          <span className="tcg-meta-label"><Icon name={event.reward.kind === 'cash' ? 'banknote' : 'package'} size={12} /> Reward</span>
           <b>{event.reward.label}</b>
         </div>
         <div>
-          <span className="faint small">Status</span>
+          <span className="tcg-meta-label"><Icon name={event.cleared ? 'circle-check' : 'timer'} size={12} /> Status</span>
           <b>{event.cleared ? `Cleared ${event.clearedAt ? new Date(event.clearedAt).toLocaleDateString() : 'this week'}` : 'One win this week'}</b>
         </div>
       </div>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-        <button
-          className="primary small"
+      <div className="tcg-event-card-foot">
+        <Button
+          variant="primary"
+          size="sm"
+          icon={event.cleared ? 'check' : 'swords'}
           disabled={busy || !canPlay || event.cleared}
           onClick={onStart}
         >
-          {event.cleared ? 'Cleared ✓' : busy ? 'Starting…' : `Duel ${event.opponent.name}`}
-        </button>
+          {event.cleared ? 'Cleared' : busy ? 'Starting…' : `Duel ${event.opponent.name}`}
+        </Button>
       </div>
-    </div>
+    </article>
   )
 }
 
@@ -181,20 +204,24 @@ export function TcgEventsTab() {
 
   if (loadState === 'error') {
     return (
-      <LoadFailure
-        what="weekly TCG events"
-        sub="The local server did not answer. No event duel was started."
-        onRetry={() => { setLoadState('loading'); load() }}
-      />
+      <div className="tcg-hub tcg-state-wrap">
+        <LoadFailure
+          what="weekly TCG events"
+          sub="The local server did not answer. No event duel was started."
+          onRetry={() => { setLoadState('loading'); load() }}
+        />
+      </div>
     )
   }
   if (loadState === 'loading' || !status || !decks) {
     return (
-      <EmptyState
-        icon="🎯"
-        text="Opening weekly TCG events…"
-        sub="Reading this week's challenges, rewards and saved decks."
-      />
+      <div className="tcg-hub tcg-state-wrap">
+        <UiEmpty
+          icon="target"
+          title="Opening weekly TCG events…"
+          text="Reading this week's challenges, rewards and saved decks."
+        />
+      </div>
     )
   }
 
@@ -215,17 +242,25 @@ export function TcgEventsTab() {
 
   if (battle) {
     const openHash = battle.mode === 'tournament' ? '#/tcg/tournament' : '#/tcg'
-    const openLabel = battle.mode === 'tournament' ? 'Open TCG Tournament →' : 'Open TCG Battle →'
+    const openLabel = battle.mode === 'tournament' ? 'Open TCG Tournament' : 'Open TCG Battle'
     return (
       <div className="tcg-hub">
-        <div className="panel">
-          <div className="home-sec-head"><b className="small">⚔️ Another TCG battle is active</b></div>
-          <div className="small">
-            Finish or clear your current {battle.mode} TCG battle before you start a weekly event duel.
+        <div className="panel tcg-notice">
+          <span className="tcg-notice-mark" aria-hidden><Icon name="swords" size={18} /></span>
+          <div className="tcg-notice-main">
+            <b>Another TCG battle is active</b>
+            <div className="small">
+              Finish or clear your current {battle.mode} TCG battle before you start a weekly event duel.
+            </div>
           </div>
-          <div className="row" style={{ gap: 8, marginTop: 8 }}>
-            <button className="small primary" onClick={() => { window.location.hash = openHash }}>{openLabel}</button>
-          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            iconRight="arrow-right"
+            onClick={() => { window.location.hash = openHash }}
+          >
+            {openLabel}
+          </Button>
         </div>
       </div>
     )
@@ -235,45 +270,63 @@ export function TcgEventsTab() {
 
   return (
     <div className="tcg-hub">
-      <div className="panel tcg-event-head">
-        <div className="home-sec-head">
-          <b className="small">🎯 Weekly TCG events</b>
-          <span className="faint small">Resets Monday 00:00 UTC · {fmtReset(remainingMs)} left</span>
+      <section className="panel tcg-event-head" aria-label="Weekly TCG events">
+        <div className="tcg-panel-head">
+          <div className="tcg-panel-title">
+            <span className="tcg-panel-mark" aria-hidden><Icon name="target" size={19} /></span>
+            <div>
+              <div className="tcg-kicker">Weekly duels</div>
+              <h2>Weekly TCG events</h2>
+            </div>
+          </div>
+          <span className="tcg-reset-chip">
+            <Icon name="timer" size={14} />
+            <span>Resets Monday 00:00 UTC · <b>{fmtReset(remainingMs)} left</b></span>
+          </span>
         </div>
-        <div className="small">
+        <p className="tcg-panel-copy">
           Three free event duels each week, one win per event. Rewards are cash or existing Pack Shop products added
           to sealed stock — no exclusive cards. Each event resets every Monday 00:00 UTC.
-        </div>
+        </p>
         <div className="tcg-tournament-decks">
-          <b className="small">Your deck</b>
+          <div className="tcg-subhead"><Icon name="layers" size={15} /> Your deck</div>
           {legalDecks.length === 0 ? (
-            <EmptyState
-              icon="🗂"
-              text="No legal saved deck"
-              sub="Build a legal 60-card deck on the TCG Battle tab before you enter an event duel."
-              action={{ label: 'Open TCG Battle', onClick: () => { window.location.hash = '#/tcg' } }}
+            <UiEmpty
+              icon="library"
+              title="No legal saved deck"
+              text="Build a legal 60-card deck on the TCG Battle tab before you enter an event duel."
+              action={
+                <Button variant="primary" size="sm" icon="swords" onClick={() => { window.location.hash = '#/tcg' }}>
+                  Open TCG Battle
+                </Button>
+              }
             />
           ) : (
-            <div className="stack" style={{ marginTop: 6 }}>
+            <div className="tcg-deck-choices" role="group" aria-label="Saved decks">
               {legalDecks.map((deck) => (
-                <div
+                <button
+                  type="button"
                   key={deck.id}
                   className={`tcg-deck-row${selectedDeckId === deck.id ? ' on' : ''}`}
+                  aria-pressed={selectedDeckId === deck.id}
                   onClick={() => setSelectedDeckId(deck.id)}
                 >
-                  <div className="grow" style={{ minWidth: 0 }}>
-                    <div className="small">
+                  <span className="tcg-deck-icon" aria-hidden>
+                    <Icon name={selectedDeckId === deck.id ? 'circle-check' : 'layers'} size={17} />
+                  </span>
+                  <span className="tcg-deck-info">
+                    <span className="tcg-deck-name">
                       <b>{deck.name}</b> <span className="badge">{deck.format}</span>{' '}
-                      <span className="faint">{deck.cards.length} / 60</span>
-                    </div>
-                    <div className="small" style={{ color: 'var(--green)' }}>✓ Legal — ready for an event duel</div>
-                  </div>
-                </div>
+                      <span className="faint small">{deck.cards.length} / 60</span>
+                    </span>
+                    <span className="tcg-deck-note"><Icon name="circle-check" size={13} /> Legal — ready for an event duel</span>
+                  </span>
+                </button>
               ))}
             </div>
           )}
         </div>
-      </div>
+      </section>
 
       <div className="tcg-event-grid">
         {status.events.map((event) => (

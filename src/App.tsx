@@ -5,15 +5,21 @@ import { fmtUsd } from './format'
 import { api, type TodayResponse, type TodayRoll, type UpdateStatus } from './api'
 // Route metadata (labels, gates, legacy hashes) lives in its own module so the
 // shell never imports a screen just to name it in the breadcrumb.
-import { collectionModeLabel, dealVenueLabel, DEALS_GATE, DEAL_VENUE_IDS, eventsModeLabel, inventoryModeLabel, LEGACY_EVENT_ROUTES, marketModeLabel } from './route-meta'
+import { collectionModeLabel, dealVenueLabel, DEALS_GATE, DEAL_VENUE_IDS, eventsModeLabel, inventoryModeLabel, LEGACY_EVENT_ROUTES, marketModeLabel, tcgHeading } from './route-meta'
 import { useWhatsNewBadge } from './changelog-badge'
+import { uiSound } from './audio'
 import { NotificationBell } from './views/Notifications'
+import { Icon, type IconName } from './ui/icons'
+import { Button, EmptyState, IconButton, ProgressBar, Tooltip } from './ui/components'
+import { ToastStack } from './ui/ToastStack'
 
 // Route-level code splitting (roadmap 16.0): each screen is its own chunk, so
 // the shell, sidebar and day clock paint without waiting on the market, the
 // shop, the foil inspector or the pack ceremony. Opening a screen fetches its
 // chunk once; revisits are served from the browser cache.
 const HomePage = lazy(() => import('./views/Home').then((m) => ({ default: m.HomePage })))
+const TownView = lazy(() => import('./views/Town').then((m) => ({ default: m.TownView })))
+const ProfileView = lazy(() => import('./views/Profile').then((m) => ({ default: m.ProfileView })))
 const CollectionHubView = lazy(() => import('./views/CollectionHub').then((m) => ({ default: m.CollectionHubView })))
 const PortfolioView = lazy(() => import('./views/Portfolio').then((m) => ({ default: m.PortfolioView })))
 const SetDetailView = lazy(() => import('./views/SetDetail').then((m) => ({ default: m.SetDetailView })))
@@ -40,8 +46,8 @@ const StartingTutorial = lazy(() => import('./views/Tutorial').then((m) => ({ de
 const ChangelogModal = lazy(() => import('./views/WhatsNew').then((m) => ({ default: m.ChangelogModal })))
 
 /** What the content pane shows while a screen's chunk is in flight. */
-function ScreenFallback() {
-  return <div className="empty" style={{ minHeight: 240 }}><span className="spinner" /> Loading…</div>
+function ScreenFallback({ label }: { label: string }) {
+  return <div className="empty" style={{ minHeight: 240 }}><h1 className="sr-only">{label}</h1><span className="spinner" /> Loading…</div>
 }
 
 /** Dev-only inspector. The ternary is folded at build time, so a packaged build
@@ -51,13 +57,15 @@ const HoloDebugLauncher = import.meta.env.DEV
   : null
 
 export type ViewId =
-  | 'home' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events'  | 'tcg' | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy'
+  | 'home' | 'town' | 'profile' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events'  | 'tcg' | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy'
 
 type UnlockState = { cash: number; collectionValue: number; inventoryValue: number; netWorth: number; progress: { cardsOwned: number; salesCount: number; followers: number; hasShop: boolean; hasResale: boolean } }
 type NavEntry = { id: ViewId; label: string; icon: string; section: string; /** When set, the view stays locked (shown as a 🔒 hint row) until the predicate fires. */ locked?: (s: UnlockState) => boolean; hint?: string; /** One sentence of the locked screen's own guidance, shown on the lock row. */ note?: string; /** Tie-break for next-unlock sorting when two goals need the same progress. */ goal?: number }
 
 const NAV: NavEntry[] = [
   { id: 'home', label: 'Home', icon: '◉', section: '' },
+  { id: 'town', label: 'Town', icon: 'map', section: 'WORLD' },
+  { id: 'profile', label: 'Profile', icon: 'user', section: 'SYSTEM' },
   { id: 'collection', label: 'Collection', icon: '▤', section: 'COLLECT' },
   { id: 'portfolio', label: 'Portfolio', icon: '📈', section: 'COLLECT' },
   // Binders, Set Completion and Wishlist are MODES of the Collection hub now
@@ -89,8 +97,8 @@ const NAV: NavEntry[] = [
   // so a cash-only gate re-locked the shop you had just paid for (and kept
   // charging rent) the moment the money left. `progress.hasShop` is the row the
   // lease writes, and leasing is the only way to get one.
-  { id: 'shop', label: 'Card Shop', icon: '🏪', section: '', locked: (s) => s.progress.hasShop || s.cash >= 500, hint: 'Save $500 · lease $250', note: '$6/day while stocked — fill a case and walk-ins buy.', goal: 500 },
-  // Same shape as the Card Shop: $400 is the save-up for a desk you have never
+  { id: 'shop', label: 'My Card Shop', icon: '🏪', section: '', locked: (s) => s.progress.hasShop || s.cash >= 500, hint: 'Save $500 · lease $250', note: '$6/day while stocked — fill a case and walk-ins buy.', goal: 500 },
+  // Same shape as My Card Shop: $400 is the save-up for a desk you have never
   // used, and the first lot spends it. `progress.hasResale` is set by that
   // purchase, so the tab stays open while the stock it bought is still yours.
   { id: 'resale', label: 'Resale Desk', icon: '💼', section: '', locked: (s) => s.progress.hasResale || s.cash >= 400, hint: 'Save $400', note: 'Sellers leave lots priced under market — buy, then flip the cards.', goal: 400 },
@@ -105,14 +113,101 @@ const NAV: NavEntry[] = [
   { id: 'settings', label: 'Settings', icon: '⚙', section: 'SYSTEM' },
 ]
 
-/**
- * Locked views that carry their own explanation screen. Deals is the one that
- * does: its hub lists every venue and, while the gate is still shut, says what
- * actually counts as a sale — the Market, the Buylist, the Trading Post and
- * shop cases. Bouncing that page home hid the answer behind the very lock that
- * asked the question, so the door opens onto its own explanation instead.
- */
-const SELF_GATED_VIEWS: ViewId[] = ['deals']
+// ---------------------------------------------------------------------------
+// TCG Life 2.0 primary navigation. Seven compact destinations replace the long
+// sidebar; every existing view stays reachable through the contextual sub-nav
+// above the content. Gates still come from NAV (and DEALS' self-gated hub).
+// ---------------------------------------------------------------------------
+type SubNavItem = {
+  id: string
+  label: string
+  icon: IconName
+  hash: string
+  view?: ViewId
+  param?: string
+  aliases?: string[]
+  action?: 'whats-new'
+}
+type PrimaryDef = { id: string; label: string; icon: IconName; route: ViewId; sub: SubNavItem[] }
+
+const PRIMARY_NAV: PrimaryDef[] = [
+  { id: 'home', label: 'Home', icon: 'home', route: 'home', sub: [] },
+  {
+    id: 'town', label: 'Town', icon: 'map', route: 'town',
+    sub: [
+      { id: 'square', label: 'Town Square', icon: 'map', hash: '#/town', view: 'town' },
+      { id: 'card-shop', label: 'Local Card Shop', icon: 'bag', hash: '#/packs', view: 'packs' },
+      { id: 'conventions', label: 'Conventions', icon: 'building', hash: '#/events/conventions', view: 'events', param: 'conventions' },
+      { id: 'auctions', label: 'Auction House', icon: 'hammer', hash: '#/market/auctions', view: 'market', param: 'auctions' },
+      { id: 'storage', label: 'Storage', icon: 'warehouse', hash: '#/inventory/storage', view: 'inventory', param: 'storage' },
+    ],
+  },
+  {
+    id: 'collection', label: 'Collection', icon: 'library', route: 'collection',
+    sub: [
+      { id: 'cards', label: 'Cards', icon: 'grid', hash: '#/collection/cards', view: 'collection', param: 'cards', aliases: ['cards', ''] },
+      { id: 'binders', label: 'Binders', icon: 'book', hash: '#/collection/binders', view: 'collection', param: 'binders' },
+      { id: 'sets', label: 'Sets', icon: 'layers', hash: '#/collection/sets', view: 'collection', param: 'sets' },
+      { id: 'wishlist', label: 'Wishlist', icon: 'star', hash: '#/collection/wishlist', view: 'collection', param: 'wishlist' },
+      { id: 'portfolio', label: 'Portfolio', icon: 'line', hash: '#/portfolio', view: 'portfolio' },
+    ],
+  },
+  {
+    id: 'market', label: 'Market', icon: 'store', route: 'market',
+    sub: [
+      { id: 'feed', label: 'Marketplace', icon: 'tag', hash: '#/market/feed', view: 'market', param: 'feed', aliases: ['feed', ''] },
+      { id: 'auctions', label: 'Auction House', icon: 'hammer', hash: '#/market/auctions', view: 'market', param: 'auctions' },
+      { id: 'buylist', label: 'Buylist', icon: 'clipboard', hash: '#/market/buylist', view: 'market', param: 'buylist' },
+      { id: 'deals', label: 'Deals', icon: 'handshake', hash: '#/deals', view: 'deals' },
+      { id: 'trade', label: 'Trading Post', icon: 'repeat', hash: '#/trade', view: 'trade' },
+      { id: 'forum', label: 'Community', icon: 'users', hash: '#/forum', view: 'forum' },
+      { id: 'packs', label: 'Pack Shop', icon: 'package', hash: '#/packs', view: 'packs' },
+    ],
+  },
+  {
+    id: 'business', label: 'Business', icon: 'briefcase', route: 'inventory',
+    sub: [
+      { id: 'inventory', label: 'Inventory', icon: 'boxes', hash: '#/inventory/cards', view: 'inventory', param: 'cards', aliases: ['cards', ''] },
+      { id: 'storage', label: 'Storage & Auctions', icon: 'warehouse', hash: '#/inventory/storage', view: 'inventory', param: 'storage' },
+      { id: 'grading', label: 'Grading', icon: 'clipboard', hash: '#/grading', view: 'grading' },
+      { id: 'shop', label: 'My Card Shop', icon: 'store', hash: '#/shop', view: 'shop' },
+      { id: 'resale', label: 'Resale Desk', icon: 'briefcase', hash: '#/resale', view: 'resale' },
+      { id: 'stream', label: 'Stream', icon: 'radio', hash: '#/stream', view: 'stream' },
+    ],
+  },
+  {
+    id: 'play', label: 'Play', icon: 'gamepad', route: 'tcg',
+    sub: [
+      { id: 'tcg-battle', label: 'TCG Battle', icon: 'swords', hash: '#/tcg', view: 'tcg', param: 'battle', aliases: ['battle', ''] },
+      { id: 'tcg-events', label: 'TCG Events', icon: 'timer', hash: '#/tcg/events', view: 'tcg', param: 'events' },
+      { id: 'tcg-tournament', label: 'Tournament', icon: 'trophy', hash: '#/tcg/tournament', view: 'tcg', param: 'tournament' },
+      { id: 'pack-battles', label: 'Pack Battles', icon: 'activity', hash: '#/battles', view: 'battles' },
+      { id: 'calendar', label: 'Event Calendar', icon: 'calendar', hash: '#/events/calendar', view: 'events', param: 'calendar', aliases: ['calendar', ''] },
+      { id: 'conventions', label: 'Conventions', icon: 'building', hash: '#/events/conventions', view: 'events', param: 'conventions' },
+      { id: 'shows', label: 'Card Shows', icon: 'star', hash: '#/events/shows', view: 'events', param: 'shows' },
+    ],
+  },
+  {
+    id: 'profile', label: 'Profile', icon: 'user', route: 'profile',
+    sub: [
+      { id: 'overview', label: 'Overview', icon: 'user', hash: '#/profile', view: 'profile' },
+      { id: 'achievements', label: 'Achievements', icon: 'trophy', hash: '#/achievements', view: 'achievements' },
+      { id: 'pulls', label: 'Pull History', icon: 'clock', hash: '#/pulls-history', view: 'pulls-history' },
+      { id: 'academy', label: 'Academy', icon: 'academy', hash: '#/academy', view: 'academy' },
+      { id: 'settings', label: 'Settings', icon: 'settings', hash: '#/settings', view: 'settings' },
+      { id: 'whats-new', label: "What's New", icon: 'sparkles', hash: '', action: 'whats-new' },
+    ],
+  },
+]
+
+const PRIMARY_OF: Record<ViewId, string> = {
+  home: 'home', town: 'town',
+  collection: 'collection', portfolio: 'collection', set: 'collection', binder: 'collection',
+  market: 'market', deals: 'market', trade: 'market', forum: 'market', packs: 'market', opening: 'market',
+  inventory: 'business', grading: 'business', shop: 'business', resale: 'business', stream: 'business',
+  tcg: 'play', battles: 'play', events: 'play',
+  profile: 'profile', settings: 'profile', 'pulls-history': 'profile', achievements: 'profile', academy: 'profile',
+}
 
 /**
  * The in-game day clock (top right): DAY n with a progress bar filling toward
@@ -121,17 +216,17 @@ const SELF_GATED_VIEWS: ViewId[] = ['deals']
  * so the bar shows how close the next daily roll is. It recomputes twice a
  * second from the wall clock rather than polling the server.
  */
-const ROLL_ICON: Record<string, string> = {
-  rent: '🏪',
-  mortgage: '🏠',
-  payroll: '👷',
-  insurance: '🛡',
-  lockers: '🗝️',
-  vault: '🔐',
-  interest: '🏦',
-  snapshot: '💾',
-  wear: '🀄',
-  disaster: '🎲',
+const ROLL_ICON: Record<string, IconName> = {
+  rent: 'store',
+  mortgage: 'home',
+  payroll: 'users',
+  insurance: 'clipboard',
+  lockers: 'warehouse',
+  vault: 'lock',
+  interest: 'banknote',
+  snapshot: 'disc',
+  wear: 'card',
+  disaster: 'alert',
 }
 
 function DayClock({ day }: { day?: { number: number; progress: number; resetsAt: string; lengthHours: 2 | 12 | 24; skipFee?: number; offsetMs?: number } }) {
@@ -193,8 +288,10 @@ function DayClock({ day }: { day?: { number: number; progress: number; resetsAt:
   // Final hour: the chip turns into a countdown so rent/wear/snapshot/disaster never land unseen.
   const urgent = remaining <= 10 * 60_000
   const finalHour = remaining <= 3_600_000
-  const cls = finalHour ? (urgent ? 'stat dayclock urgent' : 'stat dayclock finalhour') : 'stat dayclock'
+  const cls = finalHour ? (urgent ? 'hud-dayclock urgent' : 'hud-dayclock finalhour') : 'hud-dayclock'
   const countdown = `${Math.floor(remaining / 60_000)}:${String(Math.floor((remaining % 60_000) / 1_000)).padStart(2, '0')}`
+  // Game date and time: the save's shifted clock, beside the day number.
+  const clockTime = new Date(Date.now() + (day.offsetMs ?? 0)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const rolls = today?.rolls ?? []
   const knownOut = rolls.reduce((a, r) => a + (r.amount ?? 0), 0)
   // The day pass: a ticket priced by the wait it buys (a sixth of the old 12-hour
@@ -224,15 +321,29 @@ function DayClock({ day }: { day?: { number: number; progress: number; resetsAt:
   return (
     <div
       className={cls}
+      tabIndex={0}
+      role="group"
+      aria-label="Game day and time — press Enter for today's rolls"
       onMouseEnter={() => { window.clearTimeout(hoverT.current); setHover(true) }}
       onMouseLeave={() => { hoverT.current = window.setTimeout(() => setHover(false), 250) }}
-      style={{ cursor: 'pointer', position: 'relative' }}
+      onFocus={() => { window.clearTimeout(hoverT.current); setHover(true) }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false) }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { setHover(false); return }
+        if (e.target !== e.currentTarget) return
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setHover((v) => !v) }
+      }}
+      title="Game day and time — hover for today's rolls"
     >
-      <span className="lbl">{finalHour ? 'Rolls in' : 'Day'}</span>
-      {finalHour
-        ? <span className="val">{countdown}</span>
-        : <span className="val">{day.number}</span>}
-      <div className="daybar"><div className="dayfill" style={{ width: `${progress * 100}%` }} /></div>
+      <span className="hud-day-icon" aria-hidden><Icon name="calendar" size={15} /></span>
+      <span className="hud-day-main">
+        <span className="lbl">{finalHour ? 'Rolls in' : 'Game day'}</span>
+        <b>{finalHour ? countdown : day.number}</b>
+      </span>
+      <span className="hud-day-time">{clockTime}</span>
+      <div className="daybar" role="progressbar" aria-label="Progress to the next game day" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+        <div className="dayfill" style={{ width: `${progress * 100}%` }} />
+      </div>
       {hover && (
         <div className="daydrop" onClick={(e) => e.stopPropagation()}>
           <div className="daydrop-head">
@@ -262,7 +373,7 @@ function DayClock({ day }: { day?: { number: number; progress: number; resetsAt:
                   : `A day pass costs ${fmtUsd(skipFee)} — the drawer holds ${fmtUsd(cash)}`}
                 onClick={skipDay}
               >
-                {skipping ? 'Turning the calendar…' : `⏭ Skip to the next day · ${fmtUsd(skipFee)}`}
+                {skipping ? 'Turning the calendar…' : `Skip to the next day · ${fmtUsd(skipFee)}`}
               </button>
               <span className="faint small">
                 {canSkip
@@ -282,7 +393,7 @@ function DayRollRow({ r }: { r: TodayRoll }) {
   const fired = r.firedKey === '1'
   return (
     <div className="row" style={{ gap: 8, padding: '4px 0', borderTop: '1px solid var(--border)', opacity: fired ? 0.55 : 1, alignItems: 'center' }}>
-      <span style={{ width: 16, textAlign: 'center', fontSize: 12 }}>{fired ? '✅' : ROLL_ICON[r.kind] ?? '•'}</span>
+      <span style={{ width: 16, display: 'grid', placeItems: 'center', color: 'var(--text-faint)' }}><Icon name={fired ? 'check-circle' : ROLL_ICON[r.kind] ?? 'sparkles'} size={13} /></span>
       <span className="small" style={{ flex: 1, minWidth: 0, textDecoration: fired ? 'line-through' : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.label}</span>
       <span className="small" style={{ whiteSpace: 'nowrap', color: r.amount && r.amount > 0 && !fired ? 'var(--red, #e0644d)' : undefined }}>
         {fired ? 'done' : r.amount != null && r.amount > 0 ? `-${fmtUsd(r.amount)}` : r.cadence === 'weekly' ? 'weekly' : 'next boundary'}
@@ -298,6 +409,62 @@ function goalProgress(n: NavEntry, s: UnlockState): { cur: number; goal: number 
   return { cur: s.progress.salesCount, goal: n.goal! }
 }
 
+/**
+ * Requirements page shown when a locked view is opened. Deals keeps its own
+ * hub gate; every other gated screen lands here instead of bouncing to Home,
+ * so the URL, the content and the menu agree. The wording follows the NAV entry,
+ * which means a future gated view gets the same page without another branch.
+ */
+function LockedViewGate({ entry, snap }: { entry: NavEntry; snap: UnlockState }) {
+  const isCash = entry.id === 'shop' || entry.id === 'resale'
+  // Cash gates show the exact balance (cents included); the sub-nav counter
+  // stays whole-dollar. A future gated view falls back to sales progress.
+  const prog = isCash ? { cur: Math.max(0, snap.cash), goal: entry.goal ?? 0 } : goalProgress(entry, snap)
+  const remaining = Math.max(0, prog.goal - prog.cur)
+  const unit = isCash ? 'cash' : prog.goal === 1 ? 'sale' : 'sales'
+  const goalText = isCash ? fmtUsd(prog.goal) : String(prog.goal)
+  const curText = isCash ? fmtUsd(prog.cur) : String(prog.cur)
+  const title = `${entry.label} opens at ${goalText} ${unit}`
+  const text =
+    entry.id === 'shop'
+      ? `You have ${fmtUsd(snap.cash)} cash. ${fmtUsd(remaining)} more unlocks My Card Shop. Leases start at a ${fmtUsd(250)} deposit (${fmtUsd(6)}/day while stocked), and the door stays open once you sign.`
+      : entry.id === 'resale'
+        ? `You have ${fmtUsd(snap.cash)} cash. ${fmtUsd(remaining)} more unlocks the Resale Desk. Once you buy your first lot, the desk stays open even after the cash leaves.`
+        : `You've made ${prog.cur} of ${prog.goal} sales. ${remaining} more ${remaining === 1 ? 'sale' : 'sales'} unlocks it — every path counts: the Market, the Buylist, the Trading Post, your shop cases.`
+  return (
+    <div className="dh gate-page">
+      <h1 className="sr-only">{entry.label}</h1>
+      <div className="dh-bar">
+        <div className="dh-bar-intro">
+          <span className="dh-kicker"><Icon name="lock" size={13} /> {entry.label}</span>
+          <span className="dh-summary">Locked</span>
+        </div>
+      </div>
+      <div className="dh-locked">
+        <EmptyState
+          icon="lock"
+          title={title}
+          text={text}
+          action={
+            <Button variant="primary" iconRight="arrow-right" onClick={() => { window.location.hash = '#/home' }}>
+              Back to Home
+            </Button>
+          }
+        />
+      </div>
+      <div className="dh-next">
+        <span className="dh-next-ico"><Icon name={isCash ? 'wallet' : 'handshake'} size={14} /></span>
+        <span className="dh-next-text">
+          Requirement: <b>{entry.hint ?? `${prog.goal} ${unit}`}</b>
+          {entry.note ? <> — {entry.note}</> : null}
+        </span>
+        <ProgressBar value={prog.cur} max={prog.goal} label={`Progress to ${entry.label}`} />
+        <span className="dh-next-count">{curText}/{goalText}</span>
+      </div>
+    </div>
+  )
+}
+
 const themeLabel = (t: (typeof THEMES)[number]['id']) => THEMES.find((x) => x.id === t)?.label ?? 'Midnight'
 
 /** Cycles the chrome palettes in picker order. Persisted in localStorage; the
@@ -309,13 +476,30 @@ function ThemeToggle() {
   const next = THEMES[(idx + 1) % THEMES.length]
   return (
     <button
-      className="theme-toggle"
+      type="button"
+      className="theme-toggle hud-icon-btn"
       title={`${themeLabel(theme)} — click for ${next.label} (${next.blurb})`}
       aria-label={`Theme: ${themeLabel(theme)}. Switch to ${next.label}`}
       onClick={() => setTheme(next.id)}
     >
-      <span className="knob" aria-hidden>{isLightTheme(theme) ? '☀' : '☾'}</span>
-      <span className="lbl">{themeLabel(theme)}</span>
+      <Icon name={isLightTheme(theme) ? 'sun' : 'moon'} size={18} />
+    </button>
+  )
+}
+
+function SoundToggle() {
+  const soundOn = useStore((s) => s.soundOn)
+  const setSoundOn = useStore((s) => s.setSoundOn)
+  return (
+    <button
+      type="button"
+      className="sound-toggle hud-icon-btn"
+      title={soundOn ? 'Sound on — click to mute' : 'Sound off — click to unmute'}
+      aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
+      aria-pressed={soundOn}
+      onClick={() => { const next = !soundOn; setSoundOn(next); if (next) uiSound('good') }}
+    >
+      <Icon name={soundOn ? 'volume-2' : 'volume-x'} size={18} />
     </button>
   )
 }
@@ -323,11 +507,13 @@ function ThemeToggle() {
 export default function App() {
   const { state, refreshState, toasts, dismissToast, detailCardId, toast } = useStore()
   const [whatsNewCount, refreshWhatsNew] = useWhatsNewBadge()
+  const mainRef = useRef<HTMLElement | null>(null)
   const [showChangelog, setShowChangelog] = useState(false)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
   const [updateBusy, setUpdateBusy] = useState(false)
   // Dismissing is per version: "Later" on 0.77.68 must not hide 0.78.0.
   const [updateDismissed, setUpdateDismissed] = useState<string | null>(null)
+  const [immersive, setImmersive] = useState(false)
 
   // Routing: hash-first (#/view), with path-fallback for packaged mode where
   // the server SPA-serves deep links like /buylist. Path mode re-render comes
@@ -360,6 +546,19 @@ export default function App() {
   const route = legacyVenue ? 'deals' : legacyCollect ? 'collection' : legacyMarket ? 'market' : legacyEvents ? 'events' : legacyStorage ? 'inventory' : legacyTcg ? 'tcg' : rawRoute
   const routeParam = legacyVenue || legacyCollect || legacyMarket ? rawRoute : legacyEvents ?? (legacyStorage ? 'storage' : legacyTcg ? (rawParam === 'tcg-tournament' ? 'tournament' : undefined) : rawParam)
   const view = (route || 'home') as ViewId
+  const routeKey = `${view}:${routeParam ?? ''}`
+  const prevRoute = useRef(routeKey)
+
+  // Move focus to the new screen and reset its scroll position so keyboard and
+  // screen-reader users land at the top of each route instead of on the old link.
+  useEffect(() => {
+    if (prevRoute.current === routeKey) return
+    prevRoute.current = routeKey
+    const main = mainRef.current
+    if (!main) return
+    main.scrollTop = 0
+    main.focus({ preventScroll: true })
+  }, [routeKey])
 
   useEffect(() => {
     if (!legacyTcg) return
@@ -450,148 +649,195 @@ export default function App() {
       if (nowOpen.has(id) && !unlockedSeen.current.has(id)) {
         unlockedSeen.current.add(id)
         const entry = NAV.find((n) => n.id === id)
-        toast(`🔓 Unlocked: ${entry?.label ?? id}`, 'good')
+        toast(`Unlocked: ${entry?.label ?? id}`, 'good')
       }
     }
   }, [state?.cash, state?.collectionValue, state?.inventoryValue, state?.netWorth, state?.progress])
 
   const nav = (id: ViewId) => {
-    // Locked views stay locked: state polls every 15s, so a stale hash from an
-    // unlock that just lapsed (or a hand-typed URL) bounces home with a hint.
-    // Views with their own gate screen are the exception — Deals explains how
-    // to earn the sales it wants, and that explanation is the whole point.
-    const entry = NAV.find((n) => n.id === id)
-    if (entry?.locked && state?.progress && !SELF_GATED_VIEWS.includes(id)) {
-      const snap = { cash: state.cash, collectionValue: state.collectionValue, inventoryValue: state.inventoryValue, netWorth: state.netWorth, progress: state.progress }
-      if (!entry.locked(snap)) { toast(`🔒 Locked — ${entry.hint ?? 'keep playing'}`, 'bad'); window.location.hash = '#/home'; return }
-    }
+    // Locked views open their own requirements page (see LockedViewGate), so
+    // the door is never a dead end and the address always matches the screen.
     window.location.hash = `#/${id}`
   }
 
-  // Force-hash guard: if the deep link points at a locked view, route home.
-  // Unknown views (stale bookmarks, typos) also bounce home — previously they
+  // Unknown views (stale bookmarks, typos) bounce home — previously they
   // rendered a blank main with no explanation.
   const activeEntry = NAV.find((n) => n.id === view)
   // 'set' and 'binder' are param routes (not nav entries) — only known with a param.
   // 'opening' and 'pulls-history' are hidden ceremony-adjacent views (deep-linked
   // from the Pack Shop and the ceremony summary) — known without a nav entry.
   const knownView = !!activeEntry || view === 'home' || view === 'opening' || view === 'pulls-history' || ((view === 'set' || view === 'binder') && !!routeParam)
-  const viewLocked = (!!activeEntry?.locked && !SELF_GATED_VIEWS.includes(view) && !!state?.progress && !activeEntry.locked({ cash: state.cash, collectionValue: state.collectionValue, inventoryValue: state.inventoryValue, netWorth: state.netWorth, progress: state.progress }))
+  const snap: UnlockState | null = state?.progress
+    ? { cash: state.cash, collectionValue: state.collectionValue, inventoryValue: state.inventoryValue, netWorth: state.netWorth, progress: state.progress }
+    : null
+  // Deals keeps its own hub gate (tabs, venue rungs). Every other gated view
+  // shows its requirements page in place rather than redirecting home.
+  const viewGated = !!activeEntry?.locked && view !== 'deals' && !!snap && !activeEntry.locked(snap)
   const needsParam = (view === 'set' || view === 'binder') && !routeParam
-  const unknownView = !knownView && !viewLocked
+  const unknownView = !knownView
   useEffect(() => {
     if (unknownView) { toast(needsParam ? 'Pick a set or binder first' : `Page "${view}" not found — headed home`, 'bad'); window.location.hash = '#/home' }
   }, [unknownView, view, needsParam])
+
+  // Immersive gameplay is available on the battle, pack-battle and pack-opening
+  // screens. Leaving those screens (or pressing Escape) restores the shell.
+  const gameplayView = view === 'tcg' || view === 'battles' || view === 'opening'
+  useEffect(() => { if (!gameplayView && immersive) setImmersive(false) }, [gameplayView, immersive])
+  useEffect(() => {
+    if (!immersive) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setImmersive(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [immersive])
+
+  const activePrimary = unknownView ? 'home' : PRIMARY_OF[view] ?? 'home'
+  const activePrimaryDef = PRIMARY_NAV.find((p) => p.id === activePrimary) ?? PRIMARY_NAV[0]
+  const badgeFor = (id: string) => {
+    if (id === 'business') return (state?.counters?.authVerdicts ?? 0) + (state?.counters?.gradingReady ?? 0)
+    if (id === 'profile') return state?.academyReady ?? 0
+    return 0
+  }
+  const isSubActive = (item: SubNavItem) => {
+    if (!item.view || view !== item.view) return false
+    if (item.param === undefined) return true
+    return (item.aliases ?? [item.param]).includes(routeParam ?? '')
+  }
+  const goSub = (item: SubNavItem) => {
+    if (item.action === 'whats-new') { setShowChangelog(true); return }
+    if (item.hash) window.location.hash = item.hash
+  }
 
   const currentLabel =
     view === 'set' ? 'Set Detail'
     : view === 'binder' ? 'Binder'
     : view === 'pulls-history' ? 'Pull History'
     : view === 'opening' ? 'Pack Opening'
-    : viewLocked ? 'Home'
     : view === 'inventory' ? inventoryModeLabel(routeParam) ?? 'Inventory'
     : view === 'deals' ? dealVenueLabel(routeParam) ?? 'Deals'
     : view === 'collection' ? collectionModeLabel(routeParam) ?? 'Collection'
     : view === 'market' ? marketModeLabel(routeParam) ?? 'Market'
     : view === 'events' ? eventsModeLabel(routeParam) ?? 'Events'
-    : view === 'tcg' ? (routeParam === 'tournament' ? 'TCG Tournament' : 'TCG')
+    : view === 'tcg' ? tcgHeading(routeParam)
     : NAV.find((n) => n.id === view)?.label ?? 'TCG Life'
 
   return (
-    <div className="app">
+    <div className={`app app-v2${immersive ? ' is-immersive' : ''}`}>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">{currentLabel}</div>
       {HoloDebugLauncher && <Suspense fallback={null}><HoloDebugLauncher /></Suspense>}
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="pokeball" aria-hidden />
-          <div>
-            <h1>TCG <span className="accent">LIFE</span></h1>
-            <div className="tag">Collector Simulator</div>
-          </div>
-        </div>
-        <NotificationBell />
-        {/* The brand and the bell are pinned; only this list scrolls. Keeping the
-            scroller here (rather than on the whole sidebar) is what stops a
-            scrolling list from sliding under a stuck bell. */}
-        <div className="nav-scroll">
-        {(() => {
-          const snap: UnlockState | null = state?.progress
-            ? { cash: state.cash, collectionValue: state.collectionValue, inventoryValue: state.inventoryValue, netWorth: state.netWorth, progress: state.progress }
-            : null
-          // Every tab is always visible: locked ones render as their own 🔒 row
-          // carrying the exact unlock requirement (hover = full sentence; click
-          // = the same guard as a deep link, except a view with its own gate
-          // screen, which opens that screen). Section membership is
-          // positional: continuation items carry section '', so resolve each
-          // entry to the last header actually printed above it.
-          const effective: string[] = []
-          let cur = ''
-          for (const n of NAV) { if (n.section) cur = n.section; effective.push(cur) }
-          const printed = new Set<string>()
-          return NAV.map((n, i) => {
-            const isLocked = snap ? !!(n.locked && !n.locked(snap)) : false
-            const sec = effective[i]
-            const sectionChanged = sec && !printed.has(sec)
-            if (sectionChanged) printed.add(sec)
+
+      {/* Compact primary rail — seven destinations, tooltips on hover. */}
+      <aside className="app-rail" aria-label="Primary navigation">
+        <Tooltip label="TCG Life — Home" side="right">
+          <button type="button" className="rail-brand" onClick={() => nav('home')} aria-label="TCG Life home">
+            <span className="brand-mark" aria-hidden><Icon name="layers" size={20} /></span>
+          </button>
+        </Tooltip>
+        <nav className="rail-list">
+          {PRIMARY_NAV.map((p) => {
+            const badge = badgeFor(p.id)
             return (
-              <div key={n.id} style={{ display: 'contents' }}>
-                {sectionChanged && <div className="nav-section">{sec}</div>}
-                {isLocked ? (
-                  <div className="nav-item locked" title={`${n.label} — ${n.hint ?? 'keep playing'}${n.note ? `. ${n.note}` : ''}`} onClick={() => nav(n.id)}>
-                    <span className="ico">🔒</span>
-                    <span className="lock-label">
-                      {n.label}
-                      <span className="nav-req">{n.hint}</span>
-                      {n.note && <span className="nav-note">{n.note}</span>}
-                    </span>
-                    {snap && (() => { const p = goalProgress(n, snap); return <span className="lock-progress">{p.cur}/{p.goal}</span> })()}
-                  </div>
-                ) : (
-                  <div className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => nav(n.id)} title={n.label}>
-                    <span className="ico">{n.icon}</span>
-                    <span className="nav-label">{n.label}</span>
-                    {n.id === 'inventory' && (state?.counters?.authVerdicts ?? 0) + (state?.counters?.gradingReady ?? 0) > 0 && (
-                      <span className="nav-badge">{(state?.counters?.authVerdicts ?? 0) + (state?.counters?.gradingReady ?? 0)}</span>
-                    )}
-                    {/* A chapter with every step ticked and no money claimed is
-                        invisible from anywhere but this tab. The count comes
-                        from the state poll, so it costs no extra request. */}
-                    {n.id === 'academy' && (state?.academyReady ?? 0) > 0 && (
-                      <span className="nav-badge" title={`${state?.academyReady} Academy reward${state?.academyReady === 1 ? '' : 's'} ready to claim`}>
-                        {state?.academyReady}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
+              <Tooltip key={p.id} label={p.label} side="right">
+                <button
+                  type="button"
+                  className={`rail-btn${activePrimary === p.id ? ' is-active' : ''}`}
+                  onClick={() => nav(p.route)}
+                  aria-current={activePrimary === p.id ? 'page' : undefined}
+                >
+                  <Icon name={p.icon} size={20} />
+                  <span>{p.label}</span>
+                  {badge > 0 && <span className="rail-badge">{badge > 9 ? '9+' : badge}</span>}
+                </button>
+              </Tooltip>
             )
-          })
-        })()}
-        <div className="grow" />
-        <div className="nav-item" onClick={() => setShowChangelog(true)}>
-          <span className="ico">✨</span>
-          <span className="nav-label">What's New</span>
-          {whatsNewCount > 0 && <span className="whatsnew-badge">{whatsNewCount}</span>}
-        </div>
-        <div className="footer-note" style={{ padding: '8px 10px' }}>
-          Real data via pokemontcg.io · prices TCGplayer USD
-        </div>
+          })}
+        </nav>
+        <div className="rail-foot">
+          <Tooltip label="Settings" side="right">
+            <button
+              type="button"
+              className={`rail-btn${view === 'settings' ? ' is-active' : ''}`}
+              onClick={() => nav('settings')}
+              aria-label="Settings"
+            >
+              <Icon name="settings" size={18} />
+              <span>Settings</span>
+            </button>
+          </Tooltip>
+          <Tooltip label="What's New" side="right">
+            <button type="button" className="rail-btn" onClick={() => setShowChangelog(true)} aria-label="What's New">
+              <Icon name="sparkles" size={18} />
+              <span>News</span>
+              {whatsNewCount > 0 && <span className="rail-badge">{whatsNewCount > 9 ? '9+' : whatsNewCount}</span>}
+            </button>
+          </Tooltip>
         </div>
       </aside>
 
       <div className="main">
-        <header className="topbar">
-          <div className="row topbar-crumbs" style={{ gap: 10, minWidth: 0 }}>
-            <span className="logo-mini">TCG LIFE</span>
-            <span className="crumb-sep">/</span>
-            <span className="crumb">{currentLabel}</span>
+        <header className="app-hud">
+          <div className="hud-crumbs">
+            <span className="hud-crumb-root">{activePrimaryDef.label}</span>
+            <Icon name="chevron-right" size={13} />
+            <span className="hud-crumb">{currentLabel}</span>
           </div>
-          <div className="stat-strip">
+          <div className="hud-stats">
+            <div className="hud-stat hud-cash" title="Cash on hand">
+              <Icon name="wallet" size={15} />
+              <span className="lbl">Cash</span>
+              <b>{fmtUsd(state?.cash)}</b>
+            </div>
+            <div className="hud-stat hud-nw" title="Net worth">
+              <Icon name="trending" size={15} />
+              <span className="lbl">Net worth</span>
+              <b>{fmtUsd(state?.netWorth)}</b>
+            </div>
             <DayClock day={state?.day} />
-            <div className="stat hero"><span className="lbl">Cash</span><span className="val">{fmtUsd(state?.cash)}</span></div>
-            <div className="stat"><span className="lbl">Net Worth</span><span className="val">{fmtUsd(state?.netWorth)}</span></div>
-            <ThemeToggle />
+            <div className="hud-actions">
+              {gameplayView && (
+                <IconButton
+                  icon={immersive ? 'minimize' : 'maximize'}
+                  label={immersive ? 'Exit immersive view' : 'Immersive view'}
+                  active={immersive}
+                  onClick={() => setImmersive((v) => !v)}
+                />
+              )}
+              <SoundToggle />
+              <ThemeToggle />
+              <NotificationBell />
+              <IconButton icon="settings" label="Settings" active={view === 'settings'} onClick={() => nav('settings')} />
+              <button type="button" className="hud-avatar" onClick={() => nav('profile')} title="Profile" aria-label="Profile">
+                <Icon name="user" size={16} />
+              </button>
+            </div>
           </div>
         </header>
+
+        {!immersive && activePrimaryDef.sub.length > 0 && (
+          <nav className="app-subnav" aria-label={`${activePrimaryDef.label} sections`}>
+            <span className="subnav-label">{activePrimaryDef.label}</span>
+            {activePrimaryDef.sub.map((item) => {
+              const entry = item.view ? NAV.find((n) => n.id === item.view) : undefined
+              const subLocked = !!(entry?.locked && snap && !entry.locked(snap))
+              const active = isSubActive(item)
+              const prog = subLocked && entry && snap ? goalProgress(entry, snap) : null
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`subnav-item${active ? ' is-active' : ''}${subLocked ? ' is-locked' : ''}`}
+                  title={subLocked && entry ? `${item.label} — ${entry.hint ?? 'keep playing'}${entry.note ? `. ${entry.note}` : ''}` : item.label}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => goSub(item)}
+                >
+                  <Icon name={subLocked ? 'lock' : item.icon} size={14} />
+                  <span>{item.label}</span>
+                  {prog && <span className="subnav-progress">{prog.cur}/{prog.goal}</span>}
+                </button>
+              )
+            })}
+          </nav>
+        )}
 
         {state?.sync.running && (
           <div className="syncbar">
@@ -607,13 +853,15 @@ export default function App() {
           </div>
         )}
 
-        <main className="content">
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="content">
           {/* Keyed screen: each route fades in as its own scene. */}
           <div className="screen" key={`${view}:${routeParam ?? ''}`}>
-          <Suspense fallback={<ScreenFallback />}>
-          {viewLocked || unknownView ? <HomePage /> : (
+          <Suspense fallback={<ScreenFallback label={currentLabel} />}>
+          {unknownView ? <HomePage /> : !snap && activeEntry?.locked ? <ScreenFallback label={currentLabel} /> : viewGated && activeEntry && snap ? <LockedViewGate entry={activeEntry} snap={snap} /> : (
             <>
               {view === 'home' && <HomePage />}
+              {view === 'town' && <TownView />}
+              {view === 'profile' && <ProfileView onOpenChangelog={() => setShowChangelog(true)} whatsNewCount={whatsNewCount} />}
               {view === 'collection' && <CollectionHubView mode={routeParam} />}
               {view === 'portfolio' && <PortfolioView />}
               {view === 'achievements' && <AchievementsView />}
@@ -641,6 +889,34 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      {!immersive && (
+        <nav className="app-bottom-nav" aria-label="Primary navigation">
+          {PRIMARY_NAV.map((p) => {
+            const badge = badgeFor(p.id)
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`bottom-item${activePrimary === p.id ? ' is-active' : ''}`}
+                onClick={() => nav(p.route)}
+                aria-current={activePrimary === p.id ? 'page' : undefined}
+                aria-label={p.label}
+              >
+                <Icon name={p.icon} size={19} />
+                <span>{p.label}</span>
+                {badge > 0 && <span className="bottom-badge">{badge > 9 ? '9+' : badge}</span>}
+              </button>
+            )
+          })}
+        </nav>
+      )}
+
+      {immersive && (
+        <button type="button" className="immersive-exit" onClick={() => setImmersive(false)}>
+          <Icon name="minimize" size={15} /> Exit immersive
+        </button>
+      )}
 
       <Suspense fallback={null}>
         {detailCardId && <CardDetailModal />}
@@ -682,11 +958,7 @@ export default function App() {
         )}
         <StartingTutorial />
       </Suspense>
-      <div className="toasts">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`} onClick={() => dismissToast(t.id)}>{t.text}</div>
-        ))}
-      </div>
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   )
 }

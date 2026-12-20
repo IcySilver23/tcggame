@@ -2,11 +2,12 @@ import { hashKey } from './holo'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ResolvedPrice, HistoryPoint } from './types'
-import { useStore } from './store'
+import { useStore, type Density } from './store'
 import { api } from './api'
 import type { GradingReveal } from './api'
 import { crinkle, ripChime } from './audio'
 import { fmtUsd } from './format'
+import { Icon } from './ui/icons'
 
 // Re-exported for the dozens of screens that already import it from here; the
 // shell imports ./format directly so it never pulls this renderer (16.0).
@@ -222,7 +223,7 @@ export function CardImg({ src, alt, className, wrapProps, cardId, rarity, varian
         {state === 'loading' && <div className="img-loading"><span className="spinner" /></div>}
         {state === 'error' && (
           <div className="img-error">
-            <div style={{ fontSize: 20 }}>🃏</div>
+            <div style={{ display: 'inline-flex' }}><Icon name="card" size={20} /></div>
             <div>Image unavailable</div>
           </div>
         )}
@@ -233,6 +234,7 @@ export function CardImg({ src, alt, className, wrapProps, cardId, rarity, varian
             src={url}
             alt={alt}
             loading="lazy"
+            decoding="async"
             draggable={false}
             onLoad={() => setState('ok')}
             onError={onImgError}
@@ -518,7 +520,7 @@ export function PackArt({ symbolUrl, name, kind }: { symbolUrl: string | null | 
   const label = name.replace(/Scarlet & Violet—|Sword & Shield—/, '').replace(/ (Booster Pack|Booster Bundle|Elite Trainer Box|Booster Display.*|Premium Collection)$/, '')
   return (
     <div className="po-pack" style={{ cursor: 'default' }}>
-      {symbolUrl ? <img className="pack-logo" src={symbolUrl} alt="" /> : <div style={{ fontSize: 40 }}>📦</div>}
+      {symbolUrl ? <img className="pack-logo" src={symbolUrl} alt="" /> : <div className="pack-logo"><Icon name="package" size={40} /></div>}
       <div className="pack-name">{label}</div>
       <div className="pack-sub">{kind === 'booster' ? '1 pack' : kind === 'display' ? '36 packs' : kind.toUpperCase()}</div>
     </div>
@@ -595,7 +597,7 @@ export function VirtualGrid<T>({
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
         const cs = getComputedStyle(probe)
-        const cols = Math.max(1, cs.gridTemplateColumns.split(' ').filter(Boolean).length)
+        const cols = density === 'list' ? 1 : Math.max(1, cs.gridTemplateColumns.split(' ').filter(Boolean).length)
         const gap = Math.max(0, Math.round(parseFloat(cs.rowGap || cs.gap) || 0))
         setMetrics((m) => (m.cols === cols && m.gap === gap ? m : { ...m, cols, gap }))
         // Row height from the REAL cells — take the MAX: a cell whose name
@@ -757,24 +759,26 @@ export function SetSection({ setName, stats, defaultOpen = true, actions, childr
 }
 
 /** Segmented control for card-grid density — comfortable / compact / list. Persisted in the store. */
-export function DensityToggle() {
-  const density = useStore((s) => s.density)
+export function DensityToggle({ density: override, onChange }: { density?: Density; onChange?: (d: Density) => void } = {}) {
+  const storeDensity = useStore((s) => s.density)
   const setDensity = useStore((s) => s.setDensity)
+  const density = override ?? storeDensity
+  const choose = onChange ?? setDensity
   return (
     <div className="tab-bar density-toggle" role="group" aria-label="Density" title="Card density">
-      {([['comfortable', '▦'], ['compact', '▦▦'], ['list', '☰']] as const).map(([d, icon]) => (
-        <button key={d} className={`tab ${density === d ? 'on' : ''}`} onClick={() => setDensity(d)} aria-label={d} aria-pressed={density === d}>
-          {icon}
+      {([['comfortable', 'grid'], ['compact', 'boxes'], ['list', 'menu']] as const).map(([d, icon]) => (
+        <button key={d} className={`tab ${density === d ? 'on' : ''}`} onClick={() => choose(d)} aria-label={d} aria-pressed={density === d}>
+          <Icon name={icon} size={14} />
         </button>
       ))}
     </div>
   )
 }
 
-export function EmptyState({ icon, text, sub, action }: { icon: string; text: string; sub?: string; action?: { label: string; onClick: () => void } }) {
+export function EmptyState({ icon, iconName, text, sub, action }: { icon?: string; iconName?: import('./ui/icons').IconName; text: string; sub?: string; action?: { label: string; onClick: () => void } }) {
   return (
     <div className="empty">
-      <div style={{ fontSize: 34, marginBottom: 8 }}>{icon}</div>
+      <div style={{ fontSize: 34, marginBottom: 8 }}>{iconName ? <Icon name={iconName} size={34} /> : icon}</div>
       <div>{text}</div>
       {sub && <div className="small faint" style={{ marginTop: 4 }}>{sub}</div>}
       {action && <button className="primary" style={{ marginTop: 14 }} onClick={action.onClick}>{action.label}</button>}
@@ -786,7 +790,7 @@ export function EmptyState({ icon, text, sub, action }: { icon: string; text: st
 export function LoadFailure({ what, sub, onRetry }: { what: string; sub?: string; onRetry: () => void }) {
   return (
     <EmptyState
-      icon="⚠️"
+      iconName="alert"
       text={`Couldn't load ${what}`}
       sub={sub ?? 'The local server did not answer. Nothing was changed.'}
       action={{ label: 'Try again', onClick: onRetry }}
@@ -923,8 +927,8 @@ export function SubStatBars({ stats }: { stats: SubStatRead }) {
 export function EyeSkill({ skill, hint }: { skill: number; hint?: string }) {
   const label = skill >= 100 ? 'mastered eye' : skill >= 70 ? 'trained eye' : skill >= 35 ? 'apprentice eye' : 'untrained eye'
   return (
-    <span className="small faint" title={hint}>
-      👁 {label} ({skill}%)
+    <span className="small faint" title={hint} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <Icon name="eye" size={13} /> {label} ({skill}%)
     </span>
   )
 }
@@ -958,7 +962,7 @@ export function SortSelect({ value, onChange, options }: { value: string; onChan
 
 export function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
   return (
-    <span className={`chip ${on ? 'on' : ''}`} onClick={onClick} title={title}>{children}</span>
+    <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={onClick} title={title}>{children}</button>
   )
 }
 
@@ -1064,13 +1068,13 @@ export function CapacityStrip() {
         color: full ? 'var(--red)' : 'var(--gold)',
       }}
     >
-      <span>
-        📦 Shelf {full ? 'FULL' : 'filling up'} — <b>{cap.rawOwned}/{cap.rawCapacity}</b> raw cards stored.
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+        <Icon name="package" size={14} /> Shelf {full ? 'FULL' : 'filling up'} — <b>{cap.rawOwned}/{cap.rawCapacity}</b> raw cards stored.
         {' '}{full ? 'New cards get refused at the door until you make room.' : 'A full rack refuses every delivery — rent before the next haul.'}
       </span>
-      {slabsFull && <span>🏆 Slab rack full ({cap.slabOwned}/{cap.slabCapacity}).</span>}
-      <button className="ghost small" style={{ marginLeft: 'auto' }} onClick={() => { window.location.hash = '#/inventory/storage' }}>
-        🗄 Rent a locker →
+      {slabsFull && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="trophy" size={14} /> Slab rack full ({cap.slabOwned}/{cap.slabCapacity}).</span>}
+      <button className="ghost small" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={() => { window.location.hash = '#/inventory/storage' }}>
+        <Icon name="archive" size={13} /> Rent a locker →
       </button>
     </div>
   )
@@ -1371,7 +1375,7 @@ export function TearPack({ symbolUrl, imageUrl, name, sub, onTorn, compact = fal
             <div className="pack-foil" aria-hidden />
             {symbolUrl && !broken
               ? <img className="pack-logo-img" src={symbolUrl} alt={`${name} symbol`} onError={() => setBroken(true)} />
-              : <div className="pack-logo">🎴</div>}
+              : <div className="pack-logo"><Icon name="layers" size={42} /></div>}
             <div className="pack-name">{name}</div>
             <div className="pack-sub">{sub}</div>
             <div className="tear-hint">{ripping ? 'keep pulling…' : 'hold & pull down — or press Enter'}</div>
@@ -1424,7 +1428,10 @@ export function BestPullCard({ best, onOpenCard, compact = false }: {
       <div className="row" style={{ gap: 10, cursor: onOpenCard ? 'pointer' : 'default', alignItems: 'center' }} onClick={onOpenCard ? () => onOpenCard(best.cardId!) : undefined}>
         <div style={{ width: 38 }}><CardImg src={best.image ?? null} alt={best.name ?? best.cardId} cardId={best.cardId} /></div>
         <div className="grow" style={{ minWidth: 0 }}>
-          <div className="small" style={{ fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>👑 {best.name ?? best.cardId}</div>
+          <div className="small" style={{ fontWeight: 650, display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+            <Icon name="crown" size={13} />
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{best.name ?? best.cardId}</span>
+          </div>
           <div className="faint" style={{ fontSize: 11 }}>{best.setName ?? ''}{best.openedAt ? ` · ${new Date(best.openedAt).toLocaleDateString()}` : ''}</div>
         </div>
         <div className="right"><div className="small price" style={{ color: 'var(--gold)' }}>{fmtUsd(best.value)}</div></div>
@@ -1435,7 +1442,10 @@ export function BestPullCard({ best, onOpenCard, compact = false }: {
     <div className="row" style={{ gap: 14, alignItems: 'center', cursor: onOpenCard ? 'pointer' : 'default' }} onClick={onOpenCard ? () => onOpenCard(best.cardId!) : undefined}>
       <div style={{ width: 64 }}><CardImg src={best.image ?? null} alt={best.name ?? best.cardId} cardId={best.cardId} /></div>
       <div className="grow" style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 750 }}>👑 {best.name ?? best.cardId}{best.rarity ? <span className="faint" style={{ fontWeight: 400 }}> · {best.rarity}</span> : null}</div>
+        <div style={{ fontWeight: 750, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <Icon name="crown" size={16} />
+          <span style={{ minWidth: 0 }}>{best.name ?? best.cardId}{best.rarity ? <span className="faint" style={{ fontWeight: 400 }}> · {best.rarity}</span> : null}</span>
+        </div>
         <div className="faint small">{best.setName ?? ''}{best.openedAt ? ` · pulled ${new Date(best.openedAt).toLocaleDateString()}` : ''}</div>
       </div>
       <div className="right">
@@ -1448,7 +1458,7 @@ export function BestPullCard({ best, onOpenCard, compact = false }: {
 
 // ---------------------------------------------------------------------------
 // RecordMoment — the shared new-best-pull celebration: the pulsing gold
-// screen-edge glow plus the 👑 NEW BEST PULL banner. Wrap your surface in
+// screen-edge glow plus the crown NEW BEST PULL banner. Wrap your surface in
 // it when a rip beats the all-time single-card record (fetch that record
 // BEFORE the open — the server writes pulls during the open call).
 // ---------------------------------------------------------------------------
@@ -1459,8 +1469,8 @@ export function RecordMoment({ active, value, variant = 'card' }: { active: bool
     <>
       {value != null && (
         variant === 'pack'
-          ? <div className="po-banner massive pack-record-banner" style={{ marginBottom: 12 }}>📦 BEST PACK EVER — {fmtUsd(value)}!</div>
-          : <div className="po-banner massive" style={{ marginBottom: 12 }}>👑 NEW BEST PULL — {fmtUsd(value)}!</div>
+          ? <div className="po-banner massive pack-record-banner" style={{ marginBottom: 12 }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="package" size={19} /> BEST PACK EVER — {fmtUsd(value)}!</span></div>
+          : <div className="po-banner massive" style={{ marginBottom: 12 }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="crown" size={19} /> NEW BEST PULL — {fmtUsd(value)}!</span></div>
       )}
     </>
   )

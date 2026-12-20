@@ -117,7 +117,7 @@ export function sellOutright(inventoryId: number): { ok: true; paid: number } | 
   // seen every fake on the wall twice. Known fakes exit at the buylist's $1.
   const pf = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined
   if (pf && (pf.fake_revealed || pf.is_fake)) {
-    return { ok: false, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → 🛡 Authentication)' }
+    return { ok: false, error: 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)' }
   }
   const paid = round2(
     fireSaleValue(row.card_id, row.variant, row.condition, row.graded_grade) *

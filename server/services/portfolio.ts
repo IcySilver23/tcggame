@@ -10,6 +10,7 @@
 import { db } from '../lib/db'
 import { valueOf, gradedPriceOf, round2, type Condition } from './market'
 import { computeBenchmark } from './benchmark'
+import { marketMoves, type PriceMove } from './price-moves'
 
 export type PortfolioSetRow = {
   setId: string
@@ -44,6 +45,8 @@ export type PortfolioPosition = {
   value: number
   gain: number
   gainPct: number | null
+  packOnly: boolean
+  marketMove: PriceMove | null
 }
 
 export type Portfolio = {
@@ -65,6 +68,8 @@ export type Portfolio = {
   spSource: 'real' | 'model'
   income: { line: string; total: number }[]
   incomeTotal: number
+  holdingCosts: { line: string; total: number }[]
+  holdingCostsTotal: number
   chart: { week: string; collection: number; sp: number }[]
   sets: PortfolioSetRow[]
   eras: PortfolioEraRow[]
@@ -85,16 +90,17 @@ function rowValue(r: { card_id: string; variant: string; condition: string; quan
 export function portfolio(): Portfolio {
   const held = db
     .prepare(
-      `SELECT i.card_id, i.variant, i.condition, i.quantity, i.graded_grade, i.status, i.listing_price, i.cost_basis, i.acquired_at,
+      `SELECT i.card_id, i.variant, i.condition, i.quantity, i.graded_grade, i.status, i.listing_price, i.cost_basis, i.acquired_at, i.acquired_via,
               c.name, c.image_small, c.set_id, s.name AS set_name, s.series, s.release_date
        FROM inventory i JOIN cards c ON c.id = i.card_id JOIN sets s ON s.id = c.set_id
        WHERE i.status != 'sold' AND i.quantity > 0`,
     )
     .all() as {
       card_id: string; variant: string; condition: string; quantity: number; graded_grade: string | null
-      status: string; listing_price: number | null; cost_basis: number; acquired_at: string
+      status: string; listing_price: number | null; cost_basis: number; acquired_at: string; acquired_via: string
       name: string; image_small: string | null; set_id: string; set_name: string; series: string; release_date: string | null
     }[]
+  const moves = marketMoves(held.map((r) => r.card_id))
 
   let invested = 0
   let value = 0
@@ -121,7 +127,9 @@ export function portfolio(): Portfolio {
     const p = posMap.get(pk) ?? {
       cardId: r.card_id, name: r.name, image: r.image_small, setName: r.set_name,
       condition: r.condition, gradedGrade: r.graded_grade, quantity: 0, invested: 0, value: 0, gain: 0, gainPct: null,
+      packOnly: true, marketMove: r.graded_grade ? null : moves.get(r.card_id) ?? null,
     }
+    if (r.acquired_via !== 'pack') p.packOnly = false
     p.quantity += r.quantity
     p.invested += cost
     p.value += pos
@@ -143,22 +151,40 @@ export function portfolio(): Portfolio {
 
   // Realized: the sale ledger, all channels.
   const sold = db
-    .prepare(`SELECT COALESCE(SUM(profit),0) AS profit, COALESCE(SUM(cost_basis),0) AS cost, COUNT(*) AS n FROM sale_history`)
-    .get() as { profit: number; cost: number; n: number }
+    .prepare(`SELECT COALESCE(SUM(profit),0) AS profit, COALESCE(SUM(cost_basis),0) AS cost, COALESCE(SUM(sale_price),0) AS proceeds, COUNT(*) AS n FROM sale_history`)
+    .get() as { profit: number; cost: number; proceeds: number; n: number }
+  const saleProceeds = round2(sold.proceeds)
 
-  // Capital ever deployed into cardboard (held + sold cost bases).
-  const deployed = db
-    .prepare(`SELECT COALESCE(SUM(cost_basis * quantity),0) AS n FROM inventory`)
-    .get() as { n: number }
-  const deployedTotal = round2(deployed.n)
+  // Capital ever deployed into cardboard: held cost basis + sold cost basis.
+  // Inventory sold rows keep no quantity, so the sold side comes from the sale ledger.
+  const deployedTotal = round2(invested + sold.cost)
 
-  // Holdings income: what the collection earned while you held it — the
-  // revenue lines of the shop ledger (cases, bins, bags, consignment, shows).
+  // Income while holding: positive revenue lines from the shop ledger. Costs
+  // booked on the same line (storage rent, vault rider) are split out below.
   const incomeRows = db
-    .prepare(`SELECT line, SUM(amount) AS total FROM shop_ledger WHERE line IN ('cases','bulk','bags','consignment','shows') GROUP BY line`)
+    .prepare(
+      `SELECT line, SUM(amount) AS total FROM shop_ledger
+       WHERE line IN ('cases','bulk','bags','consignment','repacks','shows') AND amount > 0
+       GROUP BY line`,
+    )
     .all() as { line: string; total: number }[]
   const income = incomeRows.map((r) => ({ line: r.line, total: round2(r.total) })).sort((a, b) => b.total - a.total)
   const incomeTotal = round2(income.reduce((a, r) => a + r.total, 0))
+
+  // Holding costs: vault.ts books storage rent and vault rider fees under the
+  // 'cases' revenue line with a storage/vault note; they are costs, not income.
+  const costRows = db
+    .prepare(
+      `SELECT CASE WHEN LOWER(note) LIKE '%vault%' THEN 'Vault rider' ELSE 'Storage rent' END AS line,
+              SUM(amount) AS total
+       FROM shop_ledger
+       WHERE line = 'cases' AND amount < 0
+         AND (LOWER(note) LIKE '%storage%' OR LOWER(note) LIKE '%vault%')
+       GROUP BY line`,
+    )
+    .all() as { line: string; total: number }[]
+  const holdingCosts = costRows.map((r) => ({ line: r.line, total: round2(r.total) })).sort((a, b) => a.total - b.total)
+  const holdingCostsTotal = round2(holdingCosts.reduce((a, r) => a + r.total, 0))
 
   // Money-weighted return — Modified Dietz over the snapshot window, with
   // every acquisition (+cost) and sale (−proceeds) as a dated external flow.
@@ -182,7 +208,11 @@ export function portfolio(): Portfolio {
     const v0 = snaps[0].collection + snaps[0].listed
     const flows = db
       .prepare(
-        `SELECT acquired_at AS at, cost_basis * quantity AS amt FROM inventory WHERE acquired_at IS NOT NULL
+        `SELECT acquired_at AS at, cost_basis * quantity AS amt FROM inventory
+         WHERE status != 'sold' AND quantity > 0 AND acquired_at IS NOT NULL
+         UNION ALL
+         SELECT i.acquired_at AS at, sh.cost_basis AS amt FROM sale_history sh
+         JOIN inventory i ON i.id = sh.inventory_id WHERE i.acquired_at IS NOT NULL
          UNION ALL
          SELECT sold_at AS at, -sale_price AS amt FROM sale_history`,
       )
@@ -200,23 +230,25 @@ export function portfolio(): Portfolio {
     if (span > 0 && Math.abs(denom) > 1) {
       const liveValue = value // held market value right now (collection + listed rules)
       mwr = round2((liveValue - v0 - sumF) / denom)
-      mwrNote = 'Money-weighted (Modified Dietz): your buys and sells are dated flows, so a win on small money doesn\'t dress up a big base.'
+      mwrNote = 'Money-weighted (Modified Dietz) over the weekly snapshot window only: your buys and sells after the first snapshot are dated flows. Secondary to return on cost.'
     }
-    // The index chart: collection value normalized to 100 at the first
-    // snapshot, against the index over the same span.
+    // Both chart lines start at 100 on the first snapshot; the index is
+    // rebased from the save start to that same snapshot date.
+    const spBase = bench.multipleAt(snaps[0].snapshotted_at)
     for (const s of snaps) {
       const col = s.collection + s.listed
       const idx = v0 > 0 ? (col / v0) * 100 : 100
-      chart.push({ week: s.week, collection: round2(idx), sp: round2(100 * bench.multipleAt(s.snapshotted_at)) })
+      const sp = spBase > 0 ? (bench.multipleAt(s.snapshotted_at) / spBase) * 100 : 100
+      chart.push({ week: s.week, collection: round2(idx), sp: round2(sp) })
     }
   } else if (!created) {
     created = null
   }
 
-  // Total return for the benchmark: prefer the flow-aware MWR, fall back to
-  // the simple accounting return when snapshots are too young.
-  const totalReturnPct = mwr ?? (deployedTotal > 0 ? round2((value + sold.profit) / deployedTotal - 1) : null)
-  const spReturnPct = round2(bench.spanReturnPct)
+  // Headline: return on cost = paper value + sale proceeds against every dollar
+  // deployed. The index uses the same capital and the save's full span.
+  const totalReturnPct = deployedTotal > 0 ? (value + saleProceeds) / deployedTotal - 1 : null
+  const spReturnPct = bench.spanReturnPct
   const spSameMoney = round2(deployedTotal * (1 + bench.spanReturnPct))
   const benchmarkNote = bench.note
 
@@ -271,6 +303,8 @@ export function portfolio(): Portfolio {
     spSource: bench.mode,
     income,
     incomeTotal,
+    holdingCosts,
+    holdingCostsTotal,
     chart,
     sets,
     eras,

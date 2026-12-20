@@ -60,24 +60,68 @@ export function checkAlerts() {
 // ---------------------------------------------------------------------------
 
 type Mover = { cardId: string; name: string; setName: string; image: string | null; from: number; to: number; changePct: number }
+type DigestBody = { v: number; week: string; gainers: Mover[]; losers: Mover[]; sampled: number; historyDays: number }
 
-/** Biggest movers over the trailing 7 days, from stored price history. */
+const DIGEST_VERSION = 2
+const MOVER_MIN_PCT = 0.03
+const MOVER_MIN_PRICE = 0.5
+
+/**
+ * Biggest movers over the trailing 7 days, from real stored quotes.
+ *
+ * Each card is compared with itself: its anchor quote (TCGplayer first, then
+ * normal / holofoil / any printing) a week ago against the same kind and
+ * printing now. Every card with both quotes is checked — no row cap — and
+ * simulated prices never count.
+ */
 function computeMovers(limit = 5): { gainers: Mover[]; losers: Mover[]; sampled: number } {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString()
-  // Cards with a price both a week ago and now.
   const rows = db
     .prepare(
-      `SELECT pr.card_id, c.name, s.name AS set_name, c.image_small,
-              (SELECT market FROM price_records p2 WHERE p2.card_id = pr.card_id AND p2.market IS NOT NULL AND p2.kind != 'simulated' AND p2.retrieved_at <= ? ORDER BY p2.retrieved_at DESC LIMIT 1) AS old_price,
-              (SELECT market FROM price_records p2 WHERE p2.card_id = pr.card_id AND p2.market IS NOT NULL AND p2.kind != 'simulated' ORDER BY p2.retrieved_at DESC LIMIT 1) AS new_price
-       FROM price_records pr JOIN cards c ON c.id = pr.card_id JOIN sets s ON s.id = c.set_id
-       WHERE pr.market IS NOT NULL
-       GROUP BY pr.card_id
-       HAVING old_price IS NOT NULL AND new_price IS NOT NULL AND old_price > 0.5
-       LIMIT 4000`,
+      `WITH latest AS (
+         SELECT card_id, kind, variant, market, retrieved_at,
+                ROW_NUMBER() OVER (PARTITION BY card_id, kind, variant ORDER BY retrieved_at DESC, id DESC) AS rn
+         FROM price_records
+         WHERE market IS NOT NULL AND kind != 'simulated'
+       ),
+       old AS (
+         SELECT card_id, kind, variant, market,
+                ROW_NUMBER() OVER (PARTITION BY card_id, kind, variant ORDER BY retrieved_at DESC, id DESC) AS rn
+         FROM price_records
+         WHERE market IS NOT NULL AND kind != 'simulated' AND retrieved_at <= ?
+       ),
+       anchors AS (
+         SELECT card_id, kind, variant,
+                ROW_NUMBER() OVER (
+                  PARTITION BY card_id
+                  ORDER BY CASE kind WHEN 'tcgplayer' THEN 0 ELSE 1 END,
+                           CASE variant WHEN 'normal' THEN 0 WHEN 'holofoil' THEN 1 ELSE 2 END,
+                           retrieved_at DESC, variant
+                ) AS rn
+         FROM latest WHERE rn = 1
+       )
+       SELECT l.card_id, c.name, s.name AS set_name, c.image_small,
+              o.market AS old_price, l.market AS new_price, l.retrieved_at AS new_at
+       FROM anchors a
+       JOIN latest l ON l.card_id = a.card_id AND l.kind = a.kind AND l.variant = a.variant AND l.rn = 1
+       JOIN old o ON o.card_id = a.card_id AND o.kind = a.kind AND o.variant = a.variant AND o.rn = 1
+       JOIN cards c ON c.id = a.card_id
+       JOIN sets s ON s.id = c.set_id
+       WHERE a.rn = 1`,
     )
-    .all(weekAgo) as { card_id: string; name: string; set_name: string; image_small: string | null; old_price: number; new_price: number }[]
-  const movers = rows
+    .all(weekAgo) as {
+    card_id: string
+    name: string
+    set_name: string
+    image_small: string | null
+    old_price: number
+    new_price: number
+    new_at: string
+  }[]
+  const candidates = rows.filter(
+    (r) => r.old_price > MOVER_MIN_PRICE && r.new_price > MOVER_MIN_PRICE && r.new_at >= weekAgo,
+  )
+  const movers = candidates
     .map((r) => ({
       cardId: r.card_id,
       name: r.name,
@@ -85,54 +129,91 @@ function computeMovers(limit = 5): { gainers: Mover[]; losers: Mover[]; sampled:
       image: r.image_small,
       from: round2(r.old_price),
       to: round2(r.new_price),
-      changePct: round2(r.new_price / r.old_price - 1),
+      changePct: Math.round((r.new_price / r.old_price - 1) * 10_000) / 10_000,
     }))
-    .filter((m) => Math.abs(m.changePct) > 0.03 && m.to > 0.5)
-  const byChange = movers.sort((a, b) => b.changePct - a.changePct)
-  return {
-    gainers: byChange.slice(0, limit),
-    losers: byChange.slice(-limit).reverse(),
-    sampled: rows.length,
-  }
+    .filter((m) => Math.abs(m.changePct) > MOVER_MIN_PCT)
+  const gainers = movers
+    .filter((m) => m.changePct > 0)
+    .sort((a, b) => b.changePct - a.changePct)
+    .slice(0, limit)
+  const losers = movers
+    .filter((m) => m.changePct < 0)
+    .sort((a, b) => a.changePct - b.changePct)
+    .slice(0, limit)
+  return { gainers, losers, sampled: candidates.length }
 }
 
-function buildDigest(): { week: string; gainers: Mover[]; losers: Mover[]; sampled: number } {
+/** Days of real quote history stored on this save (0 when there are none). */
+function realHistoryDays(): number {
+  const row = db
+    .prepare(`SELECT MIN(retrieved_at) AS t FROM price_records WHERE market IS NOT NULL AND kind != 'simulated'`)
+    .get() as { t: string | null }
+  if (!row.t) return 0
+  return Math.max(0, Math.floor((Date.now() - new Date(row.t).getTime()) / 86_400_000))
+}
+
+function buildDigest(): DigestBody {
   const week = weekKey()
   const { gainers, losers, sampled } = computeMovers()
-  return { week, gainers, losers, sampled }
+  return { v: DIGEST_VERSION, week, gainers, losers, sampled, historyDays: realHistoryDays() }
+}
+
+function parseDigest(raw: string): DigestBody | null {
+  try {
+    const b = JSON.parse(raw) as Partial<DigestBody>
+    if (
+      b &&
+      b.v === DIGEST_VERSION &&
+      typeof b.sampled === 'number' &&
+      typeof b.historyDays === 'number' &&
+      Array.isArray(b.gainers) &&
+      Array.isArray(b.losers)
+    ) {
+      return b as DigestBody
+    }
+  } catch {
+    /* corrupt body */
+  }
+  return null
+}
+
+function digestPayload(week: string, body: DigestBody, postedAt: string | null) {
+  return { week, postedAt, gainers: body.gainers, losers: body.losers, sampled: body.sampled, historyDays: body.historyDays }
 }
 
 /** Post this week's digest once. Called on the market tick; cheap no-op after the first call of the week. */
 export function digestTick() {
   const week = weekKey()
-  if (db.prepare(`SELECT 1 FROM market_digests WHERE week = ?`).get(week)) return
+  const existing = db.prepare(`SELECT body FROM market_digests WHERE week = ?`).get(week) as { body: string } | undefined
+  if (existing && parseDigest(existing.body)) return
   const digest = buildDigest()
-  db.prepare(`INSERT OR IGNORE INTO market_digests (week, body, posted_at) VALUES (?, ?, ?)`)
-    .run(week, JSON.stringify(digest), nowIso())
+  if (existing) {
+    db.prepare(`UPDATE market_digests SET body = ?, posted_at = ? WHERE week = ?`).run(JSON.stringify(digest), nowIso(), week)
+  } else {
+    db.prepare(`INSERT OR IGNORE INTO market_digests (week, body, posted_at) VALUES (?, ?, ?)`).run(week, JSON.stringify(digest), nowIso())
+  }
   const top = digest.gainers[0]
   const worst = digest.losers[0]
-  const summary = top && worst
-    ? `Top mover: ${top.name} ${top.changePct > 0 ? '+' : ''}${Math.round(top.changePct * 100)}%. Biggest drop: ${worst.name} ${Math.round(worst.changePct * 100)}%.`
-    : 'Not enough price history for a real digest yet.'
-  logActivity('market', `📰 Weekly market digest — ${digest.sampled} cards sampled. ${summary}`)
+  const parts: string[] = []
+  if (top) parts.push(`Top mover: ${top.name} ${top.changePct > 0 ? '+' : ''}${Math.round(top.changePct * 100)}%.`)
+  if (worst) parts.push(`Biggest drop: ${worst.name} ${Math.round(worst.changePct * 100)}%.`)
+  const summary = parts.length > 0
+    ? parts.join(' ')
+    : digest.sampled > 0
+      ? `No card moved more than ${Math.round(MOVER_MIN_PCT * 100)}%.`
+      : digest.historyDays < 14
+        ? 'Not enough price history for a real digest yet.'
+        : 'No card has real quotes a week apart yet.'
+  logActivity('market', `📰 Weekly market digest — ${digest.sampled} card${digest.sampled === 1 ? '' : 's'} compared. ${summary}`)
 }
 
 export function currentDigest() {
   const week = weekKey()
   const row = db.prepare(`SELECT * FROM market_digests WHERE week = ?`).get(week) as { week: string; body: string; posted_at: string } | undefined
-  if (row) {
-    const body = JSON.parse(row.body)
-    return { ...body, week: row.week, postedAt: row.posted_at }
-  }
-  // No digest yet this week: compute one on the fly (without persisting).
-  const digest = buildDigest()
-  return { ...digest, postedAt: null }
-}
-
-/** Backfill earlier weeks' digests from history so the Home card has context. */
-export function digestHistory(limit = 4) {
-  const rows = db.prepare(`SELECT * FROM market_digests ORDER BY week DESC LIMIT ?`).all(limit) as { week: string; body: string; posted_at: string }[]
-  return rows.map((r) => ({ week: r.week, postedAt: r.posted_at, ...JSON.parse(r.body) }))
+  const body = row ? parseDigest(row.body) : null
+  if (row && body) return digestPayload(row.week, body, row.posted_at)
+  // No current-format digest yet this week: compute one on the fly (without persisting).
+  return digestPayload(week, buildDigest(), null)
 }
 
 // ---------------------------------------------------------------------------

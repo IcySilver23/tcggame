@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import type { Portfolio, PortfolioSetRow, PortfolioPosition } from '../api'
-import { CardImg, Delta, EmptyState, fmtUsd, fmtDate, LoadFailure } from '../components'
+import { CardImg, EmptyState, fmtUsd, fmtDate, LoadFailure } from '../components'
+import { fmtRoiPct, fmtSignedUsd as signed } from '../format'
+import { Icon } from '../ui/icons'
 
 // ---------------------------------------------------------------------------
 // Portfolio — the collection as an investment.
@@ -15,7 +17,7 @@ import { CardImg, Delta, EmptyState, fmtUsd, fmtDate, LoadFailure } from '../com
 //
 // So: the standard page head, one hero carrying total return with the four
 // figures as a compact grid, and the breakdowns as rows with the money and the
-// ROI on the right where the eye already looks. Same endpoint, no new math.
+// ROI on the right where the eye already looks. Same endpoint, clearer accounting.
 // ---------------------------------------------------------------------------
 
 const pct = (n: number | null | undefined, digits = 1) =>
@@ -23,8 +25,6 @@ const pct = (n: number | null | undefined, digits = 1) =>
 
 const gainColor = (n: number | null | undefined) =>
   n == null ? 'var(--muted)' : n > 0.001 ? 'var(--green)' : n < -0.001 ? 'var(--red)' : 'var(--muted)'
-
-const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${fmtUsd(Math.abs(n))}`
 
 /** Two normalized lines, 100 at the left edge — you vs the index. */
 function BenchmarkChart({ chart, spLabel }: { chart: { week: string; collection: number; sp: number }[]; spLabel: string }) {
@@ -74,11 +74,20 @@ function PositionLine({ p }: { p: PortfolioPosition }) {
         <b className="small" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {p.name}{p.quantity > 1 ? ` ×${p.quantity}` : ''}
         </b>
-        <div className="faint small">{p.setName} · {p.gradedGrade ?? p.condition}</div>
+        <div className="faint small">
+          {p.setName} · {p.gradedGrade ?? p.condition} · 7-day market {p.marketMove ? pct(p.marketMove.changePct) : '—'}
+        </div>
       </div>
       <div style={{ textAlign: 'right', flex: 'none' }}>
-        <span className="small" style={{ color: gainColor(p.gainPct), fontWeight: 700 }}>{pct(p.gainPct)}</span>
-        <div className="faint small">{fmtUsd(p.invested)} → {fmtUsd(p.value)}</div>
+        <span className="small" style={{ color: gainColor(p.gainPct), fontWeight: 700 }}>
+          {p.packOnly ? signed(p.gain) : fmtRoiPct(p.gainPct)}
+          {!p.packOnly && <span className="faint" style={{ fontWeight: 400 }}> on cost</span>}
+        </span>
+        <div className="faint small">
+          {p.packOnly
+            ? `${fmtUsd(p.invested)} pack-cost share → ${fmtUsd(p.value)}`
+            : `${fmtUsd(p.invested)} → ${fmtUsd(p.value)}`}
+        </div>
       </div>
     </div>
   )
@@ -94,9 +103,14 @@ function BreakdownRow({ name, meta, gain, gainPct, value }: { name: string; meta
       </div>
       <div className="pf-row-nums">
         <b className="small" style={{ color: gainColor(gain), fontVariantNumeric: 'tabular-nums' }}>{signed(gain)}</b>
-        <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+        <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }} title="Return on cost: value now against cost basis">
           <span className="faint small">{fmtUsd(value)}</span>
-          <Delta pct={gainPct} />
+          <span
+            className={`small ${gainPct == null ? 'faint' : gainPct > 0.001 ? 'delta-up' : gainPct < -0.001 ? 'delta-down' : 'faint'}`}
+            style={{ fontWeight: 650 }}
+          >
+            {fmtRoiPct(gainPct)}
+          </span>
         </div>
       </div>
     </div>
@@ -117,11 +131,11 @@ export function PortfolioView() {
   useEffect(() => { load() }, [])
 
   if (status === 'error') return <LoadFailure what="your portfolio" onRetry={load} />
-  if (!pf) return <EmptyState icon="📈" text="Crunching the books…" sub="Cost bases, sale history, and snapshots." />
+  if (!pf) return <EmptyState iconName="line" text="Crunching the books…" sub="Cost bases, sale history, and snapshots." />
 
   const empty = pf.deployedTotal === 0 && pf.salesCount === 0
   if (empty) {
-    return <EmptyState icon="📈" text="No positions yet" sub="Buy a card — anywhere — and the portfolio starts keeping score." />
+    return <EmptyState iconName="line" text="No positions yet" sub="Buy a card — anywhere — and the portfolio starts keeping score." />
   }
 
   const setsSorted: PortfolioSetRow[] =
@@ -138,7 +152,7 @@ export function PortfolioView() {
     <div>
       <div className="page-head desk">
         <div className="ph-id">
-          <span className="ph-mark" aria-hidden>📈</span>
+          <span className="ph-mark" aria-hidden><Icon name="line" size={19} /></span>
           <div style={{ minWidth: 0 }}>
             <h1>Portfolio</h1>
             <div className="sub">The collection as an investment: what went in, what it's worth, and what the index would have done with the same money.</div>
@@ -147,15 +161,17 @@ export function PortfolioView() {
       </div>
 
       <div className="panel pf-hero">
-        <div className="pf-kicker">Total return</div>
+        <div className="pf-kicker">Total return on cost</div>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
           <div className="pf-big" style={{ color: gainColor(pf.totalReturnPct) }}>{pct(pf.totalReturnPct)}</div>
           <div className="right">
             <div className="small" title={pf.mwrNote}>
-              {pf.moneyWeightedReturnPct != null ? 'money-weighted' : 'vs deployed capital'}
+              {pf.moneyWeightedReturnPct != null
+                ? `money-weighted ${pct(pf.moneyWeightedReturnPct)} on weekly snapshots`
+                : 'paper value + sales vs deployed capital'}
             </div>
             <div className={`pf-verdict ${beating ? 'up' : 'down'}`}>
-              {beating ? '🥇 ahead of the index' : '📉 behind the index'}
+              <Icon name={beating ? 'trophy' : 'arrow-down-right'} size={13} /> {beating ? 'ahead of the index' : 'behind the index'}
             </div>
           </div>
         </div>
@@ -186,7 +202,7 @@ export function PortfolioView() {
 
       <div className="panel mt14">
         <div className="home-sec-head">
-          <b className="small">📈 Cardboard vs the index</b>
+          <b className="small"><Icon name="line" size={14} /> Cardboard vs the index</b>
           <span className="faint small" title={pf.benchmarkNote}>weekly snapshots, normalised to 100</span>
         </div>
         <BenchmarkChart chart={pf.chart} spLabel={spLabel} />
@@ -200,14 +216,14 @@ export function PortfolioView() {
             <b style={{ color: 'var(--gold)' }}>{pct(pf.spReturnPct)}</b>
           </div>
           <div>
-            <span className="faint small">Your total return</span>
+            <span className="faint small">Your return on cost</span>
             <b style={{ color: gainColor(pf.totalReturnPct) }}>{pct(pf.totalReturnPct)}</b>
           </div>
         </div>
         <div className="home-mini" style={{ marginTop: 8, fontWeight: beating ? 700 : 400 }}>
           {beating
-            ? '🥇 You are beating the market. The accountant is suspicious.'
-            : '📉 The index is ahead. Cardboard is a hobby first, portfolio second.'}
+            ? 'You are beating the market. The accountant is suspicious.'
+            : 'The index is ahead. Cardboard is a hobby first, portfolio second.'}
         </div>
         <div className="faint small" style={{ marginTop: 4 }}>{pf.benchmarkNote}</div>
       </div>
@@ -215,19 +231,19 @@ export function PortfolioView() {
       {(pf.best || pf.worst) && (
         <div className="panel mt14">
           <div className="home-sec-head">
-            <b className="small">🏅 Best & worst</b>
+            <b className="small"><Icon name="medal" size={14} /> Best & worst</b>
             <span className="faint small">by return on cost</span>
           </div>
           <div className="pf-positions">
             {pf.best && (
               <div>
-                <div className="faint small">⬆ BEST PERFORMER</div>
+                <div className="faint small"><Icon name="arrow-up-right" size={12} /> {pf.best.packOnly && pf.best.gain > 0 ? 'BEST PACK HIT' : 'BEST RETURN ON COST'}</div>
                 <PositionLine p={pf.best} />
               </div>
             )}
             {pf.worst && (
               <div>
-                <div className="faint small">⬇ WORST PERFORMER</div>
+                <div className="faint small"><Icon name="arrow-down-right" size={12} /> LOWEST RETURN ON COST</div>
                 <PositionLine p={pf.worst} />
               </div>
             )}
@@ -237,8 +253,11 @@ export function PortfolioView() {
 
       <div className="panel mt14">
         <div className="home-sec-head">
-          <b className="small">💵 Income while holding</b>
-          <b className="small" style={{ color: pf.incomeTotal >= 0 ? 'var(--green)' : 'var(--red)' }}>{fmtUsd(pf.incomeTotal)}</b>
+          <b className="small"><Icon name="banknote" size={14} /> Income and holding costs</b>
+        </div>
+        <div className="home-sec-head" style={{ marginTop: 6 }}>
+          <span className="faint small">Income while holding</span>
+          <b className="small" style={{ color: pf.incomeTotal > 0 ? 'var(--green)' : 'var(--muted)' }}>{fmtUsd(pf.incomeTotal)}</b>
         </div>
         {pf.income.length === 0 ? (
           <div className="home-mini">No business income yet — the collection just sits there, earning looks.</div>
@@ -248,18 +267,36 @@ export function PortfolioView() {
               <div className="pf-row" key={r.line}>
                 <div className="pf-row-main"><b className="pf-row-name">{r.line}</b></div>
                 <div className="pf-row-nums">
-                  <b className="small" style={{ color: r.total >= 0 ? 'var(--green)' : 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>{fmtUsd(r.total)}</b>
+                  <b className="small" style={{ color: 'var(--green)', fontVariantNumeric: 'tabular-nums' }}>{fmtUsd(r.total)}</b>
                 </div>
               </div>
             ))}
           </div>
         )}
+        {pf.holdingCosts.length > 0 && (
+          <>
+            <div className="home-sec-head" style={{ marginTop: 12 }}>
+              <span className="faint small">Holding costs</span>
+              <b className="small" style={{ color: 'var(--red)' }}>{signed(pf.holdingCostsTotal)}</b>
+            </div>
+            <div className="pf-rows">
+              {pf.holdingCosts.map((r) => (
+                <div className="pf-row" key={r.line}>
+                  <div className="pf-row-main"><b className="pf-row-name">{r.line}</b></div>
+                  <div className="pf-row-nums">
+                    <b className="small" style={{ color: 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>{signed(r.total)}</b>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="panel mt14">
         <div className="home-sec-head">
-          <b className="small">🗂 By era</b>
-          <span className="faint small">{pf.eras.length} series</span>
+          <b className="small"><Icon name="archive" size={14} /> By era</b>
+          <span className="faint small">{pf.eras.length} series · ROI on cost</span>
         </div>
         <div className="pf-rows">
           {pf.eras.map((e) => (
@@ -278,7 +315,7 @@ export function PortfolioView() {
       <div className="panel mt14">
         <div className="seg-bar" role="tablist" aria-label="Sort sets">
           {([
-            { id: 'roi', label: 'ROI' },
+            { id: 'roi', label: 'ROI on cost' },
             { id: 'gain', label: '$ P/L' },
             { id: 'value', label: 'Value' },
           ] as const).map((s) => (

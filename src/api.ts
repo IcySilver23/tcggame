@@ -133,7 +133,12 @@ export const api = {
   sealedForfeit: (loanId: number) =>
     post<{ ok: true; units: number; kept: number; surplus: number } | { ok: false; error: string }>(`/api/sealed/loans/${loanId}/forfeit`, {}),
 
-  pulls: () => req<import('./types').PullRow[]>('/api/pulls'),
+  pulls: (params: { limit?: number; offset?: number; q?: string; hits?: number; sort?: string } = {}) => {
+    const qs = new URLSearchParams()
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v))
+    const query = qs.toString()
+    return req<import('./types').PullHistoryPage>(`/api/pulls${query ? `?${query}` : ''}`)
+  },
   pullsSummary: () => req<{ sessions: { session_id: string; total_value: number; card_count: number; opened_at: string; hits: number }[]; sealedInStock: SealedStockRow[] }>('/api/pulls/summary'),
   /** The all-time record. Pass the session being revealed when the server
    *  already ripped it (Inventory → Sealed, a resumed box) to get the record
@@ -1042,6 +1047,12 @@ export type PortfolioEraRow = {
   gainPct: number | null
 }
 
+export type MarketMove = {
+  from: number
+  to: number
+  changePct: number
+}
+
 export type PortfolioPosition = {
   cardId: string
   name: string
@@ -1054,6 +1065,8 @@ export type PortfolioPosition = {
   value: number
   gain: number
   gainPct: number | null
+  packOnly: boolean
+  marketMove: MarketMove | null
 }
 
 export type Portfolio = {
@@ -1075,6 +1088,8 @@ export type Portfolio = {
   spSource: 'real' | 'model'
   income: { line: string; total: number }[]
   incomeTotal: number
+  holdingCosts: { line: string; total: number }[]
+  holdingCostsTotal: number
   chart: { week: string; collection: number; sp: number }[]
   sets: PortfolioSetRow[]
   eras: PortfolioEraRow[]
@@ -1248,6 +1263,8 @@ export type GradingStats = {
     returned: number
     gems: number
     pending: number
+    /** Graded slabs still in the collection or listed for sale. */
+    heldCount: number
     soldCount: number
     revenue: number
     fees: number
@@ -1325,6 +1342,7 @@ export type MarketDigest = {
   gainers: DigestMover[]
   losers: DigestMover[]
   sampled: number
+  historyDays: number
 }
 
 // ------------------------------------------------------------- Market regimes
@@ -3219,6 +3237,9 @@ export type StreamEndResult = {
   followersGain?: number
   followers?: number
   packs?: number
+  /** Packs left unopened when the stream ended, and their refund to cash. */
+  unopenedPacks?: number
+  refund?: number
   peakViewers?: number
   donationsTotal?: number
   best?: { name: string; value: number } | null
@@ -3331,6 +3352,10 @@ export type ResaleDeal = {
   message: string
   ask: number
   cards: number
+  admitted: number
+  short: number
+  charge: number
+  shelf: { used: number; capacity: number; free: number }
   preview: ResaleCard[]
   trueValueKnown: boolean
   estTrueValue: number
@@ -3379,7 +3404,7 @@ export type ResaleLedger = {
 
 // ------------------------------------------------------------- collector record
 
-export type GainerRow = {
+export type PaperGainRow = {
   cardId: string
   name: string
   image: string | null
@@ -3387,10 +3412,12 @@ export type GainerRow = {
   condition: string
   gradedGrade: string | null
   quantity: number
+  acquiredVia: string
   costBasis: number
   value: number
   gain: number
   gainPct: number | null
+  marketMove: MarketMove | null
 }
 
 export type CollectorStats = {
@@ -3415,7 +3442,7 @@ export type CollectorStats = {
     roi: number | null
     soldAt: string
   } | null
-  gainers: GainerRow[]
+  paperGains: PaperGainRow[]
   daysPlayed: number
   firstPlayed: string | null
   activeStreak: number

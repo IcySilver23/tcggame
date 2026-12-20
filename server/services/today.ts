@@ -162,7 +162,7 @@ export function todayRolls(): { rolls: TodayRoll[]; resetsAt: string; dayNumber:
   // Save snapshot — the day key IS the fired flag.
   rolls.push({
     kind: 'snapshot',
-    label: '💾 Save snapshot',
+    label: 'Save snapshot',
     detail: 'the whole save photographs itself — the last 3 live in Settings',
     amount: null,
     cadence: 'daily',
