@@ -3,6 +3,7 @@ import { markCatalogChanged, onDerivedDataChanged } from '../lib/derived-cache'
 import { valueOf, firstEditionValueOf, round2 } from './market'
 import * as sealed from './sealed'
 import { mixedPackSpec, sealedEvidenceFor } from '../catalog/sealed-evidence'
+import { promoContentsFor } from '../catalog/promo-contents'
 import * as dailydeals from './dailydeals'
 import * as tillgift from './tillgift'
 import * as vault from './vault'
@@ -51,7 +52,7 @@ db.exec(
 // stale rows are cleared on boot.
 try {
   const stale = db
-    .prepare(`DELETE FROM sealed_box_open WHERE product_id IN (SELECT id FROM pack_products WHERE kind = 'promo')`)
+    .prepare(`DELETE FROM sealed_box_open WHERE product_id IN (SELECT id FROM pack_products WHERE kind = 'promo' AND COALESCE(packs, 0) = 0)`)
     .run()
   if (stale.changes > 0) console.log('[packs] cleared', stale.changes, 'stale promo box row(s)')
 } catch { /* sealed_box_open is not ready on a fresh seed */ }
@@ -1338,10 +1339,10 @@ export function openSealed(productId: string) {
   // The custom till pack is dealt from the Promos setlist, not a pack table.
   if (product.id === tillgift.TILL_PACK_PRODUCT) return openTillPack(row, product)
 
-  // A promo product holds no packs: opening it banks one recorded promo card
-  // and nothing else. The card is granted before the stock is consumed, so a
-  // product with no priced card left errors without losing the purchase.
-  if (product.kind === 'promo') {
+  // A promo product with no packs only banks its promos. One with packs goes
+  // through the box path below so its wrappers are ripped and its promos are
+  // granted in the same ceremony.
+  if (product.kind === 'promo' && !product.packs) {
     const promos = grantPromo(product)
     if (promos.length === 0) throw new Error('No promo card is recorded for this product')
     if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
@@ -1358,6 +1359,7 @@ export function openSealed(productId: string) {
       perPack: [],
       promo: promos[0] ?? null,
       promos,
+      promoOnly: true,
     }
   }
 
@@ -1616,11 +1618,35 @@ function promoSetForYear(year: number): string | null {
  * the same card — and only cards with a live price qualify, so it is never a
  * $0 phantom.
  */
-function promoForProduct(product: { id: string; set_id: string; kind: string; release_date: string | null }): BoxPromo[] | null {
-  // A promo product hands over one of its recorded cards, and nothing else.
+function promoForProduct(product: { id: string; set_id: string; kind: string; release_date: string | null; name: string }): BoxPromo[] | null {
+  // A promo product hands over the promos its curated contents list: every
+  // recorded promo for a collection, a random draw for a promo booster, or one
+  // for a tin or blister. Extra promos recorded under another product name
+  // (Eevee V, Professor Burnet) join the pool here.
   if (product.kind === 'promo') {
+    const contents = promoContentsFor(product.name)
     const candidates = recordedPromoCandidates(product.id)
+    const have = new Set(candidates.map((c) => c.cardId))
+    type Cand = { id: string; name: string; image_small: string | null }
+    for (const id of contents.extraPromoIds ?? []) {
+      if (have.has(id)) continue
+      const hit = db.prepare('SELECT id, name, image_small FROM cards WHERE id = ?').get(id) as Cand | undefined
+      if (!hit) continue
+      const value = round2(Number(valueOf(hit.id)) || 0)
+      if (value <= 0) continue
+      candidates.push({ cardId: hit.id, name: hit.name, image: hit.image_small, value })
+      have.add(id)
+    }
     if (candidates.length === 0) return null
+    if (contents.promoPolicy === 'all') return candidates
+    if (contents.promoPolicy === 'draw') {
+      const pick = candidates.slice()
+      for (let i = pick.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[pick[i], pick[j]] = [pick[j], pick[i]]
+      }
+      return pick.slice(0, Math.max(1, contents.drawPromos ?? 1))
+    }
     return [candidates[hashStr(product.id) % candidates.length]]
   }
   // Every kind of product gets the promo cards recorded for it first: a
@@ -1831,10 +1857,10 @@ export function beginBox(productId: string) {
   // The custom till pack opens in one ceremony and leaves no box row behind.
   if (product.id === tillgift.TILL_PACK_PRODUCT) return openTillPack(row, product)
 
-  // A promo product holds no packs: it hands over its recorded promo card and
-  // nothing else, through the same path as openSealed(). There is no box row
-  // to resume, so the ceremony shows the promo and stops there.
-  if (product.kind === 'promo') {
+  // A promo product with no packs hands over its recorded promos through the
+  // same path as openSealed(). One with packs uses the normal box path so the
+  // wrappers are opened one by one.
+  if (product.kind === 'promo' && !product.packs) {
     const opened = openSealed(productId)
     return {
       ...opened,
@@ -1917,7 +1943,7 @@ export function openBoxes() {
     .prepare(
       `SELECT b.id, b.product_id, b.packs_left, b.packs_total, p.name
        FROM sealed_box_open b LEFT JOIN pack_products p ON p.id = b.product_id
-       WHERE COALESCE(p.kind, '') <> 'promo'
+       WHERE COALESCE(p.kind, '') <> 'promo' OR COALESCE(p.packs, 0) > 0
        ORDER BY b.created_at ASC`,
     )
     .all() as { id: number; product_id: string; packs_left: number; packs_total: number; name: string | null }[]

@@ -1,13 +1,42 @@
 {
  "entries": [
   {
+   "version": "1.0.3",
+   "date": "2026-12-21",
+   "title": "Every promo and pack in the box",
+   "highlights": [
+    "Sealed products such as the Eevee Evolutions Premium Collection and the Celebrations Pikachu V-UNION collections now give their promo cards and booster packs when opened.",
+    "Promo collections, tins, blisters and Elite Trainer Boxes now carry their catalogued contents, and the shop lists every promo card inside.",
+    "Where the exact booster mix of a product is not published, a modelled mix is used and stated in the product description.",
+    "Promo products with packs now open with the normal box ceremony, and products without packs stay promo-only."
+   ],
+   "features": [
+    "Bug Fixes: Many sealed products sold as promo products gave few or no promos and no booster packs. They now open with their contents: the promo cards they include and the booster packs that come in the box.",
+    "Promo collections, premium collections, tins, blisters, Build & Battle boxes and Elite Trainer Boxes that were sold as promo products now carry a catalogue of contents, covering their booster packs, cards per pack, and which promo cards they hand over.",
+    "Products still hand over every promo card they include when you open them: collections and boxes give all of theirs, while tins and blisters give one of the promo cards inside.",
+    "The First Partner Illustration Collection draws three of its nine promo cards at random, and the Paldea Adventure Chest gives its two recorded promo cards.",
+    "Promo products that carry booster packs now open with the normal box ceremony, one pack at a time, and remain resumable. Promo products with no packs keep the promo-only opening.",
+    "The Pack Shop now lists all promo cards a product includes, and shows whether it gives all of them or one of them.",
+    "Where the exact booster mix inside a product is not published, such as the Eevee Evolutions Premium Collection, the Celebrations Prime Collection and the Pikachu V-UNION collections, a modelled mix is used and the product description states it. The Paldean Fates premium collection and Tech Sticker collection give one promo of the three they list, and the Paldea Adventure Chest describes its other promo cards without handing them over because the catalogue has no separate printing for them."
+   ]
+  },
+  {
+   "version": "1.0.2",
+   "date": "2026-12-20",
+   "title": "Open more from your stock",
+   "highlights": [
+    "Bug Fix: After a pack or box summary, OPEN MORE now returns to your sealed inventory instead of the Pack Shop."
+   ],
+   "features": [
+    "Bug Fixes: The OPEN MORE button on the pack opening summary now returns to your sealed inventory in the rip room, so you can pick your next sealed product from stock instead of being sent to the Pack Shop."
+   ]
+  },
+  {
    "version": "1.0.1",
    "date": "2026-12-20",
    "title": "Promo products open again",
    "highlights": [
-    "Bug Fix: Promo-only sealed products such as the Black Star Promo collections now open and hand over their promo card instead of failing.",
-    "Inventory now sits inside Collection, and Business opens on Grading. Market opens on the Pack Shop first.",
-    "The remade welcome tutorial walks new players through the 1.0 layout, and older saves remove all Chinese sets."
+    "Bug Fix: Promo-only sealed products such as the Black Star Promo collections now open and hand over their promo card instead of failing."
    ],
    "features": [
     "Bug Fixes: Promo-only sealed products such as the Black Star Promo collections now open and hand over their promo card instead of failing on a missing pull table, and old saves clear stale half-open boxes left by failed tries.",

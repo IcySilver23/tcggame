@@ -20,6 +20,7 @@
 
 import { BUILD_BATTLE_BOXES } from './build-battle'
 import { COLLECTIONS } from './collections'
+import { promoPackMix } from './promo-contents'
 
 export type EvidenceSource = {
   label: string
@@ -2144,7 +2145,7 @@ export function packMixFor(productId: string): PackMix | null {
 
 /** Which expansion — and how many cards — the Nth wrapper of a mixed box holds. */
 export function mixedPackSpec(productId: string, index: number): { setId: string; cardsPerPack?: number } | null {
-  const mix = PACK_MIX[productId]
+  const mix = PACK_MIX[productId] ?? promoPackMix(productId)
   if (!mix) return null
   let i = Math.max(0, Math.floor(index))
   for (const segment of mix) {

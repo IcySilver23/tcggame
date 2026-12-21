@@ -18,6 +18,7 @@
 // skipped. Nothing is guessed: every row keeps its route, place and source.
 import { db } from '../lib/db'
 import { promoProductQuote } from '../catalog/promo-product-prices'
+import { promoContentsFor } from '../catalog/promo-contents'
 import { SOLD_PRODUCT_ROUTES } from './acquisitions'
 
 const PRODUCT_PLACE = /\b(box|boxed|tin|tins|blister|blisters|collection|deck|pack|packs|bundle|display|elite trainer|build & battle|premium|poster|set|kit|case|chest|album|upc)\b/i
@@ -114,16 +115,25 @@ export function syncPromoProducts(): { products: number; cards: number; linked: 
     )
     .all(...SOLD_PRODUCT_ROUTES) as PromoRow[]
 
-  const byName = db.prepare('SELECT id FROM pack_products WHERE lower(name) = lower(?) ORDER BY id LIMIT 1')
+  const byName = db.prepare('SELECT id, kind FROM pack_products WHERE lower(name) = lower(?) ORDER BY id LIMIT 1')
   const cardSet = db.prepare('SELECT set_id FROM cards WHERE id = ?')
+  const setByName = db.prepare('SELECT id FROM sets WHERE lower(name) = lower(?) ORDER BY id LIMIT 1')
+  const lookupSetId = (setName: string): string | null =>
+    (setByName.get(setName.trim()) as { id: string } | undefined)?.id ?? null
   // A quoted promo product wears one of the real TCGplayer listing photos that
   // its quote was matched from. Unquoted rows are hidden from the shelf and
   // keep no photo; an existing photo is never overwritten by a later pass.
   const insertProduct = db.prepare(
     `INSERT INTO pack_products (id, set_id, name, kind, msrp, market_price, packs, cards_per_pack, release_date, description, image_url)
-     VALUES (?, ?, ?, 'promo', NULL, NULL, 0, 0, NULL, ?, ?)
+     VALUES (?, ?, ?, 'promo', NULL, NULL, ?, ?, NULL, ?, ?)
      ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
        image_url = COALESCE(NULLIF(pack_products.image_url, ''), excluded.image_url)`,
+  )
+  // Existing promo rows pick up the curated contents on the next boot; linked
+  // shop products of other kinds keep their own shelf facts untouched.
+  const updatePromoProduct = db.prepare(
+    `UPDATE pack_products SET name = ?, set_id = ?, packs = ?, cards_per_pack = ?, description = ?
+     WHERE id = ? AND kind = 'promo'`,
   )
 
   // Group by place so one promo product is made per source product name.
@@ -149,25 +159,35 @@ export function syncPromoProducts(): { products: number; cards: number; linked: 
   const tx = db.transaction(() => {
     for (const [key, g] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       const place = g.rows[0].place.trim()
-      const existing = byName.get(place) as { id: string } | undefined
+      const existing = byName.get(place) as { id: string; kind: string } | undefined
+      const firstCard = [...g.rows].sort((a, b) => a.cardId.localeCompare(b.cardId))[0]
+      const promoSet = (cardSet.get(firstCard.cardId) as { set_id: string } | undefined)?.set_id
+      const contents = promoContentsFor(place, lookupSetId)
+      const packSet = contents.packSetId ?? promoSet
+      if (!packSet) continue
+      const description = contents.description ?? (
+        contents.packs > 0
+          ? `Sealed product with ${contents.packs} booster pack${contents.packs === 1 ? '' : 's'} and the recorded promo cards. ${contents.promoPolicy === 'all' ? 'All recorded promos are handed over.' : contents.promoPolicy === 'draw' ? `${contents.drawPromos ?? 1} recorded promos are handed over at random per box.` : 'One of the recorded promos is handed over.'}`
+          : `Promo product recorded from a source (${g.route}). It hands over one of the listed promo cards; no pack count or date is invented.`
+      )
       let productId: string
       if (existing) {
         productId = existing.id
         linked++
+        updatePromoProduct.run(place, packSet, contents.packs, contents.cardsPerPack, description, productId)
       } else {
         let id = `promo-${slug(place)}`
         if (usedIds.has(id) && usedIds.get(id) !== key) id = `${id}-${Math.abs(place.length * 31 + place.charCodeAt(place.length - 1)) % 997}`
         usedIds.set(id, key)
         productId = id
-        const firstCard = [...g.rows].sort((a, b) => a.cardId.localeCompare(b.cardId))[0]
-        const set = (cardSet.get(firstCard.cardId) as { set_id: string } | undefined)?.set_id
-        if (!set) continue
         const listingId = promoProductQuote(place)?.listings[0]?.productId
         insertProduct.run(
           id,
-          set,
+          packSet,
           place,
-          `Promo product recorded from a source (${g.route}). It hands over one of the listed promo cards; no pack count or date is invented.`,
+          contents.packs,
+          contents.cardsPerPack,
+          description,
           listingId ? `https://tcgplayer-cdn.tcgplayer.com/product/${listingId}_in_400x400.jpg` : null,
         )
         products++

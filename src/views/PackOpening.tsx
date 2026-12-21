@@ -498,6 +498,31 @@ export function PackOpeningView() {
     if (p) runCeremony(p.s, p.product, p.prevBest, p.prevPack)
   }
 
+  // Back to the rip room's sealed stock list so the next rip comes from what
+  // you already own, not the Pack Shop.
+  const openMoreFromStock = () => {
+    setSession(null)
+    setQueue([])
+    setIdx(0)
+    setStage('hold')
+    setRecord(null)
+    setBox(null)
+    setBoxTotals(null)
+    setBoxPulls([])
+    setBoxPackValues([])
+    setBoxPackCards([])
+    setOpenPacksByPage({})
+    setPage(0)
+    setPromo([])
+    setPromoThen(null)
+    setPhase('idle')
+    loadSealed()
+    loadBoxes()
+    refreshState()
+    document.querySelector('.content')?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
+  }
+
   // A promo-only product hands over its card and nothing else; there are no
   // wrappers and no cards to reveal after the promo screen.
   const finishPromoOnly = () => {
@@ -529,7 +554,7 @@ export function PackOpeningView() {
   const promoUnits = Math.max(1, bulk?.units ?? 1)
   const bulkPacks = bulk?.packsOpened ?? 0
   const bulkName = promoThen?.product?.name ?? 'That product'
-  const promoOnly = !box && Boolean(promoThen?.s.promoOnly || promoThen?.product?.kind === 'promo')
+  const promoOnly = !box && Boolean(promoThen?.s.promoOnly || (promoThen?.product?.kind === 'promo' && !(promoThen.product.packs > 0)))
 
   // Did this session's best beat the pre-session record?
   const sessionBest = useMemo(() => session?.cards.reduce((a, c) => (c.value > a.value ? c : a), session.cards[0]) ?? null, [session])
@@ -1276,7 +1301,7 @@ export function PackOpeningView() {
                 </button>
               </>
             ) : (
-              <button className="primary" onClick={() => (window.location.hash = '#/packs')}><Icon name="package-open" size={15} /> OPEN MORE</button>
+              <button className="primary" onClick={openMoreFromStock}><Icon name="package-open" size={15} /> OPEN MORE</button>
             )}
             <button className="btn-blue" onClick={() => (window.location.hash = '#/pulls-history')}><Icon name="clock" size={15} /> View pull history</button>
             <button className="ghost" onClick={() => (window.location.hash = '#/collection')}><Icon name="library" size={15} /> See it in your collection</button>

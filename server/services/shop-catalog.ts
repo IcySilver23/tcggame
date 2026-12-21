@@ -12,6 +12,7 @@
 // details in one batch.
 import { db } from '../lib/db'
 import { SEALED_EVIDENCE } from '../catalog/sealed-evidence'
+import { promoContentsFor } from '../catalog/promo-contents'
 import { miniPackFor } from '../catalog/general-mills'
 import * as dailydeals from './dailydeals'
 import * as gmpacks from './gmpacks'
@@ -57,6 +58,7 @@ export function listProducts(): ShopProductRow[] {
       // Every product shows the promos recorded for it by acquisition sources,
       // whatever its kind, merged with the published product copy (if any).
       const recorded = promoproducts.promoProductRows(id)
+      const contents = r.kind === 'promo' ? promoContentsFor(String(r.name)) : null
       const promoEntries: { cardId: string | null; name: string; image: string | null }[] = []
       if (evidence?.promos.length) {
         for (let i = 0; i < evidence.promos.length; i++) {
@@ -70,6 +72,13 @@ export function listProducts(): ShopProductRow[] {
         if (haveCards.has(x.cardId)) continue
         promoEntries.push({ cardId: x.cardId, name: x.name, image: x.image ?? null })
         haveCards.add(x.cardId)
+      }
+      for (const extraId of contents?.extraPromoIds ?? []) {
+        if (haveCards.has(extraId)) continue
+        const hit = cardRow.get(extraId) as { name: string; image_small: string | null } | undefined
+        if (!hit) continue
+        promoEntries.push({ cardId: extraId, name: hit.name, image: hit.image_small })
+        haveCards.add(extraId)
       }
       const promoList = promoEntries.length ? promoEntries.map((p) => p.name) : undefined
       return {
@@ -86,7 +95,7 @@ export function listProducts(): ShopProductRow[] {
         oop_months: facts.oopMonths,
         oop_status: facts.status,
         promos: promoList,
-        promoPolicy: promoEntries.length ? (evidence?.promos.length && evidence.promoPolicy ? evidence.promoPolicy : 'one-of') : undefined,
+        promoPolicy: promoEntries.length ? (contents ? (contents.promoPolicy === 'draw' ? 'one-of' : contents.promoPolicy) : evidence?.promos.length && evidence.promoPolicy ? evidence.promoPolicy : 'one-of') : undefined,
         // The same promos with their catalogue ids, so the till can show the
         // cards themselves. A product whose promos are named by set rather than
         // id (no promoIds) keeps the name and carries no art.
