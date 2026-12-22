@@ -1,15 +1,25 @@
 {
  "entries": [
   {
+   "version": "1.1.2",
+   "date": "2026-12-22",
+   "title": "Academy at your fingertips",
+   "highlights": [
+    "Collector's Academy now has its own button in the left sidebar, right above Settings, with a badge when chapter rewards are ready.",
+    "The What's New panel now opens by itself when you start TCG Life on a newer version, in the browser and in the installed apps.",
+    "This update also brings the big 1.1.0 changes: a brighter Card Shop, card auto-sell, the new starting tour, fake cards only from fake packs, and a cleaner phone layout."
+   ],
+   "features": [
+    "Collector's Academy now has its own button in the left sidebar, right above Settings. It uses the graduation cap icon, shows the Academy label and shows a badge when a chapter reward is ready to claim.",
+    "The Academy shortcut stays in Profile and in the Profile section menu. On the sidebar, the button is available from every screen and lights up while you are in the Academy."
+   ]
+  },
+  {
    "version": "1.1.1",
    "date": "2026-12-22",
    "title": "What's New opens for you",
    "highlights": [
-    "The What's New panel now opens by itself when you start TCG Life on a newer version, in the browser and in the installed apps. It opens once per version.",
-    "The Card Shop has a bright new storefront look, quick actions and clearer tabs. On phones, the stock picker fits without sideways scrolling.",
-    "Inventory can now auto-sell spare raw cards under a dollar limit you choose. Bulk boxes also have an Add all button to fill a bin fast.",
-    "New saves get a starting tour that walks through buying a pack, opening it and selling a card. You can replay it from Settings.",
-    "Fake cards now come only from fake packs at Local Deals, and phones get one-row Collection and Market navigation plus a Settings table that fits."
+    "The What's New panel now opens by itself when you start TCG Life on a newer version, in the browser and in the installed apps. It opens once per version."
    ],
    "features": [
     "The What's New panel now opens by itself at startup when the running version is newer than the last version this save has seen. This works on the hosted website, the Android app and the iPhone and iPad Home Screen app. The panel opens once per version and marks that version as seen.",

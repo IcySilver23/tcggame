@@ -806,6 +806,18 @@ export default function App() {
           })}
         </nav>
         <div className="rail-foot">
+          <Tooltip label="Collector's Academy" side="right">
+            <button
+              type="button"
+              className={`rail-btn${view === 'academy' ? ' is-active' : ''}`}
+              onClick={() => nav('academy')}
+              aria-label="Collector's Academy"
+            >
+              <Icon name="academy" size={18} />
+              <span>Academy</span>
+              {(state?.academyReady ?? 0) > 0 && <span className="rail-badge">{(state?.academyReady ?? 0) > 9 ? '9+' : state?.academyReady}</span>}
+            </button>
+          </Tooltip>
           <Tooltip label="Settings" side="right">
             <button
               type="button"
