@@ -5,9 +5,9 @@ import { THEMES, useStore } from '../store'
 import { EmptyState, fmtDate, fmtUsd, LoadFailure } from '../components'
 import { fmtGameDayKey } from '../format'
 import { uiSound } from '../audio'
-import { getPwaInstallState, isAndroidDevice, isIosDevice, isIosSafari, isNativeApp, promptPwaInstall, reloadToLatestApp, subscribePwaInstall } from '../pwa'
+import { getPwaInstallState, isAndroidDevice, isIpadDevice, isIosDevice, isIosSafari, isNativeApp, promptPwaInstall, reloadToLatestApp, subscribePwaInstall } from '../pwa'
 import { isLocalBackend } from '../mobile/backend'
-import { checkForHostedUpdate, type HostedUpdate } from '../appUpdate'
+import { ANDROID_APK_DOWNLOAD_URL, checkForHostedUpdate, type HostedUpdate } from '../appUpdate'
 import { Icon } from '../ui/icons'
 
 type SettingsData = Awaited<ReturnType<typeof api.settings>>
@@ -435,16 +435,30 @@ export function SettingsView() {
           ) : (
             <p className="small">You are playing in the installed app.</p>
           )
-        ) : isAndroidDevice() && isLocalBackend() ? (
-          <div className="row pwa-install-row">
-            <a
-              className="ui-btn ui-btn-primary icon-label"
-              href={`${import.meta.env.BASE_URL}TCG-Life-Android.apk`}
-              download="TCG-Life-Android.apk"
-            >
-              <Icon name="download" size={14} /> Download APK
-            </a>
-            <span className="small muted">Downloads the Android app file. Open it to install TCG Life like any app.</span>
+        ) : isAndroidDevice() ? (
+          <div>
+            <p className="small" style={{ marginBottom: 8 }}>
+              <b>Playing on Android?</b> Download the APK to keep your save in the app, not the browser tab.
+            </p>
+            <div className="row pwa-install-row">
+              <a
+                className="ui-btn ui-btn-primary icon-label"
+                href={ANDROID_APK_DOWNLOAD_URL}
+                download="TCG-Life-Android.apk"
+              >
+                <Icon name="download" size={14} /> Download APK
+              </a>
+              <span className="small muted">Downloads the Android app file. Open it to install TCG Life like any app.</span>
+            </div>
+            <ol className="install-steps-list" style={{ marginTop: 8 }}>
+              <li className="small">Tap <b>Download APK</b> and wait for the file to finish.</li>
+              <li className="small">Open the downloaded <b>TCG-Life-Android.apk</b> file.</li>
+              <li className="small">If Android asks, allow installs from your browser, then tap <b>Install</b>.</li>
+              <li className="small">Open <b>TCG Life</b> from your home screen.</li>
+            </ol>
+            <p className="faint small" style={{ marginTop: 5 }}>
+              The Android app starts with its own save, separate from this browser tab. Installing over an older TCG Life Android app keeps the app's save.
+            </p>
           </div>
         ) : install.canInstall ? (
           <div className="row pwa-install-row">
@@ -454,18 +468,16 @@ export function SettingsView() {
             <span className="small muted">Adds a home-screen icon and opens without browser controls, like an app.</span>
           </div>
         ) : install.ios ? (
-          <p className="small">
-            {isIosSafari() ? (
-              <>
-                On iPhone or iPad: tap <b>Share</b> in Safari, tap <b>Add to Home Screen</b>, then tap <b>Add</b>.
-                TCG Life then opens from your home screen with the full game and checks for updates.
-              </>
-            ) : (
-              <>
-                On iPhone or iPad: open this page in <b>Safari</b> first, then tap <b>Share</b>, <b>Add to Home Screen</b>, and <b>Add</b>.
-              </>
-            )}
-          </p>
+          <div>
+            <p className="small"><b>Playing on {isIpadDevice() ? 'iPad' : 'iPhone'}?</b> Add TCG Life to your Home Screen to play full screen and keep your save on your device.</p>
+            <ol className="install-steps-list" style={{ marginTop: 8 }}>
+              {!isIosSafari() && <li className="small">Open this page in <b>Safari</b>.</li>}
+              <li className="small">Tap the <b>Share</b> button in Safari (the square with an arrow pointing up).</li>
+              <li className="small">Scroll down and tap <b>Add to Home Screen</b>.</li>
+              <li className="small">Tap <b>Add</b>.</li>
+              <li className="small">Open <b>TCG Life</b> from your Home Screen.</li>
+            </ol>
+          </div>
         ) : (
           <p className="small">
             On Android: open the browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.

@@ -1,13 +1,27 @@
 {
  "entries": [
   {
+   "version": "1.0.13",
+   "date": "2026-12-22",
+   "title": "Play from your home screen",
+   "highlights": [
+    "On Android, the website now says Playing on Android? and shows a Download APK button with the install steps.",
+    "On iPhone and iPad, the banner says Playing on iPhone? (or iPad?) and shows the steps to add TCG Life to the Home Screen.",
+    "The banner picks the right message for your device, uses the direct APK link on every Android browser, and can be dismissed."
+   ],
+   "features": [
+    "When you open the TCG Life website in a phone or tablet browser, the banner checks your device. On Android it says Playing on Android? and shows the Download APK button with steps: tap Download APK, open the downloaded TCG-Life-Android.apk file, allow installs from your browser if Android asks, then open TCG Life from your home screen.",
+    "The Android banner links straight to the APK file on every Android browser, including the hosted GitHub Pages site. The Android app keeps its own save, separate from the browser save; installing the APK over an older TCG Life Android app keeps the app save.",
+    "On iPhone and iPad the banner says Playing on iPhone? (or Playing on iPad?) and shows the steps: tap Share in Safari, scroll down and tap Add to Home Screen, tap Add, then open TCG Life from your Home Screen. If the page is open in a browser other than Safari, the first step says to open the page in Safari.",
+    "The banner shows only in the browser. It stays hidden inside the installed Android app and the iPhone Home Screen app, and the close button hides it for that browser."
+   ]
+  },
+  {
    "version": "1.0.12",
    "date": "2026-12-22",
    "title": "GitHub Pages home",
    "highlights": [
-    "TCG Life website has moved to https://icysilver23.github.io/tcggame/ and is hosted with GitHub Pages.",
-    "The Android app now checks for updates on the new site, and version 1.0.12 is the first app build that uses it.",
-    "The iPhone home-screen app also checks the new site, and the website Android download points there."
+    "TCG Life website has moved to https://icysilver23.github.io/tcggame/ and is hosted with GitHub Pages."
    ],
    "features": [
     "The hosted website is now served from GitHub Pages at https://icysilver23.github.io/tcggame/. The old Freebuff site is no longer used.",

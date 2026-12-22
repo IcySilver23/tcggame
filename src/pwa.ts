@@ -25,6 +25,12 @@ export function isIosDevice() {
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
+export function isIpadDevice() {
+  if (typeof navigator === 'undefined') return false
+  return /ipad/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+}
+
 export function isAndroidDevice() {
   return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent)
 }
