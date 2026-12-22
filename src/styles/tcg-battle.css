@@ -2020,6 +2020,51 @@
   white-space: pre-line;
 }
 .tcg-board-wrap .tcg-card-rules b { font-weight: 800; color: #fff6c2; }
+.tcg-board-wrap .tcg-card-abilities {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 96px;
+  overflow-y: auto;
+  padding: 0 2px;
+}
+.tcg-board-wrap .tcg-card-ability {
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(5, 28, 62, .55);
+  border: 1px solid rgba(255, 255, 255, .25);
+  text-align: left;
+}
+.tcg-board-wrap .tcg-card-ability-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  background: linear-gradient(180deg, rgba(226, 112, 82, .96), rgba(156, 58, 40, .96));
+  font-size: 11px;
+  color: #fff;
+}
+.tcg-board-wrap .tcg-card-ability-tag {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, .28);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.tcg-board-wrap .tcg-card-ability-head b { flex: 1; min-width: 0; }
+.tcg-board-wrap .tcg-card-ability-note { flex: none; font-size: 8px; font-weight: 700; opacity: .85; }
+.tcg-board-wrap .tcg-card-ability-effect {
+  display: block;
+  padding: 3px 7px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: #e8f0ff;
+  white-space: pre-line;
+}
 .tcg-board-wrap .tcg-card-attacks {
   flex-basis: 100%;
   display: flex;
@@ -2585,6 +2630,9 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  max-height: 78vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 7px;
   border-radius: 12px;
   border: 2px solid rgba(255, 255, 255, .9);
@@ -2592,6 +2640,83 @@
   color: #142033;
   box-shadow: 0 14px 30px rgba(0, 0, 0, .6);
 }
+.tcg-board-wrap .tcg-inspect-abilities {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tcg-board-wrap .tcg-inspect-ability {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #b9c7d8;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: none;
+}
+.tcg-board-wrap .tcg-inspect-ability:disabled { cursor: default; }
+.tcg-board-wrap .tcg-inspect-ability-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 9px;
+  background: linear-gradient(180deg, #e57a5f, #b23e2e);
+  color: #fff;
+  font-size: 13px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.tcg-board-wrap .tcg-inspect-ability-tag {
+  flex: none;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .24);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.tcg-board-wrap .tcg-inspect-ability-head b { flex: 1; min-width: 0; font-weight: 800; }
+.tcg-board-wrap .tcg-inspect-ability-effect,
+.tcg-board-wrap .tcg-inspect-ability-hint { display: block; }
+.tcg-board-wrap .tcg-inspect-ability-effect {
+  padding: 5px 9px 6px;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #17233a;
+  white-space: pre-line;
+}
+.tcg-board-wrap .tcg-inspect-ability-hint {
+  padding: 4px 9px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #8a2f1e;
+  background: #fff1ec;
+  border-top: 1px solid #f1d3ca;
+}
+.tcg-board-wrap .tcg-inspect-ability.is-usable {
+  cursor: pointer;
+  border-color: #ffe066;
+  animation: tcgAttackReady 1.6s ease-in-out infinite;
+}
+.tcg-board-wrap .tcg-inspect-ability.is-usable .tcg-inspect-ability-head {
+  background: linear-gradient(180deg, #f09a6f, #c54d27);
+}
+.tcg-board-wrap .tcg-inspect-ability.is-usable:hover,
+.tcg-board-wrap .tcg-inspect-ability.is-usable:focus-visible {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: none;
+}
+.tcg-board-wrap .tcg-inspect-ability.is-usable:active { transform: scale(.98); }
+.tcg-board-wrap .tcg-inspect-ability.is-blocked { opacity: .7; }
 .tcg-board-wrap .tcg-inspect-attack {
   display: block;
   width: 100%;

@@ -39,6 +39,12 @@ const TIER_NAMES: Record<string, string> = {
   champion: 'Champion AI',
 }
 const REPEATABLE_ABILITIES = ['Fire Off', 'Strange Behavior', 'Psychic Embrace', 'Solar Transfer', 'Adrena-Brain']
+const PASSIVE_ABILITIES = [
+  'Counterattack Quills', 'Adaptive Evolution', 'Trap Territory', 'Enriching Oil',
+  'Electricity Pouches', 'Blooming Garden', 'Mischievous Lock', 'Well-Baked Body',
+  'Flying Entry', 'Exoskeleton', 'Poison Sacs', 'Leadership', 'Skyliner',
+  'Psychic Draw', 'Punk Up',
+]
 const TARGET_TRAINERS = ['Switch', 'Potion', 'Penny', 'Rare Candy', 'Energy Switch']
 
 function tierName(id: string | null): string {
@@ -900,17 +906,24 @@ export function BattleBoard({
     return false
   }
 
-  const abilityDisabled = (pokemon: TcgBattlePokemon, card: TcgBattleCard, index: number): boolean => {
-    if (!playerTurn || busy) return true
+  const abilityState = (pokemon: TcgBattlePokemon, card: TcgBattleCard, index: number): { usable: boolean; reason: string } => {
     const ability = card.abilities[index]
-    if (!ability || ability.supported === false) return true
+    if (!ability) return { usable: false, reason: 'No ability.' }
+    if (PASSIVE_ABILITIES.includes(ability.name)) return { usable: false, reason: 'Passive — always on.' }
+    if (ability.supported === false) return { usable: false, reason: 'Not supported in this battle yet.' }
+    if (!playerTurn) return { usable: false, reason: 'Not your turn.' }
+    if (isSetup) return { usable: false, reason: 'Not during setup.' }
+    if (busy) return { usable: false, reason: 'Wait for the action to finish.' }
+    if (battle.finished) return { usable: false, reason: 'Battle finished.' }
     const key = `${pokemon.instanceId}:${ability.name}`
-    if (battle.flags.abilityUsed.includes(key) && !REPEATABLE_ABILITIES.includes(ability.name)) return true
-    return false
+    if (battle.flags.abilityUsed.includes(key) && !REPEATABLE_ABILITIES.includes(ability.name)) {
+      return { usable: false, reason: 'Already used this turn.' }
+    }
+    return { usable: true, reason: 'Use this ability.' }
   }
 
   const useAbility = (target: TcgBattleTarget, abilityIndex: number) => {
-    if (!playerTurn || busy) return
+    if (!playerTurn || isSetup || busy) return
     send({ type: 'use-ability', target, abilityIndex })
   }
 
@@ -1347,6 +1360,20 @@ export function BattleBoard({
                   {selectedCard.effect?.trim() && <span>{selectedCard.effect}</span>}
                 </div>
               )}
+              {selectedCard.supertype === 'Pokémon' && selectedCard.abilities.length > 0 && (
+                <div className="tcg-card-abilities">
+                  {selectedCard.abilities.map((ability, index) => (
+                    <div className="tcg-card-ability" key={index}>
+                      <div className="tcg-card-ability-head">
+                        <span className="tcg-card-ability-tag">{PASSIVE_ABILITIES.includes(ability.name) ? 'Passive' : 'Ability'}</span>
+                        <b>{ability.name}</b>
+                        {ability.supported === false && <span className="tcg-card-ability-note">not supported</span>}
+                      </div>
+                      <span className="tcg-card-ability-effect">{ability.effect}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {selectedCard.supertype === 'Pokémon' && selectedCard.attacks.length > 0 && (
                 <div className="tcg-card-attacks">
                   {selectedCard.attacks.map((attack) => (
@@ -1497,6 +1524,40 @@ export function BattleBoard({
               <CardImg src={card.imageSmall} alt={card.name} cardId={card.id} rarity={card.rarity} noZoom />
               {card.supertype === 'Pokémon' ? (
                 <div className="tcg-inspect-attacks">
+                  {card.abilities.length > 0 && (
+                    <div className="tcg-inspect-abilities">
+                      {card.abilities.map((ability, abilityIndex) => {
+                        const passive = PASSIVE_ABILITIES.includes(ability.name)
+                        const status = ownTarget && ownPokemon
+                          ? abilityState(ownPokemon, card, abilityIndex)
+                          : { usable: false, reason: '' }
+                        return (
+                          <button
+                            type="button"
+                            key={`ability-${abilityIndex}`}
+                            className={`tcg-inspect-ability${status.usable ? ' is-usable' : ownTarget ? ' is-blocked' : ''}`}
+                            disabled={!status.usable}
+                            aria-label={status.usable ? `Use ability ${ability.name}` : `${ability.name} ability`}
+                            onClick={() => {
+                              if (!ownTarget || !status.usable) return
+                              setInspectCard(null)
+                              useAbility(ownTarget, abilityIndex)
+                            }}
+                          >
+                            <span className="tcg-inspect-ability-head">
+                              <Icon name="sparkles" size={12} />
+                              <span className="tcg-inspect-ability-tag">{passive ? 'Passive' : 'Ability'}</span>
+                              <b>{ability.name}</b>
+                            </span>
+                            <span className="tcg-inspect-ability-effect">{ability.effect}</span>
+                            {ownTarget && !status.usable && status.reason && (
+                              <span className="tcg-inspect-ability-hint">{status.reason}</span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                   {card.attacks.length === 0 && <div className="tcg-inspect-noattack">No attacks.</div>}
                   {card.attacks.map((attack) => {
                     const locked = Boolean(playerActive && playerActive.lockedAttackName === attack.name && playerActive.lockedAttackTurn === battle.turn)
@@ -1546,41 +1607,27 @@ export function BattleBoard({
                         : <AttackCost cost={Array.from({ length: Math.max(0, card.retreat ?? 0) }, () => 'Colorless')} />}
                     </span>
                   </div>
-                  {!isSetup && ownTarget && ownPokemon && (
+                  {!isSetup && ownActive && ownTarget && ownPokemon && playerActiveCard && (
                     <div className="tcg-inspect-actions">
-                      {ownActive && playerActiveCard && (
-                        <button
-                          type="button"
-                          className={`tcg-inspect-btn${retreatMode ? ' on' : ''}`}
-                          disabled={!canRetreat || busy}
-                          title={
-                            canRetreat
-                              ? `Retreat cost ${retreatCost}. Choose a Benched Pokémon to send out.`
-                              : battle.flags.retreated
-                                ? 'Already retreated this turn.'
-                                : player.bench.length === 0
-                                  ? 'No Benched Pokémon to send out.'
-                                  : playerActive?.retreatLockNext
-                                    ? 'This Pokémon cannot retreat this turn.'
-                                    : `Needs ${retreatCost} attached Energy to retreat.`
-                          }
-                          onClick={() => { setInspectCard(null); setSelectedHand(null); setRetreatMode(true) }}
-                        >
-                          {retreatMode ? 'Choose Bench…' : `Retreat (${retreatCost})`}
-                        </button>
-                      )}
-                      {card.abilities.map((ability, abilityIndex) => (
-                        <button
-                          type="button"
-                          key={abilityIndex}
-                          className="tcg-inspect-btn"
-                          disabled={abilityDisabled(ownPokemon, card, abilityIndex)}
-                          title={`${ability.name}: ${ability.effect}${ability.supported === false ? ' (not supported in this build)' : ''}`}
-                          onClick={() => { setInspectCard(null); useAbility(ownTarget, abilityIndex) }}
-                        >
-                          <Icon name="sparkles" size={12} /> {ability.name}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        className={`tcg-inspect-btn${retreatMode ? ' on' : ''}`}
+                        disabled={!canRetreat || busy}
+                        title={
+                          canRetreat
+                            ? `Retreat cost ${retreatCost}. Choose a Benched Pokémon to send out.`
+                            : battle.flags.retreated
+                              ? 'Already retreated this turn.'
+                              : player.bench.length === 0
+                                ? 'No Benched Pokémon to send out.'
+                                : playerActive?.retreatLockNext
+                                  ? 'This Pokémon cannot retreat this turn.'
+                                  : `Needs ${retreatCost} attached Energy to retreat.`
+                        }
+                        onClick={() => { setInspectCard(null); setSelectedHand(null); setRetreatMode(true) }}
+                      >
+                        {retreatMode ? 'Choose Bench…' : `Retreat (${retreatCost})`}
+                      </button>
                     </div>
                   )}
                 </div>

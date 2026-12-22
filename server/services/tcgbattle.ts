@@ -440,7 +440,7 @@ const SUPPORTED_ABILITY_NAMES = new Set([
   'Counterattack Quills', 'Adaptive Evolution', 'Trap Territory', 'Enriching Oil',
   'Electricity Pouches', 'Blooming Garden', 'Mischievous Lock', 'Well-Baked Body',
   'Flying Entry', 'Exoskeleton', 'Poison Sacs', 'Leadership', 'Skyliner',
-  'Psychic Draw', 'Punk Up',
+  'Psychic Draw', 'Punk Up', 'Instruct',
 ])
 
 const SUPPORTED_TRAINER_NAMES = new Set<string>([
@@ -2985,6 +2985,13 @@ function applyAbility(
         log(state, side, 'ability', { name: ability.name, found: found ?? null })
         done()
       })
+      return
+    }
+    case 'Instruct': {
+      const need = Math.max(0, 3 - player.hand.length)
+      if (need > 0) drawCards(state, side, need)
+      log(state, side, 'ability', { name: ability.name, drawn: need })
+      done()
       return
     }
     case 'Counterattack Quills':
@@ -6210,6 +6217,12 @@ export function chooseAiAction(view: AiView): BattleAction {
       const abilityUsedAnywhere = (name: string) => view.flags.abilityUsed.some((used) => used.endsWith(`:${name}`))
       let usable = false
       switch (ability.name) {
+        case 'Instruct':
+          usable = view.self.hand.length < 3 && view.self.deckCount > 0
+          break
+        case 'Strange Behavior':
+          usable = candidate.pokemon.hp > 10 && allOwn.some((p) => p !== candidate.pokemon && p.hp < p.maxHp)
+          break
         case 'Tandem Unit':
           usable = view.self.bench.length < BENCH_SIZE && view.self.deckCount > 0
           break
