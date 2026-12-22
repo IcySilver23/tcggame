@@ -1,14 +1,29 @@
 {
  "entries": [
   {
+   "version": "1.1.7",
+   "date": "2026-12-22",
+   "title": "A lighter Chain and Consignment counter",
+   "highlights": [
+    "The Chain and Consignment tabs are now compact, with summary tiles in place of long paragraphs.",
+    "Store shelves and recent sales sit inside folded sections, so Chain opens without walls of text.",
+    "Consignment's counter list and history now fold away, leaving offers and key numbers on screen.",
+    "Hiring lists in Chain drop their long blurbs while keeping pay, stars and actions."
+   ],
+   "features": [
+    "The Chain header now shows three summary tiles (Revenue, Rent & wages, Net this week) and a short locations and pool line. Each store card replaces its three stacked panels with four compact stats (week net, leak risk, lifetime, shelf) and one short status line for revenue, costs, audits and trucks.",
+    "On the shelf and Recent sales are now folded by default, with counts in their headers. Opening either fold still shows the full table and its actions, and an empty shelf shows a short one-line empty state.",
+    "The Consignment header explains your cut in one short line and uses three summary tiles: Commission earned, On the counter and Offers waiting. Offers stay visible so they can be accepted or passed, while the on-the-counter list and Consignment history fold away with their counts.",
+    "Chain hiring lists no longer show candidate blurbs; stars, pay, ratings and actions stay. The regional manager hiring list, open-location explanation, shared pool description and Intel scoring tips are shorter or folded behind expandable rows.",
+    "Only the shop interface is simplified. Consignment offers, payouts, hiring, audits, store actions and chain finances are unchanged."
+   ]
+  },
+  {
    "version": "1.1.6",
    "date": "2026-12-22",
    "title": "A cleaner read on the table",
    "highlights": [
-    "Yard Sale peeks no longer guess a cent value — each pile just describes what is on top.",
-    "Yard Sale tables now guarantee some multi-card stacks, including piles above the bargain bin.",
-    "The pile tag shows ×2 or more, and buying a stack brings home every copy at its full worth.",
-    "The Yard Sales guide now explains the cleaner peeks and stack tags."
+    "Yard Sale peeks describe only what is on top, stacks are guaranteed and tagged, and stack prices count every copy."
    ],
    "features": [
     "Yard Sale peeks no longer start with a guess such as Looks like 5¢ of card. Each peek now only describes what is on top of the pile, like A shiny one in a penny sleeve, kept out of the sun. Peeks are still the only clue to a pile's quality, and the Yard Sales guide now describes them that way.",

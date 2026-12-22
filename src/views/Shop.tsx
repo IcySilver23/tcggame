@@ -1907,13 +1907,14 @@ function ConsignmentPanel() {
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <b className="small"><Icon name="handshake" size={15} /> Consignment counter</b>
-          <div className="faint small">Locals leave cards with you; you price the shelf, sell to walk-ins, and keep a {Math.round(data.commissionPct * 100)}% cut. Their patience runs out — price fairly or showcase their cardboard for free.</div>
+          <div className="faint small">Price locals' cards on your shelf — you keep {Math.round(data.commissionPct * 100)}% when they sell.</div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div className="faint small">Commission earned</div>
-          <div className="price">{fmtUsd(data.earned)}</div>
-          <div className="faint small">{data.active.length}/{data.slots} counter slots in use</div>
-        </div>
+      </div>
+
+      <div className="shop-money-mini mt10">
+        <div><span>Commission earned</span><b>{fmtUsd(data.earned)}</b></div>
+        <div><span>On the counter</span><b>{data.active.length}/{data.slots}</b></div>
+        <div><span>Offers waiting</span><b>{data.offers.length}</b></div>
       </div>
 
       {data.offers.length > 0 && (
@@ -1957,9 +1958,9 @@ function ConsignmentPanel() {
       )}
 
       {data.active.length > 0 && (
-        <>
-          <b className="small mt10" style={{ display: 'block' }}>On the counter</b>
-          <div className="shop-table-wrap mt8">
+        <details className="shop-fold">
+          <summary><Icon name="box" size={14} /> On the counter ({data.active.length}/{data.slots})</summary>
+          <div className="shop-table-wrap">
             <table className="table">
               <thead><tr><th style={{ textAlign: 'left' }}>Card</th><th>Owner</th><th>Ask</th><th>Market</th><th>Your cut</th><th>Patience</th><th></th></tr></thead>
               <tbody>
@@ -1984,17 +1985,17 @@ function ConsignmentPanel() {
               </tbody>
             </table>
           </div>
-        </>
+        </details>
       )}
 
       {data.offers.length === 0 && data.active.length === 0 && (
-        <div className="faint small mt8">No consignments right now — word gets around as your reputation grows.</div>
+        <div className="faint small mt8">No consignments right now — reputation brings more.</div>
       )}
 
       {data.history.length > 0 && (
-        <details style={{ marginTop: 8 }}>
-          <summary className="faint small" style={{ cursor: 'pointer' }}>Consignment history ({data.history.length})</summary>
-          <div className="shop-table-wrap mt8">
+        <details className="shop-fold">
+          <summary><Icon name="clock" size={14} /> Consignment history ({data.history.length})</summary>
+          <div className="shop-table-wrap">
             <table className="table">
               <tbody>
                 {data.history.map((c) => (
@@ -2095,15 +2096,13 @@ function FranchisePanel() {
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div>
             <b className="small"><Icon name="building" size={15} /> The Chain</b>
-            <div className="faint small">{stores.length + 1} location{stores.length + 1 === 1 ? '' : 's'} · shared shelf pool {data.sharedPool.used}/{data.sharedPool.cap} rows</div>
+            <div className="faint small">{stores.length + 1} location{stores.length + 1 === 1 ? '' : 's'} · pool {data.sharedPool.used}/{data.sharedPool.cap} rows</div>
           </div>
-          <div className="right">
-            <div className="faint small">Chain books this week</div>
-            <div className="price" style={{ color: data.chainPnl.net >= 0 ? 'var(--good, var(--green))' : 'var(--red)' }}>
-              {data.chainPnl.net >= 0 ? '+' : '−'}{fmtUsd(Math.abs(data.chainPnl.net))}
-            </div>
-            <div className="faint small">{fmtUsd(data.chainPnl.revenue)} revenue − {fmtUsd(data.chainPnl.costs)} rent & wages</div>
-          </div>
+        </div>
+        <div className="shop-money-mini mt10">
+          <div><span>Revenue</span><b>{fmtUsd(data.chainPnl.revenue)}</b></div>
+          <div><span>Rent & wages</span><b>{fmtUsd(data.chainPnl.costs)}</b></div>
+          <div><span>Net this week</span><b style={{ color: data.chainPnl.net >= 0 ? 'var(--good, var(--green))' : 'var(--red)' }}>{data.chainPnl.net >= 0 ? '+' : '−'}{fmtUsd(Math.abs(data.chainPnl.net))}</b></div>
         </div>
 
         {/* ---- Regional manager ------------------------------------------ */}
@@ -2115,7 +2114,7 @@ function FranchisePanel() {
                 <b className="small"><Icon name="map" size={15} /> {data.regional.name}</b>
                 <LoyaltyMeter l={data.regional.loyalty} compact />
               </div>
-              <div className="faint small mt4"><Stars n={data.regional.quality} /> {fmtUsd(data.regional.wage)}/day ({fmtUsd(data.regional.weeklyCost)}/week) — runs the region, files the {data.regional.reportDay} report · unlocks {data.regional.unlocks}</div>
+              <div className="faint small mt4"><Stars n={data.regional.quality} /> {fmtUsd(data.regional.wage)}/day · reports {data.regional.reportDay} · unlocks {data.regional.unlocks}</div>
             </div>
             <button className="small" disabled={busy} onClick={async () => {
               if (!confirm(`Let ${data.regional!.name} go? The regional office empties, coaching ends, and store #3's slot locks until you hire a new regional.`)) return
@@ -2141,9 +2140,9 @@ function FranchisePanel() {
           )}
           </>
         ) : data.regionalCandidates.length > 0 ? (
-          <div className="mt10">
-            <b className="small" style={{ display: 'block' }}><Icon name="map" size={15} /> The regional office — three doors need a map</b>
-            <div className="faint small">A regional manager runs the district manager, tightens every till in the chain, and unlocks store #3. Reports Fridays.</div>
+          <details className="shop-fold">
+            <summary><Icon name="map" size={14} /> Hire a regional manager ({data.regionalCandidates.length})</summary>
+            <div className="faint small">Runs the district, tightens every till and unlocks store #3. Reports Fridays.</div>
             <div className="grid cols3 mt8" style={{ gap: 8 }}>
               {data.regionalCandidates.map((c) => (
                 <div key={c.name} className="shop-tray">
@@ -2152,7 +2151,6 @@ function FranchisePanel() {
                     <span className="price">{fmtUsd(c.wage)}/d</span>
                   </div>
                   <Stars n={c.quality} />
-                  <div className="faint small mt4" style={{ minHeight: 28 }}>{c.blurb}</div>
                   <button className="small mt8" style={{ width: '100%' }} disabled={busy} onClick={async () => {
                     setBusy(true)
                     try {
@@ -2164,7 +2162,7 @@ function FranchisePanel() {
                 </div>
               ))}
             </div>
-          </div>
+          </details>
         ) : null}
 
         {/* ---- District manager ----------------------------------------- */}
@@ -2176,7 +2174,7 @@ function FranchisePanel() {
                 <b className="small"><Icon name="users" size={15} /> {dm.name}</b>
                 <LoyaltyMeter l={dm.loyalty} compact />
               </div>
-              <div className="faint small mt4"><Stars n={dm.quality} /> {fmtUsd(dm.wage)}/day ({fmtUsd(dm.weeklyCost)}/week) — coaches the floors, chases shrink</div>
+              <div className="faint small mt4"><Stars n={dm.quality} /> {fmtUsd(dm.wage)}/day · coaches the floors</div>
             </div>
             <div className="row" style={{ gap: 6 }}>
               <button className="small" disabled={busy} onClick={async () => {
@@ -2221,7 +2219,6 @@ function FranchisePanel() {
                         <span className="price">{fmtUsd(c.wage)}/d</span>
                       </div>
                       <Stars n={c.quality} />
-                      <div className="faint small mt4" style={{ minHeight: 28 }}>{c.blurb}</div>
                       <button className="small mt8" style={{ width: '100%' }} disabled={busy} onClick={async () => {
                         setBusy(true)
                         try {
@@ -2244,7 +2241,6 @@ function FranchisePanel() {
                             <span className="price">{fmtUsd(c.counterWage)}→{fmtUsd(Math.max(c.counterWage + 6, Math.round((9 + c.quality * 4) * 4) / 4))}/d</span>
                           </div>
                           <Stars n={c.quality} />
-                          <div className="faint small mt4" style={{ minHeight: 28 }}>{c.blurb}</div>
                           <button className="small mt8" style={{ width: '100%' }} disabled={busy} onClick={async () => {
                             setBusy(true)
                             try {
@@ -2290,7 +2286,7 @@ function FranchisePanel() {
             ) : (
               <>
                 <b className="small"><Icon name="building" size={15} /> Open location {slot.id}</b>
-                <div className="faint small mt4">Another set of doors under your name. Same rules: you stock it, a manager runs the till — and a cheap one sometimes runs it for themselves.</div>
+                <div className="faint small mt4">Another set of doors. You stock it; a manager runs the till.</div>
                 <div className="row mt10" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   <input className="input" style={{ width: 220 }} placeholder="Location name — e.g. Eastgate" value={d.name} maxLength={40} onChange={(e) => setDraft(slot.id, { name: e.target.value })} />
                   <select className="input" style={{ width: 190 }} value={d.tier} onChange={(e) => setDraft(slot.id, { tier: e.target.value })}>
@@ -2308,7 +2304,6 @@ function FranchisePanel() {
                             <span className="price">{fmtUsd(c.counterWage)}→{fmtUsd(c.wage)}/d</span>
                           </div>
                           <Stars n={c.quality} />
-                          <div className="faint small mt4" style={{ minHeight: 28 }}>{c.blurb}</div>
                         </div>
                       ))}
                     </div>
@@ -2323,14 +2318,13 @@ function FranchisePanel() {
                         <span className="price">{fmtUsd(c.wage)}/d</span>
                       </div>
                       <Stars n={c.quality} />
-                      <div className="faint small mt4" style={{ minHeight: 28 }}>{c.blurb}</div>
                     </div>
                   ))}
                 </div>
                 <div className="row mt10" style={{ justifyContent: 'space-between' }}>
                   <span className="faint small">
                     {d.viaInternal && picked
-                      ? `${picked.name} steps up: no signing fee — due at signing is just the ${fmtUsd(promoteDown)} deposit. They leave a gap at the flagship counter.`
+                      ? `${picked.name} steps up — no signing fee, just the ${fmtUsd(promoteDown)} deposit. Leaves a gap at the counter.`
                       : `Due at signing: ${fmtUsd(down)} (deposit + one week of ${chosen.name}'s wage)`}
                   </span>
                   <div className="row" style={{ gap: 8 }}>
@@ -2372,7 +2366,7 @@ function FranchisePanel() {
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <b className="small"><Icon name="package" size={15} /> Shared shelf pool</b>
-            <div className="faint small">Ship from your collection to any store — or move stock between stores (a day on the truck, and cheap managers lose crates).</div>
+            <div className="faint small">Ship cards to any store, or move stock between stores (1 day on the truck).</div>
           </div>
           <button className="small" onClick={togglePool}>{poolOpen ? 'Close' : 'Ship / transfer'}</button>
         </div>
@@ -2508,15 +2502,18 @@ function IntelPanel(props: { reload: () => void; toast: (msg: string, kind?: 'go
             </tbody>
             </table>
           </div>
-          <div className="small faint" style={{ marginTop: 8 }}>
-            <ShopTipList
-              items={[
-                { icon: 'users', label: 'Walk-ins', text: <>reputation, manager and counter staff set the traffic</> },
-                { icon: 'coins', label: 'Ask vs market', text: <>the price on the card decides whether the traffic converts</> },
-                { icon: 'truck', label: 'Moves', text: <>a cross-store transfer takes a day; cheap managers lose crates</> },
-              ]}
-            />
-          </div>
+          <details className="shop-fold">
+            <summary>How moves are scored</summary>
+            <div className="small faint">
+              <ShopTipList
+                items={[
+                  { icon: 'users', label: 'Walk-ins', text: <>reputation, manager and staff set the traffic</> },
+                  { icon: 'coins', label: 'Ask vs market', text: <>price decides whether traffic converts</> },
+                  { icon: 'truck', label: 'Moves', text: <>a transfer takes a day; cheap managers lose crates</> },
+                ]}
+              />
+            </div>
+          </details>
         </div>
       )}
     </div>
@@ -2838,22 +2835,14 @@ function StoreCard(props: {
 
       {s.loyalty.interim && <InterimCover s={s} busy={busy} reload={reload} toast={toast} />}
 
-      <div className="grid cols3 mt10">
-        <div className="panel">
-          <div className="faint small">This week's books (store #{s.id})</div>
-          <div className="price" style={{ color: s.pnl.net >= 0 ? 'var(--good, var(--green))' : 'var(--red)' }}>{s.pnl.net >= 0 ? '+' : '−'}{fmtUsd(Math.abs(s.pnl.net))}</div>
-          <div className="faint small">{fmtUsd(s.pnl.revenue)} revenue − {fmtUsd(s.pnl.costs)} rent & wages</div>
-        </div>
-        <div className="panel">
-          <div className="faint small">Till honesty</div>
-          <div className="price" style={{ color: s.leakChance > 0.2 ? 'var(--red)' : 'var(--good, var(--green))' }}>{Math.round(s.leakChance * 100)}% leak risk</div>
-          <div className="faint small">{s.skimStreak > 0 ? `${s.skimStreak} clean audit${s.skimStreak === 1 ? '' : 's'} — trust building${dm ? ' · DM watching' : ''}` : `audit to keep them honest${dm ? ' · DM watching' : ''}`}</div>
-        </div>
-        <div className="panel">
-          <div className="faint small">Lifetime at this location</div>
-          <div className="price">{fmtUsd(s.lifetimeRevenue - s.lifetimeCost)}</div>
-          <div className="faint small">{s.customerCount} sales · {s.shelfRows}/{s.shelfCap} rows{s.inTransit > 0 ? ` · ${s.inTransit} on the truck` : ''}</div>
-        </div>
+      <div className="shop-money-mini mt10">
+        <div><span>This week</span><b style={{ color: s.pnl.net >= 0 ? 'var(--good, var(--green))' : 'var(--red)' }}>{s.pnl.net >= 0 ? '+' : '−'}{fmtUsd(Math.abs(s.pnl.net))}</b></div>
+        <div><span>Leak risk</span><b style={{ color: s.leakChance > 0.2 ? 'var(--red)' : 'var(--good, var(--green))' }}>{Math.round(s.leakChance * 100)}%</b></div>
+        <div><span>Lifetime</span><b>{fmtUsd(s.lifetimeRevenue - s.lifetimeCost)}</b></div>
+        <div><span>Shelf</span><b>{s.shelfRows}/{s.shelfCap}</b></div>
+      </div>
+      <div className="faint small mt8">
+        {fmtUsd(s.pnl.revenue)} revenue − {fmtUsd(s.pnl.costs)} costs · {s.skimStreak > 0 ? `${s.skimStreak} clean audit${s.skimStreak === 1 ? '' : 's'}${dm ? ' · DM watching' : ''}` : `audit to keep honest${dm ? ' · DM watching' : ''}`}{s.inTransit > 0 ? ` · ${s.inTransit} on the truck` : ''}
       </div>
 
       <div className="row mt10" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -2879,32 +2868,35 @@ function StoreCard(props: {
       </div>
 
       {s.shelves.length === 0 ? (
-        <div className="faint small mt8">Empty shelves — the doors stay dark until you ship stock over (use the shared pool below the stores).</div>
+        <div className="faint small mt8">Empty shelves — ship stock from the shared pool below.</div>
       ) : (
-        <div className="shop-table-wrap mt10">
-          <table className="table">
-            <thead><tr><th style={{ textAlign: 'left' }}>On the shelf</th><th>Set</th><th>Ask</th><th>Market</th><th></th></tr></thead>
-            <tbody>
-              {s.shelves.map((r: FranchiseShelfRow) => (
-                <tr key={r.id}>
-                  <td style={{ textAlign: 'left' }}><b className="small">{r.name}</b>{r.quantity > 1 && ` ×${r.quantity}`}</td>
-                  <td className="faint small">{r.set_name}</td>
-                  <td className="price">{fmtUsd(r.ask)}</td>
-                  <td className="faint small">{fmtUsd(r.anchor)} {r.delta != null && <span className={`badge ${r.delta < -0.1 ? 'below' : r.delta > 0.15 ? 'above' : 'at'}`} style={{ fontSize: 9 }}>{r.delta > 0 ? '+' : ''}{Math.round(r.delta * 100)}%</span>}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <StoreRowActions r={r} s={s} siblings={siblings} busy={busy} reload={reload} transfer={transfer} toast={toast} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <details className="shop-fold">
+          <summary><Icon name="box" size={14} /> On the shelf ({s.shelfRows}/{s.shelfCap} rows)</summary>
+          <div className="shop-table-wrap">
+            <table className="table">
+              <thead><tr><th style={{ textAlign: 'left' }}>On the shelf</th><th>Set</th><th>Ask</th><th>Market</th><th></th></tr></thead>
+              <tbody>
+                {s.shelves.map((r: FranchiseShelfRow) => (
+                  <tr key={r.id}>
+                    <td style={{ textAlign: 'left' }}><b className="small">{r.name}</b>{r.quantity > 1 && ` ×${r.quantity}`}</td>
+                    <td className="faint small">{r.set_name}</td>
+                    <td className="price">{fmtUsd(r.ask)}</td>
+                    <td className="faint small">{fmtUsd(r.anchor)} {r.delta != null && <span className={`badge ${r.delta < -0.1 ? 'below' : r.delta > 0.15 ? 'above' : 'at'}`} style={{ fontSize: 9 }}>{r.delta > 0 ? '+' : ''}{Math.round(r.delta * 100)}%</span>}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <StoreRowActions r={r} s={s} siblings={siblings} busy={busy} reload={reload} transfer={transfer} toast={toast} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
 
       {s.recent.length > 0 && (
-        <div className="mt10">
-          <b className="small">Recent sales at {s.name}</b>
-          <div className="shop-table-wrap mt8">
+        <details className="shop-fold">
+          <summary><Icon name="receipt" size={14} /> Recent sales ({s.recent.length})</summary>
+          <div className="shop-table-wrap">
             <table className="table">
               <thead><tr><th style={{ textAlign: 'left' }}>Card</th><th>Buyer</th><th>Booked</th><th>Skimmed</th><th>When</th></tr></thead>
               <tbody>
@@ -2920,7 +2912,7 @@ function StoreCard(props: {
               </tbody>
             </table>
           </div>
-        </div>
+        </details>
       )}
     </div>
   )
