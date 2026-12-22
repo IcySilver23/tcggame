@@ -360,7 +360,7 @@ function cardWithPrices(row: Record<string, unknown>): Record<string, unknown> {
 // What's New — the in-game changelog. Versions ship in CHANGELOG.json (bundled
 // at build time); the save remembers which version it last caught up to.
 import changelogData from '../CHANGELOG.json'
-type ChangelogEntry = { version: string; date: string; title: string; features: string[] }
+type ChangelogEntry = { version: string; date: string; title: string; highlights?: string[]; categories?: { name: string; items: string[] }[]; features: string[] }
 const CHANGELOG = (changelogData as { entries: ChangelogEntry[] }).entries
 
 // Card art on the app's own origin, for anything that has to READ the pixels.

@@ -45,6 +45,7 @@ const cmp = (a, b) => {
 // ("all 288 updates", "12 versions", "40 chapters shipped") rather than any
 // number that happens to sit before the word "release".
 const COUNT = /\b(?:all|every|each|the)\s+\d[\d,]*[\s-]+(?:updates?|releases?|versions?|chapters?)\b|\b\d[\d,]*[\s-]+(?:updates?|versions?|chapters? shipped)\b/i
+const CATEGORY_ORDER = ['New Content', 'Bug fixes', 'Patches']
 
 if (entries.length === 0) problems.push('CHANGELOG.json has no entries')
 
@@ -63,6 +64,39 @@ for (const [i, e] of entries.entries()) {
   }
   if (!seenByVersion.has(e?.version)) seenByVersion.set(e?.version, [])
   seenByVersion.get(e?.version).push(i)
+
+  const cats = e?.categories
+  if (i === 0 && (!Array.isArray(cats) || cats.length === 0)) {
+    problems.push(`${where}: the newest entry must group features into categories (New Content, Bug fixes, Patches)`)
+  }
+  if (cats !== undefined) {
+    if (!Array.isArray(cats) || cats.length === 0) problems.push(`${where}: categories must be a non-empty array`)
+    else {
+      let last = -1
+      const grouped = []
+      const seen = new Set()
+      for (const c of cats) {
+        const name = c?.name
+        const at = CATEGORY_ORDER.indexOf(name)
+        if (at < 0) problems.push(`${where}: unknown category ${JSON.stringify(name)} — use New Content, Bug fixes or Patches`)
+        else if (at <= last) problems.push(`${where}: categories must be sorted ${CATEGORY_ORDER.join(', ')}`)
+        if (seen.has(name)) problems.push(`${where}: duplicate category ${JSON.stringify(name)}`)
+        seen.add(name)
+        if (at >= 0) last = Math.max(last, at)
+        if (!Array.isArray(c?.items) || c.items.length === 0) problems.push(`${where}: category ${JSON.stringify(name)} needs at least one item`)
+        else {
+          for (const item of c.items) {
+            if (!isText(item)) problems.push(`${where}: empty item in category ${JSON.stringify(name)}`)
+            else if (COUNT.test(item)) problems.push(`${where}: category item bakes in a count — "${item.slice(0, 60)}…"`)
+            grouped.push(item)
+          }
+        }
+      }
+      if (Array.isArray(e?.features) && (e.features.length !== grouped.length || e.features.some((f, idx) => f !== grouped[idx]))) {
+        problems.push(`${where}: features must list the same items as categories, in order`)
+      }
+    }
+  }
 
   const h = e?.highlights
   if (h !== undefined) {

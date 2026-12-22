@@ -660,12 +660,15 @@ export type ReleaseGiftState = {
   claimedAt: string | null
 }
 
+export type ChangelogCategory = { name: string; items: string[] }
 export type ChangelogEntry = {
   version: string
   date: string
   title: string
   /** Short headline items for the What's New panel; features stays the full record. */
   highlights?: string[]
+  /** Full-changelog groups sorted as New Content, Bug fixes and Patches. */
+  categories?: ChangelogCategory[]
   features: string[]
 }
 export type ChangelogResponse = { current: string; entries: ChangelogEntry[] }

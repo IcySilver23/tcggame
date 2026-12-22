@@ -7,6 +7,7 @@ export { useWhatsNewBadge } from '../changelog-badge'
 
 /** One version's card in the full changelog. */
 function EntryBlock({ entry, items, current }: { entry: ChangelogEntry; items: string[]; current: boolean }) {
+  const groups = entry.categories?.length ? entry.categories : [{ name: '', items }]
   return (
     <article className={`wn-entry${current ? ' is-current' : ''}`} data-version={entry.version}>
       <div className="wn-entry-head">
@@ -20,9 +21,14 @@ function EntryBlock({ entry, items, current }: { entry: ChangelogEntry; items: s
           <span className="wn-date">{entry.date}</span>
         </span>
       </div>
-      <ul className="wn-entry-list">
-        {items.map((f, i) => <li key={i}>{f}</li>)}
-      </ul>
+      {groups.map((group, gi) => (
+        <section key={gi} className="wn-entry-group">
+          {group.name && <h4 className="wn-entry-cat">{group.name}</h4>}
+          <ul className="wn-entry-list">
+            {group.items.map((f, i) => <li key={i}>{f}</li>)}
+          </ul>
+        </section>
+      ))}
     </article>
   )
 }
@@ -91,7 +97,8 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
   const fullEntries = entries.filter((e) => {
     if (year && !e.date.startsWith(year)) return false
     if (!normalizedQuery) return true
-    const haystack = `${e.version} ${e.title} ${e.date} ${(e.highlights ?? []).join(' ')} ${e.features.join(' ')}`.toLowerCase()
+    const grouped = (e.categories ?? []).flatMap((c) => [c.name, ...c.items]).join(' ')
+    const haystack = `${e.version} ${e.title} ${e.date} ${(e.highlights ?? []).join(' ')} ${e.features.join(' ')} ${grouped}`.toLowerCase()
     return haystack.includes(normalizedQuery)
   })
   const filtersActive = !!normalizedQuery || !!year

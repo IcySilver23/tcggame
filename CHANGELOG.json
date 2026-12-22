@@ -1,159 +1,96 @@
 {
  "entries": [
   {
-   "version": "1.1.10",
+   "version": "1.2.0",
    "date": "2026-12-22",
-   "title": "Cards that keep their word",
+   "title": "A sharper table, a fuller shelf",
    "highlights": [
-    "Iono, Super Rod, Earthen Vessel, Ultra Ball and more now resolve with their printed costs, counts and card types.",
-    "Stadium, Tool and Ability rules now apply at the right time, from Bench limits and HP bonuses to Temple of Sinnoh and Wave Veil.",
-    "Fixed double retaliation damage from Counterattack Quills and Rocky Helmet, and attacks that hit two of your opponent's Pokémon.",
-    "An outcome test suite now checks what cards actually do against their printed text, including control cases."
+    "Every Trainer, Stadium, Tool and Ability now plays from its printed text in TCG Battle, with costs, timing and damage checked against the cards.",
+    "Abilities show as readable cards in battle, promo tins and boxes now hold their packs, and fake sealed packs can show up in Local Deals.",
+    "The Card Shop, Chain and Consignment screens are compact, Collector's Academy has its own sidebar button, and What's New opens after updates.",
+    "Yard Sale piles show top-only peeks, guaranteed stacks and full-pile prices; a new outcome test suite checks cards against their printed text.",
+    "Complex card text is modelled with simple choices where a rare target sequence is needed, and the battle log says so."
+   ],
+   "categories": [
+    {
+     "name": "New Content",
+     "items": [
+      "Every Trainer, Stadium, Pokémon Tool, Technical Machine and Ability card now plays from its printed text in TCG Battle instead of being turned off as unsupported. Cards with their own handler still use it first.",
+      "The battle engine reads effects clause by clause: drawing, shuffling, searching, discarding, recovering, Energy, healing, Special Conditions, damage counters, switching, returning cards, taking Prizes, evolving, turn-long modifiers, coin flips, choose-one options and conditional clauses.",
+      "Passive Abilities, Tools and Stadiums now apply continuously: HP bonuses, damage boosts and cuts, Retreat changes and locks, Special Condition immunity, Weakness and Resistance removal, Ability and Tool suppression, Bench limits, and restrictions on playing Trainers, Items or Supporters.",
+      "Triggered Abilities now fire at their printed times: when played from hand onto the Bench, when evolving, when entering the Active Spot, when Energy is attached, when damaged by an attack, when a Pokémon is Knocked Out, at the end of the turn and between turns.",
+      "Pokémon Tools and Technical Machines with attacks attach as Tools and add those attacks to the Pokémon, including Tool-only attacks. Fossil Trainer cards play as Basic Pokémon instead of being spent as Trainers; they take no Prize card when Knocked Out, cannot retreat, are immune to Special Conditions and can be searched as Basic Pokémon.",
+      "More cards now have full battle rules: Marnie, Gutsy Pickaxe, Area Zero Underdepths (up to 8 Bench spots with a Tera Pokémon in play), Oranguru's Instruct, Iono, Super Rod, Earthen Vessel, Dark Patch, Max Potion, Escape Rope, Technical Machine: Evolution and Exp. Share.",
+      "Card previews in battle list Abilities above attacks as full cards with an Ability or Passive tag, complete effect text, selectable buttons for supported Abilities and a reason when an Ability is disabled. Selecting a Pokémon in hand shows its Ability name and text.",
+      "The opponent AI can use Instruct when its hand is under 3 cards and Strange Behavior when another of its Pokémon is damaged.",
+      "Local Deals can offer counterfeit sealed packs at deep discounts beside fake singles. Counterfeit sealed stock shows a FAKE badge and opens to known fake cards worth $1 at the buylist, with no hits, NEW tags or pull-record entries; it cannot be sold to the sealed desk, listed on Local Deals or posted as collateral, and stays out of net worth, insurance and sealed loans.",
+      "The What's New panel now opens by itself at startup once per version on the website, Android app and iPhone/iPad Home Screen app. A save with play history that has never opened the changelog opens it on first launch; fresh saves stay quiet.",
+      "Collector's Academy has its own button in the left sidebar above Settings with the graduation cap icon and a badge when a chapter reward is ready to claim. The Profile shortcut stays.",
+      "Complex card text is read clause by clause; when a rare target sequence needs a simple automatic choice, the battle log notes the simplification."
+     ]
+    },
+    {
+     "name": "Bug fixes",
+     "items": [
+      "Iono now has each player put their hand on the bottom of their deck and draw for each of their own remaining Prize cards, including the case where neither player had cards to bottom. Super Rod now recovers any combination of up to 3 Pokémon and Basic Energy from the discard pile, not only one type.",
+      "Earthen Vessel now discards another card from your hand as its cost, then searches 2 Basic Energy cards. Ultra Ball, Secret Box and other discard-to-play cards pay that cost once before resolving, and Radiant Greninja's Concealed Cards still draws 2 after discarding its Energy.",
+      "Costed and first-turn Abilities now recognize their printed costs and timing, including Kirlia's Refinement, Radiant Greninja's Concealed Cards and Squawkabilly ex's Squawk and Seize (first turn only, once). Path to the Peak now removes Abilities only from Rule Box Pokémon.",
+      "Stadium and Tool rules now apply dynamically: Collapsed Stadium enforces a 4-Pokémon Bench limit when played, Jamming Tower turns off Tools already in play, Grand Tree evolves a Basic with a Stage 1 from the deck then offers Stage 2, and Temple of Sinnoh makes Special Energy provide only Colorless while suppressing their other effects, including Double Turbo Energy's attack penalty.",
+      "HP and damage modifiers now use card text instead of card-specific hardcoding: Bravery Charm, Hero's Cape, Ancient Booster Energy Capsule and other HP Tools apply once; Air Balloon reduces Retreat Cost; Choice Belt, Maximum Belt, Defiance Band, Vitality Band and similar Tools only add damage when their printed conditions are met.",
+      "Retaliation and protection effects no longer double up: Counterattack Quills and Rocky Helmet place their damage counters once, Sturdy leaves a full-HP Pokémon at 10 HP, Exoskeleton reduces damage by 20, and Well-Baked Body prevents Burn and all damage from Fire attackers.",
+      "Wave Veil now prevents all attack damage to the owner's Benched Pokémon, including multi-target attacks such as Moonlight Shuriken, while the same attack still damages the Bench without Wave Veil. Attacks that hit 2 or 3 of your opponent's Pokémon now choose different targets.",
+      "Technical Machine: Evolution grants its own attack and is discarded at the end of the turn, and Exp. Share moves a Basic Energy to the holder when the Active Pokémon is Knocked Out. Dark Patch, Max Potion, Escape Rope, Marnie and the tested search and Energy Trainers now match their printed results in battle tests.",
+      "Some Trainer rows with no stored effect text now restore their printed rules, including Ultra Ball, Counter Catcher, Switch and several Stadiums and promos.",
+      "Discarding a Benched Pokémon now also discards its attached Energy, Tools and cards underneath, and battle log messages show Bench discards.",
+      "Yard Sale stacks now price the whole pile: the ask and revealed worth count every copy, so a ×3 pile is worth 3 times the single-card value.",
+      "Promo tins, boxes, blisters and collections that were missing packs now include their published booster packs when bought and opened. Pack counts are read from Bulbapedia's merchandise pages, modelled expansions are disclosed on each product description, decks and promo-only products keep their promo-only opening, and existing saves update when the game starts.",
+      "Genuine packs, boxes, preconstructed decks, Promos Packs, pack battles, stream rips, live breaks and break-house pulls can no longer roll a hidden fake card. Counterfeit packs inside boxes make their promo cards fake too."
+     ]
+    },
+    {
+     "name": "Patches",
+     "items": [
+      "The Card Shop now has four tabs (Shop, Goods, Money and Team) with a Money dashboard of five tiles: Rent or Building, Credit, Income tax, Sales tax and Accountant. The Shop, Goods, Money and Team screens fold advanced options and past lists away; shop rules, prices, save data and existing progress are unchanged.",
+      "The lease screen has shorter copy and the phone layout stacks Money tiles and stretches the header button. Phone pages are shorter: the Set archive starts with 12 sets (24 on desktop), Marketplace with 12 quotes and Pack Shop with 2 products per aisle, each with Show more; Collection filters wrap, series and venue tabs become dropdowns, and Settings price, data and backup sections start folded.",
+      "The Chain header now shows three summary tiles (Revenue, Rent & wages, Net this week), each store card uses four compact stats and a short status line, and the shelf and Recent sales fold by default with counts. The Consignment tab uses three summary tiles and folds the counter list and history; Chain hiring lists drop candidate blurbs and shorter copy. Offers, payouts, hiring, audits, store actions and chain finances are unchanged.",
+      "The What's New panel has a richer newest-release card, numbered highlights, clickable earlier-update rows, and a full changelog with sticky search, year filters, year headings, change counts and an empty state with Clear filters. Escape closes the popup and version jumps still work.",
+      "Yard Sale peeks now describe only what is on top of the pile instead of guessing a value, every new table guarantees at least 3 multi-card piles and one with a $2+ per-card value when available, and pile tags show stack counts. People selling stacks are modelled as a simple quantity multiplier on the same card and condition; existing live sales keep their current piles but show the cleaner peek text.",
+      "McDonald's Collection 2021–2024 booster packs are no longer sold in the Card Shop or offered in daily deals, pack battles, live shows and tournaments. Their cards now appear in the Promos Pack pool alongside older McDonald's collections and store-campaign gifts; packs already in sealed stock stay and open normally, and no other shop prices or odds changed."
+     ]
+    }
    ],
    "features": [
+    "Every Trainer, Stadium, Pokémon Tool, Technical Machine and Ability card now plays from its printed text in TCG Battle instead of being turned off as unsupported. Cards with their own handler still use it first.",
+    "The battle engine reads effects clause by clause: drawing, shuffling, searching, discarding, recovering, Energy, healing, Special Conditions, damage counters, switching, returning cards, taking Prizes, evolving, turn-long modifiers, coin flips, choose-one options and conditional clauses.",
+    "Passive Abilities, Tools and Stadiums now apply continuously: HP bonuses, damage boosts and cuts, Retreat changes and locks, Special Condition immunity, Weakness and Resistance removal, Ability and Tool suppression, Bench limits, and restrictions on playing Trainers, Items or Supporters.",
+    "Triggered Abilities now fire at their printed times: when played from hand onto the Bench, when evolving, when entering the Active Spot, when Energy is attached, when damaged by an attack, when a Pokémon is Knocked Out, at the end of the turn and between turns.",
+    "Pokémon Tools and Technical Machines with attacks attach as Tools and add those attacks to the Pokémon, including Tool-only attacks. Fossil Trainer cards play as Basic Pokémon instead of being spent as Trainers; they take no Prize card when Knocked Out, cannot retreat, are immune to Special Conditions and can be searched as Basic Pokémon.",
+    "More cards now have full battle rules: Marnie, Gutsy Pickaxe, Area Zero Underdepths (up to 8 Bench spots with a Tera Pokémon in play), Oranguru's Instruct, Iono, Super Rod, Earthen Vessel, Dark Patch, Max Potion, Escape Rope, Technical Machine: Evolution and Exp. Share.",
+    "Card previews in battle list Abilities above attacks as full cards with an Ability or Passive tag, complete effect text, selectable buttons for supported Abilities and a reason when an Ability is disabled. Selecting a Pokémon in hand shows its Ability name and text.",
+    "The opponent AI can use Instruct when its hand is under 3 cards and Strange Behavior when another of its Pokémon is damaged.",
+    "Local Deals can offer counterfeit sealed packs at deep discounts beside fake singles. Counterfeit sealed stock shows a FAKE badge and opens to known fake cards worth $1 at the buylist, with no hits, NEW tags or pull-record entries; it cannot be sold to the sealed desk, listed on Local Deals or posted as collateral, and stays out of net worth, insurance and sealed loans.",
+    "The What's New panel now opens by itself at startup once per version on the website, Android app and iPhone/iPad Home Screen app. A save with play history that has never opened the changelog opens it on first launch; fresh saves stay quiet.",
+    "Collector's Academy has its own button in the left sidebar above Settings with the graduation cap icon and a badge when a chapter reward is ready to claim. The Profile shortcut stays.",
+    "Complex card text is read clause by clause; when a rare target sequence needs a simple automatic choice, the battle log notes the simplification.",
     "Iono now has each player put their hand on the bottom of their deck and draw for each of their own remaining Prize cards, including the case where neither player had cards to bottom. Super Rod now recovers any combination of up to 3 Pokémon and Basic Energy from the discard pile, not only one type.",
-    "Earthen Vessel now discards another card from your hand as its cost, then searches 2 Basic Energy cards. Ultra Ball, Secret Box and other cards with a discard-to-play condition pay that cost once before resolving, and Radiant Greninja's Concealed Cards still draws 2 after discarding its Energy.",
-    "Abilities are recognized with their printed costs and timing: Kirlia's Refinement, Radiant Greninja's Concealed Cards, Squawkabilly ex's Squawk and Seize (first turn only, once) and other costed or first-turn Abilities work, while Path to the Peak removes Abilities only from Rule Box Pokémon.",
-    "Stadium and Tool rules now apply dynamically: Collapsed Stadium enforces a 4-Pokémon Bench limit when played, Jamming Tower turns off Tools already in play, Grand Tree evolves a Basic with a Stage 1 from the deck and then offers the Stage 2, and Temple of Sinnoh makes Special Energy provide only Colorless while suppressing their other effects, including Double Turbo Energy's attack penalty.",
-    "HP and damage modifiers now use the card text instead of card-specific hardcoding: Bravery Charm, Hero's Cape, Ancient Booster Energy Capsule and other HP Tools apply once; Air Balloon reduces Retreat Cost; Choice Belt, Maximum Belt, Defiance Band, Vitality Band and similar Tools only add damage when their printed conditions are met.",
+    "Earthen Vessel now discards another card from your hand as its cost, then searches 2 Basic Energy cards. Ultra Ball, Secret Box and other discard-to-play cards pay that cost once before resolving, and Radiant Greninja's Concealed Cards still draws 2 after discarding its Energy.",
+    "Costed and first-turn Abilities now recognize their printed costs and timing, including Kirlia's Refinement, Radiant Greninja's Concealed Cards and Squawkabilly ex's Squawk and Seize (first turn only, once). Path to the Peak now removes Abilities only from Rule Box Pokémon.",
+    "Stadium and Tool rules now apply dynamically: Collapsed Stadium enforces a 4-Pokémon Bench limit when played, Jamming Tower turns off Tools already in play, Grand Tree evolves a Basic with a Stage 1 from the deck then offers Stage 2, and Temple of Sinnoh makes Special Energy provide only Colorless while suppressing their other effects, including Double Turbo Energy's attack penalty.",
+    "HP and damage modifiers now use card text instead of card-specific hardcoding: Bravery Charm, Hero's Cape, Ancient Booster Energy Capsule and other HP Tools apply once; Air Balloon reduces Retreat Cost; Choice Belt, Maximum Belt, Defiance Band, Vitality Band and similar Tools only add damage when their printed conditions are met.",
     "Retaliation and protection effects no longer double up: Counterattack Quills and Rocky Helmet place their damage counters once, Sturdy leaves a full-HP Pokémon at 10 HP, Exoskeleton reduces damage by 20, and Well-Baked Body prevents Burn and all damage from Fire attackers.",
     "Wave Veil now prevents all attack damage to the owner's Benched Pokémon, including multi-target attacks such as Moonlight Shuriken, while the same attack still damages the Bench without Wave Veil. Attacks that hit 2 or 3 of your opponent's Pokémon now choose different targets.",
     "Technical Machine: Evolution grants its own attack and is discarded at the end of the turn, and Exp. Share moves a Basic Energy to the holder when the Active Pokémon is Knocked Out. Dark Patch, Max Potion, Escape Rope, Marnie and the tested search and Energy Trainers now match their printed results in battle tests.",
-    "Complex card text still uses the clause-by-clause reader. When a card needs a rare target sequence the engine cannot fully reproduce, it picks a simple choice and notes the simplification in the battle log."
-   ]
-  },
-  {
-   "version": "1.1.9",
-   "date": "2026-12-22",
-   "title": "Every Trainer and Ability in play",
-   "highlights": [
-    "Every Trainer, Stadium, Tool and Ability in the card pool now plays from its printed text in TCG Battle."
-   ],
-   "features": [
-    "Trainer, Stadium, Pokémon Tool, Technical Machine and Ability cards are no longer turned off as unsupported in TCG Battle. Every card in the catalogue now runs from its printed text, with the card's own handler still used first where one exists.",
-    "The battle engine reads each effect clause by clause: drawing, shuffling, searching the deck or discard pile, looking at cards, discarding and recovering cards, attaching and moving Energy, healing, Special Conditions, damage counters, switching, returning cards, taking Prizes, evolving, turn-long modifiers, coin flips, choose-one options and conditional clauses all work from the card text.",
-    "Passive Abilities, Tools and Stadiums now apply continuously: HP bonuses, damage boosts and reductions, retreat changes and locks, Special Condition immunity, Weakness and Resistance removal, Ability and Tool suppression, Bench limits, and restrictions on playing Trainers, Items or Supporters.",
-    "Triggered Abilities now fire at their printed times: when played from hand onto the Bench, when evolving, when entering the Active Spot, when Energy is attached, when damaged by an attack, when a Pokémon is Knocked Out, at the end of the turn and between turns.",
-    "Pokémon Tools and Technical Machines with attacks attach as Tools and add those attacks to the Pokémon, including attacks that only a Tool grants. Combined attacks show in the inspect panel.",
-    "Fossil Trainer cards are played as Basic Pokémon instead of being spent as Trainers. They can be Knocked Out and take no Prize card, cannot retreat, are immune to Special Conditions, and can be searched as Basic Pokémon.",
-    "Some Trainer rows that had no stored effect text now restore their printed rules, including cards such as Ultra Ball, Counter Catcher, Switch and several Stadiums and promos.",
-    "The battle log now notes a simplified clause when a complex card text needs a generic choice or a rare target sequence the engine could not fully reproduce. Those clauses are modelled simply rather than stopping the card from working."
-   ]
-  },
-  {
-   "version": "1.1.8",
-   "date": "2026-12-22",
-   "title": "Promo products now hold their packs",
-   "highlights": [
-    "Promo tins, boxes and collections now include their published booster packs when you buy and open them."
-   ],
-   "features": [
-    "Promo products with a published booster count now hold those packs and open them in the same box ceremony as other sealed product. Opening a promo box grants the recorded promos, then rips every pack inside.",
-    "Every visible promo tin, box, blister and collection that was missing packs now has them, from Shining Fates tins and Charizard ex collections to older XY, Sun & Moon, Sword & Shield and Mega Evolution boxes.",
-    "Pack counts are read from Bulbapedia's TCG Series merchandise pages. Expansion sets and mixes are modelled: the page's named expansions are used when listed, otherwise the expansion in the product name, otherwise the newest main expansion on shelves at the product's release date. Each product description says which packs are modelled.",
-    "Decks, theme decks, Trainer Kits and promo-only collections that no source lists with boosters keep their promo-only opening. Products with no published pack count are left unchanged, and existing saves update when the game starts."
-   ]
-  },
-  {
-   "version": "1.1.7",
-   "date": "2026-12-22",
-   "title": "A lighter Chain and Consignment counter",
-   "highlights": [
-    "The Chain and Consignment tabs are now compact, with summary tiles in place of long paragraphs."
-   ],
-   "features": [
-    "The Chain header now shows three summary tiles (Revenue, Rent & wages, Net this week) and a short locations and pool line. Each store card replaces its three stacked panels with four compact stats (week net, leak risk, lifetime, shelf) and one short status line for revenue, costs, audits and trucks.",
-    "On the shelf and Recent sales are now folded by default, with counts in their headers. Opening either fold still shows the full table and its actions, and an empty shelf shows a short one-line empty state.",
-    "The Consignment header explains your cut in one short line and uses three summary tiles: Commission earned, On the counter and Offers waiting. Offers stay visible so they can be accepted or passed, while the on-the-counter list and Consignment history fold away with their counts.",
-    "Chain hiring lists no longer show candidate blurbs; stars, pay, ratings and actions stay. The regional manager hiring list, open-location explanation, shared pool description and Intel scoring tips are shorter or folded behind expandable rows.",
-    "Only the shop interface is simplified. Consignment offers, payouts, hiring, audits, store actions and chain finances are unchanged."
-   ]
-  },
-  {
-   "version": "1.1.6",
-   "date": "2026-12-22",
-   "title": "A cleaner read on the table",
-   "highlights": [
-    "Yard Sale peeks describe only what is on top, stacks are guaranteed and tagged, and stack prices count every copy."
-   ],
-   "features": [
-    "Yard Sale peeks no longer start with a guess such as Looks like 5¢ of card. Each peek now only describes what is on top of the pile, like A shiny one in a penny sleeve, kept out of the sun. Peeks are still the only clue to a pile's quality, and the Yard Sales guide now describes them that way.",
-    "Every new Yard Sale table guarantees at least 3 multi-card piles, and at least one of those is a pile with a per-card value of $2 or more whenever the table has one. Cheap cards can still arrive in piles of up to 4 copies, and mid-value and pricey cards can now appear as doubles or triples too.",
-    "A stack is priced for the whole pile: its ask and its revealed worth now count every copy, so a ×3 pile is worth 3 times the single-card value. Buying or haggling for a stack still brings home all of its copies, and the pile tag shows the ×2 or more count beside the condition.",
-    "People selling stacks is modelled as a simple quantity multiplier on the same card and condition, not a curated collection of different cards. Existing live sales keep their current piles but show the cleaner peek text; newly spawned driveways use the new stack mix."
-   ]
-  },
-  {
-   "version": "1.1.5",
-   "date": "2026-12-22",
-   "title": "More cards you can play",
-   "highlights": [
-    "Marnie, Gutsy Pickaxe and Area Zero Underdepths now work in TCG Battle."
-   ],
-   "features": [
-    "Marnie is now a supported Supporter card. Both players shuffle their hands and put them on the bottom of their decks, then you draw 5 cards and your opponent draws 4. If neither player had any cards in hand to put on the bottom, nobody draws. The usual one Supporter per turn and first-turn Supporter rules still apply.",
-    "Gutsy Pickaxe is now a supported Item card. It reveals the top card of your deck. If that card is a Basic Fighting Energy, attach it to 1 of your Benched Pokémon, choosing which one when you have more than one. Any other card goes into your hand. As the official rules require, you cannot play Gutsy Pickaxe when you have no Benched Pokémon.",
-    "Area Zero Underdepths is now a supported Stadium card. Each player who has a Tera Pokémon in play can have up to 8 Pokémon on the Bench, and the Bench row grows to show all 8 slots. If a player loses their last Tera Pokémon in play, they discard Benched Pokémon until they have 5. When Area Zero Underdepths leaves play, both players discard Benched Pokémon until they have 5, and the player who played the Stadium discards first.",
-    "Discarding a Benched Pokémon also discards its attached Energy, Tools and cards underneath. Battle log messages now show Bench discards. Other cards and rules are unchanged."
-   ]
-  },
-  {
-   "version": "1.1.4",
-   "date": "2026-12-22",
-   "title": "Abilities in plain sight",
-   "highlights": [
-    "Card previews now show each Ability as a full card like an attack, and usable Abilities can be selected in the preview."
-   ],
-   "features": [
-    "Opening a Pokémon in battle preview now lists its Abilities above its attacks as full cards, using the same readable layout as attacks. Each card has an Ability or Passive tag, the Ability name and the complete effect text, so you no longer need to read tiny card art or hover a tooltip.",
-    "Supported Abilities are buttons in the preview, just like attacks. A usable Ability glows and can be clicked to use it. A disabled Ability shows a hint that says why: not your turn, setup, action in progress, already used this turn, passive and always on, or not supported in this battle yet.",
-    "The small Ability buttons at the bottom of the preview are gone; the Retreat button stays. On tall Ability lists the preview panel scrolls so nothing is cut off.",
-    "Selecting a Pokémon card in hand now shows its Ability name and full effect text in the selected card bar, with a small not supported note when the battle engine cannot use that Ability yet.",
-    "Oranguru's Instruct is now supported in battle. Using it draws cards until you have 3 cards in your hand, does nothing extra when you already hold 3 or more, and is limited to once per turn for each Oranguru.",
-    "The opponent AI can now use Instruct when its hand is under 3 cards and it has cards in its deck. It can also use Strange Behavior when another of its Pokémon is damaged.",
-    "Only Abilities with battle rules are selectable. Other Ability text is now easy to read in the preview, and its card says not supported in this battle yet instead of offering a button that fails."
-   ]
-  },
-  {
-   "version": "1.1.3",
-   "date": "2026-12-22",
-   "title": "A calmer Card Shop",
-   "highlights": [
-    "The Card Shop has four simpler tabs (Shop, Goods, Money and Team) and a new Money dashboard with five big tiles."
-   ],
-   "features": [
-    "The Card Shop now has four main tabs: Shop, Goods, Money and Team. The old info blurb, quick-action card grid and jump-button rows are removed, so each screen starts with the content instead of explanations. The header keeps one main action button and four short stats: Today, On display, Rent per day and Lifetime sales.",
-    "The Shop tab shows your display cases first. A bare floor shows a short empty state, display cases are listed under an Add a display case toggle when you already own a case, locked cases stay in one line, and recent sales show only the latest four entries. Shop settings and Close the shop sit inside an expandable Shop settings section.",
-    "The Goods tab splits Dollar bins, Grab bags and Repacks into sub-tabs so only one product panel shows at a time. Their descriptions and labels are shorter, past grab bags and repack batches sit behind expandable sections, and the Make bag buttons show the price directly.",
-    "The Money tab is now a dashboard. It shows this week's net with a Weekly details button and five big tiles: Rent or Building, Credit, Income tax, Sales tax and Accountant. Each tile shows the key number and a short note, and opens that panel alone with a Money back button.",
-    "Money panels are shorter. Weekly books shows Revenue, Costs and Margin summary cards with the full breakdown folded. Rent or buy and building copy is trimmed. Credit rates and rules sit inside an expandable section. Income tax and sales tax use compact summary cards, the bill breakdown and past filings fold away, and the accountant panel drops the old tips while keeping applicants, waste flags and the filing bonus.",
-    "The Team tab splits Staff, Consignment, Rival and Chain into sub-tabs. The consignment offers panel is now reachable from the shop, staff applicant description blurbs are removed while pay and rating stay visible, and an empty rival shows a short Across the street card instead of an empty space. Chain tools keep their full features behind their own sub-tab.",
-    "The lease screen has shorter copy. New styles cover the segmented sub-tabs, Money summary and tiles, drill-down bar, expandable sections and the main header button, with phone layouts that stack the Money tiles and stretch the header button.",
-    "Advanced options are moved behind expandable sections, not removed. Shop rules, prices, save data and server mechanics did not change, and existing saves keep their shop, upgrades and progress."
-   ]
-  },
-  {
-   "version": "1.1.2",
-   "date": "2026-12-22",
-   "title": "Academy at your fingertips",
-   "highlights": [
-    "Collector's Academy has its own sidebar button above Settings, and the What's New panel now opens by itself once per version in the browser and installed apps."
-   ],
-   "features": [
-    "Collector's Academy now has its own button in the left sidebar, right above Settings. It uses the graduation cap icon, shows the Academy label and shows a badge when a chapter reward is ready to claim.",
-    "The Academy shortcut stays in Profile and in the Profile section menu. On the sidebar, the button is available from every screen and lights up while you are in the Academy."
-   ]
-  },
-  {
-   "version": "1.1.1",
-   "date": "2026-12-22",
-   "title": "What's New opens for you",
-   "highlights": [
-    "The What's New panel now opens by itself when you start TCG Life on a newer version, in the browser and in the installed apps. It opens once per version."
-   ],
-   "features": [
-    "The What's New panel now opens by itself at startup when the running version is newer than the last version this save has seen. This works on the hosted website, the Android app and the iPhone and iPad Home Screen app. The panel opens once per version and marks that version as seen.",
-    "A save with play history that has never opened the changelog opens it on the first launch after this update. Fresh saves stay quiet. The earlier big update notes are still in the full changelog."
+    "Some Trainer rows with no stored effect text now restore their printed rules, including Ultra Ball, Counter Catcher, Switch and several Stadiums and promos.",
+    "Discarding a Benched Pokémon now also discards its attached Energy, Tools and cards underneath, and battle log messages show Bench discards.",
+    "Yard Sale stacks now price the whole pile: the ask and revealed worth count every copy, so a ×3 pile is worth 3 times the single-card value.",
+    "Promo tins, boxes, blisters and collections that were missing packs now include their published booster packs when bought and opened. Pack counts are read from Bulbapedia's merchandise pages, modelled expansions are disclosed on each product description, decks and promo-only products keep their promo-only opening, and existing saves update when the game starts.",
+    "Genuine packs, boxes, preconstructed decks, Promos Packs, pack battles, stream rips, live breaks and break-house pulls can no longer roll a hidden fake card. Counterfeit packs inside boxes make their promo cards fake too.",
+    "The Card Shop now has four tabs (Shop, Goods, Money and Team) with a Money dashboard of five tiles: Rent or Building, Credit, Income tax, Sales tax and Accountant. The Shop, Goods, Money and Team screens fold advanced options and past lists away; shop rules, prices, save data and existing progress are unchanged.",
+    "The lease screen has shorter copy and the phone layout stacks Money tiles and stretches the header button. Phone pages are shorter: the Set archive starts with 12 sets (24 on desktop), Marketplace with 12 quotes and Pack Shop with 2 products per aisle, each with Show more; Collection filters wrap, series and venue tabs become dropdowns, and Settings price, data and backup sections start folded.",
+    "The Chain header now shows three summary tiles (Revenue, Rent & wages, Net this week), each store card uses four compact stats and a short status line, and the shelf and Recent sales fold by default with counts. The Consignment tab uses three summary tiles and folds the counter list and history; Chain hiring lists drop candidate blurbs and shorter copy. Offers, payouts, hiring, audits, store actions and chain finances are unchanged.",
+    "The What's New panel has a richer newest-release card, numbered highlights, clickable earlier-update rows, and a full changelog with sticky search, year filters, year headings, change counts and an empty state with Clear filters. Escape closes the popup and version jumps still work.",
+    "Yard Sale peeks now describe only what is on top of the pile instead of guessing a value, every new table guarantees at least 3 multi-card piles and one with a $2+ per-card value when available, and pile tags show stack counts. People selling stacks are modelled as a simple quantity multiplier on the same card and condition; existing live sales keep their current piles but show the cleaner peek text.",
+    "McDonald's Collection 2021–2024 booster packs are no longer sold in the Card Shop or offered in daily deals, pack battles, live shows and tournaments. Their cards now appear in the Promos Pack pool alongside older McDonald's collections and store-campaign gifts; packs already in sealed stock stay and open normally, and no other shop prices or odds changed."
    ]
   },
   {
