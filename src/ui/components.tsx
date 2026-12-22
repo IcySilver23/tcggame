@@ -292,11 +292,11 @@ export function useFocusTrap(
       const opener = openerRef.current
       const canUseOpener = !!opener && opener !== document.body && opener !== document.documentElement && opener.isConnected && !opener.matches(':disabled')
       if (canUseOpener) {
-        opener.focus()
+        opener.focus({ preventScroll: true })
         if (document.activeElement === opener) return
       }
       const fallback = fallbackRef.current?.()
-      if (fallback && fallback !== document.body && fallback.isConnected) fallback.focus()
+      if (fallback && fallback !== document.body && fallback.isConnected) fallback.focus({ preventScroll: true })
     }
   }, [open, rootRef])
   return openerRef

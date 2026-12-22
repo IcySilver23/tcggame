@@ -131,15 +131,15 @@ function Driveway({
   says: Record<number, Say>
   setOffer: (rowId: number, v: string) => void
   onOffer: (rowId: number, amount: number) => void
-  onBuy: (rowId: number) => void
-  onBox: () => void
+  onBuy: (rowId: number, saleId: number) => void
+  onBox: (saleId: number) => void
 }) {
   const left = until(s.closesAt, now)
   const expired = s.expired || left.done
   const counters = s.sellerCounters
 
   return (
-    <section className={`yd-drive${expired ? ' is-done' : ''}`} aria-label={`${s.seller}, ${s.neighborhood}`}>
+    <section className={`yd-drive${expired ? ' is-done' : ''}`} data-sale={s.id} aria-label={`${s.seller}, ${s.neighborhood}`}>
       <header className="yd-head">
         <div className="yd-head-main">
           <div className="yd-seller"><Icon name="tent" size={16} /> {s.seller}</div>
@@ -173,7 +173,7 @@ function Driveway({
               say={says[c.id]}
               setOffer={(v) => setOffer(c.id, v)}
               onOffer={onOffer}
-              onBuy={onBuy}
+              onBuy={(id) => onBuy(id, s.id)}
             />
           ))}
         </div>
@@ -186,7 +186,7 @@ function Driveway({
             <b>Mystery box in the garage</b>
             <span className="yd-dim yd-sm">{s.boxCount} cards, taped shut, no peek — {fmtUsd(s.boxAsk)} takes it</span>
           </div>
-          <button type="button" className="yd-btn yd-btn-primary" disabled={busy} onClick={onBox}>
+          <button type="button" className="yd-btn yd-btn-primary" disabled={busy} onClick={() => onBox(s.id)}>
             Take the box — {fmtUsd(s.boxAsk)}
           </button>
         </div>
@@ -212,12 +212,20 @@ export function YardSalesView() {
   const [now, setNow] = useState(() => Date.now())
   const pickRef = useRef<HTMLDivElement>(null)
   const revealRef = useRef<HTMLDivElement>(null)
+  const lastDriveRef = useRef<number | null>(null)
   const revealOpen = !!(reveal && reveal.ok && reveal.cards)
   const restoreYardFocus = () => {
-    const next = document.querySelector<HTMLElement>('.yd-page .yd-btn-sticker:not(:disabled), .yd-page .yd-box button.yd-btn:not(:disabled), .yd-page .yd-take:not(:disabled)')
-    if (next) { next.focus(); return next }
+    // The bought pile is gone after the reload, so focus a pile still on the
+    // same driveway (never the first button at the top of the page).
+    const drive = lastDriveRef.current != null
+      ? document.querySelector<HTMLElement>(`.yd-drive[data-sale="${lastDriveRef.current}"]`)
+      : null
+    const next = (drive ?? document).querySelector<HTMLElement>(
+      '.yd-btn-sticker:not(:disabled), .yd-box button.yd-btn:not(:disabled), .yd-take:not(:disabled)',
+    )
+    if (next) { next.focus({ preventScroll: true }); return next }
     const root = document.querySelector<HTMLElement>('.yd-page')
-    if (root) { root.tabIndex = -1; root.focus(); return root }
+    if (root) { root.tabIndex = -1; root.focus({ preventScroll: true }); return root }
     return null
   }
   useFocusTrap(!!pick, pickRef, restoreYardFocus)
@@ -255,7 +263,8 @@ export function YardSalesView() {
   }
 
   /** Offer → accept, counter, or a door shut in your face. All three are talk. */
-  const offer = async (rowId: number, amt: number) => {
+  const offer = async (rowId: number, amt: number, saleId: number) => {
+    lastDriveRef.current = saleId
     const r = (await run(
       () => api.yardOffer(rowId, amt),
       (res) => (res.accepted ? `Sold — ${res.card} for ${fmtUsd(res.paid ?? 0)}.` : ''),
@@ -276,16 +285,19 @@ export function YardSalesView() {
     if (!r.counter) toast(r.message ?? 'They passed.', 'info')
   }
 
-  const buy = async (rowId: number) => {
+  const buy = async (rowId: number, saleId: number) => {
     // No toast: the reveal is the receipt.
+    lastDriveRef.current = saleId
     const r = (await run(() => api.yardBuy(rowId), () => '')) as YardPickResult | null
     if (r && r.ok) setPick(r)
   }
 
-  const openBox = (s: YardSaleRow) =>
-    run(() => api.yardBox(s.id), () => 'Box paid — tear it open.').then((r: any) => {
+  const openBox = (s: YardSaleRow) => {
+    lastDriveRef.current = s.id
+    return run(() => api.yardBox(s.id), () => 'Box paid — tear it open.').then((r: any) => {
       if (r && r.ok && r.cards) setReveal(r)
     })
+  }
 
   // --- states: failure / loading / closed ----------------------------------
 
@@ -365,9 +377,9 @@ export function YardSalesView() {
             offers={offers}
             says={says}
             setOffer={(rowId, v) => setOffers((o) => ({ ...o, [rowId]: v }))}
-            onOffer={(rowId, amt) => void offer(rowId, amt)}
+            onOffer={(rowId, amt) => void offer(rowId, amt, s.id)}
             onBuy={buy}
-            onBox={() => openBox(s)}
+            onBox={(saleId) => void openBox(sales.find((x) => x.id === saleId) ?? s)}
           />
         ))
       )}
