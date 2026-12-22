@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, type BagRevealResult, type BagRow, type BulkBoxRow, type ConsignmentStatus, type FinanceStatus, type FranchiseDm, type FranchiseInternalCandidate, type FranchiseManagerCandidate, type FranchiseShelfRow, type FranchiseSlot, type FranchiseStore, type IntelCard, type IntelStatus, type LoyaltyView, type PnlStatement, type ProtectionCosts, type RivalStatus, type PnlWeekRow, type ShopBagRow, type ShopBulkRow, type ShopCaseRow, type ShopProperty, type ShopStatus, type ShopStockRow, type StockableRow, type StaffCandidate, type StaffMember, type RepackStatus, type RepackStockable } from '../api'
+import { api, type AccountantStatus, type BagRevealResult, type BagRow, type BulkBoxRow, type ConsignmentStatus, type FinanceStatus, type FranchiseDm, type FranchiseInternalCandidate, type FranchiseManagerCandidate, type FranchiseShelfRow, type FranchiseSlot, type FranchiseStore, type IntelCard, type IntelStatus, type LoyaltyView, type PnlResponse, type PnlStatement, type ProtectionCosts, type RivalStatus, type PnlWeekRow, type ShopBagRow, type ShopBulkRow, type ShopCaseRow, type ShopProperty, type ShopStatus, type ShopStockRow, type StockableRow, type StaffCandidate, type StaffMember, type RepackStatus, type RepackStockable, type TaxStatus } from '../api'
 import { useStore } from '../store'
 import { gameDayMsFor } from '../lib/gameday'
 import { fmtUsd, LoadFailure, matchesQuery, OverflowMenu } from '../components'
@@ -137,7 +137,7 @@ function LeasePanel({ onLeased }: { onLeased: () => void }) {
         <div className="shop-hero-main">
           <div className="shop-kicker">Card shop · Storefront</div>
           <h1 className="shop-title">Open a Card Shop</h1>
-          <div className="shop-sub">Sign a lease, fill your cases, and let the walk-ins come to you.</div>
+          <div className="shop-sub">Pick a spot, name it, and open the doors.</div>
         </div>
       </header>
 
@@ -184,7 +184,7 @@ function LeasePanel({ onLeased }: { onLeased: () => void }) {
           <Icon name="key" size={16} /> {short ? `Need ${fmtUsd(pick.deposit - cash)} more` : 'Sign the lease'}
         </button>
         <div className="shop-lease-note">
-          Rent is charged once per in-game day while your cases are stocked. Empty cases are rent-free — but a shop that never opens never sells.
+          Rent starts when a case has cards in it.
         </div>
       </div>
     </div>
@@ -351,7 +351,7 @@ function TaxPanel() {
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <b className="small"><Icon name="receipt" size={15} /> Tax season</b>
-          <div className="faint small">Licensed businesses pay quarterly estimates, then a true-up when the quarter closes · grading & overhead deductible · losses carry forward</div>
+          <div className="faint small">Quarterly estimates, then a true-up.</div>
         </div>
         {(() => {
           const l = data.license
@@ -385,9 +385,9 @@ function TaxPanel() {
               <div className="faint small mt8">
                 {l.licensed
                   ? l.renewalDue
-                    ? `The quarterly ${fmtUsd(l.renewalFee)} renewal is unpaid — 21 days of stalling suspends the license.`
-                    : `Quarterly renewal ${fmtUsd(l.renewalFee)} is current.`
-                  : `Trading unlicensed risks a ${fmtUsd(60)} code-enforcement fine.`}
+                    ? `Quarterly ${fmtUsd(l.renewalFee)} renewal unpaid — 21 days late suspends the license.`
+                    : `Renewal ${fmtUsd(l.renewalFee)} is current.`
+                  : `Unlicensed trading risks a ${fmtUsd(60)} fine.`}
               </div>
             </div>
           )
@@ -399,28 +399,13 @@ function TaxPanel() {
         return (
           <div className="mt10">
             <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <b className="small"><Icon name="calendar" size={15} /> {e.quarter} estimated taxes — quarter to date</b>
-              <span className="faint small">pay as you earn · estimates credit against the true-up</span>
+              <b className="small"><Icon name="calendar" size={15} /> {e.quarter} estimates — quarter to date</b>
             </div>
-            <div className="grid cols4 mt8" style={{ gap: 12 }}>
-              <div className="kpi">
-                <div className="lbl">QTD revenue</div>
-                <div className="val" style={{ fontSize: 15 }}>{fmtUsd(e.running.revenue)}</div>
-              </div>
-              <div className="kpi">
-                <div className="lbl">Projected bill</div>
-                <div className="val" style={{ fontSize: 15, color: e.projectedTax > 0 ? 'var(--red)' : 'var(--good, var(--green))' }}>{fmtUsd(e.projectedTax)}</div>
-              </div>
-              <div className="kpi">
-                <div className="lbl">Paid this quarter</div>
-                <div className="val" style={{ fontSize: 15 }}>{fmtUsd(e.paidSoFar)}</div>
-                {e.creditFromPrior > 0 && <div className="note">+ {fmtUsd(e.creditFromPrior)} prior credit</div>}
-              </div>
-              <div className="kpi">
-                <div className="lbl">Suggested payment</div>
-                <div className="val" style={{ fontSize: 15 }}>{fmtUsd(e.suggestedPayment)}</div>
-                <div className="note">25% of projected{e.creditFromPrior > 0 ? ', after credit' : ''}</div>
-              </div>
+            <div className="shop-money-mini mt8">
+              <div><span>QTD revenue</span><b>{fmtUsd(e.running.revenue)}</b></div>
+              <div><span>Projected bill</span><b style={{ color: e.projectedTax > 0 ? 'var(--red)' : 'var(--green)' }}>{fmtUsd(e.projectedTax)}</b></div>
+              <div><span>Paid</span><b>{fmtUsd(e.paidSoFar)}</b></div>
+              <div><span>Suggested</span><b>{fmtUsd(e.suggestedPayment)}</b></div>
             </div>
             <div className="row mt8" style={{ gap: 8, flexWrap: 'wrap' }}>
               <button className="primary small" disabled={e.suggestedPayment <= 0} onClick={async () => {
@@ -449,7 +434,7 @@ function TaxPanel() {
       <div className="row mt10" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <b className="small"><Icon name="clipboard-list" size={15} /> {c.quarter} closed — true-up</b>
-          <div className="faint small">The real return once the quarter ends: estimates applied, remainder settles, underpayment draws a fine</div>
+          <div className="faint small">Estimates applied. Underpayment draws a fine.</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="faint small">True bill for {c.quarter}</div>
@@ -460,27 +445,15 @@ function TaxPanel() {
         </div>
       </div>
 
-      <div className="grid cols4 mt10" style={{ gap: 12 }}>
-        <div className="kpi">
-          <div className="lbl">Product revenue</div>
-          <div className="val" style={{ fontSize: 15 }}>{fmtUsd(c.revenue)}</div>
+      <details className="shop-fold">
+        <summary>How the bill is worked out</summary>
+        <div className="shop-money-mini mt8">
+          <div><span>Revenue</span><b>{fmtUsd(c.revenue)}</b></div>
+          <div><span>Overhead</span><b>{fmtUsd(c.deductions)}</b></div>
+          <div><span>Grading</span><b>{fmtUsd(c.grading.total)}</b></div>
+          <div><span>Taxable profit</span><b>{fmtUsd(c.taxable)}</b></div>
         </div>
-        <div className="kpi">
-          <div className="lbl">Overhead deductions</div>
-          <div className="val" style={{ fontSize: 15 }}>{fmtUsd(c.deductions)}</div>
-          <div className="note">rent · mortgage · payroll · interest</div>
-        </div>
-        <div className="kpi">
-          <div className="lbl">Grading deduction</div>
-          <div className="val" style={{ fontSize: 15 }}>{fmtUsd(c.grading.total)}</div>
-          <div className="note">{c.grading.cards} card{c.grading.cards === 1 ? '' : 's'} submitted</div>
-        </div>
-        <div className="kpi">
-          <div className="lbl">Taxable profit</div>
-          <div className="val" style={{ fontSize: 15 }}>{fmtUsd(c.taxable)}</div>
-          {c.carryforwardApplied > 0 && <div className="note">after {fmtUsd(c.carryforwardApplied)} loss carryforward</div>}
-        </div>
-      </div>
+      </details>
 
       {(() => {
         const np = data.nonprofit
@@ -491,8 +464,8 @@ function TaxPanel() {
                 <b className="small"><Icon name="heart" size={15} /> {np ? 'Nonprofit charter — active' : 'Nonprofit charter'}</b>
                 <div className="faint small mt8" style={{ maxWidth: 560 }}>
                   {np
-                    ? 'Exempt from income tax and register sales tax — the quarterly return files itself at $0. The cost: mission over margin — walk-ins browse 20% more and spend 15% less, and every sale is donation-framed.'
-                    : `File for nonprofit status ($${data.nonprofitCharterFee} charter fee): no income tax ever again, no sales tax at the register — but walk-ins browse 20% more and spend 15% less. Margin is a four-letter word.`}
+                    ? 'No income or register sales tax. Walk-ins browse more, spend less.'
+                    : `No income or sales tax. Walk-ins browse 20% more and spend 15% less. Fee $${data.nonprofitCharterFee}.`}
                 </div>
                 {np && (
                   <label className="row small mt8" style={{ gap: 8, cursor: 'pointer', maxWidth: 560 }}>
@@ -505,7 +478,7 @@ function TaxPanel() {
                         load()
                       }}
                     />
-                    Suggest round-ups at the register — customers round the total up to the next dollar; donors talk (+rep)
+                    Suggest round-ups at the register (donors give +rep)
                   </label>
                 )}
               </div>
@@ -532,12 +505,12 @@ function TaxPanel() {
             {
               id: 'honest' as const,
               label: 'Honest books',
-              blurb: 'Claim what you are entitled to and sleep well. Audits pass.',
+              blurb: 'Sleep well. Audits pass.',
             },
             {
               id: 'aggressive' as const,
               label: 'Aggressive books',
-              blurb: `Pad returns with phantom deductions (35% of write-offs). Saves ${fmtUsd(c.taxSavedIfPhantomsHold)} on this assessment — but each padded return rolls a ${Math.round(c.auditChance * 100)}% audit chance, and getting caught repays the savings + 50% (currently ${fmtUsd(c.penaltyIfCaught)}) with a credit hit.`,
+              blurb: `Phantom deductions. Saves ${fmtUsd(c.taxSavedIfPhantomsHold)} now · ${Math.round(c.auditChance * 100)}% audit chance · caught costs ${fmtUsd(c.penaltyIfCaught)} and credit.`,
             },
           ]
         ).map((opt) => {
@@ -555,7 +528,7 @@ function TaxPanel() {
       </div>
       {data.pendingAudits > 0 && (
         <div className="small mt8 shop-warn-line">
-          <Icon name="alert" size={14} className="shop-ico is-warn" /> {data.pendingAudits} aggressive return{data.pendingAudits === 1 ? '' : 's'} still under audit watch — the city has not forgotten.
+          <Icon name="alert" size={14} className="shop-ico is-warn" /> {data.pendingAudits} aggressive return{data.pendingAudits === 1 ? '' : 's'} still under audit watch.
         </div>
       )}
 
@@ -566,8 +539,8 @@ function TaxPanel() {
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <div>
                   <b className="small" style={{ color: 'var(--red)' }}><Icon name="alert" size={15} className="shop-ico is-danger" /> AUDIT FINDING — {f.month} return</b>
-                  <div className="faint small mt8">${f.phantom.toFixed(2)} of phantom deductions disallowed. Penalty if paid: <b>${f.penalty.toFixed(2)}</b>, credit −40, reputation −10.</div>
-                  <div className="faint small">The auditor is <i>{f.mood}</i>. An envelope of <b>${f.bribePrice.toFixed(2)}</b> makes the whole thing go away — no record, no credit hit… but auditors gossip, and the next one will cost more.</div>
+                  <div className="faint small mt8">${f.phantom.toFixed(2)} disallowed. Penalty <b>${f.penalty.toFixed(2)}</b> · credit −40 · reputation −10.</div>
+                  <div className="faint small">Auditor mood: <i>{f.mood}</i>. Bribe <b>${f.bribePrice.toFixed(2)}</b> to make it vanish. Next bribe costs more.</div>
                 </div>
                 <div className="row" style={{ gap: 8 }}>
                   <button className="small" onClick={async () => {
@@ -590,7 +563,7 @@ function TaxPanel() {
       {c.filed && <div className="faint small mt8"><Icon name="check-circle" size={14} className="shop-ico is-good" /> {c.quarter} has been filed.</div>}
       {!c.filed && c.tax > 0 && (
         <div className="row mt10" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div className="faint small">The quarter has closed — settle the true-up early and the city appreciates punctuality.</div>
+          <div className="faint small">Settle the true-up early.</div>
           <button
             onClick={async () => {
               const r = await api.fileTax(c.quarter).catch((e: Error) => ({ ok: false, error: e.message }))
@@ -603,7 +576,9 @@ function TaxPanel() {
         </div>
       )}
 
-            {data.filings.length > 0 && (
+      {data.filings.length > 0 && (
+        <details className="shop-fold">
+          <summary>Past filings ({data.filings.length})</summary>
         <div className="shop-rows mt10">
           {data.filings.map((f) => (
             <div className="shop-row" key={f.id}>
@@ -629,6 +604,7 @@ function TaxPanel() {
             </div>
           ))}
         </div>
+        </details>
       )}
     </div>
   )
@@ -671,15 +647,7 @@ function SalesTaxPanel() {
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <b className="small"><Icon name="landmark" size={15} /> City sales tax</b>
-          <div className="faint small">
-            {st.district ? (
-              <>
-                <span style={{ color: 'var(--amber)' }}><Icon name="zap" size={13} className="shop-ico is-warn" /> Special district: {st.district} — rate is {Math.round(st.rate * 100)}% until the event ends</span>
-                {' · '}
-              </>
-            ) : null}
-            {Math.round(st.rate * 100)}% collected at the register on every sale — trust money that was never yours, remitted monthly
-          </div>
+          <div className="faint small">{st.district ? `${st.district} district · ` : ''}{Math.round(st.rate * 100)}% at the register · remit monthly.</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="faint small">Held in trust</div>
@@ -687,23 +655,19 @@ function SalesTaxPanel() {
         </div>
       </div>
 
-      <div className="grid cols3 mt10" style={{ gap: 12 }}>
-        <div className="kpi">
-          <div className="lbl">Collected all-time</div>
-          <div className="val" style={{ fontSize: 15 }}>{fmtUsd(st.collectedAllTime)}</div>
+      <div className="row mt10" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="shop-money-mini grow">
+          <div><span>Collected</span><b>{fmtUsd(st.collectedAllTime)}</b></div>
+          <div><span>Remitted</span><b>{fmtUsd(st.remittedAllTime)}</b></div>
         </div>
-        <div className="kpi">
-          <div className="lbl">Remitted all-time</div>
-          <div className="val" style={{ fontSize: 15 }}>{fmtUsd(st.remittedAllTime)}</div>
-        </div>
-        <div className="kpi" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <button className={st.held > 0 ? 'primary' : ''} disabled={st.held <= 0} onClick={remitNow} style={st.held <= 0 ? { opacity: 0.5 } : undefined}>
-            Remit to the city
-          </button>
-        </div>
+        <button className={st.held > 0 ? 'primary' : ''} disabled={st.held <= 0} onClick={remitNow} style={st.held <= 0 ? { opacity: 0.5 } : undefined}>
+          Remit {fmtUsd(st.held)}
+        </button>
       </div>
 
-            {st.filings.length > 0 && (
+      {st.filings.length > 0 && (
+        <details className="shop-fold">
+          <summary>Past filings ({st.filings.length})</summary>
         <div className="shop-rows mt10">
           {st.filings.map((f) => (
             <div className="shop-row" key={f.id}>
@@ -718,6 +682,7 @@ function SalesTaxPanel() {
             </div>
           ))}
         </div>
+        </details>
       )}
     </div>
   )
@@ -782,10 +747,10 @@ function PropertyPanel({ prop, onChanged }: { prop: ShopProperty; onChanged: () 
       <div className="panel">
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <b className="small"><Icon name="home" size={15} /> Buy the building from the landlord?</b>
+            <b className="small"><Icon name="home" size={15} /> Rent or buy?</b>
             <div className="faint small">
-              Reviews every {prop.reviewEveryDays} game-days · next in ~{reviewIn}d · ceiling {fmtUsd(prop.rentCap)}/day
-              {prop.rentCurrent > prop.rentBase && <span className="bad"> · already crept from {fmtUsd(prop.rentBase)}</span>}
+              Next rent review in ~{reviewIn}d
+              {prop.rentCurrent > prop.rentBase && <span className="bad"> · rent rose from {fmtUsd(prop.rentBase)}</span>}
             </div>
           </div>
           <div className="row" style={{ gap: 14 }}>
@@ -818,13 +783,7 @@ function PropertyPanel({ prop, onChanged }: { prop: ShopProperty; onChanged: () 
 
         <div className="row mt8" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div className="small faint" style={{ maxWidth: 560 }}>
-            <ShopTipList
-              items={[
-                { icon: 'home', label: 'Rent', text: <>never stops; the landlord reads your books every {prop.reviewEveryDays} game-days</> },
-                { icon: 'piggy', label: 'Mortgage', text: <>{fmtUsd(prop.daily)} a day until the {fmtUsd(prop.principal)} clears, then this location costs nothing</> },
-                { icon: 'receipt', label: 'Tax', text: <>the down payment is principal, not deductible; each daily draft is</> },
-              ]}
-            />
+            Own it and pay {fmtUsd(prop.daily)}/day instead of rent.
           </div>
           <button className="primary small" disabled={busy} onClick={buy}>Buy the building — {fmtUsd(prop.price)}</button>
         </div>
@@ -839,9 +798,7 @@ function PropertyPanel({ prop, onChanged }: { prop: ShopProperty; onChanged: () 
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <b className="small"><Icon name="home" size={15} /> You own the building</b>
-          <div className="faint small">
-            Deed {fmtUsd(prop.deedPrice ?? prop.price)} · signed {prop.boughtAt ? new Date(prop.boughtAt).toLocaleDateString() : '—'} · no landlord, no reviews, no rent
-          </div>
+          <div className="faint small">Deed {fmtUsd(prop.deedPrice ?? prop.price)} · no rent.</div>
         </div>
         <div className="row" style={{ gap: 14 }}>
           <div style={{ textAlign: 'right' }}>
@@ -862,7 +819,7 @@ function PropertyPanel({ prop, onChanged }: { prop: ShopProperty; onChanged: () 
           </div>
           <div className="row mt8" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
             <div className="faint small">
-              {paidPct}% paid · {fmtUsd(live.balance)} left of {fmtUsd(live.principal)} at {(live.rateDaily * 100).toFixed(2)}%/game-day · {live.lender}
+              {paidPct}% paid · {fmtUsd(live.balance)} left · {live.lender}
             </div>
             <div className="row" style={{ gap: 8 }}>
               <input className="input" style={{ width: 110 }} placeholder="0.00" value={extra}
@@ -870,13 +827,11 @@ function PropertyPanel({ prop, onChanged }: { prop: ShopProperty; onChanged: () 
               <button className="small" disabled={busy} onClick={payExtra}>Pay extra</button>
             </div>
           </div>
-          <div className="faint small mt8">
-            The draft books as a mortgage line in the P&L — deductible every game-day. Extra payments come straight off the balance.
-          </div>
+          <div className="faint small mt8">Extra payments come straight off the balance.</div>
         </>
       ) : (
         <div className="shop-inset mt8" style={{ borderColor: 'var(--green)' }}>
-          <Icon name="check-circle" size={15} className="shop-ico is-good" /> Paid off — {fmtUsd(0)}/day from here on. The P&L mortgage line reads $0 and nobody can charge you to stand where you stand.
+          <Icon name="check-circle" size={15} className="shop-ico is-good" /> Paid off — {fmtUsd(0)}/day from here on.
         </div>
       )}
     </div>
@@ -989,8 +944,11 @@ function FinancePanel() {
         <button className="primary small" disabled={busy || data.availableCredit <= 0} onClick={borrow}>
           Borrow{data.availableCredit > 0 ? ` (up to ${fmtUsd(data.availableCredit)})` : ' — no credit'}
         </button>
-        <span className="faint small">Score ≥720: 0.6%/day · ≥640: 1%/day · below: 1.75%/day — per game-day (12h). Rent you can't cover becomes a 2.5% overdraft — three bounced drafts and the bank takes the shop.</span>
       </div>
+      <details className="shop-fold mt8">
+        <summary>Rates and rules</summary>
+        <div className="small faint">Score 720+: 0.6%/day · 640+: 1%/day · below: 1.75%/day. Missed rent becomes a 2.5% overdraft; three missed drafts lose the shop.</div>
+      </details>
     </div>
   )
 }
@@ -1115,8 +1073,8 @@ function BulkPanel({ boxes, onChange }: { boxes: BulkBoxRow[]; onChange: () => v
     <div className="panel">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <b className="small"><Icon name="trash" size={15} /> Bulk boxes — the dollar bin</b>
-          <div className="faint small">Junk cards at a flat price. Customers dig and buy by the handful; full bins sell faster than picked-over ones.</div>
+          <b className="small"><Icon name="trash" size={15} /> Dollar bins</b>
+          <div className="faint small">Junk cards, flat price. Full bins sell faster.</div>
         </div>
       </div>
 
@@ -1175,8 +1133,8 @@ function BulkPanel({ boxes, onChange }: { boxes: BulkBoxRow[]; onChange: () => v
           {BOX_PRESETS.filter((p) => !boxes.some((b) => b.label === p.label)).map((p) => (
             <div key={p.label} className="shop-tray" style={{ cursor: 'default', flex: 1, minWidth: 180 }}>
               <b className="small">{p.label}</b>
-              <div className="faint small">{p.note}</div>
-              <div className="faint small">{p.capacity} capacity · setup ≈ {fmtUsd(p.price * 20)}</div>
+              <div className="faint small">{fmtUsd(p.price)} each · {p.capacity} cards</div>
+              <div className="faint small">Setup ≈ {fmtUsd(p.price * 20)}</div>
               <button className="primary small mt8" style={{ width: '100%' }} onClick={() => buy(p)}>Set up box</button>
             </div>
           ))}
@@ -1389,10 +1347,8 @@ function RepacksPanel({ onChange }: { onChange: () => void }) {
     <div className="panel" style={{ padding: '13px 14px' }}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ minWidth: 0 }}>
-          <b className="small"><Icon name="layers" size={15} /> Your own repacks</b>
-          <div className="faint small">
-            Five sealed five-card packs per run · one chase worth {multiple}× the price · filler comes from your cheapest stock
-          </div>
+          <b className="small"><Icon name="layers" size={15} /> Your repacks</b>
+          <div className="faint small">Five packs · one chase worth {multiple}× the price.</div>
         </div>
         <span className="small" title="Buyers remember what they pulled. Honest odds build it, complaints cut it, a posted hit pays it back.">
           rep <b>{rep}</b>/100
@@ -1409,7 +1365,7 @@ function RepacksPanel({ onChange }: { onChange: () => void }) {
         <label className="small">
           <span className="faint">Printed odds</span>
           <select className="input" value={printed} onChange={(e) => setPrinted(Number(e.target.value))}>
-            {(data?.terms.publishedOdds ?? [3, 5, 10]).map((o) => <option key={o} value={o}>1 in {o}{o < 5 ? ' — a claim' : o === 5 ? ' — the truth' : ' — understated'}</option>)}
+            {(data?.terms.publishedOdds ?? [3, 5, 10]).map((o) => <option key={o} value={o}>1 in {o}{o < 5 ? ' (hype)' : o === 5 ? ' (honest)' : ' (modest)'}</option>)}
           </select>
         </label>
         <label className="small" style={{ minWidth: 0, flex: 1 }}>
@@ -1423,8 +1379,7 @@ function RepacksPanel({ onChange }: { onChange: () => void }) {
       </div>
 
       <div className="faint small" style={{ marginTop: 6 }}>
-        Filler on hand: <b>{filler}</b> cards at or under ${stock?.terms.fillerCeiling ?? 2} · a run eats {need}
-        {filler < need ? ' — not enough left to seal a batch.' : '.'}
+        Filler: <b>{filler}</b> / {need} needed{filler < need ? ' — not enough to seal.' : ''}
       </div>
 
       {(data?.batches.length ?? 0) > 0 && (
@@ -1488,7 +1443,7 @@ function GrabBagsPanel({ bags = [], history = [], prices = [], onChange }: {
   return (
     <div className="panel">
       <b className="small"><Icon name="gift" size={15} /> Mystery grab bags</b>
-      <div className="faint small">Sealed packs of 10 with one guaranteed hit (≥5× the bag price). Sell them to gamblers, or rip one yourself — the reveal is half the fun.</div>
+      <div className="faint small">10 cards, one guaranteed hit.</div>
 
       {bags.length > 0 && (
         <div className="grid cols2 mt8" style={{ gap: 10 }}>
@@ -1498,7 +1453,7 @@ function GrabBagsPanel({ bags = [], history = [], prices = [], onChange }: {
                 <b className="small"><Icon name="gift" size={15} /> {b.label}</b>
                 <span className="badge hit">{fmtUsd(b.price)}</span>
               </div>
-              <div className="faint small mt8">hit worth ≥ {fmtUsd(b.price * 5)} · 1-in-10 odds · margin {b.margin >= 0 ? '+' : ''}{fmtUsd(b.margin)}</div>
+              <div className="faint small mt8">hit ≥ {fmtUsd(b.price * 5)} · margin {b.margin >= 0 ? '+' : ''}{fmtUsd(b.margin)}</div>
               <div className="row mt8" style={{ gap: 6 }}>
                 <button className="primary small" onClick={() => rip(b)}>Rip it yourself</button>
                 <button className="small" onClick={() => stockBack(b)}>Unseal</button>
@@ -1511,7 +1466,7 @@ function GrabBagsPanel({ bags = [], history = [], prices = [], onChange }: {
       <div className="row mt10" style={{ gap: 10, flexWrap: 'wrap' }}>
         {prices.map((p) => (
           <button key={p} className={assembling === p ? 'primary small' : 'small'} onClick={() => setAssembling(assembling === p ? null : p)}>
-            + Assemble ${p} bag
+            Make {fmtUsd(p)} bag
           </button>
         ))}
       </div>
@@ -1521,7 +1476,9 @@ function GrabBagsPanel({ bags = [], history = [], prices = [], onChange }: {
       )}
 
       {history.length > 0 && (
-        <div className="shop-table-wrap mt10">
+        <details className="shop-fold">
+          <summary>Past bags ({history.length})</summary>
+          <div className="shop-table-wrap mt10">
           <table className="table">
             <thead>
               <tr><th style={{ textAlign: 'left' }}>Bag</th><th>Price</th><th>Outcome</th><th>Profit</th></tr>
@@ -1540,7 +1497,8 @@ function GrabBagsPanel({ bags = [], history = [], prices = [], onChange }: {
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </details>
       )}
 
       {reveal && <BagRevealModal result={reveal} onClose={() => { setReveal(null); onChange() }} />}
@@ -1587,8 +1545,8 @@ function PnlPanel() {
     <div className="panel">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <b className="small"><Icon name="chart" size={15} /> Weekly P&L</b>
-          <div className="faint small">Week of {monday} · Monday-anchored, same weeks as the net-worth chart</div>
+          <b className="small"><Icon name="chart" size={15} /> Weekly books</b>
+          <div className="faint small">Week of {monday}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="faint small">Net this week</div>
@@ -1598,7 +1556,15 @@ function PnlPanel() {
         </div>
       </div>
 
-      <div className="grid cols2 mt10" style={{ gap: 16 }}>
+      <div className="shop-money-mini mt10">
+        <div><span>Revenue</span><b>{fmtUsd(s.productRevenue)}</b></div>
+        <div><span>Costs</span><b>{fmtUsd(s.totalCosts)}</b></div>
+        <div><span>Margin</span><b style={{ color: s.margin != null && s.margin < 0 ? 'var(--red)' : undefined }}>{s.margin != null ? `${Math.round(s.margin * 100)}%` : '—'}</b></div>
+      </div>
+
+      <details className="shop-fold">
+        <summary>Revenue and costs</summary>
+        <div className="grid cols2 mt10" style={{ gap: 16 }}>
         <div>
           <b className="small">Revenue</b>
           <div className="shop-table-wrap mt8">
@@ -1647,6 +1613,7 @@ function PnlPanel() {
           </div>
         </div>
       </div>
+      </details>
 
       {s.margin != null && (
         <div className="faint small mt8">
@@ -1672,7 +1639,9 @@ function PnlPanel() {
       )}
 
       {data.history.length > 1 && (
-        <div className="shop-table-wrap mt10">
+        <details className="shop-fold">
+          <summary>Past weeks ({data.history.length})</summary>
+          <div className="shop-table-wrap mt10">
           <table className="table">
             <thead>
               <tr><th style={{ textAlign: 'left' }}>Week</th><th>Revenue</th><th>Costs</th><th>Net</th></tr>
@@ -1688,7 +1657,8 @@ function PnlPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </details>
       )}
     </div>
   )
@@ -1796,7 +1766,7 @@ function StaffPanel() {
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <b className="small"><Icon name="users" size={15} /> Staff</b>
-          <div className="faint small">Payroll {fmtUsd(data.payroll)}/day, drafted with rent · counter boost ×{data.counterBoost}</div>
+          <div className="faint small">Payroll {fmtUsd(data.payroll)}/day · register ×{data.counterBoost}</div>
         </div>
       </div>
 
@@ -1808,7 +1778,7 @@ function StaffPanel() {
                 <div>
                   <b className="small"><Icon name="flame" size={15} className="shop-ico is-danger" /> {e.name} is in a huff</b>
                   <div className="faint small mt8">“{e.huff!.text}”</div>
-                  <div className="faint small">The one conversation — unanswered (or a no) and they're gone for good. {e.huff!.daysLeft} day{e.huff!.daysLeft === 1 ? '' : 's'} left on it.</div>
+                  <div className="faint small">{e.huff!.daysLeft} day{e.huff!.daysLeft === 1 ? '' : 's'} to answer.</div>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
                   <button className="primary small" disabled={busy} onClick={() => huffAct(e, 'grant')}><Icon name="message" size={14} /> Hear them out</button>
@@ -1822,7 +1792,7 @@ function StaffPanel() {
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <div>
                   <b className="small"><Icon name="scale" size={15} className="shop-ico is-warn" /> {e.name} has an offer from {e.poach!.rival}</b>
-                  <div className="faint small">{fmtUsd(e.poach!.offered)}/day — 1.2× your {fmtUsd(e.wage)} · no answer and they leave in {e.poach!.daysLeft} day{e.poach!.daysLeft === 1 ? '' : 's'}</div>
+                  <div className="faint small">{fmtUsd(e.poach!.offered)}/day · {e.poach!.daysLeft}d to answer</div>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
                   <button className="primary small" disabled={busy} onClick={() => poachAct(e, 'match')}><Icon name="handshake" size={14} /> Match the offer</button>
@@ -1836,7 +1806,6 @@ function StaffPanel() {
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <div>
                   <b className="small"><Icon name="calendar" size={15} className="shop-ico is-good" /> {e.name} asks for {e.dayOffAskLabel} off</b>
-                  <div className="faint small">Granted, they don't work that day — the shop runs without them. Refused, they remember.</div>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
                   <button className="primary small" disabled={busy} onClick={() => dayOffAct(e, 'grant')}>Grant the day</button>
@@ -1891,7 +1860,6 @@ function StaffPanel() {
                 <b className="small"><Icon name={ROLE_ICON[c.role] ?? 'user'} size={14} className="shop-ico" /> {c.name}</b>
                 <span className="faint small">{c.roleLabel}</span>
               </div>
-              <div className="faint small mt8" style={{ minHeight: 28 }}>{c.blurb}</div>
               <Stars n={c.quality} />
               <div className="row mt8" style={{ justifyContent: 'space-between' }}>
                 <span className="price">{fmtUsd(c.wage)}/day</span>
@@ -2575,13 +2543,12 @@ function AccountantPanel() {
     return (
       <div className="panel">
         <b className="small"><Icon name="file-text" size={15} /> Hire an accountant</b>
-        <div className="faint small mt8">A retained bookkeeper files a Monday report on the real books, flags wasteful spend, auto-pays suggested estimates so safe-harbor fines never bite, and finds ~5% extra legitimate deductions at filing. ${data.weeklyFee}/week, drafted Mondays.</div>
+        <div className="faint small mt8">Files weekly, flags waste, and pays suggested estimates on time. ${data.weeklyFee}/week.</div>
         <div className="grid cols3 mt10">
           {data.applicants.map((a) => (
             <div key={a.name} className="shop-tray" style={{ cursor: 'default' }}>
               <b className="small">{a.name}</b>
               <div className="shop-accountant-meta"><Stars n={a.quality} /></div>
-              <div className="faint small mt8" style={{ minHeight: 42 }}>{a.blurb}</div>
               <button className="primary small mt8" style={{ width: '100%' }} onClick={async () => {
                 const r = await api.hireAccountant(a.name, a.quality).catch(() => null)
                 if (r?.ok) { toast(`${a.name} is on retainer — report lands Monday`, 'good'); load(); refreshState() }
@@ -2599,8 +2566,8 @@ function AccountantPanel() {
     <div className="panel">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <b className="small"><Icon name="file-text" size={15} /> {data.name} — accountant on retainer</b>
-          <div className="shop-accountant-meta"><Stars n={data.quality} /> · ${data.weeklyFee}/week, drafted Mondays</div>
+          <b className="small"><Icon name="file-text" size={15} /> {data.name}</b>
+          <div className="shop-accountant-meta"><Stars n={data.quality} /> · ${data.weeklyFee}/week · reports Mondays</div>
         </div>
         <button className="small ghost" onClick={async () => {
           const r = await api.fireAccountant().catch(() => null)
@@ -2609,13 +2576,13 @@ function AccountantPanel() {
         }}>End retainer</button>
       </div>
 
-      <div className="grid cols3 mt10">
-        <div className="kpi"><div className="lbl">This week revenue</div><div className="val" style={{ fontSize: 15 }}>{fmtUsd(data.thisWeek.revenue)}</div></div>
-        <div className="kpi"><div className="lbl">This week net</div><div className="val" style={{ fontSize: 15, color: data.thisWeek.net >= 0 ? 'var(--green)' : 'var(--red)' }}>{fmtUsd(data.thisWeek.net)}</div></div>
-        <div className="kpi"><div className="lbl">Filing bonus</div><div className="val" style={{ fontSize: 15 }}>+{Math.round(data.deductionBonusPct * 100)}% deductions</div><div className="note">legit write-offs found in the shoebox</div></div>
+      <div className="shop-money-mini mt10">
+        <div><span>Revenue</span><b>{fmtUsd(data.thisWeek.revenue)}</b></div>
+        <div><span>Net</span><b style={{ color: data.thisWeek.net >= 0 ? 'var(--green)' : 'var(--red)' }}>{fmtUsd(data.thisWeek.net)}</b></div>
+        <div><span>Extra deductions</span><b>+{Math.round(data.deductionBonusPct * 100)}%</b></div>
       </div>
 
-      <b className="small mt14" style={{ display: 'block' }}>Waste flags {data.flags.length === 0 && <span className="faint small" style={{ fontWeight: 400 }}>— nothing. Enjoy it, it won't last.</span>}</b>
+      <b className="small mt14" style={{ display: 'block' }}>Waste flags{data.flags.length === 0 ? <span className="faint small" style={{ fontWeight: 400 }}> — none</span> : null}</b>
       {data.flags.length > 0 && (
         <div className="stack mt8">
           {data.flags.map((f) => (
@@ -2630,15 +2597,6 @@ function AccountantPanel() {
         </div>
       )}
 
-      <div className="small faint mt10">
-        <ShopTipList
-          items={[
-            { icon: 'calendar', label: 'Estimates', text: <>auto-pays the suggested quarterly when cash allows</> },
-            { icon: 'book', label: 'Books', text: <>files honest books even if you switch strategies</> },
-            { icon: 'scroll', label: 'Report', text: <>lands in the feed every Monday</> },
-          ]}
-        />
-      </div>
     </div>
   )
 }
@@ -2733,7 +2691,14 @@ function RivalPanel() {
   useEffect(() => { load() }, [])
 
   if (!data) return <PanelState status={status} what="the rival across the street" onRetry={load} />
-  if (!data.exists && !data.closed) return null // no rival yet — the block is quiet
+  if (!data.exists && !data.closed) {
+    return (
+      <div className="panel">
+        <b className="small"><Icon name="store" size={15} /> Across the street</b>
+        <div className="faint small mt4">No rival on the block right now.</div>
+      </div>
+    )
+  }
 
   const buyout = async () => {
     const amount = Number(offer)
@@ -2761,7 +2726,7 @@ function RivalPanel() {
     return (
       <div className="panel">
         <b className="small"><Icon name="store" size={15} /> Across the street</b>
-        <div className="faint small mt4">You bought out the last shop on this block. The windows are papered over, the rent is quietly for sale, and for once nobody is undercutting you. <b>No successor opens — the block is yours.</b></div>
+        <div className="faint small mt4">No rival on the block. It is yours.</div>
       </div>
     )
   }
@@ -2773,7 +2738,7 @@ function RivalPanel() {
           <b className="small"><Icon name="store" size={15} /> {data.name}</b> <span className="badge" style={{ fontSize: 9 }}>rival · {data.quality}-star staff</span>
           {data.war && <span className="badge" style={{ fontSize: 9, marginLeft: 6, borderColor: 'var(--red)', color: 'var(--red)' }}><Icon name="swords" size={11} /> price war thru {data.war.until}</span>}
           {data.humbled && !data.war && <span className="badge" style={{ fontSize: 9, marginLeft: 6, borderColor: 'var(--amber)', color: 'var(--amber)' }}><Icon name="shield-alert" size={11} /> humbled — no new wars until its rep recovers</span>}
-          <div className="faint small">rep {data.reputation} · till {data.cashHint} · your walk-ins ×{data.poach.toFixed(2)} while they're open</div>
+          <div className="faint small">rep {data.reputation} · your walk-ins ×{data.poach.toFixed(2)} while they're open</div>
         </div>
         <button className="small" onClick={() => setOpen(!open)}>{open ? 'Close' : `Peek at their cases (${data.stock.length})`}</button>
       </div>
@@ -2781,10 +2746,10 @@ function RivalPanel() {
       {data.war && (
         <div className="shop-tray shop-tray-bad mt10">
           <b className="small"><Icon name="swords" size={15} className="shop-ico is-danger" /> They're undercutting you</b>
-          <div className="faint small">Their till isn't bottomless — starve it and they'll blink first, match the cuts and meet them in the mud, or buy the block. Ask vs market tells you who's bleeding more.</div>
+          <div className="faint small">They are undercutting your cases.</div>
           <div className="row mt8" style={{ gap: 6 }}>
             <button className="small" disabled={busy} onClick={match}><Icon name="swords" size={14} /> Match their price</button>
-            <span className="faint small">reprices every contested case to their number — the margin goes, the walk-ins stay</span>
+
           </div>
         </div>
       )}
@@ -2816,7 +2781,7 @@ function RivalPanel() {
 
       <div className="shop-tray mt10">
         <b className="small"><Icon name="key" size={15} /> Buy them out</b>
-        <div className="faint small">Their price: <b>{fmtUsd(data.buyoutPrice)}</b> — fixtures, stock at their asking rates, and their pride{data.bump > 1 ? ` (×${data.bump.toFixed(2)} after your last offer was refused)` : ''}. Once bought, the rival never reopens.</div>
+        <div className="faint small">Their price: <b>{fmtUsd(data.buyoutPrice)}</b>{data.bump > 1 ? ` (×${data.bump.toFixed(2)} after a refused offer)` : ''}. Buy them out and the block is yours.</div>
         <div className="row mt8" style={{ gap: 6 }}>
           <input className="input" style={{ width: 130 }} placeholder={String(Math.ceil(data.buyoutPrice))} value={offer} onChange={(e) => setOffer(e.target.value)} />
           <button className="small" disabled={busy} onClick={buyout}>Make an offer</button>
@@ -2988,11 +2953,136 @@ function StoreRowActions(props: { r: FranchiseShelfRow; s: FranchiseStore; sibli
   )
 }
 
+type OpenShop = Extract<ShopStatus, { open: true }>
+type MoneyView = 'home' | 'week' | 'building' | 'credit' | 'tax' | 'sales-tax' | 'accountant'
+
+/** Simple icon + label segmented control used inside the Goods and Team tabs. */
+function ShopSeg({ items, value, onChange }: {
+  items: { id: string; label: string; icon: IconName; badge?: string | number }[]
+  value: string
+  onChange: (id: string) => void
+}) {
+  return (
+    <div className="shop-seg" role="tablist" aria-label="Section">
+      {items.map((it) => (
+        <button
+          key={it.id}
+          type="button"
+          role="tab"
+          aria-selected={value === it.id}
+          className={`shop-seg-btn${value === it.id ? ' is-active' : ''}`}
+          onClick={() => onChange(it.id)}
+        >
+          <Icon name={it.icon} size={15} />
+          <span>{it.label}</span>
+          {it.badge !== undefined && it.badge !== 0 && <span className="shop-seg-badge">{it.badge}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Money home: a weekly summary and five big tiles, one panel at a time. */
+function MoneyTab({ data, onChanged }: { data: OpenShop; onChanged: () => void }) {
+  const [view, setView] = useState<MoneyView>('home')
+  const [pnl, setPnl] = useState<PnlResponse | null>(null)
+  const [fin, setFin] = useState<FinanceStatus | null>(null)
+  const [tax, setTax] = useState<TaxStatus | null>(null)
+  const [acct, setAcct] = useState<AccountantStatus | null>(null)
+
+  const loadSummaries = () => {
+    api.pnl().then(setPnl).catch(() => {})
+    api.finance().then(setFin).catch(() => {})
+    api.taxStatus().then(setTax).catch(() => {})
+    api.accountant().then(setAcct).catch(() => {})
+  }
+  useEffect(() => {
+    loadSummaries()
+    const t = setInterval(loadSummaries, 30000)
+    return () => clearInterval(t)
+  }, [])
+
+  const back = () => { setView('home'); onChanged(); loadSummaries() }
+
+  if (view !== 'home') {
+    const labels = {
+      week: 'Weekly books', building: 'Building', credit: 'Credit',
+      tax: 'Income tax', 'sales-tax': 'Sales tax', accountant: 'Accountant',
+    } as const
+    return (
+      <div className="shop-drill">
+        <div className="shop-drill-bar">
+          <button type="button" className="small ghost" onClick={back}><Icon name="chevron-left" size={14} /> Money</button>
+          <b>{labels[view]}</b>
+        </div>
+        {view === 'week' && <PnlPanel />}
+        {view === 'building' && <PropertyPanel prop={data.shop.property} onChanged={() => { onChanged(); loadSummaries() }} />}
+        {view === 'credit' && <FinancePanel />}
+        {view === 'tax' && <TaxPanel />}
+        {view === 'sales-tax' && <SalesTaxPanel />}
+        {view === 'accountant' && <AccountantPanel />}
+      </div>
+    )
+  }
+
+  const p = data.shop.property
+  const net = pnl?.current.net ?? null
+  const taxDue = tax && tax.current.tax > 0 && !tax.current.filed ? tax.current : null
+  const taxEst = tax?.estimate
+  const taxValue = taxDue ? fmtUsd(taxDue.tax) : taxEst && taxEst.projectedTax > 0 ? fmtUsd(taxEst.projectedTax) : 'Paid up'
+  const taxNote = taxDue ? `${taxDue.quarter} due to file` : taxEst && taxEst.suggestedPayment > 0 ? `${fmtUsd(taxEst.suggestedPayment)} suggested now` : 'Nothing due'
+  const acctValue = acct ? (acct.hired ? acct.name : 'None') : '—'
+  const acctNote = acct ? (acct.hired ? `${fmtUsd(acct.weeklyFee)}/week · reports Mondays` : `Hire from ${fmtUsd(acct.weeklyFee)}/week`) : ''
+  const propValue = p.owned ? (p.mortgage && !p.mortgage.paidOff ? `${fmtUsd(p.mortgage.daily)}/day` : 'Owned') : `${fmtUsd(p.rentCurrent)}/day`
+  const propNote = p.owned ? (p.mortgage && !p.mortgage.paidOff ? 'Mortgage · no rent' : 'No rent, no landlord') : `Buy for ${fmtUsd(p.price)}`
+  const creditValue = fin ? fmtUsd(fin.outstanding) : '—'
+  const creditNote = fin ? (fin.outstanding > 0 ? `${fmtUsd(fin.dailyInterest)}/day interest · score ${fin.creditScore}` : `${fmtUsd(fin.availableCredit)} available · score ${fin.creditScore}`) : ''
+  const salesValue = fmtUsd(data.salesTax.held)
+  const salesNote = data.salesTax.held > 0 ? `${Math.round(data.salesTax.rate * 100)}% held to remit` : `${Math.round(data.salesTax.rate * 100)}% at the register`
+
+  const tiles: { view: MoneyView; icon: IconName; label: string; value: string; note: string; tone: string }[] = [
+    { view: 'building', icon: 'home', label: p.owned ? 'Building' : 'Rent', value: propValue, note: propNote, tone: 'cyan' },
+    { view: 'credit', icon: 'card', label: 'Credit', value: creditValue, note: creditNote, tone: 'amber' },
+    { view: 'tax', icon: 'receipt', label: 'Income tax', value: taxValue, note: taxNote, tone: 'accent' },
+    { view: 'sales-tax', icon: 'landmark', label: 'Sales tax', value: salesValue, note: salesNote, tone: 'green' },
+    { view: 'accountant', icon: 'file-text', label: 'Accountant', value: acctValue, note: acctNote, tone: 'accent' },
+  ]
+
+  return (
+    <div className="shop-money">
+      <section className="shop-money-head">
+        <div className="shop-money-head-copy">
+          <span className="shop-kicker">This week</span>
+          <div className="shop-money-net">{net == null ? '—' : `${net >= 0 ? '+' : '−'}${fmtUsd(Math.abs(net))}`}</div>
+          <div className="shop-money-sub">{pnl ? `${fmtUsd(pnl.current.productRevenue)} in · ${fmtUsd(pnl.current.totalCosts)} costs` : 'Reading the books…'}</div>
+        </div>
+        <button type="button" className="small" onClick={() => setView('week')}>Weekly details <Icon name="chevron-right" size={14} /></button>
+      </section>
+      <div className="shop-money-tiles">
+        {tiles.map((t) => (
+          <button key={t.view} type="button" className={`shop-money-tile is-${t.tone}`} onClick={() => setView(t.view)}>
+            <span className="shop-money-tile-icon" aria-hidden><Icon name={t.icon} size={18} /></span>
+            <span className="shop-money-tile-copy">
+              <span className="shop-money-tile-label">{t.label}</span>
+              <b>{t.value}</b>
+              <span className="shop-money-tile-note">{t.note}</span>
+            </span>
+            <Icon name="chevron-right" size={15} className="shop-money-tile-arrow" />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function ShopView() {
   const { toast, refreshState } = useStore()
   const [data, setData] = useState<ShopStatus | null>(null)
   const [stockInto, setStockInto] = useState<ShopCaseRow | null>(null)
-  const [tab, setTab] = useState('floor')
+  const [tab, setTab] = useState('shop')
+  const [productView, setProductView] = useState('bins')
+  const [teamView, setTeamView] = useState('staff')
+  const [showFurnish, setShowFurnish] = useState(false)
 
   // The storefront spinner never became an error: a failed fetch left the
   // shop on "Checking the storefront…" forever.
@@ -3051,45 +3141,18 @@ export function ShopView() {
   const ownedCases = data.cases.filter((c) => c.owned)
   const shopCases = data.cases.filter((c) => !c.owned && !c.locked)
   const lockedCases = data.cases.filter((c) => !c.owned && c.locked)
-  const netGoods = s.lifetimeRevenue - s.lifetimeCost
   const firstCaseToStock = ownedCases.find((c) => c.used < c.slots)
-  const openCaseSlots = ownedCases.reduce((n, c) => n + Math.max(0, c.slots - c.used), 0)
-
-  const jumpTo = (id: string) => {
-    const scroll = () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    requestAnimationFrame(() => requestAnimationFrame(scroll))
-  }
-  const goTab = (id: string, anchor?: string) => {
-    setTab(id)
-    if (anchor) jumpTo(anchor)
-  }
   const startStocking = () => {
-    setTab('floor')
+    setTab('shop')
     if (firstCaseToStock) setStockInto(firstCaseToStock)
-    else jumpTo(ownedCases.length > 0 ? 'shop-floor-cases' : 'shop-floor-furnish')
+    else setShowFurnish(true)
   }
 
-  const tabs: { id: string; label: string; icon: IconName; blurb: string; badge?: string | number }[] = [
-    { id: 'floor', label: 'Floor', icon: 'store', blurb: 'Stock cases, add fixtures and watch walk-ins buy.', badge: s.displayedUnits || undefined },
-    { id: 'products', label: 'Products', icon: 'package', blurb: 'Bulk boxes, mystery grab bags and your own repacks.', badge: (data.boxes.length + data.bags.length) || undefined },
-    { id: 'money', label: 'Money', icon: 'card', blurb: 'Property, weekly P&L, accountant, credit and tax.' },
-    { id: 'office', label: 'Office', icon: 'clipboard', blurb: 'Staff, consignment offers and your rival.' },
-    { id: 'franchise', label: 'Chain', icon: 'building', blurb: 'Open more stores and share stock across the chain.' },
-  ]
-  const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0]
-  const quickActions: { id: string; label: string; note: string; icon: IconName; run: () => void }[] = [
-    ownedCases.length === 0
-      ? { id: 'stock', label: 'Buy a display case', note: 'No cases yet', icon: 'plus', run: startStocking }
-      : firstCaseToStock
-        ? { id: 'stock', label: 'Stock a case', note: `${openCaseSlots} open slot${openCaseSlots === 1 ? '' : 's'}`, icon: 'plus', run: startStocking }
-        : { id: 'stock', label: 'Floor looks full', note: `${ownedCases.length} case${ownedCases.length === 1 ? '' : 's'} stocked`, icon: 'store', run: startStocking },
-    {
-      id: 'products', label: 'Products & bins',
-      note: `${data.boxes.length} bin${data.boxes.length === 1 ? '' : 's'} · ${data.bags.length} bag${data.bags.length === 1 ? '' : 's'}`,
-      icon: 'package', run: () => goTab('products', 'shop-products-bulk'),
-    },
-    { id: 'money', label: 'Money & books', note: `${fmtUsd(s.rent)}/day rent`, icon: 'card', run: () => goTab('money') },
-    { id: 'office', label: 'Office & staff', note: 'Staff, consignment, rivals', icon: 'users', run: () => goTab('office') },
+  const tabs: { id: string; label: string; icon: IconName; badge?: string | number }[] = [
+    { id: 'shop', label: 'Shop', icon: 'store', badge: s.displayedUnits || undefined },
+    { id: 'goods', label: 'Goods', icon: 'package', badge: (data.boxes.length + data.bags.length) || undefined },
+    { id: 'money', label: 'Money', icon: 'card' },
+    { id: 'team', label: 'Team', icon: 'users' },
   ]
 
   return (
@@ -3098,80 +3161,55 @@ export function ShopView() {
         <ShopHeroDeck />
         <span className="shop-hero-mark" aria-hidden><Icon name="store" size={26} /></span>
         <div className="shop-hero-main">
-          <div className="shop-kicker">Card shop · {s.tierLabel}</div>
+          <div className="shop-kicker">{s.tierLabel} · {propertyHeadline(s.property)}</div>
           <h1 className="shop-title">{s.name}</h1>
-          <div className="shop-sub">{propertyHeadline(s.property)} · {s.displayedUnits} {s.displayedUnits === 1 ? 'card' : 'cards'} on display</div>
+          <div className="shop-sub">{s.displayedUnits} {s.displayedUnits === 1 ? 'card' : 'cards'} on display · {s.todayCustomers} sale{s.todayCustomers === 1 ? '' : 's'} today</div>
         </div>
         <div className="shop-hero-side">
+          <button type="button" className="primary small shop-hero-cta" onClick={startStocking}>
+            <Icon name={firstCaseToStock ? 'plus' : 'store'} size={14} /> {ownedCases.length === 0 ? 'Choose a case' : firstCaseToStock ? 'Stock a case' : 'Add a case'}
+          </button>
           <span className="shop-open-pill"><span className="shop-open-dot" aria-hidden /> Open</span>
           <RepBadge rep={s.reputation} />
         </div>
       </header>
 
       <div className="shop-stats">
-        <div className="shop-stat shop-stat-revenue">
-          <div className="shop-stat-head">
-            <span className="shop-stat-icon" aria-hidden><Icon name="banknote" size={15} /></span>
-            <div className="lbl">Lifetime revenue</div>
-          </div>
-          <div className="val">{fmtUsd(s.lifetimeRevenue)}</div>
-          <div className="note">{s.customerCount} walk-in sales</div>
+        <div className="shop-stat shop-stat-today">
+          <div className="shop-stat-head"><span className="shop-stat-icon" aria-hidden><Icon name="sun" size={15} /></span><div className="lbl">Today</div></div>
+          <div className="val">{fmtUsd(s.todayRevenue)}</div>
+          <div className="note">{s.todayCustomers} sale{s.todayCustomers === 1 ? '' : 's'}</div>
         </div>
-        <div className="shop-stat shop-stat-profit">
-          <div className="shop-stat-head">
-            <span className="shop-stat-icon" aria-hidden><Icon name="trending" size={15} /></span>
-            <div className="lbl">Net of goods</div>
-          </div>
-          <div className="val" style={{ color: netGoods >= 0 ? 'var(--green)' : 'var(--red)' }}>
-            {netGoods >= 0 ? '+' : ''}{fmtUsd(netGoods)}
-          </div>
-          <div className="note">{fmtUsd(s.lifetimeCost)} of basis sold</div>
+        <div className="shop-stat shop-stat-revenue">
+          <div className="shop-stat-head"><span className="shop-stat-icon" aria-hidden><Icon name="layers" size={15} /></span><div className="lbl">On display</div></div>
+          <div className="val">{s.displayedUnits}</div>
+          <div className="note">{ownedCases.length} case{ownedCases.length === 1 ? '' : 's'}</div>
         </div>
         <div className="shop-stat shop-stat-rent">
-          <div className="shop-stat-head">
-            <span className="shop-stat-icon" aria-hidden><Icon name="store" size={15} /></span>
-            <div className="lbl">Rent / day</div>
-          </div>
+          <div className="shop-stat-head"><span className="shop-stat-icon" aria-hidden><Icon name="store" size={15} /></span><div className="lbl">Rent / day</div></div>
           <div className="val">{fmtUsd(s.rent)}</div>
-          <div className="note">charged while stocked</div>
+          <div className="note">{s.property.owned ? 'Owned — no rent' : 'Charged while stocked'}</div>
         </div>
-        <div className="shop-stat shop-stat-today">
-          <div className="shop-stat-head">
-            <span className="shop-stat-icon" aria-hidden><Icon name="sun" size={15} /></span>
-            <div className="lbl">Today</div>
-          </div>
-          <div className="val">{fmtUsd(s.todayRevenue)}</div>
-          <div className="note">{s.todayCustomers} sale{s.todayCustomers === 1 ? '' : 's'} through the door</div>
+        <div className="shop-stat shop-stat-profit">
+          <div className="shop-stat-head"><span className="shop-stat-icon" aria-hidden><Icon name="banknote" size={15} /></span><div className="lbl">Lifetime sales</div></div>
+          <div className="val">{fmtUsd(s.lifetimeRevenue)}</div>
+          <div className="note">{s.customerCount} sale{s.customerCount === 1 ? '' : 's'}</div>
         </div>
       </div>
 
       <div className="shop-nav">
         <div className="shop-tabs-wrap">
           <Tabs
-            items={tabs.map(({ id, label, icon, blurb, badge }) => ({ id, label, icon, title: `${label} — ${blurb}`, badge }))}
+            items={tabs.map(({ id, label, icon, badge }) => ({ id, label, icon, title: label, badge }))}
             value={tab}
             onChange={(id) => setTab(id)}
-            ariaLabel="Shop modes"
+            ariaLabel="Shop sections"
             className="shop-tabs"
           />
         </div>
       </div>
-      <div className="shop-brief">
-        <Icon name="info" size={13} className="shop-ico" />
-        <span><b>{activeTab.label}</b> — {activeTab.blurb}</span>
-      </div>
 
-      <div className="shop-actions" role="navigation" aria-label="Shop quick actions">
-        {quickActions.map((a) => (
-          <button key={a.id} type="button" className="shop-action" onClick={a.run}>
-            <span className="shop-action-icon" aria-hidden><Icon name={a.icon} size={17} /></span>
-            <span className="shop-action-copy"><b>{a.label}</b><em>{a.note}</em></span>
-            <span className="shop-action-arrow" aria-hidden><Icon name="arrow-right" size={14} /></span>
-          </button>
-        ))}
-      </div>
-
-      {tab === 'floor' && (
+      {tab === 'shop' && (
         <>
           {stockInto && (
             <div id="shop-stock-picker" className="shop-anchor">
@@ -3187,21 +3225,26 @@ export function ShopView() {
           ) : (
             <div className="shop-empty">
               <span className="shop-empty-mark" aria-hidden><Icon name="box" size={22} /></span>
-              <b className="small"><Icon name="box" size={14} /> The floor is bare</b>
-              <div className="faint small">No cases yet — buy one below, then stock it from your binder. A shop with nothing in the window sells nothing.</div>
-              <button className="small primary" onClick={startStocking}><Icon name="plus" size={14} /> Choose a display case</button>
+              <b>Your floor is empty</b>
+              <div className="faint small">Pick a display case below, then fill it from your binder.</div>
             </div>
           )}
 
-          {shopCases.length > 0 && (
+          {ownedCases.length > 0 && shopCases.length > 0 && (
+            <button type="button" className="small shop-furnish-toggle" onClick={() => setShowFurnish((v) => !v)}>
+              <Icon name={showFurnish ? 'layers' : 'plus'} size={14} /> {showFurnish ? 'Hide display cases' : 'Add a display case'}
+            </button>
+          )}
+
+          {shopCases.length > 0 && (showFurnish || ownedCases.length === 0) && (
             <div className="panel shop-anchor shop-furnish" id="shop-floor-furnish" style={{ padding: '13px 14px' }}>
-              <div className="shop-section"><Icon name="store" size={15} /> Furnish the shop</div>
+              <div className="shop-section"><Icon name="store" size={15} /> Choose a display case</div>
               <div className="shop-rows shop-furnish-grid">
                 {shopCases.map((c) => (
                   <div className="shop-row" key={c.id}>
                     <div className="shop-row-main">
                       <b className="shop-row-name">{c.label}</b>
-                      <div className="faint small">{c.slots} slots · {c.blurb}</div>
+                      <div className="faint small">{c.slots} slots</div>
                     </div>
                     <div className="shop-row-nums">
                       <b className="small">{fmtUsd(c.price)}</b>
@@ -3222,7 +3265,7 @@ export function ShopView() {
           {data.recent.length > 0 && (
             <div className="panel shop-recent" style={{ padding: '13px 14px' }}>
               <div className="shop-section">
-                <Icon name="users" size={15} /> Recent walk-ins
+                <Icon name="users" size={15} /> Recent sales
                 {data.roundUps.donors > 0 && (
                   <span className="faint small" style={{ marginLeft: 'auto', textTransform: 'none', letterSpacing: 0 }}>
                     <Icon name="heart" size={13} className="shop-ico" /> {data.roundUps.donors} round-up{data.roundUps.donors === 1 ? '' : 's'} · {fmtUsd(data.roundUps.total)}
@@ -3230,7 +3273,7 @@ export function ShopView() {
                 )}
               </div>
               <div className="shop-rows">
-                {data.recent.slice(0, 8).map((r) => (
+                {data.recent.slice(0, 4).map((r) => (
                   <div className="shop-row" key={r.id}>
                     <div className="shop-row-main">
                       <b className="shop-row-name">{r.name}{r.quantity > 1 ? ` ×${r.quantity}` : ''}</b>
@@ -3248,48 +3291,53 @@ export function ShopView() {
             </div>
           )}
 
-          <div className="panel shop-danger-zone" style={{ padding: '13px 14px' }}>
-            <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <b className="small"><Icon name="door" size={15} /> Locking up</b>
-                <div className="faint small">Close the shop for good — displayed cards return to your binder. Sales history stays.</div>
-              </div>
+          <details className="shop-fold shop-fold-danger">
+            <summary><Icon name="door" size={14} /> Shop settings</summary>
+            <div className="shop-fold-body">
+              <div className="small faint">Close the shop for good. Displayed cards return to your binder.</div>
               <button className="small" onClick={closeShop}>Close the shop</button>
             </div>
-          </div>
+          </details>
         </>
       )}
 
-      {tab === 'products' && (
+      {tab === 'goods' && (
         <>
-          <ShopJump items={PRODUCT_JUMPS} onJump={jumpTo} />
-          <div id="shop-products-bulk" className="shop-anchor"><BulkPanel boxes={data.boxes} onChange={load} /></div>
-          <div id="shop-products-bags" className="shop-anchor"><GrabBagsPanel bags={data.bags} history={data.bagHistory} prices={data.bagPrices} onChange={load} /></div>
-          <div id="shop-products-repacks" className="shop-anchor"><RepacksPanel onChange={load} /></div>
+          <ShopSeg
+            items={[
+              { id: 'bins', label: 'Dollar bins', icon: 'trash', badge: data.boxes.length || undefined },
+              { id: 'bags', label: 'Grab bags', icon: 'gift', badge: data.bags.length || undefined },
+              { id: 'repacks', label: 'Repacks', icon: 'layers' },
+            ]}
+            value={productView}
+            onChange={setProductView}
+          />
+          {productView === 'bins' && <BulkPanel boxes={data.boxes} onChange={load} />}
+          {productView === 'bags' && <GrabBagsPanel bags={data.bags} history={data.bagHistory} prices={data.bagPrices} onChange={load} />}
+          {productView === 'repacks' && <RepacksPanel onChange={load} />}
         </>
       )}
 
-      {tab === 'money' && (
+      {tab === 'money' && <MoneyTab data={data} onChanged={load} />}
+
+      {tab === 'team' && (
         <>
-          <ShopJump items={MONEY_JUMPS} onJump={jumpTo} />
-          <div id="shop-money-property" className="shop-anchor"><PropertyPanel prop={data.shop.property} onChanged={load} /></div>
-          <div id="shop-money-pnl" className="shop-anchor"><PnlPanel /></div>
-          <div id="shop-money-accountant" className="shop-anchor"><AccountantPanel /></div>
-          <div id="shop-money-credit" className="shop-anchor"><FinancePanel /></div>
-          <div id="shop-money-tax" className="shop-anchor"><TaxPanel /></div>
-          <div id="shop-money-sales-tax" className="shop-anchor"><SalesTaxPanel /></div>
+          <ShopSeg
+            items={[
+              { id: 'staff', label: 'Staff', icon: 'users' },
+              { id: 'consignment', label: 'Consignment', icon: 'handshake', badge: data.consignment.active.length || undefined },
+              { id: 'rival', label: 'Rival', icon: 'store' },
+              { id: 'chain', label: 'Chain', icon: 'building' },
+            ]}
+            value={teamView}
+            onChange={setTeamView}
+          />
+          {teamView === 'staff' && <StaffPanel />}
+          {teamView === 'consignment' && <ConsignmentPanel />}
+          {teamView === 'rival' && <RivalPanel />}
+          {teamView === 'chain' && <FranchisePanel />}
         </>
       )}
-
-      {tab === 'office' && (
-        <>
-          <ShopJump items={OFFICE_JUMPS} onJump={jumpTo} />
-          <div id="shop-office-staff" className="shop-anchor"><StaffPanel /></div>
-          <div id="shop-office-rivals" className="shop-anchor"><RivalPanel /></div>
-        </>
-      )}
-
-      {tab === 'franchise' && <FranchisePanel />}
     </div>
   )
 }

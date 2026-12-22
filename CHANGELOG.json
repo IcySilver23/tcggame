@@ -1,13 +1,32 @@
 {
  "entries": [
   {
+   "version": "1.1.3",
+   "date": "2026-12-22",
+   "title": "A calmer Card Shop",
+   "highlights": [
+    "The Card Shop is simpler: four main tabs for Shop, Goods, Money and Team, with far less text on every screen.",
+    "Money is now a dashboard: one weekly summary and five big tiles for Rent, Credit, Income tax, Sales tax and Accountant, one panel at a time.",
+    "Advanced books, tax options, bulk bins and chain tools are tucked behind expandable sections, so the first view stays short.",
+    "Goods and Team each have sub-tabs, a new Consignment shortcut, and an empty rival now shows a friendly card."
+   ],
+   "features": [
+    "The Card Shop now has four main tabs: Shop, Goods, Money and Team. The old info blurb, quick-action card grid and jump-button rows are removed, so each screen starts with the content instead of explanations. The header keeps one main action button and four short stats: Today, On display, Rent per day and Lifetime sales.",
+    "The Shop tab shows your display cases first. A bare floor shows a short empty state, display cases are listed under an Add a display case toggle when you already own a case, locked cases stay in one line, and recent sales show only the latest four entries. Shop settings and Close the shop sit inside an expandable Shop settings section.",
+    "The Goods tab splits Dollar bins, Grab bags and Repacks into sub-tabs so only one product panel shows at a time. Their descriptions and labels are shorter, past grab bags and repack batches sit behind expandable sections, and the Make bag buttons show the price directly.",
+    "The Money tab is now a dashboard. It shows this week's net with a Weekly details button and five big tiles: Rent or Building, Credit, Income tax, Sales tax and Accountant. Each tile shows the key number and a short note, and opens that panel alone with a Money back button.",
+    "Money panels are shorter. Weekly books shows Revenue, Costs and Margin summary cards with the full breakdown folded. Rent or buy and building copy is trimmed. Credit rates and rules sit inside an expandable section. Income tax and sales tax use compact summary cards, the bill breakdown and past filings fold away, and the accountant panel drops the old tips while keeping applicants, waste flags and the filing bonus.",
+    "The Team tab splits Staff, Consignment, Rival and Chain into sub-tabs. The consignment offers panel is now reachable from the shop, staff applicant description blurbs are removed while pay and rating stay visible, and an empty rival shows a short Across the street card instead of an empty space. Chain tools keep their full features behind their own sub-tab.",
+    "The lease screen has shorter copy. New styles cover the segmented sub-tabs, Money summary and tiles, drill-down bar, expandable sections and the main header button, with phone layouts that stack the Money tiles and stretch the header button.",
+    "Advanced options are moved behind expandable sections, not removed. Shop rules, prices, save data and server mechanics did not change, and existing saves keep their shop, upgrades and progress."
+   ]
+  },
+  {
    "version": "1.1.2",
    "date": "2026-12-22",
    "title": "Academy at your fingertips",
    "highlights": [
-    "Collector's Academy now has its own button in the left sidebar, right above Settings, with a badge when chapter rewards are ready.",
-    "The What's New panel now opens by itself when you start TCG Life on a newer version, in the browser and in the installed apps.",
-    "This update also brings the big 1.1.0 changes: a brighter Card Shop, card auto-sell, the new starting tour, fake cards only from fake packs, and a cleaner phone layout."
+    "Collector's Academy has its own sidebar button above Settings, and the What's New panel now opens by itself once per version in the browser and installed apps."
    ],
    "features": [
     "Collector's Academy now has its own button in the left sidebar, right above Settings. It uses the graduation cap icon, shows the Academy label and shows a badge when a chapter reward is ready to claim.",
