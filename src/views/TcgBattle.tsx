@@ -640,6 +640,19 @@ export function BattleBoard({
   const trainerWantsTarget = Boolean(selectionCard && needsOwnTarget(selectionCard))
   const playerActiveCard = player.active ? cards[player.active.cardId] ?? null : null
   const playerActive = player.active
+  const areaZeroStadium = Boolean(battle.stadium && cards[battle.stadium.cardId]?.name === 'Area Zero Underdepths')
+  const benchLimitFor = (active: TcgBattlePokemon | null, bench: TcgBattlePokemon[]): number => {
+    if (!areaZeroStadium) return 5
+    const hasTera = [active, ...bench].some((pokemon) => {
+      if (!pokemon) return false
+      return Boolean(cards[pokemon.cardId]?.subtypes?.some((subtype) => /^Tera$/i.test(subtype)))
+    })
+    return hasTera ? 8 : 5
+  }
+  const playerBenchLimit = benchLimitFor(player.active, player.bench)
+  const opponentBenchLimit = benchLimitFor(opponent.active, opponent.bench)
+  const playerBenchSlots = Math.max(5, playerBenchLimit, player.bench.length)
+  const opponentBenchSlots = Math.max(5, opponentBenchLimit, opponent.bench.length)
   const feedLines = useMemo(() => {
     if (isSetup || battle.finished) return []
     const noisy = new Set(['setup', 'setup-coin', 'setup-ai-first', 'mulligan', 'mulligan-bonus', 'first-turn-draw-skip', 'draw'])
@@ -678,7 +691,7 @@ export function BattleBoard({
       if (card.supported === false || battle.flags.attached) return false
       return Boolean(player.active || player.bench.length > 0)
     }
-    if (isBasicPokemon(card)) return player.bench.length < 5
+    if (isBasicPokemon(card)) return player.bench.length < playerBenchLimit
     if (isEvolutionCard(card)) {
       if (battle.turn <= 1) return false
       return ownPokemon.some((pokemon) => {
@@ -699,6 +712,7 @@ export function BattleBoard({
         }
         return Boolean(player.active || player.bench.length > 0)
       }
+      if (card.name === 'Gutsy Pickaxe') return player.bench.length > 0
       return true
     }
     return false
@@ -737,7 +751,7 @@ export function BattleBoard({
     const target: TcgBattleTarget | null = zone === 'active'
       ? { zone: 'active' }
       : zone.startsWith('bench-')
-        ? (() => { const index = Number(zone.slice(6)); return Number.isInteger(index) && index >= 0 && index < 5 ? { zone: 'bench' as const, index } : null })()
+        ? (() => { const index = Number(zone.slice(6)); return Number.isInteger(index) && index >= 0 && index < 8 ? { zone: 'bench' as const, index } : null })()
         : null
     const targetPokemon = target ? (target.zone === 'active' ? player.active : player.bench[target.index] ?? null) : null
     const targetCard = targetPokemon ? cards[targetPokemon.cardId] ?? null : null
@@ -768,6 +782,7 @@ export function BattleBoard({
         return
       }
       if (kind === 'Stadium' && battle.flags.stadiumPlayed) { toast('A Stadium is already in play or was played this turn.', 'bad'); return }
+      if (card.name === 'Gutsy Pickaxe' && player.bench.length === 0) { toast('Gutsy Pickaxe needs a Benched Pokémon.', 'bad'); return }
       const wantsTarget = kind === 'Pokémon Tool' || TARGET_TRAINERS.includes(card.name)
       if (wantsTarget) {
         if (!target || !targetPokemon || !targetCard) { toast('Drop this card on one of your Pokémon.', 'bad'); return }
@@ -955,6 +970,7 @@ export function BattleBoard({
   const selectedUnsupported = Boolean(selectedCard && isTrainer(selectedCard) && selectedCard.supported === false)
   const selectedSupporterBlocked = selectedUnsupported || (selectedTrainerKind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1))
   const selectedStadiumBlocked = selectedTrainerKind === 'Stadium' && battle.flags.stadiumPlayed
+  const selectedGutsyBlocked = Boolean(selectedCard && selectedCard.name === 'Gutsy Pickaxe' && player.bench.length === 0)
   const playerDiscardCards = pileView?.side === 'player' ? player.discard : pileView?.side === 'opponent' ? opponent.discard : []
 
   const activeTarget: TcgBattleTarget = { zone: 'active' }
@@ -1177,8 +1193,8 @@ export function BattleBoard({
                 <Pile count={opponent.prizesRemaining} variant="prize" title={`Opponent has ${opponent.prizesRemaining} Prize cards left`} />
               </div>
               <div className="tcg-field-center">
-                <div className="tcg-bench-row">
-                  {Array.from({ length: 5 }).map((_, index) => {
+                <div className={`tcg-bench-row${opponentBenchSlots > 5 ? ' wide' : ''}`}>
+                  {Array.from({ length: opponentBenchSlots }).map((_, index) => {
                     const pokemon = opponent.bench[index] ?? null
                     return (
                       <PokemonSlot
@@ -1271,11 +1287,11 @@ export function BattleBoard({
                     onHoverCard={setHoverCard}
                   />
                 </div>
-                <div className="tcg-bench-row">
-                  {Array.from({ length: 5 }).map((_, index) => {
+                <div className={`tcg-bench-row${playerBenchSlots > 5 ? ' wide' : ''}`}>
+                  {Array.from({ length: playerBenchSlots }).map((_, index) => {
                     const pokemon = player.bench[index] ?? null
                     const target: TcgBattleTarget = { zone: 'bench', index }
-                    const canPlayBasicHere = basicSelected && !pokemon && player.bench.length < 5 && (playerTurn || setupPhase === 'bench')
+                    const canPlayBasicHere = basicSelected && !pokemon && player.bench.length < playerBenchLimit && (playerTurn || setupPhase === 'bench')
                     return (
                       <PokemonSlot
                         key={index}
@@ -1395,8 +1411,8 @@ export function BattleBoard({
                   </button>
                 )}
                 {isBasicPokemon(selectedCard) && (
-                  <button className="small primary" disabled={busy || !playerTurn || player.bench.length >= 5} onClick={() => send({ type: 'play-basic', handIndex: selectedHand })}>
-                    {player.bench.length >= 5 ? 'Bench is full' : 'Play to Bench'}
+                  <button className="small primary" disabled={busy || !playerTurn || player.bench.length >= playerBenchLimit} onClick={() => send({ type: 'play-basic', handIndex: selectedHand })}>
+                    {player.bench.length >= playerBenchLimit ? 'Bench is full' : 'Play to Bench'}
                   </button>
                 )}
                 {evoSelected && (
@@ -1412,7 +1428,7 @@ export function BattleBoard({
                 {trainerSelected && selectedTrainerKind !== 'Pokémon Tool' && (
                   <button
                     className="small primary"
-                    disabled={busy || !playerTurn || selectedSupporterBlocked || selectedStadiumBlocked}
+                    disabled={busy || !playerTurn || selectedSupporterBlocked || selectedStadiumBlocked || selectedGutsyBlocked}
                     title={
                       selectedUnsupported
                         ? 'This card text is not supported in the battle engine yet.'
@@ -1420,11 +1436,13 @@ export function BattleBoard({
                         ? battle.flags.supporterUsed ? 'One Supporter per turn.' : 'A Supporter cannot be played on your first turn.'
                         : selectedStadiumBlocked
                           ? 'A Stadium is already in play or was played this turn.'
-                          : `Play ${selectedCard.name}`
+                          : selectedGutsyBlocked
+                            ? 'Gutsy Pickaxe needs a Benched Pokémon.'
+                            : `Play ${selectedCard.name}`
                     }
                     onClick={() => send({ type: 'play-trainer', handIndex: selectedHand })}
                   >
-                    {selectedUnsupported ? 'Not supported' : selectedStadiumBlocked ? 'Stadium unavailable' : selectedSupporterBlocked ? 'Supporter unavailable' : `Play ${selectedTrainerKind === 'Stadium' ? 'Stadium' : selectedTrainerKind === 'Supporter' ? 'Supporter' : 'Trainer'}`}
+                    {selectedUnsupported ? 'Not supported' : selectedStadiumBlocked ? 'Stadium unavailable' : selectedSupporterBlocked ? 'Supporter unavailable' : selectedGutsyBlocked ? 'Needs Bench' : `Play ${selectedTrainerKind === 'Stadium' ? 'Stadium' : selectedTrainerKind === 'Supporter' ? 'Supporter' : 'Trainer'}`}
                   </button>
                 )}
                 <button className="small ghost" onClick={() => setSelectedHand(null)}>Close</button>

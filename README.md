@@ -29,13 +29,13 @@ you, and the market does not care how much you paid.
 
 ## Download
 
-**Current version: TCG Life 1.1.4.** Play on your phone or in a browser:
+**Current version: TCG Life 1.1.5.** Play on your phone or in a browser:
 
 - **Hosted website:** [icysilver23.github.io/tcggame](https://icysilver23.github.io/tcggame/)
   works on a computer or phone browser (hosted with GitHub Pages).
 - **Android app:** download
-  [TCG-Life-Android-1.1.4.apk](https://github.com/IcySilver23/tcggame/releases/download/v1.1.4/TCG-Life-Android-1.1.4.apk)
-  from the [v1.1.4 release](https://github.com/IcySilver23/tcggame/releases/tag/v1.1.4),
+  [TCG-Life-Android-1.1.5.apk](https://github.com/IcySilver23/tcggame/releases/download/v1.1.5/TCG-Life-Android-1.1.5.apk)
+  from the [v1.1.5 release](https://github.com/IcySilver23/tcggame/releases/tag/v1.1.5),
   or tap **Download APK** on the website. Open the file and allow installs from
   your browser when Android asks. Works on Android 5.1 and newer. Installing over
   an older TCG Life Android app keeps your save.

@@ -70,6 +70,8 @@ export function describeBattleLog(
       return `${whose} Stadium was replaced.`
     case 'stadium-discarded':
       return `${who} discarded the Stadium in play.`
+    case 'discard-bench':
+      return `${who} discarded ${textValue(entry.name) || cardName(cards, entry.cardId)} from the Bench.`
     case 'attack': {
       const weakness = entry.weakness ? ' Weakness applied.' : ''
       const resistance = entry.resistance ? ' Resistance applied.' : ''

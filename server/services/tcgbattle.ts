@@ -13,6 +13,7 @@ import { cardLegality, cardRulesNote, effectiveCardEffect, type TcgFormat } from
 export const RULES_VERSION = 'tcg-live-4'
 const DEFAULT_FORMAT: TcgFormat = 'unlimited'
 export const BENCH_SIZE = 5
+const AREA_ZERO_BENCH_SIZE = 8
 export const PRIZE_COUNT = 6
 
 export type BattleSide = 'player' | 'opponent'
@@ -398,6 +399,19 @@ function isTeraPokemon(card: BattleCard): boolean {
   return card.supertype === 'Pokémon' && card.subtypes.some((s) => /^Tera$/i.test(s))
 }
 
+function isAreaZeroUnderdepths(card: BattleCard | undefined): boolean {
+  return card?.name === 'Area Zero Underdepths'
+}
+
+function hasTeraInPlay(state: BattleState, side: BattleSide): boolean {
+  return allPokemon(state.players[side]).some((pokemon) => isTeraPokemon(cardOf(state, pokemon)))
+}
+
+function benchLimit(state: BattleState, side: BattleSide): number {
+  if (!state.stadium || !isAreaZeroUnderdepths(state.cards[state.stadium.cardId])) return BENCH_SIZE
+  return hasTeraInPlay(state, side) ? AREA_ZERO_BENCH_SIZE : BENCH_SIZE
+}
+
 function isBasicEnergyType(card: BattleCard, type: string): boolean {
   return isBasicEnergy(card) && card.types[0] === type
 }
@@ -445,7 +459,7 @@ const SUPPORTED_ABILITY_NAMES = new Set([
 
 const SUPPORTED_TRAINER_NAMES = new Set<string>([
   'Arven', 'Energy Switch', 'Energy Retrieval', 'Energy Search', 'Crushing Hammer',
-  'Electric Generator', 'Judge', 'Jacq', 'Katy', 'Miriam', 'Nemona', 'Nest Ball',
+  'Electric Generator', 'Gutsy Pickaxe', 'Judge', 'Jacq', 'Katy', 'Marnie', 'Miriam', 'Nemona', 'Nest Ball',
   'Penny', 'Pal Pad', 'Picnic Basket', 'Poké Ball', 'Pokémon Catcher', 'Potion',
   'Pokégear 3.0', 'Rare Candy', 'Switch', 'Team Star Grunt', 'Ultra Ball', 'Youngster',
   "Professor's Research", "Professor's Research (Professor Sada)", "Professor's Research (Professor Turo)",
@@ -461,7 +475,7 @@ const SUPPORTED_TRAINER_NAMES = new Set<string>([
   'Air Balloon', 'Gravity Gemstone', 'Brave Bangle', 'Maximum Belt', 'Binding Mochi',
   "Hero's Cape", "Cynthia's Power Weight",
   // Stadiums with implemented effects
-  'Mesagoza', 'Beach Court', 'Jamming Tower',
+  'Mesagoza', 'Beach Court', 'Jamming Tower', 'Area Zero Underdepths',
 ])
 
 export function isSupportedTrainerCard(card: BattleCard): boolean {
@@ -1440,6 +1454,50 @@ function shuffleCardIntoDeck(state: BattleState, side: BattleSide, cardId: strin
   shuffle(state, player.deck)
 }
 
+function discardBenchPokemon(state: BattleState, side: BattleSide, benchIndex: number): void {
+  const player = state.players[side]
+  const [discarded] = player.bench.splice(benchIndex, 1)
+  if (!discarded) return
+  const card = cardOf(state, discarded)
+  player.discard.push(discarded.cardId, ...discarded.under, ...discarded.energy, ...discarded.tools)
+  log(state, side, 'discard-bench', { cardId: discarded.cardId, name: card.name })
+}
+
+function enforceBenchLimits(state: BattleState, options?: { forcedLimit?: number; order?: BattleSide[] }): void {
+  if (state.finished || state.pending) return
+  const order = options?.order ?? (['player', 'opponent'] as BattleSide[])
+  const step = (): void => {
+    if (state.finished) return
+    for (const side of order) {
+      const player = state.players[side]
+      const limit = options?.forcedLimit ?? benchLimit(state, side)
+      if (player.bench.length <= limit) continue
+      const extra = player.bench.length - limit
+      const choices: BattleChoiceOption[] = player.bench.map((pokemon, index) => ({
+        id: `bench-${index}`,
+        label: pokemonChoiceLabel(state, pokemon, `Bench ${index + 1}`),
+        kind: 'target',
+        cardId: pokemon.cardId,
+        target: { zone: 'bench', index },
+      }))
+      askChoice(
+        state,
+        side,
+        'Area Zero Underdepths',
+        `Area Zero Underdepths: discard ${extra} Benched Pokémon${extra === 1 ? '' : 's'} until you have ${limit}`,
+        choices,
+        (optionId) => {
+          const target = targetFromOptionId(optionId)
+          if (target?.zone === 'bench') discardBenchPokemon(state, side, target.index)
+          step()
+        },
+      )
+      return
+    }
+  }
+  step()
+}
+
 function discardHand(state: BattleState, side: BattleSide): void {
   const player = state.players[side]
   player.discard.push(...player.hand)
@@ -1473,7 +1531,7 @@ function searchDeck(
     found.push(cardId)
     if (destination === 'hand') player.hand.push(cardId)
     if (destination === 'bench') {
-      if (player.bench.length < BENCH_SIZE) {
+      if (player.bench.length < benchLimit(state, side)) {
         const pokemon = makePokemon(state, side, cardId)
         player.bench.push(pokemon)
         triggerOnBenchAbility(state, side, pokemon)
@@ -2375,7 +2433,7 @@ function attachEnergyAction(state: BattleState, side: BattleSide, handIndex: num
   if (
     card.name === 'Telepathic Psychic Energy' &&
     targetCard.types.includes('Psychic') &&
-    player.bench.length < BENCH_SIZE &&
+    player.bench.length < benchLimit(state, side) &&
     player.deck.some((id) => {
       const c = state.cards[id]
       return Boolean(c && isBasicPokemon(c) && c.types.includes('Psychic'))
@@ -2387,11 +2445,11 @@ function attachEnergyAction(state: BattleState, side: BattleSide, handIndex: num
       card.name,
       'Telepathic Psychic Energy: choose up to 2 Basic Psychic Pokémon from your deck to put on your Bench',
       (c) => isBasicPokemon(c) && c.types.includes('Psychic'),
-      Math.min(2, BENCH_SIZE - player.bench.length),
+      Math.min(2, benchLimit(state, side) - player.bench.length),
       true,
       (ids) => {
         for (const id of ids) {
-          if (player.bench.length >= BENCH_SIZE) break
+          if (player.bench.length >= benchLimit(state, side)) break
           const benched = makePokemon(state, side, id)
           player.bench.push(benched)
           triggerOnBenchAbility(state, side, benched)
@@ -2411,7 +2469,7 @@ function playBasicAction(state: BattleState, side: BattleSide, handIndex: number
   const card = state.cards[cardId]
   if (!card) throw new Error('unknown card')
   if (!isBasicPokemon(card)) throw new Error('only a Basic Pokémon can be put on the Bench')
-  if (player.bench.length >= BENCH_SIZE) throw new Error('your Bench is full')
+  if (player.bench.length >= benchLimit(state, side)) throw new Error('your Bench is full')
   player.hand.splice(handIndex, 1)
   const pokemon = makePokemon(state, side, cardId)
   player.bench.push(pokemon)
@@ -2700,15 +2758,15 @@ function applyAbility(
       return
     }
     case 'Tandem Unit': {
-      if (player.bench.length >= BENCH_SIZE) {
+      if (player.bench.length >= benchLimit(state, side)) {
         log(state, side, 'ability', { name: ability.name, found: 0 })
         done()
         return
       }
-      const space = BENCH_SIZE - player.bench.length
+      const space = benchLimit(state, side) - player.bench.length
       collectDeckCards(state, side, ability.name, 'Tandem Unit: choose up to 2 Basic Lightning Pokémon to put on your Bench', (c) => isBasicPokemon(c) && c.types.includes('Lightning'), Math.min(2, space), true, (ids) => {
         for (const id of ids) {
-          if (player.bench.length >= BENCH_SIZE) break
+          if (player.bench.length >= benchLimit(state, side)) break
           const benched = makePokemon(state, side, id)
           player.bench.push(benched)
         }
@@ -3067,6 +3125,7 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
   // Cards that require a choice before the card leaves the hand.
   if (name === 'Ultra Ball' && player.hand.length < 3) throw new Error('Ultra Ball needs 2 other cards in hand to discard')
   if (name === 'Secret Box' && player.hand.length < 4) throw new Error('Secret Box needs 3 other cards in hand to discard')
+  if (name === 'Gutsy Pickaxe' && player.bench.length === 0) throw new Error('Gutsy Pickaxe needs a Benched Pokémon')
 
   player.hand.splice(handIndex, 1)
   if (kind === 'Supporter') {
@@ -3075,13 +3134,17 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
   }
   if (kind === 'Stadium') {
     state.flags.stadiumPlayed = true
-    if (state.stadium) {
-      const old = state.stadium
+    const old = state.stadium
+    const oldWasAreaZero = Boolean(old && isAreaZeroUnderdepths(state.cards[old.cardId]))
+    if (old) {
       state.players[old.side].discard.push(old.cardId)
       log(state, old.side, 'stadium-replaced', { cardId: old.cardId })
     }
     state.stadium = { cardId, side }
     log(state, side, 'stadium', { cardId, name })
+    if (old && oldWasAreaZero) {
+      enforceBenchLimits(state, { forcedLimit: BENCH_SIZE, order: [old.side, otherSide(old.side)] })
+    }
     return
   }
   if (kind === 'Pokémon Tool') {
@@ -3302,7 +3365,7 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       break
     }
     case cardId === 'sv1-181' || name === 'Nest Ball': {
-      if (player.bench.length >= BENCH_SIZE) {
+      if (player.bench.length >= benchLimit(state, side)) {
         log(state, side, 'trainer-effect', { name, found: null, note: 'Bench is full' })
         resolveKnockouts(state, false)
         return
@@ -3671,12 +3734,12 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       return
     }
     case name === 'Buddy-Buddy Poffin': {
-      const space = BENCH_SIZE - player.bench.length
+      const space = benchLimit(state, side) - player.bench.length
       const hasBasic = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicPokemon(c) && (c.hp ?? 0) <= 70) })
       if (space > 0 && hasBasic) {
         collectDeckCards(state, side, name, 'Buddy-Buddy Poffin: choose up to 2 Basic Pokémon with 70 HP or less to put on your Bench', (c) => isBasicPokemon(c) && (c.hp ?? 0) <= 70, Math.min(2, space), true, (ids) => {
           for (const id of ids) {
-            if (player.bench.length >= BENCH_SIZE) break
+            if (player.bench.length >= benchLimit(state, side)) break
             const benched = makePokemon(state, side, id)
             player.bench.push(benched)
             triggerOnBenchAbility(state, side, benched)
@@ -4139,6 +4202,59 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
       drawCards(state, side, 5)
       log(state, side, 'trainer-effect', { name })
       break
+    }
+    case name === 'Marnie': {
+      const bottomed: Record<BattleSide, number> = { player: 0, opponent: 0 }
+      let anyPut = false
+      for (const s of SIDES) {
+        const p = state.players[s]
+        bottomed[s] = p.hand.length
+        if (p.hand.length > 0) {
+          anyPut = true
+          shuffle(state, p.hand)
+          p.deck.push(...p.hand)
+          p.hand = []
+        }
+      }
+      if (anyPut) {
+        drawCards(state, side, 5)
+        drawCards(state, foeSide, 4)
+      }
+      log(state, side, 'trainer-effect', { name, bottomed, drew: anyPut })
+      break
+    }
+    case name === 'Gutsy Pickaxe': {
+      const topId = player.deck.shift()
+      if (!topId) {
+        log(state, side, 'trainer-effect', { name, revealed: null })
+        break
+      }
+      const topCard = state.cards[topId]
+      const isFightingEnergy = Boolean(topCard && isBasicEnergy(topCard) && topCard.types[0] === 'Fighting')
+      if (!isFightingEnergy) {
+        player.hand.push(topId)
+        log(state, side, 'trainer-effect', { name, revealed: topId, toHand: true })
+        break
+      }
+      if (player.bench.length === 0) {
+        player.deck.unshift(topId)
+        log(state, side, 'trainer-effect', { name, revealed: topId, attached: false })
+        break
+      }
+      const attach = (target: BattlePokemon | null): void => {
+        if (!target || !player.bench.includes(target)) {
+          player.deck.unshift(topId)
+          log(state, side, 'trainer-effect', { name, revealed: topId, attached: false })
+          resolveKnockouts(state, false)
+          return
+        }
+        target.energy.push(topId)
+        log(state, side, 'trainer-effect', { name, revealed: topId, attached: true, target: target.cardId })
+        resolveKnockouts(state, false)
+      }
+      if (player.bench.length === 1) attach(player.bench[0])
+      else chooseOwnPokemon(state, side, name, 'Gutsy Pickaxe: choose a Benched Pokémon to attach the Fighting Energy to', (p) => player.bench.includes(p), attach)
+      return
     }
     case name === 'Defiance Band' || name === 'Exp. Share' || name === 'Rock Chestplate' || name === 'Rocky Helmet' || name === 'Vitality Band': {
       // Tools are handled above before this switch; keep a guard for clarity.
@@ -5204,11 +5320,11 @@ function applyAttackText(
   }
   if (/Search your deck for up to 2 Basic Pokémon and put them onto your Bench\. Then, shuffle your deck\./.test(text)) {
     const hasBasic = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicPokemon(c)) })
-    const space = BENCH_SIZE - player.bench.length
+    const space = benchLimit(state, side) - player.bench.length
     if (hasBasic && space > 0) {
       collectDeckCards(state, side, attack.name, 'Choose up to 2 Basic Pokémon to put on your Bench', isBasicPokemon, Math.min(2, space), true, (ids) => {
         for (const id of ids) {
-          if (player.bench.length >= BENCH_SIZE) break
+          if (player.bench.length >= benchLimit(state, side)) break
           const benched = makePokemon(state, side, id)
           player.bench.push(benched)
         }
@@ -5281,9 +5397,13 @@ function applyAttackText(
   }
   if (/Discard a Stadium in play\./.test(text) && state.stadium) {
     const old = state.stadium
+    const oldWasAreaZero = isAreaZeroUnderdepths(state.cards[old.cardId])
     state.players[old.side].discard.push(old.cardId)
     state.stadium = null
     log(state, side, 'stadium-discarded', { cardId: old.cardId })
+    if (oldWasAreaZero) {
+      enforceBenchLimits(state, { forcedLimit: BENCH_SIZE, order: [old.side, otherSide(old.side)] })
+    }
   }
 
   // Switching, returning and deck manipulation.
@@ -5542,7 +5662,7 @@ function applyGenericEffect(
     handled = true
   }
   if (/Search your deck for a Basic Pokémon and put it onto your Bench/.test(text)) {
-    if (player.bench.length < BENCH_SIZE) {
+    if (player.bench.length < benchLimit(state, side)) {
       const hasBasic = player.deck.some((id) => { const c = state.cards[id]; return Boolean(c && isBasicPokemon(c)) })
       if (hasBasic) {
         chooseDeckCard(state, side, options.source, `${options.source}: choose a Basic Pokémon to put on your Bench`, isBasicPokemon, false, (found) => {
@@ -5946,6 +6066,7 @@ export function applyAction(state: BattleState, action: BattleAction): BattleSta
       throw new Error(`unknown action: ${JSON.stringify(exhaustive)}`)
     }
   }
+  if (!state.pending && !state.finished) enforceBenchLimits(state)
   return state
 }
 
@@ -6057,7 +6178,7 @@ export function aiView(state: BattleState, side: BattleSide): AiView {
 
 const AI_TRAINER_NAMES = new Set<string>([
   'Arven', 'Energy Switch', 'Energy Retrieval', 'Energy Search', 'Crushing Hammer',
-  'Electric Generator', 'Judge', 'Jacq', 'Katy', 'Miriam', 'Nemona', 'Nest Ball',
+  'Electric Generator', 'Gutsy Pickaxe', 'Judge', 'Jacq', 'Katy', 'Marnie', 'Miriam', 'Nemona', 'Nest Ball',
   'Penny', 'Pal Pad', 'Picnic Basket', 'Poké Ball', 'Pokémon Catcher', 'Potion',
   'Pokégear 3.0', 'Rare Candy', 'Switch', 'Team Star Grunt', 'Ultra Ball', 'Youngster',
   "Professor's Research", "Professor's Research (Professor Sada)", "Professor's Research (Professor Turo)",
@@ -6136,6 +6257,14 @@ function aiBestAttack(
 
 /** Deterministic AI that uses only the filtered view, never hidden information. */
 
+function aiBenchLimit(view: AiView): number {
+  if (!view.stadium) return BENCH_SIZE
+  const stadium = view.cards[view.stadium.cardId]
+  if (stadium?.name !== 'Area Zero Underdepths') return BENCH_SIZE
+  const ownPokemon = [view.self.active, ...view.self.bench].filter(Boolean) as BattlePokemon[]
+  return ownPokemon.some((pokemon) => isTeraPokemon(view.cards[pokemon.cardId])) ? AREA_ZERO_BENCH_SIZE : BENCH_SIZE
+}
+
 /** Deterministic AI that uses only the filtered view, never hidden information. */
 export function chooseAiAction(view: AiView): BattleAction {
   const active = view.self.active
@@ -6143,10 +6272,11 @@ export function chooseAiAction(view: AiView): BattleAction {
   const selfCard = view.cards[active.cardId]
   if (!selfCard) return { type: 'pass' }
   const activeTarget: BattleTarget = { zone: 'active' }
+  const benchCap = aiBenchLimit(view)
 
   // Put Basic Pokémon onto the Bench to prepare for Knock Outs and evolution.
   // Prefer setup Basics that already have an evolution in hand.
-  if (view.self.bench.length < BENCH_SIZE) {
+  if (view.self.bench.length < benchCap) {
     let bestIndex = -1
     let bestScore = -Infinity
     for (const [handIndex, id] of view.self.hand.entries()) {
@@ -6224,7 +6354,7 @@ export function chooseAiAction(view: AiView): BattleAction {
           usable = candidate.pokemon.hp > 10 && allOwn.some((p) => p !== candidate.pokemon && p.hp < p.maxHp)
           break
         case 'Tandem Unit':
-          usable = view.self.bench.length < BENCH_SIZE && view.self.deckCount > 0
+          usable = view.self.bench.length < benchCap && view.self.deckCount > 0
           break
         case 'Electrogenesis':
         case 'Genius':
@@ -6412,10 +6542,16 @@ export function chooseAiAction(view: AiView): BattleAction {
         if (view.self.hand.length >= 4 && view.self.deckCount > 0) considerTrainer(handIndex, 90)
         break
       case 'Buddy-Buddy Poffin':
-        if (view.self.bench.length < BENCH_SIZE && view.self.deckCount > 0) considerTrainer(handIndex, 89)
+        if (view.self.bench.length < benchCap && view.self.deckCount > 0) considerTrainer(handIndex, 89)
         break
       case 'Nest Ball':
-        if (view.self.bench.length < BENCH_SIZE && view.self.deckCount > 0) considerTrainer(handIndex, 85)
+        if (view.self.bench.length < benchCap && view.self.deckCount > 0) considerTrainer(handIndex, 85)
+        break
+      case 'Marnie':
+        if (view.self.hand.length >= 4 && view.self.deckCount > 0) considerTrainer(handIndex, 52)
+        break
+      case 'Gutsy Pickaxe':
+        if (view.self.bench.length > 0 && view.self.deckCount > 0) considerTrainer(handIndex, 44)
         break
       case 'Arven':
         if (view.self.deckCount > 0) considerTrainer(handIndex, 84)

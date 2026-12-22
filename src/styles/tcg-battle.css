@@ -1499,6 +1499,12 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 6px 18px rgba(0, 0, 0, .36);
   z-index: 8;
 }
+.tcg-board-wrap .tcg-stage .tcg-bench-row.wide {
+  --tcg-bench-w: clamp(44px, 4.4vw, 72px);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  padding: 6px 8px;
+}
 .tcg-board-wrap .tcg-stage .tcg-half.opponent .tcg-bench-row {
   grid-area: 5 / 28 / 18 / 72;
   border-color: rgba(214, 92, 104, .65);

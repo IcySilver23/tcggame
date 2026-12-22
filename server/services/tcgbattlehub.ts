@@ -705,7 +705,8 @@ function isTarget(value: unknown): value is BattleTarget {
   const target = value as Record<string, unknown>
   if (target.zone === 'active') return true
   if (target.zone === 'bench') {
-    return typeof target.index === 'number' && Number.isInteger(target.index) && target.index >= 0 && target.index < 5
+    // Area Zero Underdepths can expand a Bench to 8 Pokémon (slots 0 to 7).
+    return typeof target.index === 'number' && Number.isInteger(target.index) && target.index >= 0 && target.index < 8
   }
   return false
 }

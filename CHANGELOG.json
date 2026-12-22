@@ -1,14 +1,28 @@
 {
  "entries": [
   {
+   "version": "1.1.5",
+   "date": "2026-12-22",
+   "title": "More cards you can play",
+   "highlights": [
+    "Marnie, Gutsy Pickaxe and Area Zero Underdepths now work in TCG Battle.",
+    "Marnie shuffles both hands to the bottom, then draws 5 cards for you and 4 for your opponent.",
+    "Gutsy Pickaxe reveals the top card: Fighting Energy goes onto a Benched Pokémon, and any other card goes into your hand.",
+    "Area Zero Underdepths now expands the Bench to 8 Pokémon for players with a Tera Pokémon in play."
+   ],
+   "features": [
+    "Marnie is now a supported Supporter card. Both players shuffle their hands and put them on the bottom of their decks, then you draw 5 cards and your opponent draws 4. If neither player had any cards in hand to put on the bottom, nobody draws. The usual one Supporter per turn and first-turn Supporter rules still apply.",
+    "Gutsy Pickaxe is now a supported Item card. It reveals the top card of your deck. If that card is a Basic Fighting Energy, attach it to 1 of your Benched Pokémon, choosing which one when you have more than one. Any other card goes into your hand. As the official rules require, you cannot play Gutsy Pickaxe when you have no Benched Pokémon.",
+    "Area Zero Underdepths is now a supported Stadium card. Each player who has a Tera Pokémon in play can have up to 8 Pokémon on the Bench, and the Bench row grows to show all 8 slots. If a player loses their last Tera Pokémon in play, they discard Benched Pokémon until they have 5. When Area Zero Underdepths leaves play, both players discard Benched Pokémon until they have 5, and the player who played the Stadium discards first.",
+    "Discarding a Benched Pokémon also discards its attached Energy, Tools and cards underneath. Battle log messages now show Bench discards. Other cards and rules are unchanged."
+   ]
+  },
+  {
    "version": "1.1.4",
    "date": "2026-12-22",
    "title": "Abilities in plain sight",
    "highlights": [
-    "Card previews now show each Ability as a full card like an attack, with its name and complete text easy to read.",
-    "Usable Abilities are selectable right in the preview, with a clear hint when an Ability is passive, already used or not supported.",
-    "Oranguru's Instruct Ability now works in battle: it draws until you have 3 cards in your hand, once per turn.",
-    "The selected card bar in your hand also shows Ability text, and the AI can now use Instruct and Strange Behavior."
+    "Card previews now show each Ability as a full card like an attack, and usable Abilities can be selected in the preview."
    ],
    "features": [
     "Opening a Pokémon in battle preview now lists its Abilities above its attacks as full cards, using the same readable layout as attacks. Each card has an Ability or Passive tag, the Ability name and the complete effect text, so you no longer need to read tiny card art or hover a tooltip.",
