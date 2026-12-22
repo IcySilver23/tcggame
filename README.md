@@ -29,14 +29,30 @@ you, and the market does not care how much you paid.
 
 ## Download
 
-Grab a build from [Releases](https://github.com/IcySilver23/tcggame/releases):
+**Current version: TCG Life 1.0.11.** Play on your phone or in a browser:
 
-- **TCG-Life-Setup-0.77.66.0.exe** — Windows installer, per-user (no admin), with
-  a Start Menu entry and optional desktop shortcut. Uninstalling keeps your save.
-- **TCG-Life-0.77.66-portable-win64.zip** — unzip anywhere and run `TCG-Life.exe`.
+- **Hosted website:** [tcglife-gquy19-preview.freebuff.site](https://tcglife-gquy19-preview.freebuff.site/)
+  works on a computer or phone browser.
+- **Android app:** download
+  [TCG-Life-Android-1.0.11.apk](https://github.com/IcySilver23/tcggame/releases/download/v1.0.11/TCG-Life-Android-1.0.11.apk)
+  from the [v1.0.11 release](https://github.com/IcySilver23/tcggame/releases/tag/v1.0.11),
+  or tap **Download APK** on the website. Open the file and allow installs from
+  your browser when Android asks. Works on Android 5.1 and newer. Installing over
+  an older TCG Life Android app keeps your save.
+- **iPhone and iPad:** open the hosted website in Safari, tap **Share**, tap
+  **Add to Home Screen**, then tap **Add**. The home-screen app has the full game,
+  checks for updates, and shows an **Update now** button when a new version is
+  out. Apple does not allow app install from a downloaded file, so there is no
+  iOS download file.
 
-Both need Windows 10/11 with the Microsoft Edge WebView2 runtime, which ships with
-the OS. Nothing else has to be installed.
+On a phone, TCG Life runs its own game server, card catalogue and save on the
+device. Card artwork still loads from the online card image service, so card
+pictures need an internet connection.
+
+Windows desktop builds are on the [Releases](https://github.com/IcySilver23/tcggame/releases)
+page. The latest desktop release is 1.0.3: `TCG-Life-Setup-1.0.3.0.exe` installs
+per-user (no admin), and `TCG-Life-1.0.3-portable-win64.zip` runs from any folder.
+Both need Windows 10/11 with the Microsoft Edge WebView2 runtime.
 
 ## Quick start
 
