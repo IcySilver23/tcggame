@@ -53,6 +53,7 @@ import * as estate from './services/estate'
 import * as storage from './services/storage'
 import * as vault from './services/vault'
 import * as buylist from './services/buylist'
+import * as autosell from './services/autosell'
 import * as pawn from './services/pawn'
 import * as yardsale from './services/yardsale'
 import * as estatebuyout from './services/estatebuyout'
@@ -531,6 +532,7 @@ app.get('/api/state', (c) => {
   market.tick()
   resale.resaleTick()
   schedule.calendarTick()
+  try { autosell.sweep() } catch (e) { console.error('[autosell] sweep failed:', e) }
   maybeRecordNetWorthSnapshot()
   const state = market.getGameState()
   // collection is priced per-card in JS (price lookup is per-card)
@@ -538,7 +540,7 @@ app.get('/api/state', (c) => {
   let collectionTotal = 0
   for (const r of invRows) collectionTotal += r.quantity * (r.graded_grade ? market.gradedPriceOf(r.card_id, r.graded_grade).usd : market.valueOf(r.card_id, r.variant, (r.condition as market.Condition) || 'NM'))
 
-  const sealedRows = db.prepare('SELECT product_id, quantity, cost, condition FROM sealed_inventory').all() as { product_id: string; quantity: number; cost: number; condition: string }[]
+  const sealedRows = db.prepare('SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0').all() as { product_id: string; quantity: number; cost: number; condition: string }[]
   let sealedValue = 0
   for (const r of sealedRows) {
     const cond = r.condition === 'worn' ? sealedfutures.conditionMultiplier(sealed.priceDetail(r.product_id).oopMonths, 'worn') : sealedfutures.conditionMultiplier(sealed.priceDetail(r.product_id).oopMonths, 'fresh')
@@ -570,6 +572,13 @@ app.get('/api/state', (c) => {
     // Set by the first lot bought off the Resale Desk (resale.ts). The desk's
     // cash gate is a save-up, not a condition you keep after spending it.
     hasResale: getMeta('resale:boughtIn') === '1',
+  }
+  // The starting tutorial watches real save counts so each guided task ticks
+  // itself after the player does the work. Read-only: nothing here writes.
+  const tutorialLoop = {
+    sealed: (db.prepare('SELECT COALESCE(SUM(quantity),0) AS n FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0').get() as { n: number }).n,
+    openedPacks: (db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM pull_history WHERE owner = 'player'").get() as { n: number }).n,
+    sales: progress.salesCount,
   }
 
   // The in-game day clock: a game-day is 2 real hours by default (the length is
@@ -613,6 +622,7 @@ app.get('/api/state', (c) => {
     // offer, so the limit comes from the one place that enforces it.
     trade: { maxOfferCards: trading.MAX_OFFER_CARDS },
     progress,
+    tutorialLoop,
     counters,
     // Claimable Academy rewards, so the sidebar can badge the row from any
     // screen instead of leaving a finished chapter unpaid and unnoticed.
@@ -626,6 +636,10 @@ app.get('/api/state', (c) => {
     tutorialEligible:
       (db.prepare('SELECT COUNT(*) n FROM sale_history').get() as { n: number }).n === 0 &&
       (db.prepare('SELECT COUNT(*) n FROM inventory').get() as { n: number }).n === 0,
+    // Settings → Tutorial arms a replay even on a save with play history.
+    tutorialReplayPending: getMeta('tut:startReplay') === '1',
+    // A tour in progress survives the first pack opening, which ends eligibility.
+    tutorialActive: getMeta('tut:startActive') === '1',
     tutorials: {
       start: getMeta('tut:start') === '1',
       local: getMeta('tut:local') === '1',
@@ -650,16 +664,25 @@ app.get('/api/sync/progress', (c) => c.json(sync.getSyncProgress()))
 
 // Starting-tutorial completion — flipped when the player finishes (or skips)
 // the welcome walkthrough, so it never re-appears on this save.
-app.post('/api/tutorials/start/done', (c) => {
-  setMeta('tut:start', '1')
+app.post('/api/tutorials/start/begin', (c) => {
+  setMeta('tut:startActive', '1')
   return c.json({ ok: true })
 })
 
-// Replay the welcome walkthrough — clears the flag; the next page load
-// re-opens it. (The per-surface first-use tips are server-side usage flags
-// and deliberately not reset.)
+app.post('/api/tutorials/start/done', (c) => {
+  setMeta('tut:start', '1')
+  setMeta('tut:startReplay', '')
+  setMeta('tut:startActive', '')
+  return c.json({ ok: true })
+})
+
+// Replay the welcome walkthrough — clears the done flag and arms a replay so
+// it opens on any save, including one with play history. (The per-surface
+// first-use tips are server-side usage flags and deliberately not reset.)
 app.post('/api/tutorials/start/replay', (c) => {
   setMeta('tut:start', '')
+  setMeta('tut:startReplay', '1')
+  setMeta('tut:startActive', '')
   return c.json({ ok: true })
 })
 
@@ -1086,6 +1109,7 @@ app.post('/api/market/buy-direct', async (c) => {
 // ---------------------------------------------------------------------------
 
 app.get('/api/inventory', (c) => {
+  try { autosell.sweep({ force: true }) } catch (e) { console.error('[autosell] sweep failed:', e) }
   grading.resolveGrading()
   const rows = db.prepare(`
     SELECT i.*, c.name, c.image_small, c.image_large, c.rarity, c.number, s.name AS set_name
@@ -1163,6 +1187,15 @@ app.get('/api/inventory/light', (c) => {
     delete out.auth_status
     return { ...out, value: values[i] }
   }))
+})
+
+// Auto-sell for spare raw cards under a dollar limit — one saved rule, swept
+// on inventory loads and state polls, with an explicit switch for the panel.
+app.get('/api/inventory/auto-sell', (c) => c.json(autosell.autoSellState()))
+app.post('/api/inventory/auto-sell', async (c) => {
+  const body = await c.req.json<{ enabled?: boolean; threshold?: number }>().catch(() => ({ enabled: false, threshold: 0 }))
+  const r = autosell.setAutoSell(body.enabled === true, Number(body.threshold))
+  return c.json(r, r.ok ? 200 : 400)
 })
 
 // ---------------------------------------------------------------------------
@@ -1487,9 +1520,9 @@ app.post('/api/shop/buy/:productId', async (c) => {
 })
 
 app.post('/api/packs/open', async (c) => {
-  const body = await c.req.json<{ productId: string }>()
+  const body = await c.req.json<{ productId: string; fake?: boolean }>()
   try {
-    const result = packs.openSealed(body.productId)
+    const result = packs.openSealed(body.productId, body.fake === true)
     return c.json(result)
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : 'Open failed' }, 400)
@@ -1510,10 +1543,10 @@ app.get('/api/packs/rip-preview', (c) => {
 })
 
 app.post('/api/packs/open-many', async (c) => {
-  const body = await c.req.json<{ productId: string; qty?: number }>()
+  const body = await c.req.json<{ productId: string; qty?: number; fake?: boolean }>()
   const qty = Math.max(2, Math.min(Math.floor(body.qty ?? 2), 36))
   try {
-    return c.json(packs.openSealedMany(body.productId, qty))
+    return c.json(packs.openSealedMany(body.productId, qty, body.fake === true))
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : 'Open failed' }, 400)
   }
@@ -1524,9 +1557,9 @@ app.post('/api/packs/open-many', async (c) => {
 app.get('/api/packs/boxes', (c) => c.json(packs.openBoxes()))
 
 app.post('/api/packs/box', async (c) => {
-  const body = await c.req.json<{ productId: string }>()
+  const body = await c.req.json<{ productId: string; fake?: boolean }>()
   try {
-    return c.json(packs.beginBox(body.productId))
+    return c.json(packs.beginBox(body.productId, body.fake === true))
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : 'Open failed' }, 400)
   }
@@ -1642,27 +1675,29 @@ app.get('/api/pulls/summary', (c) => {
            SUM(is_hit) AS hits
     FROM pull_history WHERE owner = 'player' GROUP BY session_id ORDER BY opened_at DESC LIMIT 30
   `).all() as { session_id: string; total_value: number; card_count: number; opened_at: string; hits: number }[]
-  const spent = db.prepare(`SELECT product_id, quantity, cost, condition, escrow_loan FROM sealed_inventory WHERE quantity > 0`).all() as { product_id: string; quantity: number; cost: number; condition: string; escrow_loan: number | null }[]
-  // Aggregate per product (a product can hold fresh AND worn lots — and
-  // escrowed collateral) with live market value + OOP info + futures-desk
-  // condition pricing. Sealed stock is an appreciating position; the desk
-  // prices fresh above market and worn below.
-  const agg = new Map<string, { qty: number; value: number; basis: number; wornQty: number; escrowed: number }>()
+  const spent = db.prepare(`SELECT product_id, quantity, cost, condition, escrow_loan, COALESCE(is_fake, 0) AS is_fake FROM sealed_inventory WHERE quantity > 0`).all() as { product_id: string; quantity: number; cost: number; condition: string; escrow_loan: number | null; is_fake: number }[]
+  // Aggregate per product and kind (a product can hold fresh AND worn lots,
+  // escrowed collateral, and counterfeit stock kept apart from genuine stock)
+  // with live market value + OOP info + futures-desk condition pricing.
+  const agg = new Map<string, { productId: string; isFake: boolean; qty: number; value: number; basis: number; wornQty: number; escrowed: number }>()
   for (const s of spent) {
     const d = sealed.priceDetail(s.product_id)
+    const isFake = !!s.is_fake
+    const key = `${s.product_id}:${isFake ? 1 : 0}`
     const condMult = sealedfutures.conditionMultiplier(d.oopMonths, s.condition === 'worn' ? 'worn' : 'fresh')
-    let a = agg.get(s.product_id)
+    let a = agg.get(key)
     if (!a) {
-      a = { qty: 0, value: 0, basis: 0, wornQty: 0, escrowed: 0 }
-      agg.set(s.product_id, a)
+      a = { productId: s.product_id, isFake, qty: 0, value: 0, basis: 0, wornQty: 0, escrowed: 0 }
+      agg.set(key, a)
     }
     a.qty += s.quantity
-    a.value += s.quantity * ((d.market || s.cost) * condMult)
+    if (!isFake) a.value += s.quantity * ((d.market || s.cost) * condMult)
     a.basis += s.quantity * s.cost
     if (s.condition === 'worn') a.wornQty += s.quantity
     if (s.escrow_loan != null) a.escrowed += s.quantity
   }
-  const sealedEnriched = [...agg.entries()].map(([productId, a]) => {
+  const sealedEnriched = [...agg.entries()].map(([, a]) => {
+    const productId = a.productId
     const d = sealed.priceDetail(productId)
     // Wrapper art rides along, with the set logo and symbol as fallbacks, so
     // Inventory can show the box you own rather than a name in a table.
@@ -1672,7 +1707,7 @@ app.get('/api/pulls/summary', (c) => {
          FROM pack_products p LEFT JOIN sets s ON s.id = p.set_id WHERE p.id = ?`,
       )
       .get(productId) as { name: string; kind: string; packs: number | null; image_url: string | null; set_logo: string | null; set_symbol: string | null } | undefined
-    const marketValue = round2(a.value)
+    const marketValue = a.isFake ? 0 : round2(a.value)
     const basis = round2(a.basis)
     // Boxes carry their pack count so the OPEN button can promise what the
     // rip delivers ("6 packs inside"). Boosters are one pack by definition.
@@ -1683,8 +1718,9 @@ app.get('/api/pulls/summary', (c) => {
       name: product?.name ?? productId,
       quantity: a.qty,
       cost: a.qty > 0 ? round2(a.basis / a.qty) : 0,
-      market_price: a.qty > 0 ? round2(a.value / a.qty) : 0,
-      source: d.source,
+      market_price: a.isFake ? 0 : a.qty > 0 ? round2(a.value / a.qty) : 0,
+      is_fake: a.isFake ? 1 : 0,
+      source: a.isFake ? 'estimated' : d.source,
       oop: d.oop,
       oop_months: d.oopMonths,
       status: d.status,

@@ -2,13 +2,14 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import { api } from '../api'
 import { gameDayEtaFor } from '../lib/gameday'
 import { confirmRip } from '../lib/rip-warning'
-import type { GradingReveal, GradingService, GradingPendingRow, MarketIncomingRow, SealedStockRow, SuppliesStatus, InsuranceStatus, AuthSection, AuthReveal, SealedFuturesSection } from '../api'
+import type { GradingReveal, GradingService, GradingPendingRow, MarketIncomingRow, SealedStockRow, SuppliesStatus, InsuranceStatus, AuthSection, AuthReveal, SealedFuturesSection, AutoSellState } from '../api'
 import { useStore , setOpeningHandoff, storedDensity } from '../store'
 import { byNum, byStr, CardImg, ConditionBadge, BrowseToggle, DensityToggle, FirstUseTip, fmtUsd, GRADE_BADGE, GradeRevealModal, matchesQuery, OverflowMenu, PriceTag, SearchInput, SetSection, SlabCard, SortSelect, VirtualGrid } from '../components'
 import type { MenuItem } from '../components'
 import type { InventoryRow } from '../types'
 import type { SaleRow } from '../api'
 import { variantTag } from '../variant-label'
+import { assetUrl } from '../lib/asset-url'
 import { EmptyState as UiEmpty, StatTile } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
 
@@ -19,7 +20,9 @@ import { Icon, type IconName } from '../ui/icons'
 type ThumbArt = { image_url?: string | null; set_logo?: string | null; set_symbol?: string | null }
 
 function SealedThumb({ row, small }: { row?: ThumbArt; small?: boolean }) {
-  const sources = [row?.image_url, row?.set_logo, row?.set_symbol].filter((x): x is string => Boolean(x))
+  const sources = [row?.image_url, row?.set_logo, row?.set_symbol]
+    .map((x) => assetUrl(x))
+    .filter((x): x is string => Boolean(x))
   const [i, setI] = useState(0)
   const cls = `inv-seal-thumb${small ? ' sm' : ''}`
   if (i >= sources.length) return <span className={`${cls} ph`} aria-hidden><Icon name="package" size={small ? 14 : 19} /></span>
@@ -118,7 +121,10 @@ export function InventoryView() {
     return () => mq.removeEventListener('change', sync)
   }, [])
   const density = narrowInventory && !storedDensity() ? 'list' : storeDensity
-  const [tab, setTab] = useState<'raw' | 'listed' | 'sealed' | 'grading' | 'incoming' | 'supplies' | 'auth'>('raw')
+  const [tab, setTab] = useState<'raw' | 'listed' | 'sealed' | 'grading' | 'incoming' | 'supplies' | 'auth'>(() => {
+    const m = typeof window !== 'undefined' ? window.location.hash.match(/[?&]tab=(raw|listed|sealed|grading|incoming|supplies|auth)/) : null
+    return (m?.[1] as 'raw' | 'listed' | 'sealed' | 'grading' | 'incoming' | 'supplies' | 'auth' | undefined) ?? 'raw'
+  })
   const [authData, setAuthData] = useState<AuthSection | null>(null)
   const [authReveal, setAuthReveal] = useState<AuthReveal | null>(null)
   const [items, setItems] = useState<InventoryRow[]>([])
@@ -282,7 +288,14 @@ export function InventoryView() {
   // Loan-desk rows name their collateral by product id; the art comes from the
   // sealed holdings the same load already fetched, so there is one source of
   // truth for what a product looks like.
-  const sealedById = useMemo(() => new Map(sealed.map((s) => [s.product_id, s])), [sealed])
+  const sealedById = useMemo(() => {
+    const m = new Map<string, SealedStockRow>()
+    for (const s of sealed) {
+      const cur = m.get(s.product_id)
+      if (!cur || (cur.is_fake && !s.is_fake)) m.set(s.product_id, s)
+    }
+    return m
+  }, [sealed])
 
   const shownSealed = useMemo(() => {
     const out = sealed.filter((s) => matchesQuery(s, sealedQ, (x) => [x.name]))
@@ -436,13 +449,13 @@ export function InventoryView() {
     return out
   }
 
-  const openSealed = async (productId: string) => {
+  const openSealed = async (productId: string, fake = false) => {
     try {
       // A full shelf loses pulls, so the deal is on screen before the rip.
       if (!(await confirmRip(productId))) return
       // Ripping a bundle/ETB/display is a run of packs, so it belongs in the
       // ceremony — the first pack comes out here, the rest follow on stage.
-      const first = await api.openBox(productId)
+      const first = await api.openBox(productId, fake)
       setOpeningHandoff({ session: first as unknown as import('../types').OpenSession, productId })
       await load()
       refreshState()
@@ -455,10 +468,10 @@ export function InventoryView() {
   // Several of the same wrapper in one action: the server rips each unit and
   // hands back one session, so the stage reveals the lot in a single run and
   // the summary still groups it pack by pack.
-  const openSealedMany = async (productId: string, qty: number) => {
+  const openSealedMany = async (productId: string, qty: number, fake = false) => {
     try {
       if (!(await confirmRip(productId, { units: qty }))) return
-      const first = await api.openMany(productId, qty)
+      const first = await api.openMany(productId, qty, fake)
       setOpeningHandoff({ session: first as unknown as import('../types').OpenSession, productId })
       await load()
       refreshState()
@@ -1317,6 +1330,8 @@ export function InventoryView() {
         </button>
       </div>
 
+      {tab === 'raw' && <AutoSellPanel onChanged={() => { load(); refreshState() }} />}
+
       {tab === 'raw' && (
         raw.length === 0 ? (
           <UiEmpty icon="boxes" title="No raw cards" text="Pulls land here after pack openings." />
@@ -1757,29 +1772,31 @@ export function InventoryView() {
                 <thead><tr><th>Product</th><th className="right">Fresh</th><th className="right">Worn</th><th className="right">Fresh px</th><th className="right">Worn px</th><th className="right">P&L</th><th></th></tr></thead>
                 <tbody>
                   {shownSealed.map((s) => {
-                    const f = futures?.rows.find((r) => r.productId === s.product_id)
-                    const freshQty = f?.freshQty ?? (s.freshQty ?? s.quantity)
-                    const wornQty = f?.wornQty ?? (s.wornQty ?? 0)
-                    const vaultQty = f?.escrowQty ?? (s.escrowed ?? 0)
-                    const freeQty = freshQty + wornQty
+                    const fake = !!s.is_fake
+                    const f = fake ? undefined : futures?.rows.find((r) => r.productId === s.product_id)
+                    const freshQty = fake ? 0 : (f?.freshQty ?? (s.freshQty ?? s.quantity))
+                    const wornQty = fake ? 0 : (f?.wornQty ?? (s.wornQty ?? 0))
+                    const vaultQty = fake ? 0 : (f?.escrowQty ?? (s.escrowed ?? 0))
+                    const freeQty = fake ? s.quantity : freshQty + wornQty
                     return (
-                      <tr key={s.product_id}>
+                      <tr key={`${s.product_id}:${fake ? 'fake' : 'real'}`}>
                         <td>
                           <div className="inv-sealed-prod">
                             <SealedThumb row={s} />
                             <div style={{ minWidth: 0 }}>
                               <b className="small">{s.name}</b>{' '}
-                              {s.oop && <span className="inv-pill is-ok" title={`Print run ended ~${s.oop_months} months ago`}><Icon name="trending" size={11} /> OOP</span>}
+                              {fake && <span className="inv-pill is-bad" title="Counterfeit sealed pack — every card inside is fake"><Icon name="alert" size={11} /> FAKE ×{s.quantity}</span>}
+                              {!fake && s.oop && <span className="inv-pill is-ok" title={`Print run ended ~${s.oop_months} months ago`}><Icon name="trending" size={11} /> OOP</span>}
                               {wornQty > 0 && <span className="inv-pill is-warn" title="Worn: shrink scuffed, corners dinged — trades below market">worn ×{wornQty}</span>}
                               {vaultQty > 0 && <span className="inv-pill is-ok" title="Posted as loan-desk collateral — in the bank's vault, untouchable until redeemed"><Icon name="landmark" size={11} /> vault ×{vaultQty}</span>}
-                              <div className="faint small">{s.tillGift ? 'Till gift · free pack' : `${s.source === 'pricecharting' ? 'PriceCharting' : 'est. price'} · ${s.status}${f ? ` · fresh ${f.freshPremium > 0 ? '+' : ''}${f.freshPremium.toFixed(1)}%` : ''}`}</div>
+                              <div className="faint small">{fake ? 'Counterfeit pack · every card inside is fake · value $0' : s.tillGift ? 'Till gift · free pack' : `${s.source === 'pricecharting' ? 'PriceCharting' : 'est. price'} · ${s.status}${f ? ` · fresh ${f.freshPremium > 0 ? '+' : ''}${f.freshPremium.toFixed(1)}%` : ''}`}</div>
                             </div>
                           </div>
                         </td>
-                        <td className="num">{freshQty}</td>
-                        <td className="num" style={{ color: wornQty > 0 ? 'var(--gold)' : undefined }}>{wornQty}</td>
-                        <td className="num">{fmtUsd(f?.freshPrice ?? s.market_price)}</td>
-                        <td className="num faint">{wornQty > 0 && f ? fmtUsd(f.wornPrice) : '—'}</td>
+                        <td className="num">{fake ? '—' : freshQty}</td>
+                        <td className="num" style={{ color: wornQty > 0 ? 'var(--gold)' : undefined }}>{fake ? '—' : wornQty}</td>
+                        <td className="num">{fake ? '—' : fmtUsd(f?.freshPrice ?? s.market_price)}</td>
+                        <td className="num faint">{!fake && wornQty > 0 && f ? fmtUsd(f.wornPrice) : '—'}</td>
                         <td className="num" style={{ color: s.unrealized >= 0 ? 'var(--green)' : 'var(--red)' }}>
                           {s.unrealized >= 0 ? '+' : ''}{fmtUsd(s.unrealized)}
                         </td>
@@ -1797,13 +1814,17 @@ export function InventoryView() {
                               const cap = Math.min(freeQty, 36)
                               const picks = [1, 5, 10].filter((n) => n <= freeQty)
                               const all = cap > Math.max(...picks) ? cap : 0
-                              const rip = (n: number) => (n <= 1 ? openSealed(s.product_id) : openSealedMany(s.product_id, n))
+                              const rip = (n: number) => (n <= 1 ? openSealed(s.product_id, fake) : openSealedMany(s.product_id, n, fake))
                               const title = (n: number) =>
-                                n <= 1
-                                  ? perBox > 1
-                                    ? `Open one box the long way — ${perBox} packs, one at a time, with its promo up front`
-                                    : 'Rip one wrapper — full ceremony'
-                                  : `Rip ${n} of your ${freeQty} ${units} in one action — ${n * perBox} packs, promos first, then the lot on one stage`
+                                fake
+                                  ? n <= 1
+                                    ? 'Open a counterfeit pack — every card inside is fake'
+                                    : `Open ${n} counterfeit packs — every card inside is fake`
+                                  : n <= 1
+                                    ? perBox > 1
+                                      ? `Open one box the long way — ${perBox} packs, one at a time, with its promo up front`
+                                      : 'Rip one wrapper — full ceremony'
+                                    : `Rip ${n} of your ${freeQty} ${units} in one action — ${n * perBox} packs, promos first, then the lot on one stage`
                               return (
                                 <span className="row" style={{ gap: 4, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                                   <span className="faint small" title={`You hold ${freeQty} ${units}`}>
@@ -1818,14 +1839,14 @@ export function InventoryView() {
                                 </span>
                               )
                             })()}
-                            {freshQty > 0 && !s.tillGift && <button className="small primary" onClick={() => sellSealedCond(s.product_id, freshQty, 'fresh')}>SELL FRESH · {fmtUsd(freshQty * (f?.freshPrice ?? s.market_price) * 0.9)}</button>}
-                            {wornQty > 0 && f && (
+                            {!fake && freshQty > 0 && !s.tillGift && <button className="small primary" onClick={() => sellSealedCond(s.product_id, freshQty, 'fresh')}>SELL FRESH · {fmtUsd(freshQty * (f?.freshPrice ?? s.market_price) * 0.9)}</button>}
+                            {!fake && wornQty > 0 && f && (
                               <>
                                 <button className="small" title={`Damage dock re-wraps to fresh — fee ${fmtUsd(f.rewrapFee)}/unit`} onClick={() => rewrap(s.product_id, wornQty)}><Icon name="wrench" size={13} /> RE-WRAP · {fmtUsd(f.rewrapFee * wornQty)}</button>
                                 <button className="small" title="The dock on-sells worn boxes at their worn price, no dealer fee" onClick={() => dumpWorn(s.product_id, wornQty)}>DUMP · {fmtUsd(wornQty * f.wornPrice)}</button>
                               </>
                             )}
-                            {f && !s.tillGift && (
+                            {!fake && f && !s.tillGift && (
                               <button
                                 className="small"
                                 title={`Loan desk: post these boxes as collateral, borrow ${(f.wornQty + f.freshQty) > 0 ? fmtUsd(Math.max(0, (f.freshQty + f.wornQty) * f.wornPrice * futures!.terms.collateralLtv)) : '$0'} at ${(futures!.terms.rateDaily * 100).toFixed(1)}%/game-day`}
@@ -1931,6 +1952,145 @@ export function InventoryView() {
       {authPick && AuthPicker()}
       {authReveal && AuthRevealModal()}
     </div>
+  )
+}
+
+const AUTO_SELL_PRESETS = [0.5, 1, 2, 5, 10]
+
+function AutoSellPanel({ onChanged }: { onChanged: () => void }) {
+  const { toast } = useStore()
+  const [cfg, setCfg] = useState<AutoSellState | null>(null)
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const load = useCallback(() => {
+    api.autoSell()
+      .then((s) => { setCfg(s); setDraft(String(s.threshold)); setFailed(false) })
+      .catch(() => setFailed(true))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const draftNum = Number(draft)
+  const valid = draft.trim() !== '' && Number.isFinite(draftNum) && draftNum >= 0.01 && draftNum <= 10000
+
+  const apply = async (enabled: boolean, threshold: number) => {
+    if (!Number.isFinite(threshold) || threshold < 0.01 || threshold > 10000) {
+      toast('Enter a dollar limit between $0.01 and $10,000', 'bad')
+      return
+    }
+    setBusy(true)
+    try {
+      const r = await api.setAutoSell(enabled, threshold)
+      if (!r.ok) {
+        toast(r.error ?? 'Could not save the auto-sell rule', 'bad')
+        return
+      }
+      setCfg(r)
+      setDraft(String(r.threshold))
+      if (r.enabled) {
+        if (r.sold > 0) {
+          toast(`Auto-sell on — sold ${r.sold} card${r.sold === 1 ? '' : 's'} under ${fmtUsd(r.threshold)} for ${fmtUsd(r.proceeds)}`, 'good')
+          onChanged()
+        } else {
+          toast(`Auto-sell on — spare cards under ${fmtUsd(r.threshold)} sell automatically`, 'good')
+        }
+      } else {
+        toast('Auto-sell off — new cards stay in your inventory', 'info')
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not save the auto-sell rule', 'bad')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (failed) {
+    return (
+      <section className="inv-auto inv-panel">
+        <div className="inv-auto-head">
+          <span className="inv-auto-ico" aria-hidden><Icon name="banknote" size={16} /></span>
+          <div className="inv-auto-copy">
+            <b>Auto-sell</b>
+            <p>Could not read your auto-sell rule. Nothing was changed.</p>
+          </div>
+          <button type="button" className="small ghost" onClick={() => { setFailed(false); load() }}>Try again</button>
+        </div>
+      </section>
+    )
+  }
+  if (!cfg) return null
+
+  const under = fmtUsd(cfg.threshold)
+  const toggle = (next: boolean) => {
+    if (next && !valid) {
+      toast('Enter a dollar limit between $0.01 and $10,000', 'bad')
+      return
+    }
+    void apply(next, next && valid ? draftNum : cfg.threshold)
+  }
+
+  return (
+    <section className={`inv-auto inv-panel${cfg.enabled ? ' is-on' : ''}`} aria-label="Auto-sell spare cards">
+      <div className="inv-auto-head">
+        <span className="inv-auto-ico" aria-hidden><Icon name="banknote" size={16} /></span>
+        <div className="inv-auto-copy">
+          <b>
+            Auto-sell under {under}
+            <span className={`inv-pill${cfg.enabled ? ' is-ok' : ''}`}>{cfg.enabled ? 'On' : 'Off'}</span>
+          </b>
+          <p>Spare raw cards below your limit sell for instant cash. Favorites, protected cards, slabs, listed cards, and cards in binders or shop stock are skipped.</p>
+        </div>
+        <div className="inv-auto-switch" role="group" aria-label="Auto-sell status">
+          <button type="button" className={!cfg.enabled ? 'is-active' : ''} aria-pressed={!cfg.enabled} disabled={busy} onClick={() => { if (cfg.enabled) toggle(false) }}>Off</button>
+          <button type="button" className={cfg.enabled ? 'is-active' : ''} aria-pressed={cfg.enabled} disabled={busy} onClick={() => { if (!cfg.enabled) toggle(true) }}>On</button>
+        </div>
+      </div>
+
+      <div className="inv-auto-controls">
+        <label htmlFor="inv-auto-limit">Sell cards worth under</label>
+        <div className="inv-auto-amount">
+          <span aria-hidden>$</span>
+          <input
+            id="inv-auto-limit"
+            type="text"
+            inputMode="decimal"
+            value={draft}
+            disabled={busy}
+            onChange={(e) => setDraft(e.target.value.replace(/[^0-9.]/g, ''))}
+            onKeyDown={(e) => { if (e.key === 'Enter' && valid && !busy) void apply(cfg.enabled, draftNum) }}
+          />
+        </div>
+        <button type="button" className="small primary" disabled={busy || !valid} onClick={() => { if (valid) void apply(cfg.enabled, draftNum) }}>Set limit</button>
+        <div className="inv-auto-presets" role="group" aria-label="Auto-sell limit presets">
+          {AUTO_SELL_PRESETS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={`inv-auto-preset${Math.abs(cfg.threshold - v) < 0.005 ? ' is-active' : ''}`}
+              aria-pressed={Math.abs(cfg.threshold - v) < 0.005}
+              disabled={busy}
+              onClick={() => { setDraft(String(v)); void apply(cfg.enabled, v) }}
+            >{fmtUsd(v)}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="inv-auto-foot">
+        {cfg.eligible > 0 ? (
+          <span>
+            <b>{cfg.eligible}</b> spare card{cfg.eligible === 1 ? '' : 's'} under {under} · about <b>{fmtUsd(cfg.estimate)}</b> cash now
+          </span>
+        ) : (
+          <span>No spare cards under {under} right now.</span>
+        )}
+        {cfg.enabled ? (
+          <span className="inv-auto-note"><Icon name="check-circle" size={13} /> New cards below the limit sell automatically</span>
+        ) : cfg.eligible > 0 ? (
+          <span className="inv-auto-note is-off">Turn on to sell them now</span>
+        ) : null}
+      </div>
+    </section>
   )
 }
 

@@ -170,11 +170,11 @@ const PRIMARY_NAV: PrimaryDef[] = [
     ],
   },
   {
-    id: 'business', label: 'Business', icon: 'briefcase', route: 'grading',
+    id: 'business', label: 'Business', icon: 'briefcase', route: 'shop',
     sub: [
+      { id: 'shop', label: 'My Card Shop', icon: 'store', hash: '#/shop', view: 'shop' },
       { id: 'grading', label: 'Grading', icon: 'clipboard', hash: '#/grading', view: 'grading' },
       { id: 'storage', label: 'Storage & Auctions', icon: 'warehouse', hash: '#/inventory/storage', view: 'inventory', param: 'storage' },
-      { id: 'shop', label: 'My Card Shop', icon: 'store', hash: '#/shop', view: 'shop' },
       { id: 'resale', label: 'Resale Desk', icon: 'briefcase', hash: '#/resale', view: 'resale' },
       { id: 'stream', label: 'Stream', icon: 'radio', hash: '#/stream', view: 'stream' },
     ],
@@ -719,8 +719,10 @@ export default function App() {
   const isSubActive = (item: SubNavItem) => {
     if (!item.view || view !== item.view) return false
     if (item.param === undefined) return true
-    return (item.aliases ?? [item.param]).includes(routeParam ?? '')
+    return (item.aliases ?? [item.param]).includes((routeParam ?? '').split('?')[0])
   }
+  const activeSub = activePrimaryDef.sub.find((item) => isSubActive(item))
+  const consolidateHubNav = view === 'collection' || view === 'market'
   const goSub = (item: SubNavItem) => {
     if (item.action === 'whats-new') { setShowChangelog(true); return }
     if (item.hash) window.location.hash = item.hash
@@ -732,7 +734,7 @@ export default function App() {
     : view === 'binder' ? 'Binder'
     : view === 'pulls-history' ? 'Pull History'
     : view === 'opening' ? 'Pack Opening'
-    : view === 'inventory' ? inventoryModeLabel(routeParam) ?? 'Inventory'
+    : view === 'inventory' ? inventoryModeLabel((routeParam ?? '').split('?')[0]) ?? 'Inventory'
     : view === 'deals' ? dealVenueLabel(routeParam) ?? 'Deals'
     : view === 'collection' ? collectionModeLabel(routeParam) ?? 'Collection'
     : view === 'market' ? marketModeLabel(routeParam) ?? 'Market'
@@ -750,7 +752,7 @@ export default function App() {
   }, [routeKey, view, routeParam, currentLabel])
 
   return (
-    <div className={`app app-v2${immersive ? ' is-immersive' : ''}`}>
+    <div className={`app app-v2${immersive ? ' is-immersive' : ''}${consolidateHubNav ? ' is-hub-consolidated' : ''}`}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{currentLabel}</div>
       {HoloDebugLauncher && <Suspense fallback={null}><HoloDebugLauncher /></Suspense>}
@@ -848,6 +850,23 @@ export default function App() {
         {!immersive && activePrimaryDef.sub.length > 0 && (
           <nav className="app-subnav" aria-label={`${activePrimaryDef.label} sections`}>
             <span className="subnav-label">{activePrimaryDef.label}</span>
+            <label className="subnav-select-wrap">
+              <span className="sr-only">{activePrimaryDef.label} section</span>
+              <select
+                className="subnav-select"
+                value={activeSub?.id ?? activePrimaryDef.sub[0]?.id ?? ''}
+                onChange={(e) => {
+                  const item = activePrimaryDef.sub.find((s) => s.id === e.target.value)
+                  if (item) goSub(item)
+                }}
+              >
+                {activePrimaryDef.sub.map((item) => {
+                  const entry = item.view ? NAV.find((n) => n.id === item.view) : undefined
+                  const subLocked = !!(entry?.locked && snap && !entry.locked(snap))
+                  return <option key={item.id} value={item.id}>{item.label}{subLocked ? ' (locked)' : ''}</option>
+                })}
+              </select>
+            </label>
             {activePrimaryDef.sub.map((item) => {
               const entry = item.view ? NAV.find((n) => n.id === item.view) : undefined
               const subLocked = !!(entry?.locked && snap && !entry.locked(snap))

@@ -499,7 +499,7 @@ export function closeShow(showId: number, reason: 'natural' | 'hard-stop'): void
   const stragglers = db.prepare(`SELECT * FROM live_items WHERE show_id = ? AND kind = 'ripship' AND status = 'pending'`).all(showId) as ItemRow[]
   for (const st of stragglers) {
     const paid = round2(st.current_bid ?? 0)
-    const sealed = db.prepare('SELECT id, quantity, cost FROM sealed_inventory WHERE product_id = ?').get(st.product_id!) as { id: number; quantity: number; cost: number } | undefined
+    const sealed = db.prepare('SELECT id, quantity, cost FROM sealed_inventory WHERE product_id = ? AND COALESCE(is_fake, 0) = 0').get(st.product_id!) as { id: number; quantity: number; cost: number } | undefined
     const tx = db.transaction(() => {
       db.prepare('UPDATE game_state SET cash = cash - ? WHERE id = 1').run(paid)
       if (sealed) {
@@ -1177,7 +1177,7 @@ export function ripshipChoose(itemId: number, choice: 'rip' | 'ship'):
   }
 
   // Ship it: the sealed pack lands in the house inventory.
-  const sealed = db.prepare('SELECT id, quantity, cost FROM sealed_inventory WHERE product_id = ?').get(it.product_id!) as { id: number; quantity: number; cost: number } | undefined
+  const sealed = db.prepare('SELECT id, quantity, cost FROM sealed_inventory WHERE product_id = ? AND COALESCE(is_fake, 0) = 0').get(it.product_id!) as { id: number; quantity: number; cost: number } | undefined
   const tx = db.transaction(() => {
     db.prepare('UPDATE game_state SET cash = cash - ? WHERE id = 1').run(paid)
     if (sealed) {

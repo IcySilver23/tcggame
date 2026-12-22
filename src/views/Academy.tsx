@@ -56,6 +56,7 @@ const PROSE: Record<string, Prose> = {
     lede:
       'Every dollar in TCG Life is anchored to a real card. The catalogue holds the actual Pokémon TCG, and each printing carries its TCGplayer USD market price, so a junk common is worth cents because it really is, and a grail slab is worth thousands for the same reason.',
     points: [
+      'Home is your collector room: the Desk opens the Pack Shop, the Computer opens the Marketplace, the Shelves open your inventory and sealed stock, the Mail shows deliveries, and the Calendar shows events.',
       'Cash is the only money you can spend. Collection value is what your cards would fetch — it moves with the market whether you act or not.',
       'Net worth is cash plus collection plus sealed stock. Profit and loss compares today’s value against what each copy actually cost you, so a card you pulled and a card you bought are not the same position.',
       'Prices refresh on a sync loop, and the Home dashboard shows what changed while you were away. The Portfolio screen keeps the record: best pull, best flip, week by week.',
@@ -385,7 +386,7 @@ export function AcademyView() {
         <div>
           <h1 className="academy-title">Collector’s Academy</h1>
           <div className="faint small">
-            {state.total} chapters, every system in the game — {fmtUsd(state.offerTotal)} across the course, paid for the
+            {state.total} chapters covering every system beyond the main loop — {fmtUsd(state.offerTotal)} across the course, paid for the
             work: each chapter is a short checklist of doing and answering, with a {fmtUsd(state.bonus)} graduation bonus
             at the end. Optional: nothing here is required, and the course can be run again at any time.
           </div>

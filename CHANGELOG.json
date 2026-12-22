@@ -1,13 +1,42 @@
 {
  "entries": [
   {
+   "version": "1.1.0",
+   "date": "2026-12-22",
+   "title": "A bigger, brighter TCG Life",
+   "highlights": [
+    "The Card Shop has a bright new storefront look, quick actions and clearer tabs. On phones, the stock picker fits without sideways scrolling.",
+    "Inventory can now auto-sell spare raw cards under a dollar limit you choose. Bulk boxes also have an Add all button to fill a bin fast.",
+    "New saves get a starting tour that walks through buying a pack, opening it and selling a card. You can replay it from Settings.",
+    "Fake cards now come only from fake packs at Local Deals. Genuine packs, boxes, decks and live breaks can no longer give a fake card.",
+    "Phones get shorter pages, one-row Collection and Market navigation, a Settings table that fits, and a What's New panel with search and year filters."
+   ],
+   "features": [
+    "New saves get a hands-on starting tour of the main loop: buy a sealed pack, open it, and sell a card. The Buy task opens the Pack Shop, the Open task opens Collection → Inventory → Sealed, and the Sell task opens Market → Buylist. Each task ticks itself from your real save, and a small guide lets you skip or move to the next step. The guide hides during the pack-opening ceremony.",
+    "The Collector's Academy covers the rest of the game, with a shortcut above Settings in Profile. Settings → Tutorial can replay the starting tour on any save; the replay asks for fresh actions and does not change your cash, cards or progress.",
+    "Settings → Analytics now has a Turn analytics off button for this browser. When on, the website sends screen views, game actions, session time, browser, device, screen size and country to Umami Cloud; it never sends your save, cash, collection or account details. Turning it off stops tracking at once. The Android app and local builds do not send analytics, and Do Not Track or an open Dev panel keeps the website tracker off.",
+    "The Home collector room image and pack product wrapper art now show on the hosted /tcggame/ site and in the offline catalogue. Public asset paths follow the app base path, so local and desktop builds stay unchanged.",
+    "Phone pages are shorter: the Set archive starts with 12 sets (24 on desktop), the Marketplace with 12 quotes, and the Pack Shop with 2 products per aisle, each with a Show more button. Collection filters wrap, the Set archive series filter and Deals venue tabs become dropdowns, and Settings price, data and backup sections start folded. Desktop keeps its wider layout.",
+    "Bulk boxes now have an Add all (N) button in the Fill picker. It adds eligible cards up to the free slots left, or only the matching cards shown when you search. Cards on live BidBay auctions are still skipped. Add N and row-by-row picking still work.",
+    "Card Shop is now the first Business tab and opens when you tap Business; if the shop is locked, its unlock requirements show. The shop has quick actions, a sticky tab bar with count badges, jump buttons for products, money and office tools, and the stock picker opens above the case list.",
+    "The Card Shop has a new storefront look: a brighter header, awning stripe, decorative card fan, Open badge and reworked reputation badge. Revenue, profit, rent and today show as icon-led stat cards. Tabs have a raised active state and info bar, and quick action cards have icons, arrows and hover lift.",
+    "Display cases use a glass-cabinet frame with shelf rows, larger card thumbnails and a clearer Stock button. An empty floor gives a button to choose a case, furnishing uses a card grid, and recent walk-ins, the close-shop warning and locked cases have clearer styling. The lease screen previews your shop sign as you type, and grab bag reveals, bulk-box trays and repack runs share the new shop surfaces.",
+    "Inventory → Raw cards has an Auto-sell panel with an On/Off switch, a custom dollar limit, and quick limits from $0.50 to $10. Spare raw cards under the limit sell through the instant dealer when the Resale Desk pays more, or the best buylist counter otherwise. Favorites, sleeved or toploaded cards, graded slabs, confirmed fakes, listed or live-auction cards, and cards in binders, bulk boxes, grab bags, shop cases or franchise shelves are never touched.",
+    "Auto-sell sells matching spare cards already in inventory when you turn it on or change the limit, then sweeps new cards when inventory or game state updates. The panel shows how many cards match, the estimated cash and the final number sold and cash received.",
+    "McDonald's Collection 2021–2024 booster packs are no longer sold in the Card Shop or offered in daily deals, pack battles, live shows and tournaments. Their cards now appear in the Promos Pack pool alongside older McDonald's collections and store-campaign gifts. Packs already in your sealed stock stay and open normally; no other shop prices or odds changed.",
+    "Genuine packs, boxes, preconstructed decks, Promos Packs, pack battles, stream rips, live breaks and break-house pulls can no longer roll a hidden fake card. Local Deals can now offer counterfeit sealed packs at deep discounts beside fake singles; the meetup reveals the fake pack and it lands in sealed stock marked fake.",
+    "Opening a counterfeit pack makes every card in it a known fake worth $1 at the buylist, with no hits, NEW tags or pull-record entries; a promo inside a counterfeit box is fake too. Counterfeit sealed stock shows a FAKE badge and an OPEN action with sell, re-wrap, dump and loan buttons hidden. It cannot be sold to the sealed desk, listed on Local Deals or posted as collateral, and is left out of net worth, insurance appraisal and sealed loans. Genuine and fake stock stay separate, and existing saves keep their genuine sealed stock.",
+    "On phones, Collection and Market show one compact section dropdown in place of the stacked section bar and hub tab bar, with locked destinations marked. The Database status table in Settings uses fixed columns and wrapping text so it no longer scrolls sideways. Desktop and tablet layouts keep the existing bars and table spacing.",
+    "The shop stock picker becomes a compact card row on phones: name, set and condition first, then market price, then a full-width price field beside the Display button. The price field opens the decimal keyboard, and the picker no longer scrolls sideways. Desktop keeps the four-column table.",
+    "The What's New panel has a richer newest-release card, a marquee-style header, numbered highlights and clearer clickable earlier-update rows. The full changelog has a sticky search and year filter bar, year headings, change counts, roomier feature lines, an empty state with Clear filters, and matching accent buttons. Escape still closes the popup and version jumps still work."
+   ]
+  },
+  {
    "version": "1.0.13",
    "date": "2026-12-22",
    "title": "Play from your home screen",
    "highlights": [
-    "On Android, the website now says Playing on Android? and shows a Download APK button with the install steps.",
-    "On iPhone and iPad, the banner says Playing on iPhone? (or iPad?) and shows the steps to add TCG Life to the Home Screen.",
-    "The banner picks the right message for your device, uses the direct APK link on every Android browser, and can be dismissed."
+    "On Android, the website now says Playing on Android? and shows a Download APK button with the install steps."
    ],
    "features": [
     "When you open the TCG Life website in a phone or tablet browser, the banner checks your device. On Android it says Playing on Android? and shows the Download APK button with steps: tap Download APK, open the downloaded TCG-Life-Android.apk file, allow installs from your browser if Android asks, then open TCG Life from your home screen.",

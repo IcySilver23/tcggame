@@ -292,12 +292,12 @@ export type MiniSequinOdds = {
   guaranteed: string[]
 }
 
-export type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; name?: string; /** Zero copies owned before this rip — first copy only. */ isNew?: boolean }
+export type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; name?: string; /** Zero copies owned before this rip — first copy only. */ isNew?: boolean; /** Pulled from a counterfeit pack: known fake, worth $1. */ isFake?: boolean }
 export type DeckAward = { id: number; name: string; cards: number; created: boolean }
-export type OpenSession = { sessionId: string; cards: OpenedCard[]; totalValue: number; spent: number; promoOnly?: boolean; decks?: DeckAward[] }
+export type OpenSession = { sessionId: string; cards: OpenedCard[]; totalValue: number; spent: number; promoOnly?: boolean; decks?: DeckAward[]; fake?: boolean }
 
 /** The promo card sealed beside a box's packs — it lands before any wrapper. */
-export type BoxPromo = { cardId: string; name: string; image: string | null; value: number }
+export type BoxPromo = { cardId: string; name: string; image: string | null; value: number; isFake?: boolean }
 
 /** One pack out of a box that is being opened wrapper by wrapper. */
 /** What a rip would do to the shelf, asked before anything is dealt. */
@@ -402,6 +402,12 @@ export type GameStateResponse = {
   /** One-time negotiation tutorial gate — flips after the player's first haggle. */
   haggledOnce: boolean
   tutorialEligible: boolean
+  /** True after Settings → Tutorial asks to replay the starting tour. */
+  tutorialReplayPending?: boolean
+  /** True while the starting tour is in progress, even after play history starts. */
+  tutorialActive?: boolean
+  /** Save counts the starting tutorial watches to tick its three loop tasks. */
+  tutorialLoop?: { sealed: number; openedPacks: number; sales: number }
   /** First-use tutorial gates for the other game surfaces. */
   tutorials: { start: boolean; local: boolean; auction: boolean; resale: boolean; convention: boolean; ebay: boolean; storage: boolean; buylist: boolean; pawn: boolean; yard: boolean; live: boolean; shipping: boolean; estate: boolean; auth: boolean; futures: boolean }
 }

@@ -8,6 +8,7 @@ import type { GradingReveal } from './api'
 import { crinkle, ripChime } from './audio'
 import { fmtUsd } from './format'
 import { Icon } from './ui/icons'
+import { assetUrl } from './lib/asset-url'
 
 // Re-exported for the dozens of screens that already import it from here; the
 // shell imports ./format directly so it never pulls this renderer (16.0).
@@ -1205,7 +1206,8 @@ export function TearPack({ symbolUrl, imageUrl, name, sub, onTorn, compact = fal
   // The photo comes through /api/packart so the canvas may read it (the CDN sends
   // no CORS headers). Direct is the fallback if that route is unavailable.
   const [directArt, setDirectArt] = useState(false)
-  const artSrc = !imageUrl ? undefined : directArt ? imageUrl : `/api/packart?u=${encodeURIComponent(imageUrl)}`
+  const resolvedArt = assetUrl(imageUrl)
+  const artSrc = !resolvedArt ? undefined : directArt || imageUrl?.startsWith('/') ? resolvedArt : `/api/packart?u=${encodeURIComponent(imageUrl!)}`
   const measureArt = (img: HTMLImageElement) => {
     const nw = img.naturalWidth
     const nh = img.naturalHeight

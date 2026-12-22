@@ -60,6 +60,46 @@ function RepBadge({ rep }: { rep: number }) {
   )
 }
 
+function ShopHeroDeck() {
+  return (
+    <div className="shop-hero-deck" aria-hidden>
+      <span className="shop-hero-card shop-hero-card-one" />
+      <span className="shop-hero-card shop-hero-card-two" />
+      <span className="shop-hero-card shop-hero-card-three" />
+    </div>
+  )
+}
+
+function ShopJump({ items, onJump }: { items: { id: string; label: string }[]; onJump: (id: string) => void }) {
+  return (
+    <nav className="shop-jump" aria-label="Jump to section">
+      {items.map((it) => (
+        <button key={it.id} type="button" className="shop-jump-chip" onClick={() => onJump(it.id)}>
+          {it.label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+const PRODUCT_JUMPS = [
+  { id: 'shop-products-bulk', label: 'Bulk boxes' },
+  { id: 'shop-products-bags', label: 'Grab bags' },
+  { id: 'shop-products-repacks', label: 'Repacks' },
+]
+const MONEY_JUMPS = [
+  { id: 'shop-money-property', label: 'Property' },
+  { id: 'shop-money-pnl', label: 'P&L' },
+  { id: 'shop-money-accountant', label: 'Accountant' },
+  { id: 'shop-money-credit', label: 'Credit' },
+  { id: 'shop-money-tax', label: 'Tax' },
+  { id: 'shop-money-sales-tax', label: 'Sales tax' },
+]
+const OFFICE_JUMPS = [
+  { id: 'shop-office-staff', label: 'Staff' },
+  { id: 'shop-office-rivals', label: 'Rival' },
+]
+
 function LeasePanel({ onLeased }: { onLeased: () => void }) {
   const { toast, refreshState, state } = useStore()
   const [name, setName] = useState('')
@@ -67,10 +107,10 @@ function LeasePanel({ onLeased }: { onLeased: () => void }) {
   const [busy, setBusy] = useState(false)
   const cash = state?.cash ?? 0
 
-  const tiers: { id: string; icon: IconName; label: string; blurb: string; deposit: number; rent: number }[] = [
-    { id: 'hole-in-the-wall', icon: 'door', label: 'Hole-in-the-wall', blurb: 'A narrow slot between a laundromat and a phone repair kiosk.', deposit: 250, rent: 6 },
-    { id: 'storefront', icon: 'store', label: 'Storefront', blurb: 'Real windows, real sign, a door that opens with intention.', deposit: 900, rent: 22.5 },
-    { id: 'flagship', icon: 'building', label: 'Flagship', blurb: 'The corner location everyone in the scene knows by name.', deposit: 3000, rent: 70 },
+  const tiers: { id: string; icon: IconName; label: string; tag: string; blurb: string; deposit: number; rent: number }[] = [
+    { id: 'hole-in-the-wall', icon: 'door', label: 'Hole-in-the-wall', tag: 'Starter', blurb: 'A narrow slot between a laundromat and a phone repair kiosk.', deposit: 250, rent: 6 },
+    { id: 'storefront', icon: 'store', label: 'Storefront', tag: 'Most popular', blurb: 'Real windows, real sign, a door that opens with intention.', deposit: 900, rent: 22.5 },
+    { id: 'flagship', icon: 'building', label: 'Flagship', tag: 'Prestige', blurb: 'The corner location everyone in the scene knows by name.', deposit: 3000, rent: 70 },
   ]
   const pick = tiers.find((t) => t.id === tier) ?? tiers[0]
   const short = cash < pick.deposit
@@ -92,7 +132,8 @@ function LeasePanel({ onLeased }: { onLeased: () => void }) {
   return (
     <div className="shop-page">
       <header className="shop-hero">
-        <span className="shop-hero-mark" aria-hidden><Icon name="store" size={24} /></span>
+        <ShopHeroDeck />
+        <span className="shop-hero-mark" aria-hidden><Icon name="store" size={26} /></span>
         <div className="shop-hero-main">
           <div className="shop-kicker">Card shop · Storefront</div>
           <h1 className="shop-title">Open a Card Shop</h1>
@@ -109,8 +150,9 @@ function LeasePanel({ onLeased }: { onLeased: () => void }) {
             className={`shop-tier${tier === t.id ? ' on' : ''}`}
             onClick={() => setTier(t.id)}
           >
-            <span className="shop-tier-icon" aria-hidden><Icon name={t.icon} size={20} /></span>
+            <span className="shop-tier-icon" aria-hidden><Icon name={t.icon} size={21} /></span>
             <span className="shop-tier-main">
+              <span className="shop-tier-tag">{t.tag}</span>
               <span className="shop-tier-name">{t.label}</span>
               <span className="shop-tier-blurb">{t.blurb}</span>
             </span>
@@ -123,6 +165,14 @@ function LeasePanel({ onLeased }: { onLeased: () => void }) {
       </div>
 
       <div className="shop-sign">
+        <div className="shop-sign-preview" aria-hidden>
+          <span className="shop-sign-preview-awning" />
+          <span className="shop-sign-preview-body">
+            <Icon name="store" size={18} />
+            <b>{name.trim() || 'Your Card Shop'}</b>
+            <em>{pick.label} · {fmtUsd(pick.rent)}/day</em>
+          </span>
+        </div>
         <div className="shop-sign-facts">
           <div><span>Deposit</span><b>{fmtUsd(pick.deposit)}</b></div>
           <div><span>Rent</span><b>{fmtUsd(pick.rent)}/day</b></div>
@@ -155,7 +205,7 @@ function CaseCard({ shopCase, onUnstock, onStockInto }: {
           <b><Icon name="box" size={15} /> {shopCase.label}</b>
           <div className="faint small">{shopCase.blurb}</div>
         </div>
-        <button className="small" disabled={full} onClick={() => onStockInto(shopCase)}>
+        <button className={shopCase.cards.length === 0 ? 'small primary' : 'small'} disabled={full} onClick={() => onStockInto(shopCase)}>
           <Icon name={full ? 'lock' : 'plus'} size={13} /> {full ? 'Full' : 'Stock'}
         </button>
       </div>
@@ -164,7 +214,10 @@ function CaseCard({ shopCase, onUnstock, onStockInto }: {
         <span className="small faint">{shopCase.used}/{shopCase.slots}</span>
       </div>
       {shopCase.cards.length === 0 ? (
-        <div className="faint small shop-case-empty">Empty — dust and daydreams.</div>
+        <div className="shop-case-empty">
+          <span className="faint small">Empty — no cards in this case yet.</span>
+          <button className="small" onClick={() => onStockInto(shopCase)}><Icon name="plus" size={13} /> Stock this case</button>
+        </div>
       ) : (
         <div className="shop-case-cards">
           {shopCase.cards.map((r) => (
@@ -239,22 +292,22 @@ function StockPicker({ targetCase, onClose, onStocked }: { targetCase: ShopCaseR
           <div className="faint small">Nothing eligible (listed, slotted, and graded cards stay put).</div>
         ) : (
           <div className="shop-table-wrap">
-            <table className="table">
+            <table className="table shop-stock-picker-table">
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id}>
-                    <td style={{ textAlign: 'left' }}>
+                    <td className="shop-stock-info" style={{ textAlign: 'left' }}>
                       <b className="small">{r.name}</b> {r.quantity > 1 && <span className="badge">×{r.quantity}</span>}
                       <span className="faint small"> · {r.set_name} · {r.condition}</span>
                     </td>
-                    <td className="faint small">mkt {fmtUsd(r.anchor)}{r.quantity > 1 ? ` ×${r.quantity} = ${fmtUsd(r.anchor * r.quantity)}` : ''}</td>
-                    <td>
-                      <input className="input" style={{ width: 90 }} value={ask[r.id] ?? r.suggestedAsk.toFixed(2)}
+                    <td className="shop-stock-market faint small">mkt {fmtUsd(r.anchor)}{r.quantity > 1 ? ` ×${r.quantity} = ${fmtUsd(r.anchor * r.quantity)}` : ''}</td>
+                    <td className="shop-stock-price">
+                      <input className="input" inputMode="decimal" value={ask[r.id] ?? r.suggestedAsk.toFixed(2)}
                         aria-label={`Ask for ${r.name}`}
                         title={r.quantity > 1 ? `Total for all ${r.quantity} copies ($${(r.anchor).toFixed(2)} each)` : undefined}
                         onChange={(e) => setAsk({ ...ask, [r.id]: e.target.value.replace(/[^0-9.]/g, '') })} />
                     </td>
-                    <td><button className="small" disabled={busy} onClick={() => put(r)}>Display</button></td>
+                    <td className="shop-stock-action"><button className="small" disabled={busy} onClick={() => put(r)}>Display</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -957,6 +1010,7 @@ function FillPicker({ box, onClose, onFilled }: { box: BulkBoxRow; onClose: () =
   const [rows, setRows] = useState<ShopBulkRow[] | null>(null)
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<Set<number>>(new Set())
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     api.bulkStockable(box.price_per_card).then((r) => setRows(r.ok ? r.rows : [])).catch(() => setRows([]))
@@ -968,16 +1022,24 @@ function FillPicker({ box, onClose, onFilled }: { box: BulkBoxRow; onClose: () =
   )
   const room = box.capacity - box.count
   const pickedArr = [...picked].slice(0, room)
+  const allArr = shown.slice(0, room).map((r) => r.id)
 
-  const fill = async () => {
-    if (pickedArr.length === 0) { toast('Pick some cards first', 'bad'); return }
-    const res = await api.bulkFill(box.id, pickedArr)
-    if (res.ok) {
-      toast(`${res.added} card${res.added === 1 ? '' : 's'} into the ${box.label}`, 'good')
-      refreshState()
-      onFilled()
-    } else toast(res.error ?? 'Fill failed', 'bad')
+  const fillIds = async (ids: number[]) => {
+    if (ids.length === 0) { toast('Pick some cards first', 'bad'); return }
+    if (busy) return
+    setBusy(true)
+    try {
+      const res = await api.bulkFill(box.id, ids)
+      if (res.ok) {
+        toast(`${res.added} card${res.added === 1 ? '' : 's'} into the ${box.label}`, 'good')
+        refreshState()
+        onFilled()
+      } else toast(res.error ?? 'Fill failed', 'bad')
+    } finally {
+      setBusy(false)
+    }
   }
+  const fill = () => fillIds(pickedArr)
 
   return (
     <div className="shop-inset" style={{ marginTop: 8 }}>
@@ -985,9 +1047,17 @@ function FillPicker({ box, onClose, onFilled }: { box: BulkBoxRow; onClose: () =
         <b className="small"><Icon name="box" size={15} /> Fill the {box.label} — cards worth under ~{fmtUsd(box.price_per_card * 3)}</b>
         <button className="small" onClick={onClose}>Close</button>
       </div>
-      <div className="row mt8" style={{ gap: 8 }}>
-        <input className="input" style={{ flex: 1 }} placeholder="Search your collection…" aria-label="Search your collection" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="primary small" onClick={fill}>Add {pickedArr.length || ''}</button>
+      <div className="row mt8" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <input className="input" style={{ flex: 1, minWidth: 160 }} placeholder="Search your collection…" aria-label="Search your collection" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="primary small" disabled={busy} onClick={fill}>Add {pickedArr.length || ''}</button>
+        <button
+          className="small"
+          disabled={busy || allArr.length === 0}
+          title={`Add ${allArr.length} eligible card${allArr.length === 1 ? '' : 's'} from the list, up to the box's free slots`}
+          onClick={() => fillIds(allArr)}
+        >
+          {busy ? 'Adding…' : `Add all (${allArr.length})`}
+        </button>
       </div>
       <div style={{ maxHeight: 220, overflowY: 'auto', marginTop: 8 }}>
         {!rows ? (
@@ -2982,85 +3052,151 @@ export function ShopView() {
   const shopCases = data.cases.filter((c) => !c.owned && !c.locked)
   const lockedCases = data.cases.filter((c) => !c.owned && c.locked)
   const netGoods = s.lifetimeRevenue - s.lifetimeCost
+  const firstCaseToStock = ownedCases.find((c) => c.used < c.slots)
+  const openCaseSlots = ownedCases.reduce((n, c) => n + Math.max(0, c.slots - c.used), 0)
 
-  const tabs: { id: string; label: string; icon: IconName }[] = [
-    { id: 'floor', label: 'Floor', icon: 'store' },
-    { id: 'products', label: 'Products', icon: 'package' },
-    { id: 'money', label: 'Money', icon: 'card' },
-    { id: 'office', label: 'Office', icon: 'clipboard' },
-    { id: 'franchise', label: 'Chain', icon: 'building' },
+  const jumpTo = (id: string) => {
+    const scroll = () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    requestAnimationFrame(() => requestAnimationFrame(scroll))
+  }
+  const goTab = (id: string, anchor?: string) => {
+    setTab(id)
+    if (anchor) jumpTo(anchor)
+  }
+  const startStocking = () => {
+    setTab('floor')
+    if (firstCaseToStock) setStockInto(firstCaseToStock)
+    else jumpTo(ownedCases.length > 0 ? 'shop-floor-cases' : 'shop-floor-furnish')
+  }
+
+  const tabs: { id: string; label: string; icon: IconName; blurb: string; badge?: string | number }[] = [
+    { id: 'floor', label: 'Floor', icon: 'store', blurb: 'Stock cases, add fixtures and watch walk-ins buy.', badge: s.displayedUnits || undefined },
+    { id: 'products', label: 'Products', icon: 'package', blurb: 'Bulk boxes, mystery grab bags and your own repacks.', badge: (data.boxes.length + data.bags.length) || undefined },
+    { id: 'money', label: 'Money', icon: 'card', blurb: 'Property, weekly P&L, accountant, credit and tax.' },
+    { id: 'office', label: 'Office', icon: 'clipboard', blurb: 'Staff, consignment offers and your rival.' },
+    { id: 'franchise', label: 'Chain', icon: 'building', blurb: 'Open more stores and share stock across the chain.' },
+  ]
+  const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0]
+  const quickActions: { id: string; label: string; note: string; icon: IconName; run: () => void }[] = [
+    ownedCases.length === 0
+      ? { id: 'stock', label: 'Buy a display case', note: 'No cases yet', icon: 'plus', run: startStocking }
+      : firstCaseToStock
+        ? { id: 'stock', label: 'Stock a case', note: `${openCaseSlots} open slot${openCaseSlots === 1 ? '' : 's'}`, icon: 'plus', run: startStocking }
+        : { id: 'stock', label: 'Floor looks full', note: `${ownedCases.length} case${ownedCases.length === 1 ? '' : 's'} stocked`, icon: 'store', run: startStocking },
+    {
+      id: 'products', label: 'Products & bins',
+      note: `${data.boxes.length} bin${data.boxes.length === 1 ? '' : 's'} · ${data.bags.length} bag${data.bags.length === 1 ? '' : 's'}`,
+      icon: 'package', run: () => goTab('products', 'shop-products-bulk'),
+    },
+    { id: 'money', label: 'Money & books', note: `${fmtUsd(s.rent)}/day rent`, icon: 'card', run: () => goTab('money') },
+    { id: 'office', label: 'Office & staff', note: 'Staff, consignment, rivals', icon: 'users', run: () => goTab('office') },
   ]
 
   return (
     <div className="shop-page">
       <header className="shop-hero">
-        <span className="shop-hero-mark" aria-hidden><Icon name="store" size={24} /></span>
+        <ShopHeroDeck />
+        <span className="shop-hero-mark" aria-hidden><Icon name="store" size={26} /></span>
         <div className="shop-hero-main">
           <div className="shop-kicker">Card shop · {s.tierLabel}</div>
           <h1 className="shop-title">{s.name}</h1>
           <div className="shop-sub">{propertyHeadline(s.property)} · {s.displayedUnits} {s.displayedUnits === 1 ? 'card' : 'cards'} on display</div>
         </div>
         <div className="shop-hero-side">
+          <span className="shop-open-pill"><span className="shop-open-dot" aria-hidden /> Open</span>
           <RepBadge rep={s.reputation} />
         </div>
       </header>
 
       <div className="shop-stats">
-        <div className="shop-stat">
-          <div className="lbl">Lifetime revenue</div>
+        <div className="shop-stat shop-stat-revenue">
+          <div className="shop-stat-head">
+            <span className="shop-stat-icon" aria-hidden><Icon name="banknote" size={15} /></span>
+            <div className="lbl">Lifetime revenue</div>
+          </div>
           <div className="val">{fmtUsd(s.lifetimeRevenue)}</div>
           <div className="note">{s.customerCount} walk-in sales</div>
         </div>
-        <div className="shop-stat">
-          <div className="lbl">Net of goods</div>
+        <div className="shop-stat shop-stat-profit">
+          <div className="shop-stat-head">
+            <span className="shop-stat-icon" aria-hidden><Icon name="trending" size={15} /></span>
+            <div className="lbl">Net of goods</div>
+          </div>
           <div className="val" style={{ color: netGoods >= 0 ? 'var(--green)' : 'var(--red)' }}>
             {netGoods >= 0 ? '+' : ''}{fmtUsd(netGoods)}
           </div>
           <div className="note">{fmtUsd(s.lifetimeCost)} of basis sold</div>
         </div>
-        <div className="shop-stat">
-          <div className="lbl">Rent / day</div>
+        <div className="shop-stat shop-stat-rent">
+          <div className="shop-stat-head">
+            <span className="shop-stat-icon" aria-hidden><Icon name="store" size={15} /></span>
+            <div className="lbl">Rent / day</div>
+          </div>
           <div className="val">{fmtUsd(s.rent)}</div>
           <div className="note">charged while stocked</div>
         </div>
-        <div className="shop-stat">
-          <div className="lbl">Today</div>
+        <div className="shop-stat shop-stat-today">
+          <div className="shop-stat-head">
+            <span className="shop-stat-icon" aria-hidden><Icon name="sun" size={15} /></span>
+            <div className="lbl">Today</div>
+          </div>
           <div className="val">{fmtUsd(s.todayRevenue)}</div>
           <div className="note">{s.todayCustomers} sale{s.todayCustomers === 1 ? '' : 's'} through the door</div>
         </div>
       </div>
 
-      <div className="shop-tabs-wrap">
-        <Tabs
-          items={tabs}
-          value={tab}
-          onChange={(id) => setTab(id)}
-          ariaLabel="Shop modes"
-          className="shop-tabs"
-        />
+      <div className="shop-nav">
+        <div className="shop-tabs-wrap">
+          <Tabs
+            items={tabs.map(({ id, label, icon, blurb, badge }) => ({ id, label, icon, title: `${label} — ${blurb}`, badge }))}
+            value={tab}
+            onChange={(id) => setTab(id)}
+            ariaLabel="Shop modes"
+            className="shop-tabs"
+          />
+        </div>
+      </div>
+      <div className="shop-brief">
+        <Icon name="info" size={13} className="shop-ico" />
+        <span><b>{activeTab.label}</b> — {activeTab.blurb}</span>
+      </div>
+
+      <div className="shop-actions" role="navigation" aria-label="Shop quick actions">
+        {quickActions.map((a) => (
+          <button key={a.id} type="button" className="shop-action" onClick={a.run}>
+            <span className="shop-action-icon" aria-hidden><Icon name={a.icon} size={17} /></span>
+            <span className="shop-action-copy"><b>{a.label}</b><em>{a.note}</em></span>
+            <span className="shop-action-arrow" aria-hidden><Icon name="arrow-right" size={14} /></span>
+          </button>
+        ))}
       </div>
 
       {tab === 'floor' && (
         <>
+          {stockInto && (
+            <div id="shop-stock-picker" className="shop-anchor">
+              <StockPicker targetCase={stockInto} onClose={() => setStockInto(null)} onStocked={() => { setStockInto(null); load() }} />
+            </div>
+          )}
           {ownedCases.length > 0 ? (
-            <div className="shop-case-list">
+            <div id="shop-floor-cases" className="shop-case-list">
               {ownedCases.map((c) => (
                 <CaseCard key={c.id} shopCase={c} onUnstock={unstock} onStockInto={setStockInto} />
               ))}
             </div>
           ) : (
             <div className="shop-empty">
+              <span className="shop-empty-mark" aria-hidden><Icon name="box" size={22} /></span>
               <b className="small"><Icon name="box" size={14} /> The floor is bare</b>
               <div className="faint small">No cases yet — buy one below, then stock it from your binder. A shop with nothing in the window sells nothing.</div>
+              <button className="small primary" onClick={startStocking}><Icon name="plus" size={14} /> Choose a display case</button>
             </div>
           )}
 
-          {stockInto && <StockPicker targetCase={stockInto} onClose={() => setStockInto(null)} onStocked={() => { setStockInto(null); load() }} />}
-
           {shopCases.length > 0 && (
-            <div className="panel" style={{ padding: '13px 14px' }}>
+            <div className="panel shop-anchor shop-furnish" id="shop-floor-furnish" style={{ padding: '13px 14px' }}>
               <div className="shop-section"><Icon name="store" size={15} /> Furnish the shop</div>
-              <div className="shop-rows">
+              <div className="shop-rows shop-furnish-grid">
                 {shopCases.map((c) => (
                   <div className="shop-row" key={c.id}>
                     <div className="shop-row-main">
@@ -3084,7 +3220,7 @@ export function ShopView() {
           )}
 
           {data.recent.length > 0 && (
-            <div className="panel" style={{ padding: '13px 14px' }}>
+            <div className="panel shop-recent" style={{ padding: '13px 14px' }}>
               <div className="shop-section">
                 <Icon name="users" size={15} /> Recent walk-ins
                 {data.roundUps.donors > 0 && (
@@ -3112,7 +3248,7 @@ export function ShopView() {
             </div>
           )}
 
-          <div className="panel" style={{ padding: '13px 14px' }}>
+          <div className="panel shop-danger-zone" style={{ padding: '13px 14px' }}>
             <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <b className="small"><Icon name="door" size={15} /> Locking up</b>
@@ -3126,24 +3262,32 @@ export function ShopView() {
 
       {tab === 'products' && (
         <>
-          <BulkPanel boxes={data.boxes} onChange={load} />
-          <GrabBagsPanel bags={data.bags} history={data.bagHistory} prices={data.bagPrices} onChange={load} />
-          <RepacksPanel onChange={load} />
+          <ShopJump items={PRODUCT_JUMPS} onJump={jumpTo} />
+          <div id="shop-products-bulk" className="shop-anchor"><BulkPanel boxes={data.boxes} onChange={load} /></div>
+          <div id="shop-products-bags" className="shop-anchor"><GrabBagsPanel bags={data.bags} history={data.bagHistory} prices={data.bagPrices} onChange={load} /></div>
+          <div id="shop-products-repacks" className="shop-anchor"><RepacksPanel onChange={load} /></div>
         </>
       )}
 
       {tab === 'money' && (
         <>
-          <PropertyPanel prop={data.shop.property} onChanged={load} />
-          <PnlPanel />
-          <AccountantPanel />
-          <FinancePanel />
-          <TaxPanel />
-          <SalesTaxPanel />
+          <ShopJump items={MONEY_JUMPS} onJump={jumpTo} />
+          <div id="shop-money-property" className="shop-anchor"><PropertyPanel prop={data.shop.property} onChanged={load} /></div>
+          <div id="shop-money-pnl" className="shop-anchor"><PnlPanel /></div>
+          <div id="shop-money-accountant" className="shop-anchor"><AccountantPanel /></div>
+          <div id="shop-money-credit" className="shop-anchor"><FinancePanel /></div>
+          <div id="shop-money-tax" className="shop-anchor"><TaxPanel /></div>
+          <div id="shop-money-sales-tax" className="shop-anchor"><SalesTaxPanel /></div>
         </>
       )}
 
-      {tab === 'office' && <><StaffPanel /><RivalPanel /></>}
+      {tab === 'office' && (
+        <>
+          <ShopJump items={OFFICE_JUMPS} onJump={jumpTo} />
+          <div id="shop-office-staff" className="shop-anchor"><StaffPanel /></div>
+          <div id="shop-office-rivals" className="shop-anchor"><RivalPanel /></div>
+        </>
+      )}
 
       {tab === 'franchise' && <FranchisePanel />}
     </div>

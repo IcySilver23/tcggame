@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ProductRow } from '../types'
 import { Icon } from './icons'
+import { assetUrl } from '../lib/asset-url'
 
 /** Product wrapper art with the same fallback chain as the shop shelf:
  *  product photo → set logo → set symbol → package icon. */
@@ -13,11 +14,12 @@ export function PackArt({ p }: { p: ProductRow }) {
     setLogoBroken(false)
     setSymbolBroken(false)
   }, [p.image_url, p.set_logo, p.set_symbol])
-  if (p.image_url && !imageBroken) {
+  const imageUrl = assetUrl(p.image_url)
+  if (imageUrl && !imageBroken) {
     return (
       <img
         className="pk-art-img"
-        src={p.image_url}
+        src={imageUrl}
         alt=""
         loading="lazy"
         decoding="async"

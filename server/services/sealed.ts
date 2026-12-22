@@ -9,6 +9,7 @@ import { promoProductQuote } from '../catalog/promo-product-prices'
 import { miniPackFor } from '../catalog/general-mills'
 import { estimateMiniPack } from './gmpacks'
 import { ART_EXACT, ART_LESS_PRODUCTS, ETB_SHELF, LOCAL_PRODUCT_IMAGES, PC_ETB_SHELF, PRODUCT_IMAGE_PRODUCT_IDS, productImageFor, sealedEvidenceFor, shelfPriceFor, NO_DISPLAY_SETS, PC_ETB_SETS, SPECIAL_BUNDLE_SETS, SPECIAL_PRODUCTS, unsellableReason } from '../catalog/sealed-evidence'
+import { PACK_PRODUCT_ART } from '../catalog/product-art'
 
 // ---------------------------------------------------------------------------
 // Sealed catalog for EVERY set. WotC sets get boosters + 36-pack displays;
@@ -84,8 +85,8 @@ export const NO_BOOSTER_SETS = new Set([
   'tk2b', // EX Trainer Kit 2 Minun
   'fut20', // Pokémon Futsal: promotional cards, never a pack
   'ru1', // Pokémon Rumble: promotional cards, never a booster
-  // 2011–2019 McDonald's cards came one per toy. Only 2021 and 2022 shipped
-  // the four-card Happy Meal pack.
+  // The McDonald's Collections are dealt by the Promos Pack. Their Happy Meal
+  // handouts are not sold as booster packs in the shop.
   'mcd11',
   'mcd12',
   'mcd14',
@@ -94,6 +95,10 @@ export const NO_BOOSTER_SETS = new Set([
   'mcd17',
   'mcd18',
   'mcd19',
+  'mcd21',
+  'mcd22',
+  'mcd23',
+  'mcd24',
 ])
 
 /** True when this set has sealed product of its own to sell. */
@@ -365,8 +370,22 @@ export function ensureFullCatalog(): number {
   })
   tx()
   added += seedSpecialProducts()
-  if (added > 0 || pruned > 0) markCatalogChanged()
+  const filled = applyPackProductArt()
+  if (added > 0 || pruned > 0 || filled > 0) markCatalogChanged()
   return added
+}
+
+/** Fill wrapper art missing from saves seeded without a network sync. */
+export function applyPackProductArt(): number {
+  const fill = db.prepare("UPDATE pack_products SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = '')")
+  let filled = 0
+  const tx = db.transaction(() => {
+    for (const [id, image] of Object.entries(PACK_PRODUCT_ART)) {
+      filled += fill.run(image, id).changes
+    }
+  })
+  tx()
+  return filled
 }
 
 // ---------------------------------------------------------------------------
@@ -1059,7 +1078,7 @@ export function sellSealed(productId: string, qty: number): { ok: true; units: n
   // Sealed stock is stored in lot rows (quantity per row, per-unit cost) —
   // walk rows FIFO, deplete the last one partially if needed.
   const rows = db
-    .prepare(`SELECT id, quantity, cost FROM sealed_inventory WHERE product_id = ? ORDER BY acquired_at ASC`)
+    .prepare(`SELECT id, quantity, cost FROM sealed_inventory WHERE product_id = ? AND COALESCE(is_fake, 0) = 0 ORDER BY acquired_at ASC`)
     .all(productId) as { id: number; quantity: number; cost: number }[]
   let remaining = n
   let units = 0
@@ -1075,7 +1094,10 @@ export function sellSealed(productId: string, qty: number): { ok: true; units: n
     if (take === r.quantity) dels.push(r.id)
     else decs.push({ id: r.id, left: r.quantity - take })
   }
-  if (units === 0) return { ok: false, error: 'No sealed stock of that product' }
+  if (units === 0) {
+    const fake = db.prepare(`SELECT 1 FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND is_fake = 1 LIMIT 1`).get(productId)
+    return { ok: false, error: fake ? 'Counterfeit sealed packs cannot be sold — open it or dump it.' : 'No sealed stock of that product' }
+  }
 
   const unitPrice = priceOf(productId).market
   if (!(unitPrice > 0)) return { ok: false, error: 'No market quote for that product' }

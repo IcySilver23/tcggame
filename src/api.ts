@@ -53,6 +53,9 @@ export const api = {
     }),
 
   inventory: () => req<import('./types').InventoryRow[]>('/api/inventory'),
+  autoSell: () => req<AutoSellState>('/api/inventory/auto-sell'),
+  setAutoSell: (enabled: boolean, threshold: number) =>
+    post<AutoSellResult>('/api/inventory/auto-sell', { enabled, threshold }),
   /** Card pickers only need name/image/value — not the full priced collection. */
   inventoryLight: () => req<import('./types').InventoryPickRow[]>('/api/inventory/light'),
   supplies: () => req<SuppliesStatus>('/api/supplies'),
@@ -109,20 +112,20 @@ export const api = {
       if (r.ok) trackEvent('product_buy', { product: productId, qty, cost: r.cost })
       return r
     }),
-  openPack: (productId: string) =>
-    post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; perPack?: { sessionId: string; totalValue: number; spent: number }[] }>('/api/packs/open', { productId }).then((r) => {
+  openPack: (productId: string, fake = false) =>
+    post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; perPack?: { sessionId: string; totalValue: number; spent: number }[] }>('/api/packs/open', { productId, fake }).then((r) => {
       trackEvent('pack_open', { product: productId, packs: r.packsOpened ?? 1, value: r.totalValue })
       return r
     }),
   /** Rip several of the same sealed product at once — one combined session. */
-  openMany: (productId: string, qty: number) =>
-    post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; units?: number; perPack?: { sessionId: string; cards?: import('./types').OpenedCard[]; totalValue: number; spent: number }[] }>('/api/packs/open-many', { productId, qty }).then((r) => {
+  openMany: (productId: string, qty: number, fake = false) =>
+    post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; units?: number; perPack?: { sessionId: string; cards?: import('./types').OpenedCard[]; totalValue: number; spent: number }[] }>('/api/packs/open-many', { productId, qty, fake }).then((r) => {
       trackEvent('pack_open', { product: productId, qty, packs: r.packsOpened ?? qty, value: r.totalValue })
       return r
     }),
   /** Start a box: one pack comes out, the promo (if any) is already banked. */
-  openBox: (productId: string) =>
-    post<import('./types').BoxOpen>('/api/packs/box', { productId }).then((r) => {
+  openBox: (productId: string, fake = false) =>
+    post<import('./types').BoxOpen>('/api/packs/box', { productId, fake }).then((r) => {
       trackEvent('pack_open', { product: productId, packs: 1 })
       return r
     }),
@@ -612,6 +615,7 @@ export const api = {
   saveBackupNow: () => post<{ ok: boolean; backup: SaveBackupRow }>('/api/saves/backup', {}),
   saveRestore: (file: string) => post<{ ok: boolean; safety?: string; error?: string }>('/api/saves/restore', { file }),
 
+  tutorialBegin: () => post<{ ok: boolean }>('/api/tutorials/start/begin'),
   tutorialDone: () => post<{ ok: boolean }>('/api/tutorials/start/done'),
   tutorialReplay: () => post<{ ok: boolean }>('/api/tutorials/start/replay'),
   /** The one-time 1.0 beta thank-you gift shown after the game starts. */
@@ -849,7 +853,7 @@ export type LocalReveal = {
   items: LocalRevealCard[]
 }
 export type LocalMeetResult =
-  | { ok: true; outcome: 'bought'; paid: number; card: string; inspected: 'genuine' | 'fake'; basis: number; reveal?: LocalReveal }
+  | { ok: true; outcome: 'bought'; paid: number; card: string; inspected: 'genuine' | 'fake'; fakePack?: true; basis: number; reveal?: LocalReveal }
   | { ok: true; outcome: 'ghosted'; message: string }
   | { ok: true; outcome: 'sold_elsewhere'; message: string }
   | { ok: true; outcome: 'counter'; counter: number; card: string; message: string }
@@ -918,6 +922,8 @@ export type SealedStockRow = {
   source: 'pricecharting' | 'tcgplayer' | 'pokeinvest' | 'estimated'
   oop: boolean
   oop_months: number
+  /** 1 = known counterfeit sealed stock: every card inside is fake. */
+  is_fake?: number
   status: 'in print' | 'out of print'
   market_value: number
   basis: number
@@ -2465,6 +2471,18 @@ export type StorageOpenResult = {
   collectionFound?: boolean
   cards?: { card_id: string; name: string; image_small: string | null; rarity: string | null; set_name: string; condition: string; value: number; hidden_collection: number }[]
 }
+
+export type AutoSellState = {
+  enabled: boolean
+  threshold: number
+  eligible: number
+  marketValue: number
+  estimate: number
+}
+
+export type AutoSellResult =
+  | ({ ok: true; sold: number; proceeds: number } & AutoSellState)
+  | { ok: false; error: string }
 
 // ------------------------------------------------- storage & the vault
 

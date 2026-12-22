@@ -68,9 +68,16 @@ const specialDisplays = rows.filter((r) => r.kind === 'display' && SPECIAL.has(r
 check(specialDisplays.length === 0, `special-set displays still catalogued: ${specialDisplays.map((r) => r.id).join(', ')}`)
 
 // The wrappers that really existed must survive.
-for (const id of ['cel25-booster', 'cel25-etb', 'pgo-booster', 'pgo-etb', 'mcd21-booster', 'mcd22-booster', 'swsh11-bundle', 'swsh12pt5-bundle', 'bw8-etb', 'bw10-etb', 'xy1-etb', 'sm1-etb', 'dc1-blister', 'dv1-blister']) {
+for (const id of ['cel25-booster', 'cel25-etb', 'pgo-booster', 'pgo-etb', 'swsh11-bundle', 'swsh12pt5-bundle', 'bw8-etb', 'bw10-etb', 'xy1-etb', 'sm1-etb', 'dc1-blister', 'dv1-blister']) {
   check(rows.some((r) => r.id === id), `${id}: real product was removed`)
   check(sealed.sellsProduct(id, id.split('-')[0]), `${id}: real product is not sold`)
+}
+
+// McDonald's Collections are dealt by the Promos Pack; no year is sold or seeded.
+for (const setId of ['mcd21', 'mcd22', 'mcd23', 'mcd24']) {
+  const id = `${setId}-booster`
+  check(!rows.some((r) => r.id === id), `${id}: McDonald's pack is still catalogued`)
+  check(!sealed.sellsProduct(id, setId), `${id}: McDonald's pack is still sold`)
 }
 
 // The prune must be idempotent, and seeding must not grow a removed row back.

@@ -9,6 +9,9 @@ const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/i
 
 export type AnalyticsProps = Record<string, string | number | boolean | null | undefined>
 
+/** Umami's own opt-out key. The tracker checks it before every send. */
+const OPT_OUT_KEY = 'umami.disabled'
+
 type UmamiTracker = {
   track: {
     (): Promise<void>
@@ -43,6 +46,40 @@ function isDevPanel(): boolean {
   return window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] === 'dev'
 }
 
+/** True when this browser has turned analytics off in Settings. */
+export function isAnalyticsOptedOut(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return Boolean(localStorage.getItem(OPT_OUT_KEY))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Turn tracking off or on for this browser only. It writes one localStorage
+ * key and never touches the save. Umami's tracker reads the same key, so an
+ * already-loaded script stops sending at once; a fresh page does not load it
+ * while the key is set.
+ */
+export function setAnalyticsOptedOut(optedOut: boolean) {
+  if (typeof window === 'undefined') return
+  try {
+    if (optedOut) localStorage.setItem(OPT_OUT_KEY, '1')
+    else localStorage.removeItem(OPT_OUT_KEY)
+  } catch {
+    return
+  }
+  if (optedOut) {
+    queue.length = 0
+    return
+  }
+  if (!canCollect) return
+  sessionStartedAt = Date.now()
+  lastActiveSent = sessionStartedAt
+  whenReady(() => trackPageview())
+}
+
 /** Current screen name taken from the hash route, e.g. `packs` or `collection/binders`. */
 export function currentScreen(): string {
   const screen = window.location.hash.replace(/^#\/?/, '').split('?')[0]
@@ -57,7 +94,7 @@ function flushQueue() {
 }
 
 function whenReady(fn: () => void) {
-  if (!canCollect) return
+  if (!canCollect || isAnalyticsOptedOut()) return
   if (ready && window.umami) {
     fn()
     return
@@ -94,7 +131,7 @@ function clean(data?: AnalyticsProps) {
 
 /** Send one page view for the current hash route. */
 export function trackPageview() {
-  if (!canCollect || isDevPanel()) return
+  if (!canCollect || isAnalyticsOptedOut() || isDevPanel()) return
   whenReady(() => {
     void window.umami?.track((props) => ({ ...props, title: document.title }))
   })
@@ -102,7 +139,7 @@ export function trackPageview() {
 
 /** Send one named action event. Data must stay small and free of save contents. */
 export function trackEvent(name: string, data?: AnalyticsProps) {
-  if (!canCollect || isDevPanel()) return
+  if (!canCollect || isAnalyticsOptedOut() || isDevPanel()) return
   whenReady(() => {
     void window.umami?.track(name, clean(data))
   })
@@ -115,14 +152,14 @@ export function trackEvent(name: string, data?: AnalyticsProps) {
  */
 export function initAnalytics() {
   if (!canCollect) return
-  whenReady(() => {})
+  if (!isAnalyticsOptedOut()) whenReady(() => {})
 
   sessionStartedAt = Date.now()
   lastActiveSent = sessionStartedAt
 
   const sendActive = (force = false) => {
     if (!force && document.visibilityState !== 'hidden') return
-    if (isDevPanel()) return
+    if (isAnalyticsOptedOut() || isDevPanel()) return
     const now = Date.now()
     const seconds = Math.round((now - sessionStartedAt) / 1000)
     if (seconds < 15 || now - lastActiveSent < 15_000) return
@@ -131,7 +168,7 @@ export function initAnalytics() {
   }
 
   window.setInterval(() => {
-    if (document.visibilityState !== 'visible' || isDevPanel()) return
+    if (document.visibilityState !== 'visible' || isAnalyticsOptedOut() || isDevPanel()) return
     const now = Date.now()
     if (now - lastActiveSent < 60_000) return
     lastActiveSent = now

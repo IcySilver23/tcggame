@@ -113,8 +113,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS sealed_box_open (
   packs_total INTEGER NOT NULL,
   per_pack_cost REAL NOT NULL,
   total_cost REAL NOT NULL,
+  is_fake INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 )`)
+try { db.exec('ALTER TABLE sealed_box_open ADD COLUMN is_fake INTEGER NOT NULL DEFAULT 0') } catch { /* exists */ }
 // Migrations for databases created before these columns existed.
 try { db.exec('ALTER TABLE activity_log ADD COLUMN href TEXT') } catch { /* exists */ }
 // ECO-3: pack openings are non-cash events. Old saves logged the opening cost

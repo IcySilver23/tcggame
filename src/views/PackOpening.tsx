@@ -152,11 +152,11 @@ export function PackOpeningView() {
   // The summary binder pages 40 pulls at a time: a 36-pack box is 360 cards,
   // and a 360-cell grid is a wall, not a keepsake page.
   const [page, setPage] = useState(0)
-  const [sealedStock, setSealedStock] = useState<{ product_id: string; quantity: number }[]>([])
+  const [sealedStock, setSealedStock] = useState<{ product_id: string; quantity: number; is_fake?: number }[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   // The tear-open ceremony: the pack exists on screen first — hold and pull
   // down (or press Enter) to rip the foil, then the card reveal begins.
-  const [pendingPack, setPendingPack] = useState<{ key: string; name: string; sub: string; cards: number; spent: number; symbol: string | null; image: string | null } | null>(null)
+  const [pendingPack, setPendingPack] = useState<{ key: string; name: string; sub: string; cards: number; spent: number; symbol: string | null; image: string | null; counterfeit: boolean } | null>(null)
   const [wantAuto, setWantAuto] = useState(false)
   // A box (bundle/ETB/display) opens one wrapper at a time: every pack is its
   // own tear and its own reveal, and the summary asks before the next one.
@@ -207,7 +207,7 @@ export function PackOpeningView() {
 
   const loadSealed = useCallback(() => {
     api.pullsSummary().then((r) => {
-      setSealedStock((r.sealedInStock as { product_id: string; quantity: number }[]) ?? [])
+      setSealedStock((r.sealedInStock as { product_id: string; quantity: number; is_fake?: number }[]) ?? [])
     }).catch(() => {})
   }, [])
 
@@ -315,6 +315,7 @@ export function PackOpeningView() {
     const packTotal = asBox.packsTotal ?? 1
     setPendingPack({
       key: s.sessionId,
+      counterfeit: Boolean(asBox.fake || s.fake || s.cards.some((c) => c.isFake)),
       name: wrapperName ?? face?.name ?? `${setName} Booster Pack`,
       // A bulk rip is several wrappers torn in one action: say how many are in
       // the batch rather than pretending the whole lot came out of one pack.
@@ -547,11 +548,11 @@ export function PackOpeningView() {
   // copies instead of stacking identical cards side by side; the value is the
   // whole group's, which is what actually landed in the binder.
   const promoGroups = useMemo(() => {
-    const out: { cardId: string; name: string; value: number; count: number }[] = []
+    const out: { cardId: string; name: string; value: number; count: number; isFake: boolean }[] = []
     for (const p of promo) {
-      const hit = out.find((g) => g.cardId === p.cardId)
+      const hit = out.find((g) => g.cardId === p.cardId && g.isFake === !!p.isFake)
       if (hit) { hit.count += 1; hit.value += p.value }
-      else out.push({ cardId: p.cardId, name: p.name, value: p.value, count: 1 })
+      else out.push({ cardId: p.cardId, name: p.name, value: p.value, count: 1, isFake: !!p.isFake })
     }
     return out
   }, [promo])
@@ -604,12 +605,12 @@ export function PackOpeningView() {
     }
   }
 
-  const openSealedOne = async (productId: string) => {
+  const openSealedOne = async (productId: string, fake = false) => {
     setBusy(productId)
     try {
       if (!(await confirmRip(productId))) return
       const best = await api.pullsBest().catch(() => ({ value: 0, bestPackTotal: 0 }))
-      const first = await api.openBox(productId)
+      const first = await api.openBox(productId, fake)
       ensureProducts().catch(() => products).then((rows) => {
         if (first.promoOnly || !first.boxId) {
           beginCeremony(first, productId, best.value, best.bestPackTotal ?? 0)
@@ -817,7 +818,8 @@ export function PackOpeningView() {
   // How many of this rip's pulls you didn't own a single copy of before it.
   const newCount = session?.cards.filter((c) => c.isNew).length ?? 0
 
-  const sealedProducts = products.filter((p) => sealedStock.some((s) => s.product_id === p.id))
+  const sealedProducts = products.filter((p) => sealedStock.some((s) => s.product_id === p.id && !s.is_fake))
+  const fakeSealedProducts = products.filter((p) => sealedStock.some((s) => s.product_id === p.id && s.is_fake))
 
   return (
     <div className={`pk-opening ${glowClass(beatRecord, beatPackRecord)}`}>
@@ -852,14 +854,15 @@ export function PackOpeningView() {
                   <span className="pk-kicker"><Icon name="package-open" size={13} /> Ready to rip</span>
                   <h2>Your sealed inventory</h2>
                 </div>
-                {sealedProducts.length > 0 && (
-                  <span className="pk-count">{sealedProducts.length} product{sealedProducts.length === 1 ? '' : 's'}</span>
+                {(sealedProducts.length > 0 || fakeSealedProducts.length > 0) && (
+                  <span className="pk-count">{sealedProducts.length + fakeSealedProducts.length} product{sealedProducts.length + fakeSealedProducts.length === 1 ? '' : 's'}</span>
                 )}
               </div>
-              {sealedProducts.length > 0 ? (
+              {sealedProducts.length > 0 || fakeSealedProducts.length > 0 ? (
+                <>
                 <div className="pk-stock-grid">
                   {sealedProducts.map((p) => {
-                    const stock = sealedStock.find((s) => s.product_id === p.id)
+                    const stock = sealedStock.find((s) => s.product_id === p.id && !s.is_fake)
                     return (
                       <article key={p.id} className="pk-stock-card">
                         <div className="pk-stock-art"><PackArt p={p} /></div>
@@ -877,6 +880,26 @@ export function PackOpeningView() {
                     )
                   })}
                 </div>
+                {fakeSealedProducts.length > 0 && (
+                  <div className="pk-stock-grid">
+                    {fakeSealedProducts.map((p) => {
+                      const stock = sealedStock.find((s) => s.product_id === p.id && s.is_fake)
+                      return (
+                        <article key={`fake-${p.id}`} className="pk-stock-card">
+                          <div className="pk-stock-art"><PackArt p={p} /></div>
+                          <div className="pk-stock-main">
+                            <b><Icon name="alert" size={13} /> FAKE · {p.name}</b>
+                            <span>{stock?.quantity ?? 0} counterfeit sealed · every card inside is fake</span>
+                          </div>
+                          <button className="primary pk-open-btn" disabled={busy === p.id} onClick={() => openSealedOne(p.id, true)}>
+                            <Icon name="package-open" size={15} /> {busy === p.id ? 'OPENING…' : 'OPEN FAKE'}
+                          </button>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+                </>
               ) : (
                 <div className="pk-desk-empty">
                   <span className="pk-desk-empty-icon"><Icon name="package" size={22} /></span>
@@ -963,7 +986,9 @@ export function PackOpeningView() {
           <div className="po-banner">
             <Icon name="star" size={16} />
             {box
-              ? 'PROMO — SEALED IN THE BOX'
+              ? promo.some((p) => p.isFake)
+                ? 'COUNTERFEIT PACK — PROMO IS FAKE TOO'
+                : 'PROMO — SEALED IN THE BOX'
               : promoDecks.length > 0
                 ? `${promoDecks.length > 1 ? 'DECKS' : 'DECK'} SAVED — READY TO PLAY`
                 : `${promo.length > 1 ? 'PROMOS' : 'PROMO'} — ALREADY IN YOUR BINDER`}
@@ -974,7 +999,7 @@ export function PackOpeningView() {
                 {box.productName} ships with{' '}
                 {promo.map((p) => p.name).join(promo.length === 2 ? ' and ' : ', ')} in the box beside the packs.{
                   promo.length === 1 ? ' It is already in your binder — the wrappers come next.' : ' They are already in your binder — the wrappers come next.'
-                }
+                }{promo.some((p) => p.isFake) ? ' This is a counterfeit box: the promo and every card in it are fake.' : ''}
               </>
             ) : promoOnly ? (
               promoDecks.length > 0 ? (
@@ -998,7 +1023,7 @@ export function PackOpeningView() {
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginBottom: 14 }}>
             {promoGroups.map((g) => (
-              <PromoCell key={g.cardId} cardId={g.cardId} value={g.value} count={g.count} />
+              <PromoCell key={`${g.cardId}:${g.isFake ? 'fake' : 'real'}`} cardId={g.cardId} value={g.value} count={g.count} fake={g.isFake} />
             ))}
           </div>
           {promoDecks.length > 0 && (
@@ -1048,7 +1073,10 @@ export function PackOpeningView() {
               {Array.from({ length: 12 }).map((_, i) => <i key={i} style={{ '--d': i } as CSSProperties} />)}
             </div>
           </div>
-          <div className="po-pack-pill"><Icon name="package" size={13} /> Sealed · {pendingPack.name}</div>
+          <div className="po-pack-pill"><Icon name={pendingPack.counterfeit ? 'alert' : 'package'} size={13} /> {pendingPack.counterfeit ? 'Counterfeit pack' : 'Sealed'} · {pendingPack.name}</div>
+          {pendingPack.counterfeit && (
+            <div className="po-banner massive" style={{ marginBottom: 8 }}><Icon name="alert" size={18} /> COUNTERFEIT PACK — EVERY CARD IS FAKE</div>
+          )}
           <div className="po-pack-hero">
             <TearPack
               /* Key by the pack: without a remount the tear state survived from
@@ -1118,10 +1146,13 @@ export function PackOpeningView() {
                   <CountUp value={current.value} dur={fast || reduced ? 0 : Math.min(900, timing.beat)} />
                 </div>
               )}
-              {landed && current.variant && current.variant.startsWith('1stEdition') && (
+              {landed && current.isFake && (
+                <div className="po-banner massive"><Icon name="alert" size={18} /> COUNTERFEIT — WORTH $1 AT THE BUYLIST</div>
+              )}
+              {landed && !current.isFake && current.variant && current.variant.startsWith('1stEdition') && (
                 <div className="po-banner massive ghost-banner"><Icon name="ghost" size={18} /> 1ST EDITION GHOST PULL — {fmtUsd(current.value)}</div>
               )}
-              {showHitBanner && !(current.variant && current.variant.startsWith('1stEdition')) && (
+              {showHitBanner && !current.isFake && !(current.variant && current.variant.startsWith('1stEdition')) && (
                 <div className={`po-banner ${current.value >= 150 ? 'massive' : ''}`}>
                   {current.value >= 150
                     ? <><Icon name="flame" size={18} /> MASSIVE PULL</>
@@ -1165,6 +1196,9 @@ export function PackOpeningView() {
                 : `PACK ${box.packIndex} OF ${box.packsTotal} OPEN`
               : 'SESSION COMPLETE'}
           </div>
+          {session.cards.some((c) => c.isFake) && (
+            <div className="po-banner massive" style={{ marginBottom: 10 }}><Icon name="alert" size={18} /> COUNTERFEIT PACK — EVERY CARD IS FAKE</div>
+          )}
           {box && boxTotals && (
             <div className="faint small" style={{ marginBottom: 8 }}>
               {box.productName} · {boxTotals.cards} cards so far · {fmtUsd(boxTotals.value)} out of {fmtUsd(boxTotals.spent)}
@@ -1358,11 +1392,11 @@ export function PackOpeningView() {
   )
 }
 
-function PromoCell({ cardId, value, count = 1 }: { cardId: string; value: number; count?: number }) {
+function PromoCell({ cardId, value, count = 1, fake = false }: { cardId: string; value: number; count?: number; fake?: boolean }) {
   const src = useCardImage(cardId)
   return (
     <div className="po-summary-cell promo-cell">
-      <span className="promo-tag"><Icon name="star" size={11} /> PROMO{count > 1 ? ` ×${count}` : ''}</span>
+      <span className={`promo-tag${fake ? ' is-bad' : ''}`}><Icon name={fake ? 'alert' : 'star'} size={11} /> {fake ? 'FAKE PROMO' : 'PROMO'}{count > 1 ? ` ×${count}` : ''}</span>
       <CardImg src={src} alt={cardId} cardId={cardId} />
       <div className="val">{fmtUsd(value)}</div>
     </div>
@@ -1377,11 +1411,12 @@ function SummaryCell({ card, index = 0, fast = false, record }: { card: OpenedCa
       title={record ? 'Your best pull on record' : undefined}
       style={{ '--i': index, '--sd': fast ? '0ms' : undefined } as CSSProperties}
     >
-      {record && <span className="record-tag"><Icon name="crown" size={11} /> BEST</span>}
-      {card.isNew && <span className="new-tag"><Icon name="sparkles" size={11} /> NEW</span>}
-      {card.variant && card.variant.startsWith('1stEdition') && <span className="ghost-tag"><Icon name="ghost" size={10} /> 1st</span>}
+      {record && !card.isFake && <span className="record-tag"><Icon name="crown" size={11} /> BEST</span>}
+      {card.isFake && <span className="ghost-tag"><Icon name="alert" size={10} /> FAKE</span>}
+      {!card.isFake && card.isNew && <span className="new-tag"><Icon name="sparkles" size={11} /> NEW</span>}
+      {!card.isFake && card.variant && card.variant.startsWith('1stEdition') && <span className="ghost-tag"><Icon name="ghost" size={10} /> 1st</span>}
       <CardImg src={src} alt={card.cardId} cardId={card.cardId} variant={card.variant} rarity={card.rarity} />
-      <div className="val">{card.isHit ? 'HIT · ' : ''}{fmtUsd(card.value)}</div>
+      <div className="val">{card.isFake ? 'FAKE · ' : card.isHit ? 'HIT · ' : ''}{fmtUsd(card.value)}</div>
     </div>
   )
 }

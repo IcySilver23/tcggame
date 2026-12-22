@@ -6,7 +6,7 @@
 // random cards from the Promos setlist: plain, unconditional, sourced
 // gift-with-purchase cards with no recorded sold-product route and no stocked
 // product that already gives them. That keeps out promos exclusive to events,
-// boxes, blisters, ETBs and other stocked products, and keeps in the old
+// boxes, blisters, ETBs and other stocked products, and keeps in the
 // McDonald's collections and store-campaign gifts that no other thing gives.
 import { db, nowIso, logActivity } from '../lib/db'
 import { gameDayKey } from '../lib/gameday'

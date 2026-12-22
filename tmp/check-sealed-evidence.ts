@@ -956,15 +956,11 @@ for (const id of ['dv1-display', 'dv1-etb']) {
 const smSets = db.prepare("SELECT id FROM sets WHERE id LIKE 'sm%' AND id NOT LIKE '%p' AND id NOT IN ('sma')").all() as { id: string }[]
 for (const s of smSets) check(expectedPackValue(s.id) > 0, `${s.id}: no pack odds/pull table`)
 
-// The 2023 and 2024 McDonald's Happy Meal packs are shop products added with the
-// promo-card update; each carries its own sealed-wrapper photo.
-for (const [id, imageId] of [['mcd23-booster', 516527], ['mcd24-booster', 615609]] as const) {
-  const art = db.prepare('SELECT image_url FROM pack_products WHERE id = ?').get(id) as { image_url: string | null } | undefined
-  check(sellsProduct(id, id.split('-')[0]), `${id}: the new Happy Meal pack is not sold`)
-  check(
-    art?.image_url === `https://tcgplayer-cdn.tcgplayer.com/product/${imageId}_in_400x400.jpg`,
-    `${id}: wrapper art is ${art?.image_url ?? 'missing'}`,
-  )
+// The McDonald's Collections are dealt by the Promos Pack now, so no Happy Meal
+// pack is sold or catalogued on the shelf.
+for (const id of ['mcd21-booster', 'mcd22-booster', 'mcd23-booster', 'mcd24-booster']) {
+  check(!manifests.has(id), `${id}: McDonald's pack is still catalogued`)
+  check(!sellsProduct(id, id.split('-')[0]), `${id}: McDonald's pack is still sold`)
 }
 
 // The older shelf gaps all carry real sealed photos: twelve Build & Battle

@@ -5,6 +5,7 @@ import { byNum, byStr, CardImg, fmtUsd, matchesQuery, OverflowMenu, SearchInput,
 import { Button, Dialog, EmptyState } from '../ui/components'
 import { Icon } from '../ui/icons'
 import { PackArt } from '../ui/PackArt'
+import { useIsNarrow } from '../lib/use-is-narrow'
 import type { DailyDealHistoryDay, ProductDetail, ProductRow, TillGiftStatus } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -343,7 +344,10 @@ export function PacksView() {
   const [sort, setSort] = useState('release_desc')
   // The shelf opens with a few facings per aisle; "show more" adds another
   // slice to every aisle, so the first paint never mounts the whole catalogue.
-  const [visiblePerAisle, setVisiblePerAisle] = useState(PACK_PAGE)
+  // Phones show fewer per aisle so the stalls stay short to scroll.
+  const narrow = useIsNarrow()
+  const pageSize = narrow ? 2 : PACK_PAGE
+  const [visiblePerAisle, setVisiblePerAisle] = useState(pageSize)
   const [sel, setSel] = useState<string | null>(null)
   const [clock, setClock] = useState(() => Date.now())
   const [pastDeals, setPastDeals] = useState<DailyDealHistoryDay[]>([])
@@ -534,7 +538,7 @@ export function PacksView() {
     return [...out].sort(sorters[sort] ?? sorters.release_desc)
   }, [products, q, kind, era, source, affordable, cash, sort, details])
 
-  useEffect(() => { setVisiblePerAisle(PACK_PAGE) }, [q, kind, era, source, affordable, sort])
+  useEffect(() => { setVisiblePerAisle(pageSize) }, [q, kind, era, source, affordable, sort, pageSize])
 
   /** Turn the afford filter on only once every price tag has been read. */
   const toggleAffordable = () => {
@@ -893,9 +897,9 @@ export function PacksView() {
                 <button
                   type="button"
                   className="pk-more"
-                  onClick={() => setVisiblePerAisle((n) => n + PACK_PAGE)}
+                  onClick={() => setVisiblePerAisle((n) => n + pageSize)}
                 >
-                  Show {PACK_PAGE} more per aisle
+                  Show {pageSize} more per aisle
                   <span className="pk-more-count">{visibleCount} of {shown.length} shown</span>
                 </button>
               )}

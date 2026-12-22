@@ -173,12 +173,12 @@ export interface Offer {
   bare: boolean
 }
 
-function offerFor(shop: BuyShop, row: { id: number; card_id: string; variant: string; condition: string; graded_grade: string | null; protection?: string | null; fake_revealed?: number }, wantRow?: { premium: number }): Offer {
+function offerFor(shop: BuyShop, row: { id: number; card_id: string; variant: string; condition: string; graded_grade: string | null; protection?: string | null; fake_revealed?: number; is_fake?: number }, wantRow?: { premium: number }): Offer {
   const isGraded = row.graded_grade != null
   // AUTH META: a revealed counterfeit has exactly one market — the training
   // wall. The shop pays the flat dollar for it and keeps it behind glass.
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(row.card_id) as { name: string } | undefined)?.name ?? row.card_id
-  if (row.fake_revealed) {
+  if (row.fake_revealed || row.is_fake) {
     return { inventoryId: row.id, cardId: row.card_id, name, variant: row.variant, condition: row.condition as Condition, market: 1, payoutCash: 1, payoutCredit: 1, want: false, wantPremium: 0, bare: false }
   }
   // CONDITION WARS: buylist appraisers grade the copy on the counter — an
@@ -210,12 +210,25 @@ function wantMap(shopId: number): Map<string, { premium: number }> {
   return new Map(rows.map((r) => [r.card_id, { premium: r.premium }]))
 }
 
-/** Whole-collection offer from one shop, sorted by margin. */
-export function collectionOffer(shopId: number): { shop: BuyShop; offers: Offer[]; totals: { cash: number; credit: number } } {
+/** Whole-collection offer from one shop (or one subset), sorted by margin. */
+export function collectionOffer(shopId: number, inventoryIds?: number[]): { shop: BuyShop; offers: Offer[]; totals: { cash: number; credit: number } } {
   const shop = SHOPS.find((s) => s.id === shopId)!
   ensureFresh(shopId)
   const wm = wantMap(shopId)
-  const rows = db.prepare(`SELECT id, card_id, variant, condition, graded_grade, protection, fake_revealed FROM inventory WHERE status = 'collection'`).all() as { id: number; card_id: string; variant: string; condition: string; graded_grade: string | null; protection: string | null; fake_revealed: number }[]
+  type OfferRow = { id: number; card_id: string; variant: string; condition: string; graded_grade: string | null; protection: string | null; fake_revealed: number; is_fake: number }
+  const fields = 'id, card_id, variant, condition, graded_grade, protection, fake_revealed, is_fake'
+  let rows: OfferRow[]
+  if (inventoryIds) {
+    // Chunk the IN list so a large collection cannot cross SQLite's bind limit.
+    const ids = [...new Set(inventoryIds.map(Number).filter(Number.isFinite))]
+    rows = []
+    for (let i = 0; i < ids.length; i += 400) {
+      const chunk = ids.slice(i, i + 400)
+      rows.push(...db.prepare(`SELECT ${fields} FROM inventory WHERE status = 'collection' AND id IN (${chunk.map(() => '?').join(',')})`).all(...chunk) as OfferRow[])
+    }
+  } else {
+    rows = db.prepare(`SELECT ${fields} FROM inventory WHERE status = 'collection'`).all() as OfferRow[]
+  }
   const offers = rows
     .map((r) => offerFor(shop, r, wm.get(r.card_id)))
     .filter((o) => o.market > 0)

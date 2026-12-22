@@ -1,26 +1,52 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { api, type ChangelogEntry } from '../api'
 import { verNewer } from '../changelog-badge'
 import { Icon } from '../ui/icons'
 
 export { useWhatsNewBadge } from '../changelog-badge'
 
-/** One version's card. `items` is either the highlights or the full list. */
-function EntryBlock({ entry, items, current, dense = false }: { entry: ChangelogEntry; items: string[]; current: boolean; dense?: boolean }) {
+/** One version's card in the full changelog. */
+function EntryBlock({ entry, items, current }: { entry: ChangelogEntry; items: string[]; current: boolean }) {
   return (
-    <div
-      className="panel"
-      data-version={entry.version}
-      style={{ marginBottom: dense ? 8 : 10, borderColor: current ? 'var(--yellow)' : undefined, scrollMarginTop: 4 }}
-    >
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <b>v{entry.version} — {entry.title}{current ? ' ← you are here' : ''}</b>
-        <span className="faint small">{entry.date}</span>
+    <article className={`wn-entry${current ? ' is-current' : ''}`} data-version={entry.version}>
+      <div className="wn-entry-head">
+        <div className="wn-entry-title">
+          <span className="wn-version">v{entry.version}</span>
+          <b>{entry.title}</b>
+          {current && <span className="wn-here">You are here</span>}
+        </div>
+        <span className="wn-entry-side">
+          <span className="wn-entry-count">{items.length} change{items.length === 1 ? '' : 's'}</span>
+          <span className="wn-date">{entry.date}</span>
+        </span>
       </div>
-      <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 18, lineHeight: 1.55 }}>
+      <ul className="wn-entry-list">
         {items.map((f, i) => <li key={i}>{f}</li>)}
       </ul>
-    </div>
+    </article>
+  )
+}
+
+function HighlightCard({ entry, current }: { entry: ChangelogEntry; current: boolean }) {
+  const items = entry.highlights?.length ? entry.highlights : entry.features
+  return (
+    <article className="wn-feature">
+      <div className="wn-feature-head">
+        <span className="wn-version">v{entry.version}</span>
+        <span className="wn-meta">
+          <span>{entry.date}</span>
+          {current && <span className="wn-here">You are here</span>}
+        </span>
+      </div>
+      <ol className="wn-highlights">
+        {items.map((line, i) => (
+          <li key={i}>
+            <span className="wn-num" aria-hidden>{i + 1}</span>
+            <span>{line}</span>
+          </li>
+        ))}
+      </ol>
+    </article>
   )
 }
 
@@ -30,6 +56,8 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
   const [full, setFull] = useState(false)
   /** The version a dated row sent us to; the full view scrolls to it. */
   const [target, setTarget] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [year, setYear] = useState('')
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -44,6 +72,12 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       .catch(() => setLog({ current: '—', entries: [] }))
   }, [])
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   // Jump to the row's version once the full list is in the DOM.
   useEffect(() => {
     if (!full || !target) return
@@ -51,19 +85,43 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
     if (el) el.scrollIntoView({ block: 'start' })
   }, [full, target])
 
+  const entries = log?.entries ?? []
+  const years = Array.from(new Set(entries.map((e) => e.date.slice(0, 4))))
+  const normalizedQuery = query.trim().toLowerCase()
+  const fullEntries = entries.filter((e) => {
+    if (year && !e.date.startsWith(year)) return false
+    if (!normalizedQuery) return true
+    const haystack = `${e.version} ${e.title} ${e.date} ${(e.highlights ?? []).join(' ')} ${e.features.join(' ')}`.toLowerCase()
+    return haystack.includes(normalizedQuery)
+  })
+  const filtersActive = !!normalizedQuery || !!year
+
+  const scrollTop = () => scrollRef.current?.scrollTo({ top: 0 })
+  const clearFilters = () => { setQuery(''); setYear('') }
   const openFull = () => {
     setTarget(null)
-    scrollRef.current?.scrollTo({ top: 0 })
+    clearFilters()
+    scrollTop()
     setFull(true)
   }
   const openFullAt = (version: string) => {
+    clearFilters()
     setTarget(version)
     setFull(true)
   }
   const backToHighlights = () => {
     setTarget(null)
-    scrollRef.current?.scrollTo({ top: 0 })
+    clearFilters()
+    scrollTop()
     setFull(false)
+  }
+  const pickYear = (next: string) => {
+    setYear(next)
+    scrollTop()
+  }
+  const changeQuery = (next: string) => {
+    setQuery(next)
+    scrollTop()
   }
 
   // The panel leads with the newest version's headline items only; everything
@@ -74,77 +132,156 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal" style={{ width: 'min(560px, 94vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}>
-        <div className="modal-head">
-          <div>
-            <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="sparkles" size={18} />{full ? 'Full changelog' : "What's New"}</h2>
-            <div className="faint small">
+      <div className="modal wn-modal" role="dialog" aria-modal="true" aria-label={full ? 'Full changelog' : "What's New"}>
+        <div className="wn-head">
+          <span className="wn-head-mark" aria-hidden><Icon name="sparkles" size={22} /></span>
+          <div className="wn-head-copy">
+            <div className="wn-kicker">{full ? 'Full changelog' : "What's New"}</div>
+            <h2 className="wn-title">
+              {full ? 'Every update' : newest ? newest.title : "What's New"}
+            </h2>
+            <div className="wn-sub">
               {full
-                ? `${log?.entries.length ?? 0} updates, every item — running v${log?.current ?? ''}`
-                : unseenCount === null ? '' : unseenCount > 0 ? `${unseenCount} update${unseenCount === 1 ? '' : 's'} since your last visit` : `You're all caught up — running v${log?.current ?? ''}`}
+                ? `${log?.entries.length ?? 0} updates · running v${log?.current ?? ''}`
+                : log && newest
+                  ? <>v{newest.version} · {newest.date}{unseenCount === null ? '' : unseenCount > 0 ? ` · ${unseenCount} new update${unseenCount === 1 ? '' : 's'}` : ' · You are all caught up'}</>
+                  : unseenCount === null ? '' : `Running v${log?.current ?? ''}`}
             </div>
           </div>
-          <button className="ghost" onClick={onClose}>✕</button>
+          <button type="button" className="ghost wn-close" onClick={onClose} aria-label="Close changelog">
+            <Icon name="x" size={16} />
+          </button>
         </div>
-        <div ref={scrollRef} style={{ overflowY: 'auto', paddingRight: 4 }}>
+
+        <div ref={scrollRef} className="wn-scroll">
           {!log && <div className="faint small">Loading…</div>}
 
           {log && !full && (
             <>
-              {newest && <EntryBlock entry={newest} items={newest.highlights ?? newest.features} current={newest.version === log.current} />}
+              {newest && <HighlightCard entry={newest} current={newest.version === log.current} />}
 
               {earlier.length > 0 && (
-                <div style={{ marginTop: 2 }}>
-                  <div className="faint small" style={{ marginBottom: 2 }}>Earlier updates</div>
-                  {earlier.map((e) => (
-                    <button
-                      key={e.version}
-                      className="ghost"
-                      onClick={() => openFullAt(e.version)}
-                      title="Open this update in the full changelog"
-                      style={{
-                        display: 'flex',
-                        width: '100%',
-                        justifyContent: 'space-between',
-                        alignItems: 'baseline',
-                        gap: 8,
-                        padding: '5px 2px',
-                        borderRadius: 0,
-                        borderTop: '1px solid var(--line, #2a2a2a)',
-                        textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                        <span className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <b>v{e.version}</b> — {e.title}
+                <>
+                  <div className="wn-section-label">Earlier updates</div>
+                  <div className="wn-earlier">
+                    {earlier.map((e) => (
+                      <button
+                        key={e.version}
+                        type="button"
+                        className="wn-earlier-row"
+                        onClick={() => openFullAt(e.version)}
+                        title={`Open v${e.version} in the full changelog`}
+                      >
+                        <span className="wn-version">v{e.version}</span>
+                        <span className="wn-earlier-copy">
+                          <b className="wn-earlier-title">{e.title}</b>
+                          <span className="wn-earlier-line">{e.highlights?.[0] ?? e.features[0]}</span>
                         </span>
-                        {/* One line of what that release was about, so a row is not just a label. */}
-                        {e.highlights?.[0] && (
-                          <span className="faint small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {e.highlights[0]}
-                          </span>
-                        )}
-                      </span>
-                      <span className="faint small">{e.date} ›</span>
+                        <span className="wn-earlier-date">{e.date}</span>
+                        <Icon name="chevron-right" size={14} className="wn-earlier-arrow" />
+                      </button>
+                    ))}
+                  </div>
+                  {rest > 0 && (
+                    <button type="button" className="wn-rest-btn" onClick={openFull}>
+                      <Icon name="layers" size={14} />
+                      <span>See every update ever shipped</span>
+                      <Icon name="chevron-right" size={14} className="wn-rest-arrow" />
                     </button>
-                  ))}
-                  {rest > 0 && <div className="faint small" style={{ paddingTop: 4 }}>+ {rest} older update{rest === 1 ? '' : 's'}</div>}
-                </div>
+                  )}
+                </>
               )}
-
-              <button className="ghost small mt8" onClick={openFull}>View full changelog →</button>
             </>
           )}
 
           {log && full && (
             <>
-              <button className="ghost small" style={{ marginBottom: 8 }} onClick={backToHighlights}>← Back to highlights</button>
-              {log.entries.map((e) => <EntryBlock key={e.version} entry={e} items={e.features} current={e.version === log.current} dense />)}
-              <button className="ghost small mt8" onClick={backToHighlights}>← Back to highlights</button>
+              <div className="wn-tools">
+                <div className="wn-tools-row">
+                  <button type="button" className="ghost small wn-back" onClick={backToHighlights}>
+                    <Icon name="chevron-left" size={14} /> Highlights
+                  </button>
+                  <div className="wn-search">
+                    <Icon name="search" size={14} />
+                    <input
+                      type="search"
+                      value={query}
+                      placeholder="Search version, title or change…"
+                      aria-label="Search updates"
+                      onChange={(e) => changeQuery(e.target.value)}
+                    />
+                    {query && (
+                      <button type="button" className="wn-search-clear" onClick={() => changeQuery('')} aria-label="Clear search">
+                        <Icon name="x" size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {years.length > 1 && (
+                  <div className="wn-years" role="group" aria-label="Filter updates by year">
+                    <button
+                      type="button"
+                      className={`wn-year-chip${year === '' ? ' is-active' : ''}`}
+                      aria-pressed={year === ''}
+                      onClick={() => pickYear('')}
+                    >All</button>
+                    {years.map((y) => (
+                      <button
+                        key={y}
+                        type="button"
+                        className={`wn-year-chip${year === y ? ' is-active' : ''}`}
+                        aria-pressed={year === y}
+                        onClick={() => pickYear(y)}
+                      >{y}</button>
+                    ))}
+                  </div>
+                )}
+                {filtersActive && (
+                  <div className="wn-tools-count">
+                    Showing {fullEntries.length} of {entries.length} updates
+                  </div>
+                )}
+              </div>
+
+              {fullEntries.length === 0 ? (
+                <div className="wn-empty">
+                  <span className="wn-empty-mark" aria-hidden><Icon name="search" size={20} /></span>
+                  <b>No updates match</b>
+                  <div className="faint small">Try another word, version or year.</div>
+                  <button type="button" className="small" onClick={clearFilters}>Clear filters</button>
+                </div>
+              ) : (
+                fullEntries.map((e, i) => {
+                  const entryYear = e.date.slice(0, 4)
+                  const prevYear = i > 0 ? fullEntries[i - 1].date.slice(0, 4) : ''
+                  return (
+                    <Fragment key={e.version}>
+                      {entryYear !== prevYear && (
+                        <div className="wn-year-head">
+                          <span>{entryYear}</span>
+                        </div>
+                      )}
+                      <EntryBlock entry={e} items={e.features} current={e.version === log.current} />
+                    </Fragment>
+                  )
+                })
+              )}
             </>
           )}
         </div>
-        <button className="primary mt8" onClick={onClose}>Back to the game</button>
+
+        <div className="wn-foot">
+          {full ? (
+            <button type="button" className="ghost" onClick={backToHighlights}>
+              <Icon name="chevron-left" size={14} /> Highlights
+            </button>
+          ) : (
+            <button type="button" className="ghost" onClick={openFull}>
+              Full changelog <Icon name="chevron-right" size={14} />
+            </button>
+          )}
+          <button type="button" className="primary" onClick={onClose}>Back to the game</button>
+        </div>
       </div>
     </div>
   )

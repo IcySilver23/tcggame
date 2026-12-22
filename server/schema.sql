@@ -365,6 +365,7 @@ CREATE TABLE IF NOT EXISTS sealed_inventory (
   cost REAL NOT NULL,
   condition TEXT NOT NULL DEFAULT 'fresh',  -- sealed futures desk: 'fresh' (case-fresh premium) | 'worn' (shelf wear)
   escrow_loan INTEGER,                      -- set while posted as loan-desk collateral (sealed_loans.id)
+  is_fake INTEGER NOT NULL DEFAULT 0,       -- 1 = known counterfeit sealed pack (every card inside is fake)
   acquired_at TEXT NOT NULL
 );
 

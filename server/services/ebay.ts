@@ -111,7 +111,8 @@ export function list(inventoryId: number, ask: number): { ok: boolean; error?: s
   if (!row) return { ok: false, error: 'Card is not in your collection' }
   if (row.graded_grade) return { ok: false, error: 'Graded slabs sell at the auction house — BidBay is for raw cardboard' }
   // AUTH META: known fakes trade nowhere but the training wall.
-  const fakeErr = (db.prepare('SELECT fake_revealed FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number } | undefined)?.fake_revealed
+  const fakeRow = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined
+  const fakeErr = fakeRow && (fakeRow.fake_revealed || fakeRow.is_fake)
     ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)'
     : null
   if (fakeErr) return { ok: false, error: fakeErr }
@@ -477,7 +478,8 @@ export function startAuction(inventoryId: number, startBid?: number): { ok: bool
   if (!row) return { ok: false, error: 'Card is not in your collection' }
   if (row.graded_grade) return { ok: false, error: 'Graded slabs belong at the auction house — BidBay is raw cardboard' }
   // AUTH META: known fakes trade nowhere but the training wall.
-  const fakeErr = (db.prepare('SELECT fake_revealed FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number } | undefined)?.fake_revealed
+  const fakeRow = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined
+  const fakeErr = fakeRow && (fakeRow.fake_revealed || fakeRow.is_fake)
     ? 'Known counterfeit — buylist shops pay $1 flat for it (Inventory → Authentication)'
     : null
   if (fakeErr) return { ok: false, error: fakeErr }

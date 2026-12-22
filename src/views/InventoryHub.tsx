@@ -42,7 +42,7 @@ const go = (id: InventoryModeId) => {
 }
 
 export function InventoryHubView({ mode }: { mode?: string }) {
-  const active = INVENTORY_MODES.find((m) => m.id === mode) ?? INVENTORY_MODES[0]
+  const active = INVENTORY_MODES.find((m) => m.id === (mode ?? '').split('?')[0]) ?? INVENTORY_MODES[0]
   const Body = active.Component
 
   return (

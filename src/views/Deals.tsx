@@ -2,7 +2,8 @@ import type { ComponentType } from 'react'
 import { DEAL_VENUE_ICON, DEAL_VENUE_META, DEALS_GATE, dealVenueLabel, isDealVenue, type DealVenueId } from '../route-meta'
 import { useStore } from '../store'
 import { Icon } from '../ui/icons'
-import { Button, EmptyState, ProgressBar, Tabs, type TabItem } from '../ui/components'
+import { Button, EmptyState, ProgressBar, Select, Tabs, type TabItem } from '../ui/components'
+import { useIsNarrow } from '../lib/use-is-narrow'
 import { PawnShopView } from './PawnShop'
 import { YardSalesView } from './YardSales'
 import { FleaMarketView } from './FleaMarket'
@@ -61,6 +62,7 @@ export function DealsView({ venue }: { venue?: string }) {
   const sales = state?.progress?.salesCount ?? 0
   const isOpen = (v: DealVenue) => !ready || sales >= v.gate
 
+  const narrow = useIsNarrow()
   const active =
     DEAL_VENUES.find((v) => v.id === venue) ??
     DEAL_VENUES.find((v) => isOpen(v)) ??
@@ -91,13 +93,31 @@ export function DealsView({ venue }: { venue?: string }) {
           <span className="dh-summary">{ready ? `${openCount} of ${DEAL_VENUES.length} venues open` : `${DEAL_VENUES.length} venues`}</span>
         </div>
 
-        <Tabs
-          items={tabItems}
-          value={active.id}
-          onChange={go}
-          ariaLabel="Deal venues"
-          className="dh-tabs"
-        />
+        {narrow ? (
+          <Select
+            aria-label="Deal venue"
+            className="dh-venue-select"
+            value={active.id}
+            onChange={(e) => go(e.target.value as DealVenueId)}
+          >
+            {DEAL_VENUES.map((v) => {
+              const open = isOpen(v)
+              return (
+                <option key={v.id} value={v.id}>
+                  {v.label}{open ? '' : ` — ${sales}/${v.gate} sales`}
+                </option>
+              )
+            })}
+          </Select>
+        ) : (
+          <Tabs
+            items={tabItems}
+            value={active.id}
+            onChange={go}
+            ariaLabel="Deal venues"
+            className="dh-tabs"
+          />
+        )}
 
         {next && (
           <div className="dh-next" title={`${next.label} — ${next.hint}`}>

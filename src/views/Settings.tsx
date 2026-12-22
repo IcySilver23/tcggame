@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useIsNarrow } from '../lib/use-is-narrow'
 import { api } from '../api'
 import type { SealedBackfillStatus, SaveBackupRow } from '../api'
 import { THEMES, useStore } from '../store'
 import { EmptyState, fmtDate, fmtUsd, LoadFailure } from '../components'
 import { fmtGameDayKey } from '../format'
 import { uiSound } from '../audio'
+import { isAnalyticsOptedOut, setAnalyticsOptedOut } from '../analytics'
 import { getPwaInstallState, isAndroidDevice, isIpadDevice, isIosDevice, isIosSafari, isNativeApp, promptPwaInstall, reloadToLatestApp, subscribePwaInstall } from '../pwa'
 import { isLocalBackend } from '../mobile/backend'
 import { ANDROID_APK_DOWNLOAD_URL, checkForHostedUpdate, type HostedUpdate } from '../appUpdate'
@@ -13,13 +15,29 @@ import { Icon } from '../ui/icons'
 type SettingsData = Awaited<ReturnType<typeof api.settings>>
 type SyncInfo = NonNullable<Awaited<ReturnType<typeof api.syncProgress>>>
 
+function FoldPanel({ title, open, children }: { title: ReactNode; open: boolean; children: ReactNode }) {
+  return (
+    <details className="panel mt14 settings-fold" open={open}>
+      <summary><h2>{title}</h2></summary>
+      <div className="settings-fold-body">{children}</div>
+    </details>
+  )
+}
+
 export function SettingsView() {
   const { toast, refreshState, state: st, theme, setTheme, soundOn, setSoundOn, reduceMotion, setReduceMotion } = useStore()
+  const narrow = useIsNarrow()
   const current = THEMES.find((t) => t.id === theme) ?? THEMES[0]
+  const [analyticsOff, setAnalyticsOff] = useState(isAnalyticsOptedOut)
+  const toggleAnalytics = () => {
+    const next = !analyticsOff
+    setAnalyticsOptedOut(next)
+    setAnalyticsOff(next)
+  }
   const replayTutorial = async () => {
     await api.tutorialReplay()
     await refreshState()
-    toast('Welcome walkthrough armed — back it comes', 'good')
+    toast('Starting loop tour reopened at step 1', 'good')
   }
   // Pace copy is derived, not written into the markup: the boundary text has to
   // follow whichever length the save is actually running.
@@ -347,8 +365,8 @@ export function SettingsView() {
 
         <div className="panel" style={{ margin: 0 }}>
           <h2>Database status</h2>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label="Database status">
-            <table className="table">
+          <div className="table-scroll db-status-scroll" tabIndex={0} role="region" aria-label="Database status">
+            <table className="table db-status-table">
               <tbody>
                 <tr><td>Cards</td><td className="num">{(data?.cardCount ?? 0).toLocaleString()}</td></tr>
                 <tr><td>Price records</td><td className="num">{(data?.priceRecordCount ?? 0).toLocaleString()}</td></tr>
@@ -499,8 +517,7 @@ export function SettingsView() {
         )}
       </div>
 
-      <div className="panel mt14">
-        <h2>External price sources <span className="badge">optional</span></h2>
+      <FoldPanel open={!narrow} title={<>External price sources <span className="badge">optional</span></>}>
         <p className="small muted mb14">
           Cards without TCGplayer data (2026 sets, novelty promos) are priced from these REAL marketplaces
           instead of an internal estimate. The <b>free TCGplayer mirror</b> (tcgcsv.com) runs first automatically —
@@ -572,14 +589,13 @@ export function SettingsView() {
             {data.tcgcsv?.lastSync && <> Last free-mirror sync: {fmtDate(data.tcgcsv.lastSync)}.</>}
           </div>
         )}
-      </div>
+      </FoldPanel>
 
-      <div className="panel mt14">
-        <h2>S&P 500 benchmark feed {data?.benchmark && (
+      <FoldPanel open={!narrow} title={<>S&P 500 benchmark feed {data?.benchmark && (
           <span className={`badge ${data.benchmark.mode === 'real' ? 'live' : 'est'}`} style={{ marginLeft: 8 }}>
             {data.benchmark.mode === 'real' ? 'real closes' : 'model ~10%/yr'}
           </span>
-        )}</h2>
+        )}</>}>
         <p className="small muted">
           The Portfolio view's index line and "if it had been the S&P" what-if run on real ^GSPC daily closes from
           Yahoo Finance's public chart endpoint — free, no key — cached here and topped up twice a day, with a
@@ -594,14 +610,13 @@ export function SettingsView() {
           {data?.benchmark.lastHost && <span className="muted">via {data.benchmark.lastHost}</span>}
           <span className={`badge ${data?.benchmark.covered ? 'live' : 'est'}`}>{data?.benchmark.covered ? 'covers save span' : 'catching up'}</span>
         </div>
-      </div>
+      </FoldPanel>
 
-      <div className="panel mt14">
-        <h2>Sealed product prices {sealedBf?.real != null && sealedBf.products != null && (
+      <FoldPanel open={!narrow} title={<>Sealed product prices {sealedBf?.real != null && sealedBf.products != null && (
           <span className={`badge ${sealedBf.configured ? 'live' : 'est'}`} style={{ marginLeft: 8 }}>
             {sealedBf.real}/{sealedBf.products} from PriceCharting
           </span>
-        )}</h2>
+        )}</>}>
         <p className="small muted">
           The same PriceCharting token also prices <b>sealed product</b> — booster packs, bundles, ETBs, and displays
           for every synced set. Until a token is set, sealed prices are model estimates anchored to each set's real
@@ -621,10 +636,9 @@ export function SettingsView() {
             </span>
           )}
         </div>
-      </div>
+      </FoldPanel>
 
-      <div className="panel mt14">
-        <h2>Data sources & attribution</h2>
+      <FoldPanel open={!narrow} title="Data sources & attribution">
         <p className="small muted">
           TCG Life does not generate card data or prices. Card identity, sets, and imagery come from the
           official Pokémon TCG API (pokemontcg.io); USD market prices are TCGplayer's, retrieved through that
@@ -648,20 +662,19 @@ export function SettingsView() {
             </tbody>
           </table>
         </div>
-      </div>
+      </FoldPanel>
 
       <div className="panel mt14">
         <h2>Tutorial</h2>
         <div className="row" style={{ alignItems: 'center', gap: 12 }}>
-          <button className="ghost" onClick={replayTutorial}>Replay the welcome walkthrough</button>
+          <button className="ghost" onClick={replayTutorial}>Replay the starting loop tour</button>
           <span className="faint small">
-            {st?.tutorials.start ? 'Not shown — you finished it on this save.' : 'Will open next time you leave Settings.'}
+            {st?.tutorials.start ? 'Not shown — you finished it on this save.' : 'Opens now from step 1 — buy a pack, open it and sell a card.'}
           </span>
         </div>
       </div>
 
-      <div className="panel mt14">
-        <h2>Game pace — what one game day means</h2>
+      <FoldPanel open={!narrow} title="Game pace — what one game day means">
         <div className="row small" style={{ gap: 8, alignItems: 'center', marginBottom: 8 }}>
           <span>Game day length:</span>
           <button
@@ -708,7 +721,7 @@ export function SettingsView() {
         <div className="faint small" style={{ marginTop: 6 }}>
           Hover the header day clock any time for today's rolls and the known-out total.
         </div>
-      </div>
+      </FoldPanel>
 
       <div className="panel mt14">
         <h2>Appearance</h2>
@@ -774,7 +787,25 @@ export function SettingsView() {
       </div>
 
       <div className="panel mt14">
-        <h2>Save backups <span className="badge">last 3 · once per game day</span></h2>
+        <h2>Analytics</h2>
+        <div className="row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`icon-label ${analyticsOff ? 'primary' : 'ghost'}`}
+            aria-pressed={analyticsOff}
+            onClick={toggleAnalytics}
+          >
+            <Icon name={analyticsOff ? 'shield-check' : 'eye'} size={14} /> {analyticsOff ? 'Turn analytics on' : 'Turn analytics off'}
+          </button>
+          <span className="faint small">
+            {analyticsOff
+              ? 'Off — this browser sends no analytics. Your save is not touched.'
+              : 'On — screen views, game actions, session time, browser, device, and country go to Umami Cloud. No save data is sent. This browser remembers your choice.'}
+          </span>
+        </div>
+      </div>
+
+      <FoldPanel open={!narrow} title={<>Save backups <span className="badge">last 3 · once per game day</span></>}>
         <p className="small muted mb14">
           The game photographs its entire save — cash, collection, sealed, every history — once per game day and keeps
           the last three. A mistake that would otherwise be permanent (a mispriced mass sale, a disaster, a bad bulk
@@ -820,7 +851,7 @@ export function SettingsView() {
             </tbody>
           </table>
         </div>
-      </div>
+      </FoldPanel>
 
       <div className="panel mt14">
         <h2>Danger zone</h2>

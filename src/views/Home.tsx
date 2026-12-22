@@ -595,7 +595,7 @@ export function HomePage() {
       <div className="home-layout">
         <section className="room-scene" data-stage={roomStage} aria-label="Interactive collector room">
           <div className="room-bg" aria-hidden>
-            <img className="room-image" src="/home/collector-room-opt.jpg" alt="" draggable={false} decoding="async" />
+            <img className="room-image" src={`${import.meta.env.BASE_URL}home/collector-room-opt.jpg`} alt="" draggable={false} decoding="async" />
             <span className="room-vignette" />
           </div>
 

@@ -6,6 +6,7 @@ import { CardImg, FirstUseTip, fmtUsd, SlabCard } from '../components'
 import { EmptyState, useEscape, useFocusTrap } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
 import cardBack from '../assets/card-back.png'
+import { assetUrl } from '../lib/asset-url'
 
 // ---------------------------------------------------------------------------
 // 🪧 Local Deals — rebuilt as Facebook Marketplace 1:1 (roadmap item 3.0).
@@ -213,7 +214,7 @@ function Rail({
  */
 function ItemArt({ r, cls }: { r: { image: string | null; imageCardId: string | null; name: string; kind: LocalKind }; cls: string }) {
   if (r.imageCardId) return <CardImg src={r.image} alt={r.name} className={cls} cardId={r.imageCardId} />
-  if (r.image) return <img className={`${cls} ld-plain`} src={r.image} alt={r.name} loading="lazy" />
+  if (r.image) return <img className={`${cls} ld-plain`} src={assetUrl(r.image) ?? undefined} alt={r.name} loading="lazy" />
   // A mystery has art the buyer is not allowed to see — the card back says so.
   if (r.kind === 'mystery_slab' || r.kind === 'mystery_box') {
     return <img className={`${cls} ld-plain ld-unknown`} src={cardBack} alt="Contents undisclosed" loading="lazy" />
@@ -545,7 +546,7 @@ function Lister({ onPosted, open }: { onPosted: () => void; open: boolean }) {
   useEffect(() => {
     if (!pick || mode !== 'sealed') return
     setStock(null)
-    api.pullsSummary().then((s) => setStock(s.sealedInStock.filter((x) => x.quantity > 0))).catch(() => setStock([]))
+    api.pullsSummary().then((s) => setStock(s.sealedInStock.filter((x) => x.quantity > 0 && !x.is_fake))).catch(() => setStock([]))
   }, [pick, mode])
 
   const lotTotal = useMemo(
@@ -1232,7 +1233,11 @@ function MeetupScene({
   const beat = beats[Math.min(step, beats.length - 1)]
   const isCounter = result.outcome === 'counter'
   const done = step >= beats.length - 1
-  const verdict = beat.reveal && revealed === step ? VERDICT[beat.reveal] : null
+  const verdict = beat.reveal && revealed === step
+    ? beat.reveal === 'fake' && row.kind === 'sealed'
+      ? 'The shrink wrap lifts clean off a resealed seam. Wrong stock, wrong gloss, every wrapper inside is counterfeit — and every card in it is fake.'
+      : VERDICT[beat.reveal]
+    : null
 
   const advance = () => {
     // A check beat is two beats: turn the card over, then move on.
@@ -1339,7 +1344,7 @@ function MeetResultDialog({ result, onClose, fallbackFocus }: { result: LocalMee
   const isBuy = r.ok && r.outcome === 'bought'
   const kind = r.ok ? r.outcome : 'error'
   const header: { icon: IconName; text: string } = isBuy
-    ? (r.inspected === 'fake' ? { icon: 'alert', text: 'The corner test failed' } : { icon: 'handshake', text: 'Deal done' })
+    ? (r.inspected === 'fake' ? { icon: 'alert', text: r.fakePack ? 'Counterfeit pack' : 'The corner test failed' } : { icon: 'handshake', text: 'Deal done' })
     : kind === 'ghosted'
       ? { icon: 'ghost', text: 'Ghosted' }
       : kind === 'sold_elsewhere'
@@ -1357,7 +1362,9 @@ function MeetResultDialog({ result, onClose, fallbackFocus }: { result: LocalMee
           <div>
             <div className="trade-bubble" style={{ marginBottom: 12 }}>
               {r.inspected === 'fake'
-                ? `You paid ${fmtUsd(r.paid)} for the "${r.card}" — and the second you held it, the corners told the truth. COUNTERFEIT. It's yours forever (or until a buylist shop takes it off your hands for a dollar).`
+                ? r.fakePack
+                  ? `You paid ${fmtUsd(r.paid)} for the "${r.card}" — the shrink wrap lifted off a resealed seam. COUNTERFEIT PACK. Every card inside it is fake, worth $1 each at the buylist. Open it from Inventory → Sealed to see them.`
+                  : `You paid ${fmtUsd(r.paid)} for the "${r.card}" — and the second you held it, the corners told the truth. COUNTERFEIT. It's yours forever (or until a buylist shop takes it off your hands for a dollar).`
                 : `${r.card} is yours for ${fmtUsd(r.paid)} cash, no receipts, no paper trail.`}
             </div>
             <button type="button" className="primary ld-primary" onClick={close}>Done</button>

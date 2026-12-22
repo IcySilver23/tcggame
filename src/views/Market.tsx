@@ -7,6 +7,7 @@ import { EmptyState as UiEmpty } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
 import type { ListingRow } from '../types'
 import { variantTag } from '../variant-label'
+import { useIsNarrow } from '../lib/use-is-narrow'
 
 // ---------------------------------------------------------------------------
 // ⇄ Marketplace — the price desk (roadmap problem #1: no two venues share a shape).
@@ -118,7 +119,9 @@ export function MarketView() {
   const [q, setQ] = useState('')
   const [band, setBand] = useState(0)
   const [sort, setSort] = useState<'spread' | 'ask' | 'sellers'>('spread')
-  const [visibleCount, setVisibleCount] = useState(MARKET_PAGE)
+  const narrow = useIsNarrow()
+  const pageSize = narrow ? 12 : MARKET_PAGE
+  const [visibleCount, setVisibleCount] = useState(pageSize)
   const [regime, setRegime] = useState<MarketRegimes | null>(null)
   const [seasonal, setSeasonal] = useState<MarketSeasonal | null>(null)
   const [scene, setScene] = useState<MarketScene | null>(null)
@@ -222,7 +225,7 @@ export function MarketView() {
   }, [quotes, band, sort])
   const visibleShown = shown.slice(0, visibleCount)
 
-  useEffect(() => { setVisibleCount(MARKET_PAGE) }, [q, band, sort])
+  useEffect(() => { setVisibleCount(pageSize) }, [q, band, sort, pageSize])
 
   const buy = async (l: ListingRow) => {
     try {
@@ -538,9 +541,9 @@ export function MarketView() {
           <button
             type="button"
             className="mk-btn mk-more"
-            onClick={() => setVisibleCount((n) => n + MARKET_PAGE)}
+            onClick={() => setVisibleCount((n) => n + pageSize)}
           >
-            Show {MARKET_PAGE} more quotes
+            Show {Math.min(pageSize, shown.length - visibleShown.length)} more quotes
             <span>{visibleShown.length} of {shown.length} shown</span>
           </button>
         )}

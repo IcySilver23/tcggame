@@ -1190,11 +1190,12 @@ function weightedPick(pool: { card_id: string; weight: number }[]): string {
  * the claims. No pack table is invented for the Promos setlist; the pool comes
  * from recorded acquisition rows.
  */
-function openTillPack(row: { id: number; product_id: string; cost: number; quantity: number }, product: { id: string; name: string }) {
+function openTillPack(row: { id: number; product_id: string; cost: number; quantity: number; is_fake?: number }, product: { id: string; name: string }) {
   const list = tillgift.nextPackCards()
   if (list.length === 0) throw new Error('No promo cards are available for the till pack')
+  const fake = !!row.is_fake
 
-  type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean }
+  type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean; isFake?: boolean }
   const rarityStmt = db.prepare('SELECT rarity FROM cards WHERE id = ?')
   const cards: OpenedCard[] = list.map((c) => {
     const meta = rarityStmt.get(c.cardId) as { rarity: string | null } | undefined
@@ -1216,13 +1217,21 @@ function openTillPack(row: { id: number; product_id: string; cost: number; quant
     if (prior === 0) c.isNew = true
     seen.set(c.cardId, (seen.get(c.cardId) ?? 0) + 1)
   }
+  if (fake) {
+    for (const c of cards) {
+      c.isHit = false
+      c.value = 1
+      c.isNew = false
+      c.isFake = true
+    }
+  }
 
   const totalValue = round2(cards.reduce((a, c) => a + c.value, 0))
   const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   const now = nowIso()
   const addInv = db.prepare(
-    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
-     VALUES (?, ?, 'NM', 1, 'collection', 'till-gift', ?, 0, ?)`,
+    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at, is_fake)
+     VALUES (?, ?, 'NM', 1, 'collection', 'till-gift', ?, 0, ?, ?)`,
   )
   const insertPull = db.prepare(
     `INSERT INTO pull_history (session_id, pack_product_id, card_id, variant, value, rarity, is_hit, opened_at, owner)
@@ -1232,16 +1241,20 @@ function openTillPack(row: { id: number; product_id: string; cost: number; quant
     if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
     else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
     const keepCount = vault.makeRoomFor(cards.length, 'Pack rip')
-    for (const c of cards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', 'till-pack', now)
+    for (const c of cards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', 'till-pack', now, fake ? 1 : 0)
     if (keepCount < cards.length) {
       logActivity('storage', `${product.name}: the shelf is full — ${cards.length - keepCount} of the ${cards.length} promo cards stayed in the wrapper. Rent a locker before the next pack.`, 0)
     }
     tillgift.recordOpenedPack(list)
-    for (const c of cards) {
-      insertPull.run(sessionId, tillgift.TILL_PACK_PRODUCT, c.cardId, c.variant || 'normal', c.value, c.rarity ?? null, 0, now, 'player')
+    if (!fake) {
+      for (const c of cards) {
+        insertPull.run(sessionId, tillgift.TILL_PACK_PRODUCT, c.cardId, c.variant || 'normal', c.value, c.rarity ?? null, 0, now, 'player')
+      }
     }
     // Opening stock is not a cash outflow — the buy row already carries the cost.
-    logActivity('pack', `Opened ${product.name} — ${cards.length} promo cards, value ≈ $${totalValue.toFixed(2)}`, 0)
+    logActivity('pack', fake
+      ? `Opened a COUNTERFEIT ${product.name} — ${cards.length} fake promo cards, worth $1 each at the buylist`
+      : `Opened ${product.name} — ${cards.length} promo cards, value ≈ $${totalValue.toFixed(2)}`, 0)
   })()
   return {
     sessionId,
@@ -1257,6 +1270,7 @@ function openTillPack(row: { id: number; product_id: string; cost: number; quant
     packArt: null,
     promo: null,
     promos: [],
+    fake: fake || undefined,
   }
 }
 
@@ -1335,12 +1349,13 @@ type DeckAward = { id: number; name: string; cards: number; created: boolean }
 // part of the deck (or of the box's extra cards), so it is shown on the promo
 // screen but never granted a second time.
 function openDeckProduct(
-  row: { id: number; product_id: string; cost: number; quantity: number },
+  row: { id: number; product_id: string; cost: number; quantity: number; is_fake?: number },
   product: { id: string; set_id: string; name: string; kind: string; packs: number | null; release_date: string | null },
 ) {
+  const fake = !!row.is_fake
   const pre = preconProductFor(product.name)
   if (!pre) throw new Error('No deck is recorded for this product')
-  const promos = promoForProduct(product) ?? []
+  const promos = (promoForProduct(product) ?? []).map((p) => (fake ? { ...p, value: 1, isFake: true } : p))
   const grantCards = [...pre.decks.flatMap((deck) => deck.cards), ...pre.extras]
   const have = new Set(grantCards)
   for (const promo of promos) {
@@ -1363,30 +1378,34 @@ function openDeckProduct(
     if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
     else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
     const add = db.prepare(
-      `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
-       VALUES (?, 'normal', 'NM', 1, 'collection', 'deck', ?, ?)`,
+      `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at, is_fake)
+       VALUES (?, 'normal', 'NM', 1, 'collection', 'deck', ?, ?, ?)`,
     )
-    for (const cardId of grantCards) add.run(cardId, perCardCost, nowIso())
-    const existing = new Map(listDecks().map((deck) => [deck.name.toLowerCase(), deck]))
-    for (const deck of pre.decks) {
-      const found = existing.get(deck.name.toLowerCase())
-      if (found) {
-        awards.push({ id: found.id, name: found.name, cards: deck.cards.length, created: false })
-        continue
+    for (const cardId of grantCards) add.run(cardId, perCardCost, nowIso(), fake ? 1 : 0)
+    if (!fake) {
+      const existing = new Map(listDecks().map((deck) => [deck.name.toLowerCase(), deck]))
+      for (const deck of pre.decks) {
+        const found = existing.get(deck.name.toLowerCase())
+        if (found) {
+          awards.push({ id: found.id, name: found.name, cards: deck.cards.length, created: false })
+          continue
+        }
+        const saved = saveDeck(deck.name, deck.cards, 'unlimited')
+        if (!saved.ok) throw new Error(`Could not save ${deck.name}: ${saved.reasons.join('; ')}`)
+        awards.push({ id: saved.deck.id, name: saved.deck.name, cards: saved.deck.cards.length, created: true })
+        existing.set(saved.deck.name.toLowerCase(), saved.deck)
       }
-      const saved = saveDeck(deck.name, deck.cards, 'unlimited')
-      if (!saved.ok) throw new Error(`Could not save ${deck.name}: ${saved.reasons.join('; ')}`)
-      awards.push({ id: saved.deck.id, name: saved.deck.name, cards: saved.deck.cards.length, created: true })
-      existing.set(saved.deck.name.toLowerCase(), saved.deck)
     }
     logActivity(
       'pack',
-      `Opened ${product.name} — ${awards.length > 1 ? `${awards.length} decks` : 'deck'} saved (${awards.map((a) => a.name).join(', ')}), ${grantCards.length} cards added to your binder`,
+      fake
+        ? `Opened a COUNTERFEIT ${product.name} — ${grantCards.length} fake cards added to your binder`
+        : `Opened ${product.name} — ${awards.length > 1 ? `${awards.length} decks` : 'deck'} saved (${awards.map((a) => a.name).join(', ')}), ${grantCards.length} cards added to your binder`,
       0,
     )
   })
   tx()
-  const totalValue = round2(grantCards.reduce((sum, cardId) => sum + (Number(valueOf(cardId)) || 0), 0))
+  const totalValue = fake ? round2(grantCards.length) : round2(grantCards.reduce((sum, cardId) => sum + (Number(valueOf(cardId)) || 0), 0))
   return {
     sessionId,
     sessionIds: [sessionId],
@@ -1400,19 +1419,22 @@ function openDeckProduct(
     promos,
     promoOnly: true,
     decks: awards,
+    fake: fake || undefined,
   }
 }
 
-export function openSealed(productId: string) {
-  // Rip the oldest FREE box (loan collateral sits escrowed in the vault —
-  // see sealedfutures.ts).
-  const row = db.prepare('SELECT * FROM sealed_inventory WHERE product_id = ? AND (escrow_loan IS NULL) ORDER BY acquired_at ASC LIMIT 1').get(productId) as { id: number; product_id: string; cost: number; quantity: number } | undefined
+export function openSealed(productId: string, fake = false) {
+  // Rip the oldest FREE box of the requested kind (loan collateral sits
+  // escrowed in the vault; fake stock stays separate from genuine stock).
+  const row = db.prepare('SELECT * FROM sealed_inventory WHERE product_id = ? AND (escrow_loan IS NULL) AND COALESCE(is_fake, 0) = ? ORDER BY acquired_at ASC LIMIT 1').get(productId, fake ? 1 : 0) as { id: number; product_id: string; cost: number; quantity: number; is_fake?: number } | undefined
   if (!row) {
-    const anyLeft = db.prepare('SELECT COUNT(*) AS n FROM sealed_inventory WHERE product_id = ? AND quantity > 0').get(productId) as { n: number }
-    throw new Error(anyLeft.n > 0 ? 'That stock is posted as loan collateral — redeem it from the futures desk first' : 'No sealed product in inventory')
+    const anyLeft = db.prepare('SELECT COUNT(*) AS n FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND COALESCE(is_fake, 0) = ?').get(productId, fake ? 1 : 0) as { n: number }
+    const other = db.prepare('SELECT 1 FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND COALESCE(is_fake, 0) = ? LIMIT 1').get(productId, fake ? 0 : 1)
+    throw new Error(anyLeft.n > 0 ? 'That stock is posted as loan collateral — redeem it from the futures desk first' : other ? (fake ? 'No counterfeit sealed stock of that product' : 'Only counterfeit stock remains — open it from the counterfeit row') : 'No sealed product in inventory')
   }
   const product = db.prepare('SELECT * FROM pack_products WHERE id = ?').get(row.product_id) as { id: string; set_id: string; cards_per_pack: number; name: string; kind: string; packs: number | null; release_date: string | null } | undefined
   if (!product) throw new Error('Product missing')
+  const counterfeit = fake || !!row.is_fake
 
   // The custom till pack is dealt from the Promos setlist, not a pack table.
   if (product.id === tillgift.TILL_PACK_PRODUCT) return openTillPack(row, product)
@@ -1422,7 +1444,7 @@ export function openSealed(productId: string) {
   // granted in the same ceremony.
   if (product.kind === 'promo' && !product.packs) {
     if (preconProductFor(product.name)) return openDeckProduct(row, product)
-    const promos = grantPromo(product)
+    const promos = grantPromo(product, counterfeit)
     if (promos.length === 0) throw new Error('No promo card is recorded for this product')
     if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
     else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
@@ -1439,6 +1461,7 @@ export function openSealed(productId: string) {
       promo: promos[0] ?? null,
       promos,
       promoOnly: true,
+      fake: counterfeit || undefined,
     }
   }
 
@@ -1458,11 +1481,11 @@ export function openSealed(productId: string) {
 
   // The promo sealed beside the packs goes into the binder before the rip, the
   // same as the box ceremony: a box opened whole must not lose its promo.
-  const promos = grantPromo(product)
+  const promos = grantPromo(product, counterfeit)
 
   // Rip every pack in the box. A missing pull table aborts the box — the
   // caller's catch leaves the box in inventory (nothing was inserted yet).
-  type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean }
+  type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean; isFake?: boolean }
   const sessions: { sessionId: string; cards: OpenedCard[]; totalValue: number; spent: number }[] = []
   const cards: OpenedCard[] = []
   let totalValue = 0
@@ -1498,6 +1521,20 @@ export function openSealed(productId: string) {
     if (prior === 0) c.isNew = true
     seenInRip.set(c.cardId, (seenInRip.get(c.cardId) ?? 0) + 1)
   }
+  // A counterfeit pack holds only fakes: its pulls never enter the record
+  // books, and every card returns as a $1 known counterfeit.
+  if (counterfeit) {
+    const ids = sessions.map((s) => s.sessionId)
+    if (ids.length > 0) db.prepare(`DELETE FROM pull_history WHERE session_id IN (${ids.map(() => '?').join(',')})`).run(...ids)
+    for (const c of cards) {
+      c.isHit = false
+      c.value = 1
+      c.isNew = false
+      c.isFake = true
+    }
+    for (const s of sessions) s.totalValue = round2(s.cards.reduce((a, c) => a + c.value, 0))
+    totalValue = round2(cards.reduce((a, c) => a + c.value, 0))
+  }
   // Storage & the vault: make room per the overflow policy — the rest of the
   // rip stays in the wrapper (counted in the session total but never inserted).
   const keepCount = vault.makeRoomFor(cards.length, 'Pack rip')
@@ -1505,16 +1542,18 @@ export function openSealed(productId: string) {
   // Variants are honored — a 1st Edition ghost keeps its stamp in your binder.
   const perCardCost = round2(row.cost / Math.max(1, cards.length))
   const addInv = db.prepare(
-    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
-     VALUES (?, ?, 'NM', 1, 'collection', 'pack', ?, ?)`,
+    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at, is_fake)
+     VALUES (?, ?, 'NM', 1, 'collection', 'pack', ?, ?, ?)`,
   )
-  for (const c of cards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', perCardCost, nowIso())
+  for (const c of cards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', perCardCost, nowIso(), counterfeit ? 1 : 0)
   if (keepCount < cards.length) {
     logActivity('storage', `${product.name}: the shelf is full — ${cards.length - keepCount} of the ${cards.length} pulls stayed in the wrapper. Rent a locker before the next rip.`, 0)
   }
   // Opening stock is not a cash outflow — the buy row already carries the cost.
   const packCount = packsInBox > 1 && !nameStatesPacks(product.name, packsInBox) ? ` (${packsInBox} packs)` : ''
-  logActivity('pack', `Opened ${product.name}${packCount} — ${cards.length} cards, value ≈ $${totalValue.toFixed(2)}`, 0)
+  logActivity('pack', counterfeit
+    ? `Opened a COUNTERFEIT ${product.name}${packCount} — ${cards.length} fake cards, worth $1 each at the buylist`
+    : `Opened ${product.name}${packCount} — ${cards.length} cards, value ≈ $${totalValue.toFixed(2)}`, 0)
   return {
     sessionId: sessions[0].sessionId,
     sessionIds: sessions.map((s) => s.sessionId),
@@ -1526,6 +1565,7 @@ export function openSealed(productId: string) {
     perPack: sessions,
     promo: promos[0] ?? null,
     promos,
+    fake: counterfeit || undefined,
   }
 }
 
@@ -1614,17 +1654,17 @@ export function ripPreview(
   }
 }
 
-export function openSealedMany(productId: string, qty: number) {
-  if (!(qty >= 2)) return openSealed(productId)
+export function openSealedMany(productId: string, qty: number, fake = false) {
+  if (!(qty >= 2)) return openSealed(productId, fake)
   // Units, not rows: one purchase of four boosters is a single row carrying a
   // quantity, and counting rows would have looked like one unit to rip.
-  const free = db.prepare('SELECT COALESCE(SUM(quantity), 0) AS n FROM sealed_inventory WHERE product_id = ? AND escrow_loan IS NULL AND quantity > 0').get(productId) as { n: number }
+  const free = db.prepare('SELECT COALESCE(SUM(quantity), 0) AS n FROM sealed_inventory WHERE product_id = ? AND escrow_loan IS NULL AND quantity > 0 AND COALESCE(is_fake, 0) = ?').get(productId, fake ? 1 : 0) as { n: number }
   const units = Math.min(Math.max(2, Math.floor(qty)), free.n)
-  if (units < 2) return openSealed(productId)
+  if (units < 2) return openSealed(productId, fake)
   const runs: ReturnType<typeof openSealed>[] = []
   for (let i = 0; i < units; i++) {
     try {
-      runs.push(openSealed(productId))
+      runs.push(openSealed(productId, fake))
     } catch (e) {
       // Nothing has been ripped yet: the first unit's error is the whole answer.
       if (runs.length === 0) throw e
@@ -1648,6 +1688,7 @@ export function openSealedMany(productId: string, qty: number) {
     promos,
     decks: runs.flatMap((r) => (r as { decks?: DeckAward[] }).decks ?? []),
     units: runs.length,
+    fake: fake || undefined,
   }
 }
 
@@ -1668,9 +1709,10 @@ type BoxRow = {
   packs_total: number
   per_pack_cost: number
   total_cost: number
+  is_fake: number
 }
 
-export type BoxPromo = { cardId: string; name: string; image: string | null; value: number }
+export type BoxPromo = { cardId: string; name: string; image: string | null; value: number; isFake?: boolean }
 
 function hashStr(s: string): number {
   let h = 2166136261
@@ -1825,18 +1867,20 @@ function namedPromoFor(productId: string): BoxPromo[] | null | undefined {
 }
 
 /** Bank the promo before a single wrapper opens. */
-function grantPromo(product: { id: string; set_id: string; kind: string; release_date: string | null; name: string }): BoxPromo[] {
+function grantPromo(product: { id: string; set_id: string; kind: string; release_date: string | null; name: string }, fake = false): BoxPromo[] {
   const promos = promoForProduct(product) ?? []
   if (promos.length === 0) return []
   const add = db.prepare(
-    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
-     VALUES (?, 'normal', 'NM', 1, 'collection', 'promo', 0, ?)`,
+    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at, is_fake)
+     VALUES (?, 'normal', 'NM', 1, 'collection', 'promo', 0, ?, ?)`,
   )
   for (const promo of promos) {
-    add.run(promo.cardId, nowIso())
-    logActivity('pack', `${product.name} promo: ${promo.name} — it was in the box before you tore a wrapper`, 0)
+    add.run(promo.cardId, nowIso(), fake ? 1 : 0)
+    logActivity('pack', fake
+      ? `${product.name} counterfeit promo: ${promo.name} — fake like every card in the pack`
+      : `${product.name} promo: ${promo.name} — it was in the box before you tore a wrapper`, 0)
   }
-  return promos
+  return fake ? promos.map((p) => ({ ...p, value: 1, isFake: true })) : promos
 }
 
 /** The pack product a contents box deals by name (the pouches' three volumes). */
@@ -1850,6 +1894,7 @@ function packProductRow(id: string) {
 function ripNextPack(box: BoxRow) {
   const product = db.prepare('SELECT id, name FROM pack_products WHERE id = ?').get(box.product_id) as { id: string; name: string } | undefined
   const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  const fake = !!box.is_fake
   const nextId = box.product_id
   const packCards =
     rollMiniPack(nextId, sessionId) ??
@@ -1861,7 +1906,7 @@ function ripNextPack(box: BoxRow) {
     )
   if (!packCards) throw pullTableError({ name: product?.name ?? box.product_id, set_id: box.set_id })
 
-  type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean }
+  type OpenedCard = { cardId: string; isHit: boolean; value: number; variant?: string; setName?: string; rarity?: string | null; image?: string | null; isNew?: boolean; isFake?: boolean }
   const ownedBefore = db.prepare('SELECT COALESCE(SUM(quantity), 0) AS n FROM inventory WHERE card_id = ?')
   const seen = new Map<string, number>()
   for (const c of packCards) {
@@ -1869,13 +1914,22 @@ function ripNextPack(box: BoxRow) {
     if (prior === 0) (c as OpenedCard).isNew = true
     seen.set(c.cardId, (seen.get(c.cardId) ?? 0) + 1)
   }
+  if (fake) {
+    db.prepare('DELETE FROM pull_history WHERE session_id = ?').run(sessionId)
+    for (const c of packCards as OpenedCard[]) {
+      c.isHit = false
+      c.value = 1
+      c.isNew = false
+      c.isFake = true
+    }
+  }
   const keepCount = vault.makeRoomFor(packCards.length, 'Pack rip')
   const perCardCost = round2(box.per_pack_cost / Math.max(1, packCards.length))
   const addInv = db.prepare(
-    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
-     VALUES (?, ?, 'NM', 1, 'collection', 'pack', ?, ?)`,
+    `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at, is_fake)
+     VALUES (?, ?, 'NM', 1, 'collection', 'pack', ?, ?, ?)`,
   )
-  for (const c of packCards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', perCardCost, nowIso())
+  for (const c of packCards.slice(0, keepCount)) addInv.run(c.cardId, c.variant || 'normal', perCardCost, nowIso(), fake ? 1 : 0)
   if (keepCount < packCards.length) {
     logActivity('storage', `${product?.name ?? 'Box'}: the shelf is full — ${packCards.length - keepCount} of the ${packCards.length} pulls stayed in the wrapper. Rent a locker before the next rip.`, 0)
   }
@@ -1899,7 +1953,9 @@ function ripNextPack(box: BoxRow) {
 
   const totalValue = round2(packCards.reduce((a, c) => a + c.value, 0))
   // Opening stock is not a cash outflow — the buy row already carries the cost.
-  logActivity('pack', `Opened ${product?.name ?? 'a pack'} — pack ${packIndex} of ${box.packs_total}: ${packCards.length} cards, value ≈ $${totalValue.toFixed(2)}`, 0)
+  logActivity('pack', fake
+    ? `Opened a COUNTERFEIT ${product?.name ?? 'pack'} — pack ${packIndex} of ${box.packs_total}: ${packCards.length} fake cards, worth $1 each at the buylist`
+    : `Opened ${product?.name ?? 'a pack'} — pack ${packIndex} of ${box.packs_total}: ${packCards.length} cards, value ≈ $${totalValue.toFixed(2)}`, 0)
 
   return {
     sessionId,
@@ -1917,22 +1973,25 @@ function ripNextPack(box: BoxRow) {
     packsTotal: box.packs_total,
     packsLeft,
     done: packsLeft <= 0,
+    fake: fake || undefined,
   }
 }
 
 /** Take a box off the shelf, bank its promo, and open the first pack. */
-export function beginBox(productId: string) {
+export function beginBox(productId: string, fake = false) {
   const row = db
-    .prepare('SELECT * FROM sealed_inventory WHERE product_id = ? AND (escrow_loan IS NULL) ORDER BY acquired_at ASC LIMIT 1')
-    .get(productId) as { id: number; product_id: string; cost: number; quantity: number } | undefined
+    .prepare('SELECT * FROM sealed_inventory WHERE product_id = ? AND (escrow_loan IS NULL) AND COALESCE(is_fake, 0) = ? ORDER BY acquired_at ASC LIMIT 1')
+    .get(productId, fake ? 1 : 0) as { id: number; product_id: string; cost: number; quantity: number; is_fake?: number } | undefined
   if (!row) {
-    const anyLeft = db.prepare('SELECT COUNT(*) AS n FROM sealed_inventory WHERE product_id = ? AND quantity > 0').get(productId) as { n: number }
-    throw new Error(anyLeft.n > 0 ? 'That stock is posted as loan collateral — redeem it from the futures desk first' : 'No sealed product in inventory')
+    const anyLeft = db.prepare('SELECT COUNT(*) AS n FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND COALESCE(is_fake, 0) = ?').get(productId, fake ? 1 : 0) as { n: number }
+    const other = db.prepare('SELECT 1 FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND COALESCE(is_fake, 0) = ? LIMIT 1').get(productId, fake ? 0 : 1)
+    throw new Error(anyLeft.n > 0 ? 'That stock is posted as loan collateral — redeem it from the futures desk first' : other ? (fake ? 'No counterfeit sealed stock of that product' : 'Only counterfeit stock remains — open it from the counterfeit row') : 'No sealed product in inventory')
   }
   const product = db
     .prepare('SELECT id, set_id, name, kind, packs, cards_per_pack, release_date FROM pack_products WHERE id = ?')
     .get(row.product_id) as { id: string; set_id: string; name: string; kind: string; packs: number | null; cards_per_pack: number; release_date: string | null } | undefined
   if (!product) throw new Error('Product missing')
+  const counterfeit = fake || !!row.is_fake
 
   // The custom till pack opens in one ceremony and leaves no box row behind.
   if (product.id === tillgift.TILL_PACK_PRODUCT) return openTillPack(row, product)
@@ -1941,7 +2000,7 @@ export function beginBox(productId: string) {
   // same path as openSealed(). One with packs uses the normal box path so the
   // wrappers are opened one by one.
   if (product.kind === 'promo' && !product.packs) {
-    const opened = openSealed(productId)
+    const opened = openSealed(productId, fake)
     return {
       ...opened,
       boxId: 0,
@@ -1961,14 +2020,14 @@ export function beginBox(productId: string) {
   if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
   else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
 
-  const promos = grantPromo(product)
+  const promos = grantPromo(product, counterfeit)
 
   const info = db
     .prepare(
-      `INSERT INTO sealed_box_open (product_id, set_id, cards_per_pack, packs_left, packs_total, per_pack_cost, total_cost, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO sealed_box_open (product_id, set_id, cards_per_pack, packs_left, packs_total, per_pack_cost, total_cost, is_fake, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(product.id, product.set_id, product.cards_per_pack, packsInBox, packsInBox, perPackCost, row.cost, nowIso())
+    .run(product.id, product.set_id, product.cards_per_pack, packsInBox, packsInBox, perPackCost, row.cost, counterfeit ? 1 : 0, nowIso())
   const box = db.prepare('SELECT * FROM sealed_box_open WHERE id = ?').get(Number(info.lastInsertRowid)) as BoxRow
   return { ...ripNextPack(box), promo: promos[0] ?? null, promos }
 }
@@ -2014,6 +2073,7 @@ export function openBoxRest(boxId: number) {
     done: last.packsLeft <= 0,
     packsOpened: packs.length,
     perPack: packs.map((p) => ({ sessionId: p.sessionId, cards: p.cards, totalValue: p.totalValue, spent: p.spent })),
+    fake: last.fake || undefined,
   }
 }
 

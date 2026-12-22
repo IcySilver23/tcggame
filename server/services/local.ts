@@ -310,8 +310,13 @@ export function spawnPass() {
       // feed listing a five-figure vintage display box reads as a sim artifact,
       // not as a wild-west seller.
       if (anchor < 2 || anchor > 500) continue
-      const { ask } = wildAsk(anchor)
-      insert.run(null, 'normal', '', ask, anchor, seller(), source(), nowIso(), expiresAt(), 0, 'sealed', p.id, null)
+      const { ask, mult } = wildAsk(anchor)
+      // Counterfeit sealed packs follow the same too-good-to-be-true rule as
+      // singles: only deep discounts can be resealed fakes, and every card
+      // inside one is fake.
+      const fakeChance = mult < 0.5 ? Math.min(0.65, (0.5 - mult) * 1.4 + 0.05) : 0
+      insert.run(null, 'normal', '', ask, anchor, seller(), source(), nowIso(), expiresAt(),
+        fakeChance > 0 && Math.random() < fakeChance ? 1 : 0, 'sealed', p.id, null)
       made++
       continue
     }
@@ -481,7 +486,7 @@ export type Reveal = {
 }
 
 export type MeetResult =
-  | { ok: true; outcome: 'bought' | 'sold'; paid: number; card?: string; inspected?: 'genuine' | 'fake'; basis?: number; message?: string; reveal?: Reveal }
+  | { ok: true; outcome: 'bought' | 'sold'; paid: number; card?: string; inspected?: 'genuine' | 'fake'; fakePack?: true; basis?: number; message?: string; reveal?: Reveal }
   | { ok: true; outcome: 'ghosted'; message: string }
   | { ok: true; outcome: 'sold_elsewhere'; message: string }
   | { ok: true; outcome: 'counter'; counter: number; card: string; message: string }
@@ -536,7 +541,7 @@ export function meet(listingId: number, offered?: number): MeetResult {
   if (kind === 'mystery_slab' && !slab) return { ok: false, error: 'That slab is unaccounted for.' }
   if (kind === 'mystery_box' && lot.length === 0) return { ok: false, error: 'That box is empty.' }
 
-  const isFake = kind === 'card' && !!r.is_fake
+  const isFake = (kind === 'card' || kind === 'sealed') && !!r.is_fake
   // How many binder slots this meet has to have free — a lot or a box takes many.
   const rawCount = kind === 'card' ? 1 : kind === 'sealed' ? 0 : kind === 'mystery_slab' ? 1 : lot.length
 
@@ -559,7 +564,7 @@ export function meet(listingId: number, offered?: number): MeetResult {
       delivered.push(Number(insertRaw.run(r.card_id, r.variant, r.condition, String(r.id), price, nowIso(), isFake ? 1 : 0, null).lastInsertRowid))
     } else if (kind === 'sealed') {
       // Sealed has no binder row to reserve — the unit joins the shelf directly.
-      db.prepare(`INSERT INTO sealed_inventory (product_id, quantity, cost, acquired_at) VALUES (?, 1, ?, ?)`).run(r.item_ref, price, nowIso())
+      db.prepare(`INSERT INTO sealed_inventory (product_id, quantity, cost, acquired_at, is_fake) VALUES (?, 1, ?, ?, ?)`).run(r.item_ref, price, nowIso(), isFake ? 1 : 0)
     } else if (kind === 'mystery_slab' && slab) {
       delivered.push(Number(insertRaw.run(slab.card_id, 'normal', 'NM', String(r.id), price, nowIso(), 0, slab.grade).lastInsertRowid))
     } else {
@@ -588,7 +593,9 @@ export function meet(listingId: number, offered?: number): MeetResult {
 
   const basis = price
   const what = kind === 'card' ? `${name} (${r.condition})` : name
-  if (isFake) {
+  if (isFake && kind === 'sealed') {
+    logActivity('local', `🃏 Paid ${r.seller} $${price.toFixed(2)} for "${name}" — the shrink wrap lifts under your thumbnail: COUNTERFEIT PACK. Every card inside is fake. Open it if you want to see the fakes; it cannot be sold or listed.`, -price)
+  } else if (isFake) {
     logActivity('local', `🃏 Paid ${r.seller} $${price.toFixed(2)} for "${name}" — and the second you held it, the corners told the truth: COUNTERFEIT. Real one sells for ${fmt(r.anchor_at_spawn)}. Buylist shops pay a flat $${FAKE_VALUE} for fake cardboard.`, -price)
   } else {
     const verdict = price < r.anchor_at_spawn * 0.75 ? 'The deal of the week.' : price > r.anchor_at_spawn * 1.3 ? 'Overpaid like a tourist.' : 'About right for a parking-lot deal.'
@@ -596,7 +603,7 @@ export function meet(listingId: number, offered?: number): MeetResult {
     logActivity('buy', `Met ${r.seller} (found via ${r.source}) and paid $${price.toFixed(2)} cash for ${what}${reveal}. ${verdict}`, -price)
   }
   const reveal = isFake ? undefined : revealOf(kind, lot, slab, price, r.anchor_at_spawn)
-  return { ok: true, outcome: 'bought', paid: price, card: name, inspected: isFake ? 'fake' : 'genuine', basis, reveal }
+  return { ok: true, outcome: 'bought', paid: price, card: name, inspected: isFake ? 'fake' : 'genuine', fakePack: isFake && kind === 'sealed' ? true : undefined, basis, reveal }
 }
 
 /**
@@ -711,9 +718,12 @@ export function listSealed(productId: string, ask: number): { ok: boolean; error
   // Take the oldest free unit, exactly as the open-pack flow does — a unit
   // pledged to the loan desk is never sellable.
   const row = db
-    .prepare(`SELECT * FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND escrow_loan IS NULL ORDER BY acquired_at ASC LIMIT 1`)
+    .prepare(`SELECT * FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND escrow_loan IS NULL AND COALESCE(is_fake, 0) = 0 ORDER BY acquired_at ASC LIMIT 1`)
     .get(productId) as { id: number; product_id: string; quantity: number; escrow_loan: number | null } | undefined
-  if (!row) return { ok: false, error: 'That sealed item is not on your shelf' }
+  if (!row) {
+    const fake = db.prepare(`SELECT 1 FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND is_fake = 1 LIMIT 1`).get(productId)
+    return { ok: false, error: fake ? 'Counterfeit sealed packs cannot be listed — open it to reveal the fake cards.' : 'That sealed item is not on your shelf' }
+  }
   const allowed = NOT_YET(ask)
   if (!allowed.ok) return allowed
   const existing = db.prepare(`SELECT COUNT(*) n FROM local_listings WHERE inventory_id = ? AND sold = 0 AND expires_at > ?`).get(row.id, nowIso()) as { n: number }

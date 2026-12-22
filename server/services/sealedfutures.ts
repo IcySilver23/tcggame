@@ -75,6 +75,7 @@ export function conditionPriceOf(productId: string, cond: SealedCondition): numb
 function ensureColumns() {
   try { db.exec(`ALTER TABLE sealed_inventory ADD COLUMN condition TEXT NOT NULL DEFAULT 'fresh'`) } catch { /* exists */ }
   try { db.exec(`ALTER TABLE sealed_inventory ADD COLUMN escrow_loan INTEGER`) } catch { /* exists */ }
+  try { db.exec(`ALTER TABLE sealed_inventory ADD COLUMN is_fake INTEGER NOT NULL DEFAULT 0`) } catch { /* exists */ }
   try { db.exec(`CREATE INDEX IF NOT EXISTS idx_sealed_inv_product ON sealed_inventory (product_id)`) } catch { /* exists */ }
 }
 ensureColumns()
@@ -103,11 +104,11 @@ type Lot = { id: number; product_id: string; condition: SealedCondition; quantit
 function freeLots(productId?: string): Lot[] {
   if (productId != null) {
     return db
-      .prepare(`SELECT id, product_id, condition, quantity, cost, acquired_at, escrow_loan FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND escrow_loan IS NULL ORDER BY acquired_at ASC, id ASC`)
+      .prepare(`SELECT id, product_id, condition, quantity, cost, acquired_at, escrow_loan FROM sealed_inventory WHERE product_id = ? AND quantity > 0 AND escrow_loan IS NULL AND COALESCE(is_fake, 0) = 0 ORDER BY acquired_at ASC, id ASC`)
       .all(productId) as Lot[]
   }
   return db
-    .prepare(`SELECT id, product_id, condition, quantity, cost, acquired_at, escrow_loan FROM sealed_inventory WHERE quantity > 0 AND escrow_loan IS NULL ORDER BY acquired_at ASC, id ASC`)
+    .prepare(`SELECT id, product_id, condition, quantity, cost, acquired_at, escrow_loan FROM sealed_inventory WHERE quantity > 0 AND escrow_loan IS NULL AND COALESCE(is_fake, 0) = 0 ORDER BY acquired_at ASC, id ASC`)
     .all() as Lot[]
 }
 
@@ -165,7 +166,7 @@ export function stock(): { rows: StockRow[]; terms: typeof TERMS; activeLoans: n
   // The free Promos Pack from the till is not a traded sealed product: it has
   // no market price, so it stays out of the futures and loan desks.
   const rows = db
-    .prepare(`SELECT product_id, condition, SUM(quantity) AS qty, AVG(cost) AS unit_cost, MAX(CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END) AS is_escrow FROM sealed_inventory WHERE quantity > 0 AND product_id <> ? GROUP BY product_id, condition, CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END`)
+    .prepare(`SELECT product_id, condition, SUM(quantity) AS qty, AVG(cost) AS unit_cost, MAX(CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END) AS is_escrow FROM sealed_inventory WHERE quantity > 0 AND product_id <> ? AND COALESCE(is_fake, 0) = 0 GROUP BY product_id, condition, CASE WHEN escrow_loan IS NOT NULL THEN 1 ELSE 0 END`)
     .all(TILL_PACK_PRODUCT) as { product_id: string; condition: string; qty: number; unit_cost: number; is_escrow: number }[]
   const byId = new Map<string, StockRow>()
   for (const r of rows) {
@@ -603,7 +604,7 @@ export function sealedLoanTick(): void {
   if (getMeta(wearKey) !== '1') {
     setMeta(wearKey, '1')
     const lots = db
-      .prepare(`SELECT id, product_id, quantity FROM sealed_inventory WHERE condition = 'fresh' AND quantity > 0 AND escrow_loan IS NULL ORDER BY id ASC`)
+      .prepare(`SELECT id, product_id, quantity FROM sealed_inventory WHERE condition = 'fresh' AND quantity > 0 AND escrow_loan IS NULL AND COALESCE(is_fake, 0) = 0 ORDER BY id ASC`)
       .all() as { id: number; product_id: string; quantity: number }[]
     let slippedLots = 0
     let slippedUnits = 0

@@ -69,8 +69,15 @@ function profileFor(acquiredVia: string | null): RiskProfile {
   return RISK.default
 }
 
+/** Cards ripped from packs, boxes, decks or breaks are genuine print runs. */
+const PACK_PULL_ORIGINS = new Set([
+  'pack', 'promo', 'till-gift', 'deck', 'pack_battle',
+  'stream', 'live_break', 'live_rios', 'break_house',
+])
+
 /** Counterfeit chance for a card of this value arriving through this channel. */
 export function fakeChanceFor(raw: number, acquiredVia: string | null): number {
+  if (PACK_PULL_ORIGINS.has((acquiredVia ?? '').toLowerCase())) return 0
   if (raw < AUTH_THRESHOLD) return 0
   const p = profileFor(acquiredVia)
   if (raw >= HIGH) return p.high
@@ -184,8 +191,8 @@ export function authDiscountFor(status: string | null): number {
 }
 
 /** The sell-path helper: what this row's market value becomes after the auth haircut. */
-export function haircutValue(marketUsd: number, row: { auth_status: string | null; fake_revealed: number }): number {
-  if (row.fake_revealed) return FAKE_VALUE
+export function haircutValue(marketUsd: number, row: { auth_status: string | null; fake_revealed: number; is_fake?: number }): number {
+  if (row.fake_revealed || row.is_fake) return FAKE_VALUE
   if (row.auth_status === 'authenticated') return marketUsd
   return round2(marketUsd * (1 - authDiscountFor(row.auth_status)))
 }
@@ -837,9 +844,9 @@ export function guardSell(inventoryId: number): string | null {
  * the laundering hole: a hidden fake can never ride the grading reveal into
  * a slab, because every card it could hide on must be authenticated first. */
 export function guardGrading(inventoryId: number): string | null {
-  const r = db.prepare('SELECT card_id, variant, condition, fake_revealed, auth_status FROM inventory WHERE id = ?').get(inventoryId) as { card_id: string; variant: string; condition: string; fake_revealed: number; auth_status: string | null } | undefined
+  const r = db.prepare('SELECT card_id, variant, condition, fake_revealed, is_fake, auth_status FROM inventory WHERE id = ?').get(inventoryId) as { card_id: string; variant: string; condition: string; fake_revealed: number; is_fake: number; auth_status: string | null } | undefined
   if (!r) return null
-  if (r.fake_revealed) return 'No lab will slab a known counterfeit — sell it to the buylist and move on'
+  if (r.fake_revealed || r.is_fake) return 'No lab will slab a known counterfeit — sell it to the buylist and move on'
   if (r.auth_status === 'authenticated') return null
   const raw = valueOf(r.card_id, r.variant || 'normal', (r.condition as Condition) || 'NM')
   if (raw < AUTH_THRESHOLD) return null

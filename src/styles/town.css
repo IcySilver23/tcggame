@@ -395,6 +395,8 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+.dh-venue-select { width: 100%; }
+.dh-venue-select .ui-select-wrap { min-height: 42px; background: var(--panel2); }
 .dh-kicker {
   display: inline-flex;
   align-items: center;

@@ -340,12 +340,12 @@ export function sellToDealer(
     .prepare(
       `SELECT i.*, c.name FROM inventory i JOIN cards c ON c.id = i.card_id WHERE i.id = ? AND i.status = 'collection'`,
     )
-    .get(inventoryId) as { id: number; card_id: string; condition: Condition; graded_grade: string | null; cost_basis: number; name: string; protection: string | null; fake_revealed: number } | undefined
+    .get(inventoryId) as { id: number; card_id: string; condition: Condition; graded_grade: string | null; cost_basis: number; name: string; protection: string | null; fake_revealed: number; is_fake: number } | undefined
   if (!inv) return { ok: false as const, error: 'That card is not in your binder.' }
 
   // AUTH META: the training wall pays a flat dollar for a known fake — the
   // dealer's loupe catches what the player's paid verdict already did.
-  if (inv.fake_revealed) {
+  if (inv.fake_revealed || inv.is_fake) {
     const tx = db.transaction(() => {
       db.prepare('UPDATE game_state SET cash = cash + 1').run()
       db.prepare('UPDATE inventory SET quantity = quantity - 1 WHERE id = ?').run(inv.id)

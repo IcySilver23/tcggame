@@ -6,6 +6,7 @@ import type { SetDetailResponse, SetRow } from '../types'
 import { Icon } from '../ui/icons'
 import { Badge, Button, DensityControl, EmptyState as UiEmptyState, Input, LoadingState, ProgressBar, Select, StatTile } from '../ui/components'
 import { CardInspect, cardRowInspectItem, type InspectItem } from '../ui/CardInspect'
+import { useIsNarrow } from '../lib/use-is-narrow'
 
 /**
  * A set's printing language, as a reader says it. Sets are English unless the
@@ -59,6 +60,9 @@ export function SetsGalleryView() {
   const [lang, setLang] = useState('all')
   const [sort, setSort] = useState('release_desc')
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const narrow = useIsNarrow()
+  const pageSize = narrow ? 12 : 24
+  const [visibleCount, setVisibleCount] = useState(pageSize)
 
   const load = () => {
     setStatus('loading')
@@ -102,6 +106,8 @@ export function SetsGalleryView() {
   const clearFilters = () => {
     setQ(''); setSeries('all'); setLang('all'); setSort('release_desc')
   }
+  const visible = shown.slice(0, visibleCount)
+  useEffect(() => { setVisibleCount(pageSize) }, [q, series, lang, sort, pageSize])
 
   return (
     <div className="cg-page cg-sets-page">
@@ -148,22 +154,29 @@ export function SetsGalleryView() {
                   <option value="cards_asc">Smallest sets</option>
                   <option value="sync_desc">Most synced</option>
                 </Select>
-                <div className="cg-chips" role="group" aria-label="Filter by series">
-                  <button type="button" className={`cg-chip${series === 'all' ? ' is-on' : ''}`} aria-pressed={series === 'all'} onClick={() => setSeries('all')}>
-                    <Icon name="layers" size={13} /> All series
-                  </button>
-                  {seriesList.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className={`cg-chip${series === s ? ' is-on' : ''}`}
-                      aria-pressed={series === s}
-                      onClick={() => setSeries(series === s ? 'all' : s)}
-                    >
-                      {series === s && <Icon name="check" size={13} />} {s}
+                {narrow ? (
+                  <Select aria-label="Filter by series" className="cg-select" value={series} onChange={(e) => setSeries(e.target.value)}>
+                    <option value="all">All series</option>
+                    {seriesList.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </Select>
+                ) : (
+                  <div className="cg-chips" role="group" aria-label="Filter by series">
+                    <button type="button" className={`cg-chip${series === 'all' ? ' is-on' : ''}`} aria-pressed={series === 'all'} onClick={() => setSeries('all')}>
+                      <Icon name="layers" size={13} /> All series
                     </button>
-                  ))}
-                </div>
+                    {seriesList.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className={`cg-chip${series === s ? ' is-on' : ''}`}
+                        aria-pressed={series === s}
+                        onClick={() => setSeries(series === s ? 'all' : s)}
+                      >
+                        {series === s && <Icon name="check" size={13} />} {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {langList.length > 1 && (
                   <div className="cg-chips" role="group" aria-label="Filter by language">
                     <button type="button" className={`cg-chip${lang === 'all' ? ' is-on' : ''}`} aria-pressed={lang === 'all'} onClick={() => setLang('all')}>
@@ -186,7 +199,7 @@ export function SetsGalleryView() {
             </div>
             <div className="cg-toolbar-row cg-toolbar-row-2">
               <div className="cg-toolbar-right">
-                <span className="cg-result">{shown.length} of {sets.length} sets</span>
+                <span className="cg-result">{visible.length < shown.length ? `Showing ${visible.length} of ${shown.length} sets` : `${shown.length} of ${sets.length} sets`}</span>
                 {hasFilters && <button type="button" className="cg-clear" onClick={clearFilters}>Clear filters</button>}
                 {langList.length > 1 && (
                   <span className="cg-result">
@@ -210,7 +223,7 @@ export function SetsGalleryView() {
             </div>
           ) : (
             <div className="cg-sets-grid">
-              {shown.map((s) => {
+              {visible.map((s) => {
                 // The dex read: how far through THIS set you are, not how much of the
                 // catalog has synced. Secret rares count — a finished set is a
                 // finished set, master printings included.
@@ -245,6 +258,16 @@ export function SetsGalleryView() {
                 )
               })}
             </div>
+          )}
+          {visible.length < shown.length && (
+            <button
+              type="button"
+              className="cg-more-btn"
+              onClick={() => setVisibleCount((n) => n + pageSize)}
+            >
+              Show {Math.min(pageSize, shown.length - visible.length)} more sets
+              <span>{visible.length} of {shown.length} shown</span>
+            </button>
           )}
         </>
       )}

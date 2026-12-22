@@ -37,10 +37,10 @@ export function ProfileView({ onOpenChangelog, whatsNewCount = 0 }: { onOpenChan
 
   const go = (hash: string) => { window.location.hash = hash }
   const shortcuts: Shortcut[] = [
-    { id: 'settings', label: 'Settings', desc: 'Theme, game pace, sound, accessibility and save tools.', icon: 'settings', hash: '#/settings' },
     { id: 'achievements', label: 'Achievements', desc: 'Every goal you have reached and what comes next.', icon: 'trophy', hash: '#/achievements' },
     { id: 'pulls', label: 'Pull History', desc: 'Every pack you have opened and what came out.', icon: 'clock', hash: '#/pulls-history' },
     { id: 'academy', label: "Collector's Academy", desc: 'Short lessons that pay out when each chapter is done.', icon: 'academy', hash: '#/academy', badge: state.academyReady },
+    { id: 'settings', label: 'Settings', desc: 'Theme, game pace, sound, accessibility and save tools.', icon: 'settings', hash: '#/settings' },
     { id: 'whats-new', label: "What's New", desc: 'Recent updates and the full changelog.', icon: 'sparkles', badge: whatsNewCount, action: 'whats-new' },
   ]
 

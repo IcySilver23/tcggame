@@ -54,7 +54,7 @@ export function currentTotals(): Totals {
   }
 
   let sealed = 0
-  const sealedRows = db.prepare(`SELECT product_id, quantity, cost, condition FROM sealed_inventory`).all() as { product_id: string; quantity: number; cost: number; condition: string }[]
+  const sealedRows = db.prepare(`SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0`).all() as { product_id: string; quantity: number; cost: number; condition: string }[]
   for (const r of sealedRows) {
     const condMult = sealedConditionMult(sealedPriceDetail(r.product_id).oopMonths, r.condition === 'worn' ? 'worn' : 'fresh')
     sealed += r.quantity * (sealedPriceOf(r.product_id).market || r.cost) * condMult // market value at condition — sealed appreciates
@@ -167,7 +167,7 @@ function reconstructWeeks(): void {
     )
     .all() as { id: number; card_id: string; variant: string; condition: string; quantity: number; graded_grade: string | null; acquired_at: string; cost_basis: number; sold_at: string | null }[]
   const sealedRows = db
-    .prepare(`SELECT quantity, cost, acquired_at FROM sealed_inventory`)
+    .prepare(`SELECT quantity, cost, acquired_at FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0`)
     .all() as { quantity: number; cost: number; acquired_at: string }[]
 
   // Historical raw price of a card at a cut time, from stored price history.
