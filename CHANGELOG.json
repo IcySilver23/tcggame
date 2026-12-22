@@ -1,14 +1,28 @@
 {
  "entries": [
   {
+   "version": "1.1.8",
+   "date": "2026-12-22",
+   "title": "Promo products now hold their packs",
+   "highlights": [
+    "Promo tins, boxes and collections now include their published booster packs when you buy and open them.",
+    "Visible promo products that were missing packs now show their pack count and open every wrapper in the shop.",
+    "Pack counts come from Bulbapedia product pages; pack sets or mixes are modelled where the page is not explicit.",
+    "Decks, Trainer Kits and promo-only collections still hand over only their promo cards."
+   ],
+   "features": [
+    "Promo products with a published booster count now hold those packs and open them in the same box ceremony as other sealed product. Opening a promo box grants the recorded promos, then rips every pack inside.",
+    "Every visible promo tin, box, blister and collection that was missing packs now has them, from Shining Fates tins and Charizard ex collections to older XY, Sun & Moon, Sword & Shield and Mega Evolution boxes.",
+    "Pack counts are read from Bulbapedia's TCG Series merchandise pages. Expansion sets and mixes are modelled: the page's named expansions are used when listed, otherwise the expansion in the product name, otherwise the newest main expansion on shelves at the product's release date. Each product description says which packs are modelled.",
+    "Decks, theme decks, Trainer Kits and promo-only collections that no source lists with boosters keep their promo-only opening. Products with no published pack count are left unchanged, and existing saves update when the game starts."
+   ]
+  },
+  {
    "version": "1.1.7",
    "date": "2026-12-22",
    "title": "A lighter Chain and Consignment counter",
    "highlights": [
-    "The Chain and Consignment tabs are now compact, with summary tiles in place of long paragraphs.",
-    "Store shelves and recent sales sit inside folded sections, so Chain opens without walls of text.",
-    "Consignment's counter list and history now fold away, leaving offers and key numbers on screen.",
-    "Hiring lists in Chain drop their long blurbs while keeping pay, stars and actions."
+    "The Chain and Consignment tabs are now compact, with summary tiles in place of long paragraphs."
    ],
    "features": [
     "The Chain header now shows three summary tiles (Revenue, Rent & wages, Net this week) and a short locations and pool line. Each store card replaces its three stacked panels with four compact stats (week net, leak risk, lifetime, shelf) and one short status line for revenue, costs, audits and trucks.",

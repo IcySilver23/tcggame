@@ -11,6 +11,8 @@
 // invented packs. Blisters and single-set tins whose expansion is named in the
 // product name use the era pack count from the matching row below.
 
+import { PROMO_PACK_PLANS, PROMO_PACK_PLANS_BY_ID } from './promo-pack-plans'
+
 export type PromoPackMix = { setId: string; packs: number; cardsPerPack?: number }
 
 export type PromoContents = {
@@ -293,7 +295,7 @@ export const PROMO_PACK_MIX: Record<string, PromoPackMix[]> = {
 }
 
 export function promoPackMix(productId: string): PromoPackMix[] | null {
-  return PROMO_PACK_MIX[productId] ?? null
+  return PROMO_PACK_MIX[productId] ?? PROMO_PACK_PLANS_BY_ID[productId] ?? null
 }
 
 const BLISTER_PACKS: Record<string, number> = {
@@ -334,6 +336,8 @@ export function promoContentsFor(
   const key = name.trim().toLowerCase()
   const explicit = PROMO_CONTENTS[key]
   if (explicit) return finish(explicit)
+  const planned = PROMO_PACK_PLANS[key]
+  if (planned) return finish(planned)
 
   const trimmed = name.trim().replace(/\*+$/, '')
 
