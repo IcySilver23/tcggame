@@ -115,7 +115,7 @@ function mobileFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Resp
 
 function startWorker(): Promise<void> {
   return new Promise((resolve, reject) => {
-    worker = new Worker('/mobile-worker.js')
+    worker = new Worker(`${import.meta.env.BASE_URL}mobile-worker.js`)
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
       const msg = event.data
       if (!msg) return

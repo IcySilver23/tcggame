@@ -2,7 +2,7 @@
 // both read a small version file hosted beside the APK.
 import { api } from './api'
 
-export const APP_SITE_URL = 'https://tcglife-gquy19-preview.freebuff.site/'
+export const APP_SITE_URL = 'https://icysilver23.github.io/tcggame/'
 export const ANDROID_APK_DOWNLOAD_URL = `${APP_SITE_URL}TCG-Life-Android.apk`
 const MANIFEST_URL = `${APP_SITE_URL}android-latest.json`
 

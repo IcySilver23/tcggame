@@ -32,7 +32,7 @@ const scope = self as unknown as {
 const DB_NAME = 'tcglife-mobile'
 const STORE = 'files'
 const SAVE_KEY = 'save'
-const SEED_URL = '/catalog-seed.bin'
+const SEED_URL = new URL('catalog-seed.bin', (self as unknown as { location: { href: string } }).location.href).href
 
 let appFetch: ((req: Request) => Response | Promise<Response>) | null = null
 let saveTimer: ReturnType<typeof setTimeout> | null = null

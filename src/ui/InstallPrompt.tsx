@@ -6,7 +6,7 @@ import { useStore } from '../store'
 import { Icon } from './icons'
 
 const DISMISS_KEY = 'tcglife.installBannerDismissed'
-const APK_URL = '/TCG-Life-Android.apk'
+const APK_URL = `${import.meta.env.BASE_URL}TCG-Life-Android.apk`
 
 /** One-tap phone download banner: the APK file on Android, and the browser
  *  install prompt or home-screen steps where that is what the platform allows. */

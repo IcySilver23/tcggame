@@ -523,7 +523,10 @@ export default function App() {
   // Routing: hash-first (#/view), with path-fallback for packaged mode where
   // the server SPA-serves deep links like /buylist. Path mode re-render comes
   // from popstate; the render is derived, so a plain reload also works.
-  const pathRoute = window.location.pathname.replace(/^\//, '')
+  const basePath = import.meta.env.BASE_URL
+  const pathRoute = window.location.pathname.startsWith(basePath)
+    ? window.location.pathname.slice(basePath.length)
+    : window.location.pathname.replace(/^\//, '')
   const hash = window.location.hash.replace('#/', '') || pathRoute
   const [rawRoute, rawParam] = hash.split('/') as [string, string?]
   // The seven venues used to be routes of their own, and the feed still

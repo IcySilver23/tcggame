@@ -62,7 +62,7 @@ fs.writeFileSync(
   path.join(root, 'dist/android-latest.json'),
   JSON.stringify({
     version: pkg.version,
-    apkUrl: 'https://tcglife-gquy19-preview.freebuff.site/TCG-Life-Android.apk',
+    apkUrl: 'https://icysilver23.github.io/tcggame/TCG-Life-Android.apk',
   }, null, 2) + '\n',
 )
 console.log(`phone server ready: dist/mobile-worker.js + dist/catalog-seed.bin (${(gz.length / 1048576).toFixed(1)} MB) + dist/android-latest.json (v${pkg.version})`)

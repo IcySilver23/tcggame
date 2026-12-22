@@ -31,8 +31,8 @@ you, and the market does not care how much you paid.
 
 **Current version: TCG Life 1.0.11.** Play on your phone or in a browser:
 
-- **Hosted website:** [tcglife-gquy19-preview.freebuff.site](https://tcglife-gquy19-preview.freebuff.site/)
-  works on a computer or phone browser.
+- **Hosted website:** [icysilver23.github.io/tcggame](https://icysilver23.github.io/tcggame/)
+  works on a computer or phone browser (hosted with GitHub Pages).
 - **Android app:** download
   [TCG-Life-Android-1.0.11.apk](https://github.com/IcySilver23/tcggame/releases/download/v1.0.11/TCG-Life-Android-1.0.11.apk)
   from the [v1.0.11 release](https://github.com/IcySilver23/tcggame/releases/tag/v1.0.11),

@@ -2,13 +2,19 @@
 // the installed app opens quickly and still paints when the network drops.
 // API calls are never cached: the save lives on the TCG Life server.
 const CACHE = 'tcglife-shell-v5'
+// Works at the site root and under a GitHub Pages project path (/tcggame/).
+const BASE = new URL(self.registration.scope).pathname
 const SHELL = [
-  '/',
-  '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
+  BASE,
+  `${BASE}manifest.webmanifest`,
+  `${BASE}icons/icon-192.png`,
+  `${BASE}icons/icon-512.png`,
+  `${BASE}icons/apple-touch-icon.png`,
 ]
+
+function baseRelative(url) {
+  return url.pathname.startsWith(BASE) ? url.pathname.slice(BASE.length) : null
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -17,8 +23,8 @@ self.addEventListener('install', (event) => {
       // Phone-only play needs the local server and its card catalogue offline.
       // Best effort: a desktop-only server that has not built these yet must
       // still register the service worker for the shell.
-      for (const url of ['/mobile-worker.js', '/catalog-seed.bin']) {
-        try { await cache.add(new Request(url, { cache: 'no-store' })) } catch { /* built by npm run build */ }
+      for (const name of ['mobile-worker.js', 'catalog-seed.bin']) {
+        try { await cache.add(new Request(`${BASE}${name}`, { cache: 'no-store' })) } catch { /* built by npm run build */ }
       }
     }).then(() => self.skipWaiting()),
   )
@@ -40,7 +46,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/')) return
-  if (url.pathname === '/android-latest.json') return
+  const rel = baseRelative(url)
+  if (rel === 'android-latest.json') return
 
   if (req.mode === 'navigate') {
     event.respondWith(
@@ -48,18 +55,20 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res.ok) {
             const copy = res.clone()
-            caches.open(CACHE).then((cache) => cache.put('/', copy)).catch(() => {})
+            caches.open(CACHE).then((cache) => cache.put(BASE, copy)).catch(() => {})
           }
           return res
         })
-        .catch(async () => (await caches.match('/')) || Response.error()),
+        .catch(async () => (await caches.match(BASE)) || Response.error()),
     )
     return
   }
 
+  if (rel === null) return
+
   // The on-device server and card catalogue get fresh files when online and
   // cached copies offline.
-  if (url.pathname === '/mobile-worker.js' || url.pathname === '/catalog-seed.bin') {
+  if (rel === 'mobile-worker.js' || rel === 'catalog-seed.bin') {
     event.respondWith(
       fetch(req)
         .then((res) => {

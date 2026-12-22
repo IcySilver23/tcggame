@@ -439,7 +439,7 @@ export function SettingsView() {
           <div className="row pwa-install-row">
             <a
               className="ui-btn ui-btn-primary icon-label"
-              href="/TCG-Life-Android.apk"
+              href={`${import.meta.env.BASE_URL}TCG-Life-Android.apk`}
               download="TCG-Life-Android.apk"
             >
               <Icon name="download" size={14} /> Download APK
