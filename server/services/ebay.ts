@@ -4,6 +4,7 @@ import * as deliveries from './deliveries'
 import { valueOf, resolvePrice, liquidityFactor, round2, CONDITION_MULT, type Condition } from './market'
 import { cleanupSlotsForInventory } from './binders'
 import { append as pnlAppend } from './pnl'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // 📦 BidBay (Phase 5) — the online storefront. List anything from the binder
@@ -20,6 +21,9 @@ const MIN_DISCOUNT = 0.06 // snipers only pounce at 6%+ under market
 const EPS = 1e-9 // FP guard: an ask at exactly the 6% line must still sell (1 - 9.4/10 = 0.05999999…)
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)]
 const U = (a: number, b: number): number => a + Math.random() * (b - a)
+function cardName(cardId: string): string {
+  return (db.prepare('SELECT name FROM cards WHERE id = ?').get(cardId) as { name: string } | undefined)?.name ?? cardId
+}
 const BUYER_NAMES = ['Kyle', 'Amara', 'Theo', 'Sofia', 'Dev', 'Nina', 'Marcus', 'Ellie', 'Raj', 'June', 'Wes', 'Cora', 'Priya', 'Omar', 'Lena', 'Tash']
 const HAPPY = [
   'Exactly as described. A+',
@@ -109,6 +113,8 @@ export function list(inventoryId: number, ask: number): { ok: boolean; error?: s
     | { id: number; card_id: string; variant: string; condition: string; quantity: number; graded_grade: string | null }
     | undefined
   if (!row) return { ok: false, error: 'Card is not in your collection' }
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return { ok: false, error: deckErr }
   if (row.graded_grade) return { ok: false, error: 'Graded slabs sell at the auction house — BidBay is for raw cardboard' }
   // AUTH META: known fakes trade nowhere but the training wall.
   const fakeRow = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined
@@ -293,11 +299,29 @@ export function buyMarket(id: number): { ok: boolean; error?: string } {
   if (cash < gross) return { ok: false, error: `Not enough cash — ${l.quantity > 1 ? `${l.quantity}× ` : ''}the lot costs $${gross.toFixed(2)}` }
   db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(gross)
   const etaDays = 1 + (Math.random() < 0.4 ? 1 : 0)
-  deliveries.schedule({ cardId: l.card_id, variant: l.variant, condition: l.condition, quantity: l.quantity, costBasis: gross, via: 'ebay', seller: l.seller, etaDays })
+  deliveries.schedule({ cardId: l.card_id, variant: l.variant, condition: l.condition, quantity: l.quantity, costBasis: gross, via: 'ebay', seller: l.seller, etaDays, prebuyKey: `ebay:${l.id}` })
   db.prepare(`DELETE FROM ebay_market WHERE id = ?`).run(l.id)
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(l.card_id) as { name: string }).name
   logActivity('ebay', `You sniped ${l.quantity > 1 ? `${l.quantity}× ` : ''}${name} from ${l.seller} at $${l.ask.toFixed(2)}/ea ($${gross.toFixed(2)}) — lands in ~${etaDays} game-day${etaDays === 1 ? '' : 's'}.`, -gross)
   return { ok: true }
+}
+
+/** Pre-buy hand inspection for a BidBay NPC market listing. */
+export async function prebuyInspectMarket(id: number) {
+  const l = db.prepare(`SELECT * FROM ebay_market WHERE id = ? AND expires_at > ?`).get(id, nowIso()) as MarketRow | undefined
+  if (!l) return { ok: false as const, error: 'That listing is gone.' }
+  if (l.quantity !== 1) return { ok: false as const, error: 'Hand inspection works on single copies — this listing is a multi-card lot.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`ebay:${l.id}`, { cardId: l.card_id, variant: l.variant, condition: l.condition, via: 'ebay' })
+}
+
+/** Pre-buy hand inspection for a live BidBay NPC auction lot. */
+export async function prebuyInspectNpcAuction(id: number) {
+  const a = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ? AND status = 'live'`).get(id) as NpcAuctionRow | undefined
+  if (!a) return { ok: false as const, error: 'That lot is gone.' }
+  if (a.quantity !== 1) return { ok: false as const, error: 'Hand inspection works on single copies — this lot has multiple cards.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`ebaynpcauc:${a.id}`, { cardId: a.card_id, variant: 'normal', condition: a.condition, via: 'ebay' })
 }
 
 export function ebayTick() {
@@ -440,9 +464,69 @@ function markTaught() {
 // one more bidder. The snipe guard (house rules) applies here too.
 // ---------------------------------------------------------------------------
 
-const BIDDER_NAMES = ['Grady', 'Marge', 'Ollie', 'Petra', 'Silas', 'Nadia', 'Gus', 'Winnie', 'Hank', 'Dee', 'Rufus', 'Lola', 'Casper', 'Mabel']
+type EbayRivalStyle = 'casual' | 'steady' | 'collector' | 'sniper' | 'desperate'
+type EbayRivalRow = {
+  id: number; auction_id: number; name: string; style: EbayRivalStyle
+  max_bid: number; bids_made: number; created_at: string
+}
+const EBAY_RIVAL_NAMES: Record<EbayRivalStyle, string[]> = {
+  casual: ['Marge', 'Gus', 'Winnie', 'Dee'],
+  steady: ['Grady', 'Ollie', 'Silas', 'Nadia', 'Hank'],
+  collector: ['Petra', 'Rufus', 'Lola'],
+  sniper: ['Casper', 'Mabel'],
+  desperate: ['TurboTom', 'NeedItNowNate'],
+}
+const BIDDER_NAMES = Object.values(EBAY_RIVAL_NAMES).flat()
+const EBAY_STYLE_POOL: EbayRivalStyle[] = ['casual', 'casual', 'steady', 'steady', 'collector', 'sniper', 'desperate']
+const EBAY_PREMIER_STYLE_POOL: EbayRivalStyle[] = ['steady', 'collector', 'collector', 'sniper', 'sniper', 'desperate', 'desperate']
 const EA_AUCTION_MS = 240_000 // ~12 market ticks — enough room for a real war
 const EA_FEE_RATE = 0.15 // auction houses take a bigger cut than fixed-price
+
+function ebayNextBid(price: number) {
+  return round2(Math.max(price + 0.25, price * 1.05))
+}
+
+function rollBidderCount(weights: number[]) {
+  const roll = Math.random()
+  let sum = 0
+  for (let i = 0; i < weights.length; i++) {
+    sum += weights[i]
+    if (roll < sum) return i
+  }
+  return weights.length - 1
+}
+
+/** Give a BidBay lot its persistent rival roster. Zero rivals = the lot goes
+ *  unnoticed. Hidden limits are anchored to real market, then skewed by style. */
+function seedEbayAuctionRivals(auctionId: number, reference: number, table: 'ebay_auction_rivals' | 'ebay_npc_rivals', start: number, premier = false) {
+  const weights = premier ? [0.05, 0.15, 0.3, 0.3, 0.2] : [0.18, 0.28, 0.28, 0.18, 0.08]
+  const count = rollBidderCount(weights)
+  const styles = premier ? EBAY_PREMIER_STYLE_POOL : EBAY_STYLE_POOL
+  const used = new Set<string>()
+  const ins = db.prepare(`INSERT INTO ${table} (auction_id, name, style, max_bid, created_at) VALUES (?, ?, ?, ?, ?)`)
+  const setSeeded = table === 'ebay_auction_rivals'
+    ? db.prepare(`UPDATE ebay_auctions SET rivals_seeded = 1 WHERE id = ?`)
+    : db.prepare(`UPDATE ebay_npc_auctions SET rivals_seeded = 1 WHERE id = ?`)
+  db.transaction(() => {
+    for (let i = 0; i < count; i++) {
+      const style = pick(styles)
+      const names = EBAY_RIVAL_NAMES[style].filter((n) => !used.has(n))
+      if (names.length === 0) continue
+      const name = pick(names)
+      used.add(name)
+      const mult = {
+        casual: U(0.45, 0.85),
+        steady: U(0.75, 1.08),
+        collector: U(0.95, 1.35),
+        sniper: U(0.85, 1.28),
+        desperate: U(1.05, 1.6),
+      }[style]
+      const max = round2(Math.max(start, reference * mult * U(0.92, 1.08)))
+      ins.run(auctionId, name, style, max, nowIso())
+    }
+    setSeeded.run(auctionId)
+  })()
+}
 
 export type EbayAuctionRow = {
   id: number
@@ -456,11 +540,13 @@ export type EbayAuctionRow = {
   bid_count: number
   leader: string | null
   extended: number
+  rivals_seeded: number
   status: string
   fee: number | null
   shipping: number | null
   net: number | null
   paid: number
+  listed_at: string
   closes_at: string
   ships_at: string | null
   name?: string
@@ -476,6 +562,8 @@ export function startAuction(inventoryId: number, startBid?: number): { ok: bool
     | { id: number; card_id: string; variant: string; condition: string; quantity: number; graded_grade: string | null }
     | undefined
   if (!row) return { ok: false, error: 'Card is not in your collection' }
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return { ok: false, error: deckErr }
   if (row.graded_grade) return { ok: false, error: 'Graded slabs belong at the auction house — BidBay is raw cardboard' }
   // AUTH META: known fakes trade nowhere but the training wall.
   const fakeRow = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined
@@ -493,10 +581,11 @@ export function startAuction(inventoryId: number, startBid?: number): { ok: bool
   const auto = round2(market * (0.25 + Math.random() * 0.2))
   const start = startBid != null && startBid > 0 ? round2(startBid) : auto
   if (start >= market * 0.8) return { ok: false, error: `Opening bid too greedy — keep it under ~$${round2(market * 0.8).toFixed(2)} or just list it fixed-price` }
-  db.prepare(
+  const res = db.prepare(
     `INSERT INTO ebay_auctions (inventory_id, card_id, variant, condition, quantity, start, market_at_list, listed_at, closes_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(row.id, row.card_id, row.variant || 'normal', row.condition, row.quantity, start, market, nowIso(), new Date(Date.now() + EA_AUCTION_MS).toISOString())
+  seedEbayAuctionRivals(Number(res.lastInsertRowid), round2(market * row.quantity), 'ebay_auction_rivals', start)
   cleanupSlotsForInventory([row.id])
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(row.card_id) as { name: string }).name
   logActivity('ebay', `🔨 ${row.quantity > 1 ? `${row.quantity}× ` : ''}${name} on the BidBay block — opening $${start.toFixed(2)} (market $${market.toFixed(2)}). The room is warming up…`, 0)
@@ -533,46 +622,98 @@ export function cancelEbayAuction(id: number): { ok: boolean; error?: string } {
   return { ok: true }
 }
 
-/** The room: each tick, bidders weigh in. Heat — momentum from recent bids —
- *  drives how many raise, how aggressively they jump, and recruits one more
- *  bidder per fresh bid. A card the room wants can run well past market. */
+/** One rival challenges the current leader using hidden proxy rules. */
+function ebayRivalChallenge(a: EbayAuctionRow, rival: EbayRivalRow): boolean {
+  if (a.status !== 'live' || a.leader === rival.name) return false
+  const now = Date.now()
+  const msLeft = new Date(a.closes_at).getTime() - now
+  if (msLeft <= 0) return false
+  const opening = a.bid_count === 0 || !a.leader
+  const needed = opening ? a.start : ebayNextBid(a.current_bid)
+  if (rival.max_bid < needed) return false
+  let price: number
+  let newLeader: string
+  if (opening) {
+    price = a.start
+    newLeader = rival.name
+  } else {
+    const leader = db.prepare(`SELECT * FROM ebay_auction_rivals WHERE auction_id = ? AND name = ? LIMIT 1`).get(a.id, a.leader) as EbayRivalRow | undefined
+    const leaderMax = leader?.max_bid ?? a.current_bid
+    if (rival.max_bid > leaderMax) {
+      price = round2(Math.max(a.current_bid, Math.min(rival.max_bid, ebayNextBid(leaderMax))))
+      newLeader = rival.name
+    } else {
+      price = round2(Math.min(leaderMax, Math.max(a.current_bid, ebayNextBid(rival.max_bid))))
+      newLeader = a.leader!
+    }
+    if (price <= a.current_bid && newLeader === a.leader) return false
+  }
+  let closes = a.closes_at
+  let didExtend = false
+  // House snipe guard: a late bid extends the lot once.
+  if (msLeft < 30_000 && !a.extended) {
+    closes = new Date(now + 30_000).toISOString()
+    didExtend = true
+  }
+  db.prepare(
+    `UPDATE ebay_auctions SET current_bid = ?, bid_count = bid_count + 1, leader = ?, closes_at = ?, extended = extended + ? WHERE id = ?`,
+  ).run(price, newLeader, closes, didExtend ? 1 : 0, a.id)
+  db.prepare(`UPDATE ebay_auction_rivals SET bids_made = bids_made + 1 WHERE id = ?`).run(rival.id)
+  const oldLeader = a.leader
+  const from = opening ? null : newLeader === oldLeader ? rival.name : oldLeader
+  bidChatter(a, from, newLeader, price, opening, didExtend)
+  return true
+}
+
+/** The room: persistent rival bidders act by style. Casual bidders may notice
+ *  early and bid once, steady ones raise in steps, desperate ones answer each
+ *  tick, and snipers wait for the final seconds. Some lots draw nobody at all. */
 function ebayAuctionTick() {
+  const now = Date.now()
+  const tickSlot = Math.floor(now / 20_000)
   const live = db.prepare(`SELECT * FROM ebay_auctions WHERE status = 'live' AND closes_at > ?`).all(nowIso()) as EbayAuctionRow[]
-  for (const a of live) {
-    if (a.bid_count === 0) {
-      // Cold room: nothing until someone cracks and takes the opening bid.
-      if (Math.random() < 0.28) {
-        const openBidder = pick(BIDDER_NAMES)
-        db.prepare(`UPDATE ebay_auctions SET current_bid = ?, bid_count = 1, leader = ? WHERE id = ?`).run(a.start, openBidder, a.id)
-        bidChatter(a, null, openBidder, a.start, true)
+  for (let raw of live) {
+    if (!raw.rivals_seeded) {
+      seedEbayAuctionRivals(raw.id, round2(raw.market_at_list * raw.quantity), 'ebay_auction_rivals', raw.start)
+      raw = db.prepare(`SELECT * FROM ebay_auctions WHERE id = ?`).get(raw.id) as EbayAuctionRow
+    }
+    const a = raw
+    const msLeft = new Date(a.closes_at).getTime() - now
+    const age = now - new Date(a.listed_at).getTime()
+    const rivals = db.prepare(`SELECT * FROM ebay_auction_rivals WHERE auction_id = ? ORDER BY id`).all(a.id) as EbayRivalRow[]
+    if (rivals.length === 0) continue
+    const current = a.bid_count === 0 ? a.start : a.current_bid
+    const needed = a.bid_count === 0 ? a.start : ebayNextBid(a.current_bid)
+    const canAct = (r: EbayRivalRow) => {
+      if (r.name === a.leader) return false
+      if (r.max_bid < needed) return false
+      switch (r.style) {
+        case 'desperate':
+          return age >= 20_000
+        case 'sniper':
+          return msLeft > 0 && msLeft <= 30_000
+        case 'casual':
+          return r.bids_made === 0 && age >= 20_000 && (tickSlot + r.id) % 3 === 0
+        case 'steady':
+          return age >= 40_000 && (tickSlot + r.id) % 2 === 0
+        case 'collector':
+          return age >= 30_000 && (tickSlot + r.id) % 2 === 0
       }
-      continue
     }
-    const heat = Math.min(2.5, 0.6 + a.bid_count * 0.18)
-    const market = a.market_at_list * a.quantity
-    const roomCap = market * (1.1 + Math.random() * 0.7) // the room's collective ceiling tonight
-    const current = a.current_bid
-    if (current >= roomCap) continue // the room has spent what it will spend
-    const increment = Math.max(0.25, round2(current * (0.04 + Math.random() * 0.05) * heat))
-    const next = round2(Math.min(current + increment, roomCap))
-    if (next <= current) continue
-    // Bidder count grows with heat: each fresh bid recruits one more looker.
-    const activeBidders = Math.min(BIDDER_NAMES.length, 2 + Math.floor(a.bid_count * 0.7))
-    const raiseChance = Math.min(0.9, 0.45 * heat * (0.8 + activeBidders * 0.05))
-    if (Math.random() >= raiseChance) continue
-    let newLeader = a.leader
-    for (let tries = 0; tries < 4 && newLeader === a.leader; tries++) newLeader = pick(BIDDER_NAMES)
-    if (newLeader === a.leader || newLeader == null) continue
-    // House snipe guard: a late bid extends the lot once, exactly like the house.
-    const msLeft = new Date(a.closes_at).getTime() - Date.now()
-    let closes = a.closes_at
-    if (msLeft < 30_000 && !a.extended) {
-      closes = new Date(Date.now() + 30_000).toISOString()
-      db.prepare(`UPDATE ebay_auctions SET extended = 1 WHERE id = ?`).run(a.id)
-      bidChatter(a, a.leader, newLeader, next, false, true)
+    const order: EbayRivalStyle[] = msLeft <= 30_000
+      ? ['sniper', 'desperate', 'collector', 'steady', 'casual']
+      : ['desperate', 'collector', 'steady', 'casual', 'sniper']
+    let challenger: EbayRivalRow | undefined
+    for (const style of order) {
+      const group = rivals.filter((r) => r.style === style && canAct(r))
+      if (group.length > 0) {
+        challenger = group[tickSlot % group.length]
+        break
+      }
     }
-    db.prepare(`UPDATE ebay_auctions SET current_bid = ?, bid_count = bid_count + 1, leader = ?, closes_at = ? WHERE id = ?`).run(next, newLeader, closes, a.id)
-    if (closes === a.closes_at) bidChatter(a, a.leader, newLeader, next, false)
+    if (!challenger) continue
+    const latest = db.prepare(`SELECT * FROM ebay_auctions WHERE id = ?`).get(a.id) as EbayAuctionRow
+    if (latest.status === 'live') ebayRivalChallenge(latest, challenger)
   }
   // Hammer: settle live lots whose clock ran out (bid or no bid).
   const done = db.prepare(`SELECT * FROM ebay_auctions WHERE status = 'live' AND closes_at <= ?`).all(nowIso()) as EbayAuctionRow[]
@@ -651,9 +792,11 @@ export type NpcAuctionRow = {
   my_escrow: number
   my_max: number
   bid_count: number
+  rivals_seeded: number
   status: string
   hammer: number | null
   winner: string | null
+  listed_at: string
   closes_at: string
   name?: string
   image_small?: string | null
@@ -677,10 +820,11 @@ function seedNpcAuctions() {
   for (const r of rows) {
     const market = round2(r.market)
     const open = round2(market * (0.4 + Math.random() * 0.2))
-    db.prepare(
+    const res = db.prepare(
       `INSERT INTO ebay_npc_auctions (card_id, condition, quantity, market_at_list, current_bid, min_next, listed_at, closes_at)
        VALUES (?, 'NM', 1, ?, ?, ?, ?, ?)`,
     ).run(r.id, market, open, round2(open), nowIso(), new Date(Date.now() + NPC_AUCTION_MS).toISOString())
+    seedEbayAuctionRivals(Number(res.lastInsertRowid), market, 'ebay_npc_rivals', open)
     const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(r.id) as { name: string }).name
     logActivity('ebay', `🔨 ${name} is on the block at $${open.toFixed(2)} (market $${market.toFixed(2)}) — bidding is open.`, 0)
   }
@@ -688,116 +832,247 @@ function seedNpcAuctions() {
 
 /** Live NPC lots for the UI, soonest hammer first. */
 export function listNpcAuctions() {
-  return db
+  const rows = db
     .prepare(
       `SELECT na.*, c.name, c.image_small, s.name AS set_name
        FROM ebay_npc_auctions na JOIN cards c ON c.id = na.card_id LEFT JOIN sets s ON s.id = c.set_id
        WHERE na.status = 'live' ORDER BY na.closes_at ASC`,
     )
     .all() as NpcAuctionRow[]
+  for (const a of rows) {
+    if (!a.rivals_seeded) {
+      seedEbayAuctionRivals(a.id, a.market_at_list * a.quantity, 'ebay_npc_rivals', a.current_bid)
+    }
+  }
+  return rows
 }
 
-/** Your proxy bid: escrow the max, pay only one increment over the rival.
- *  Outbid later = instant refund. The real eBay feel. */
-export function bidNpcAuction(id: number, maxBid: number): { ok: boolean; error?: string; message?: string } {
-  const a = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ? AND status = 'live'`).get(id) as NpcAuctionRow | undefined
+/** One rival challenges the current leader of an NPC lot. Player proxy
+ *  escrow holds the lead up to the hidden max, or refunds on an outbid. */
+function npcRivalChallenge(a: NpcAuctionRow, rival: EbayRivalRow) {
+  if (a.status !== 'live' || a.leader === rival.name) return null
+  const now = Date.now()
+  const msLeft = new Date(a.closes_at).getTime() - now
+  if (msLeft <= 0) return null
+  const opening = a.bid_count === 0 || !a.leader
+  const needed = opening ? a.current_bid : ebayNextBid(a.current_bid)
+  if (rival.max_bid < needed) return null
+  let price: number
+  let newLeader: string
+  let outbidPlayer = false
+  if (a.leader === 'you') {
+    // The max is backed only while the wallet can cover the top-up. If the
+    // player spent cash elsewhere, the affordable max becomes the real wall.
+    const cash = (db.prepare(`SELECT cash FROM game_state WHERE id = 1`).get() as { cash: number }).cash
+    const playerMax = Math.min(
+      a.my_max > 0 ? a.my_max : a.current_bid,
+      round2(a.my_escrow + Math.max(0, cash)),
+    )
+    if (rival.max_bid > playerMax) {
+      price = round2(Math.max(needed, Math.min(rival.max_bid, ebayNextBid(playerMax))))
+      newLeader = rival.name
+      outbidPlayer = true
+    } else {
+      price = round2(Math.max(a.current_bid, Math.min(playerMax, ebayNextBid(rival.max_bid))))
+      newLeader = 'you'
+      if (price <= a.current_bid) return null
+    }
+  } else if (opening) {
+    price = a.current_bid
+    newLeader = rival.name
+  } else {
+    const leader = db.prepare(`SELECT * FROM ebay_npc_rivals WHERE auction_id = ? AND name = ? LIMIT 1`).get(a.id, a.leader) as EbayRivalRow | undefined
+    const leaderMax = leader?.max_bid ?? a.current_bid
+    if (rival.max_bid > leaderMax) {
+      price = round2(Math.max(a.current_bid, Math.min(rival.max_bid, ebayNextBid(leaderMax))))
+      newLeader = rival.name
+    } else {
+      price = round2(Math.min(leaderMax, Math.max(a.current_bid, ebayNextBid(rival.max_bid))))
+      newLeader = a.leader!
+    }
+    if (price <= a.current_bid && newLeader === a.leader) return null
+  }
+  let closes = a.closes_at
+  let didExtend = false
+  if (msLeft < 30_000 && getMeta(`npcSnipe:${a.id}`) !== '1') {
+    setMeta(`npcSnipe:${a.id}`, '1')
+    closes = new Date(now + 30_000).toISOString()
+    didExtend = true
+  }
+  const name = cardName(a.card_id)
+  if (outbidPlayer) {
+    const refund = a.my_escrow
+    if (refund > 0) db.prepare(`UPDATE game_state SET cash = cash + ? WHERE id = 1`).run(refund)
+    db.prepare(
+      `UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, leader = ?, my_escrow = 0, my_max = 0,
+       bid_count = bid_count + 1, closes_at = ? WHERE id = ?`,
+    ).run(price, ebayNextBid(price), newLeader, closes, a.id)
+    db.prepare(`UPDATE ebay_npc_rivals SET bids_made = bids_made + 1 WHERE id = ?`).run(rival.id)
+    logActivity('ebay', `Outbid on ${name} — ${rival.name}'s max beat yours at $${price.toFixed(2)}. $${refund.toFixed(2)} escrow refunded.${didExtend ? ' Extended 30s!' : ''}`, 0)
+    return { outbid: true, price, didExtend, leader: newLeader }
+  }
+  if (a.leader === 'you' && newLeader === 'you') {
+    const topUp = round2(Math.max(0, price - a.my_escrow))
+    if (topUp > 0) db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(topUp)
+    db.prepare(
+      `UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, my_escrow = ?, bid_count = bid_count + 1, closes_at = ? WHERE id = ?`,
+    ).run(price, ebayNextBid(price), price, closes, a.id)
+    db.prepare(`UPDATE ebay_npc_rivals SET bids_made = bids_made + 1 WHERE id = ?`).run(rival.id)
+    logActivity('ebay', `${rival.name} challenged ${name} — your proxy held at $${price.toFixed(2)} (escrow topped up $${topUp.toFixed(2)}).${didExtend ? ' Extended 30s!' : ''}`, 0)
+    return { outbid: false, price, didExtend, leader: 'you' }
+  }
+  db.prepare(
+    `UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, leader = ?, bid_count = bid_count + 1, closes_at = ? WHERE id = ?`,
+  ).run(price, ebayNextBid(price), newLeader, closes, a.id)
+  db.prepare(`UPDATE ebay_npc_rivals SET bids_made = bids_made + 1 WHERE id = ?`).run(rival.id)
+  return { outbid: false, price, didExtend, leader: newLeader }
+}
+
+/** Your proxy bid: escrow the current lead, pay only one step over the rival.
+ *  Outbid = instant refund. Rivals are persistent people with hidden limits. */
+export function bidNpcAuction(id: number, maxBid: number): { ok: boolean; error?: string; message?: string; outbid?: boolean } {
+  let a = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ? AND status = 'live'`).get(id) as NpcAuctionRow | undefined
   if (!a) return { ok: false, error: 'That lot is gone' }
   const msLeft = new Date(a.closes_at).getTime() - Date.now()
   if (msLeft <= 0) return { ok: false, error: 'The hammer already fell' }
+  if (!a.rivals_seeded) {
+    seedEbayAuctionRivals(a.id, a.market_at_list * a.quantity, 'ebay_npc_rivals', a.current_bid)
+    a = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ? AND status = 'live'`).get(id) as NpcAuctionRow
+  }
   const max = round2(maxBid)
+  if (!(max > 0) || !Number.isFinite(max)) return { ok: false, error: 'Enter a bid first' }
   if (max < a.min_next) return { ok: false, error: `Bid at least $${a.min_next.toFixed(2)}` }
-
   const state = db.prepare(`SELECT cash FROM game_state WHERE id = 1`).get() as { cash: number }
   const available = state.cash + a.my_escrow
   if (max > available) return { ok: false, error: `Escrow needs $${max.toFixed(2)} — you have $${available.toFixed(2)} free` }
-
-  const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(a.card_id) as { name: string }).name
-  const increment = Math.max(0.25, round2(a.current_bid * 0.06))
-
-  // Secret tiebreak: bots have hidden maxes; if the player's max beats the
-  // current leader's, the price lands one increment over the loser's max.
-  const botMax = a.leader === 'you' ? 0 : a.current_bid > 0 ? round2(a.current_bid + Math.random() * a.current_bid * 0.5) : 0
+  const name = cardName(a.card_id)
 
   if (a.leader === 'you') {
-    // Raising your own max: just re-escrow the difference.
-    if (max <= a.my_max) return { ok: false, error: `You already hold the lead at a $${a.my_max.toFixed(2)} max` }
-    const extra = round2(max - a.my_max)
-    db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(extra)
+    // Raising your hidden max changes no cash: the held escrow stays at the
+    // current hammer price until a rival pushes it higher.
+    const heldMax = a.my_max > 0 ? a.my_max : a.current_bid
+    if (max <= heldMax) return { ok: false, error: `You already hold the lead at a $${heldMax.toFixed(2)} max` }
     db.prepare(`UPDATE ebay_npc_auctions SET my_max = ? WHERE id = ?`).run(max, a.id)
-    return { ok: true, message: `Max raised to $${max.toFixed(2)} — escrow topped up $${extra.toFixed(2)}.` }
+    return { ok: true, message: `Max raised to $${max.toFixed(2)} — escrow stays at $${a.my_escrow.toFixed(2)}.` }
   }
 
-  if (max > botMax) {
-    // Player takes the lead: pay one increment over the runner-up (or the
-    // opening price when no bot has committed yet).
-    const floor = botMax > 0 ? botMax + increment : a.current_bid > 0 ? a.current_bid + increment : a.min_next
-    const lead = round2(Math.min(max, Math.max(a.min_next, floor)))
-    // Refund any prior escrow (outbid earlier), escrow the new lead.
-    if (a.my_escrow > 0) db.prepare(`UPDATE game_state SET cash = cash + ? WHERE id = 1`).run(a.my_escrow)
-    db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(lead)
-    db.prepare(`UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, leader = 'you', my_escrow = ?, my_max = ?, bid_count = bid_count + 1 WHERE id = ?`).run(lead, round2(lead + increment), lead, max, a.id)
-    // Snipe guard: a late player bid extends the lot once.
-    if (msLeft < 30_000 && getMeta(`npcSnipe:${a.id}`) !== '1') {
-      setMeta(`npcSnipe:${a.id}`, '1')
-      db.prepare(`UPDATE ebay_npc_auctions SET closes_at = ? WHERE id = ?`).run(new Date(Date.now() + 30_000).toISOString(), a.id)
-      return { ok: true, message: `You lead at $${lead.toFixed(2)} — escrowed. Extended 30s!` }
+  const rivalLeader = a.leader
+    ? db.prepare(`SELECT * FROM ebay_npc_rivals WHERE auction_id = ? AND name = ? LIMIT 1`).get(a.id, a.leader) as EbayRivalRow | undefined
+    : undefined
+  if (rivalLeader && max <= rivalLeader.max_bid) {
+    // The leader's hidden max covers your bid: outbid at once.
+    const price = round2(Math.max(a.current_bid, max))
+    db.prepare(
+      `UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, bid_count = bid_count + 1 WHERE id = ?`,
+    ).run(price, ebayNextBid(price), a.id)
+    db.prepare(`UPDATE ebay_npc_rivals SET bids_made = bids_made + 1 WHERE id = ?`).run(rivalLeader.id)
+    logActivity('ebay', `Outbid immediately on ${name} — ${rivalLeader.name}'s hidden max beat your $${max.toFixed(2)}. Still leading at $${price.toFixed(2)}.`, 0)
+    return {
+      ok: true, outbid: true,
+      message: `Outbid immediately — ${rivalLeader.name}'s max beat your $${max.toFixed(2)}. Still at $${price.toFixed(2)}. No escrow held.`,
     }
-    return { ok: true, message: `You lead at $${lead.toFixed(2)} — escrowed. Rivals can still counter.` }
   }
 
-  // Bot's hidden max is higher: counter at one increment over YOUR max.
-  const counter = round2(Math.min(botMax, max + increment))
-  if (a.my_escrow > 0) db.prepare(`UPDATE game_state SET cash = cash + ? WHERE id = 1`).run(a.my_escrow)
-  db.prepare(`UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, leader = ?, bid_count = bid_count + 1 WHERE id = ?`).run(counter, round2(counter + increment), pick(BIDDER_NAMES), a.id)
-  logActivity('ebay', `Outbid on ${name} — ${'a rival'} countered at $${counter.toFixed(2)}. Escrow refunded.`, 0)
-  return { ok: true, message: `Outbid instantly — a rival's hidden max is higher. $${a.my_escrow.toFixed(2)} escrow refunded.` }
+  // Player takes the lead. Refund any old escrow first, then lock the new lead.
+  if (a.my_escrow > 0) {
+    db.prepare(`UPDATE game_state SET cash = cash + ? WHERE id = 1`).run(a.my_escrow)
+    db.prepare(`UPDATE ebay_npc_auctions SET my_escrow = 0 WHERE id = ?`).run(a.id)
+  }
+  const lead = rivalLeader
+    ? round2(Math.max(a.min_next, Math.min(max, ebayNextBid(rivalLeader.max_bid))))
+    : (a.bid_count === 0 ? a.current_bid : a.min_next)
+  db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(lead)
+  let closes = a.closes_at
+  let didExtend = false
+  if (msLeft < 30_000 && getMeta(`npcSnipe:${a.id}`) !== '1') {
+    setMeta(`npcSnipe:${a.id}`, '1')
+    closes = new Date(Date.now() + 30_000).toISOString()
+    didExtend = true
+  }
+  db.prepare(
+    `UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, leader = 'you', my_escrow = ?, my_max = ?,
+     bid_count = bid_count + 1, closes_at = ? WHERE id = ?`,
+  ).run(lead, ebayNextBid(lead), lead, max, closes, a.id)
+  if (rivalLeader) db.prepare(`UPDATE ebay_npc_rivals SET bids_made = bids_made + 1 WHERE id = ?`).run(rivalLeader.id)
+  logActivity('ebay', `You lead ${name} at $${lead.toFixed(2)} — max $${max.toFixed(2)} hidden, $${lead.toFixed(2)} escrowed.${didExtend ? ' Extended 30s!' : ''}`, 0)
+
+  // Desperate rivals answer immediately instead of waiting for the next tick.
+  let fresh = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ?`).get(a.id) as NpcAuctionRow
+  const desperate = db
+    .prepare(`SELECT * FROM ebay_npc_rivals WHERE auction_id = ? AND style = 'desperate' ORDER BY max_bid DESC`)
+    .all(a.id) as EbayRivalRow[]
+  let outbidNow: string | null = null
+  for (const d of desperate) {
+    fresh = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ?`).get(a.id) as NpcAuctionRow
+    if (fresh.leader !== 'you') break
+    if (d.max_bid < ebayNextBid(fresh.current_bid)) continue
+    const res = npcRivalChallenge(fresh, d)
+    if (res?.outbid) outbidNow = d.name
+  }
+  fresh = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ?`).get(a.id) as NpcAuctionRow
+  if (fresh.leader !== 'you') {
+    return {
+      ok: true, outbid: true,
+      message: `Outbid immediately by ${fresh.leader ?? outbidNow} at $${fresh.current_bid.toFixed(2)} — your $${lead.toFixed(2)} escrow was returned.`,
+    }
+  }
+  return {
+    ok: true, outbid: false,
+    message: `You lead at $${fresh.current_bid.toFixed(2)} — escrowed. Rivals can still counter.${didExtend ? ' Extended 30s!' : ''}`,
+  }
 }
 
-/** NPC auction ticks: bots pile on hot lots and the hammer falls on time. */
+/** NPC auction ticks: persistent rival styles act, then the hammer falls on time. */
 function npcAuctionTick() {
+  const now = Date.now()
+  const tickSlot = Math.floor(now / 20_000)
   const live = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE status = 'live'`).all() as NpcAuctionRow[]
-  for (const a of live) {
-    const msLeft = new Date(a.closes_at).getTime() - Date.now()
+  for (let raw of live) {
+    const msLeft = new Date(raw.closes_at).getTime() - now
     if (msLeft <= 0) {
-      settleNpcAuction(a)
+      settleNpcAuction(raw)
       continue
     }
-    // Rival bots raise the price until near their appetite; skip if you lead
-    // (your hidden max is the wall) — but bots occasionally test it anyway.
-    const heat = Math.min(2.5, 0.6 + a.bid_count * 0.18)
-    const roomCap = a.market_at_list * (1.05 + Math.random() * 0.5)
-    if (a.current_bid >= roomCap) continue
-    if (a.leader === 'you' && Math.random() > 0.25) continue // your max holds — for now
-    const increment = Math.max(0.25, round2(a.current_bid * (0.05 + Math.random() * 0.06) * heat))
-    if (a.leader === 'you') {
-      // A challenge is a bot with a HIDDEN max, not a nibble: eBay proxy rules.
-      // Otherwise any player max above ~65% of market would be unassailable
-      // (the price only ever nibbled up 5-11% from a stagnant base).
-      const botMax = Math.min(roomCap, round2(a.current_bid * U(1.1, 1.45)))
-      if (botMax > a.my_max) {
-        // Player outbid: price lands one increment over THEIR max.
-        const price = round2(Math.min(botMax, a.my_max + increment))
-        db.prepare(`UPDATE game_state SET cash = cash + ? WHERE id = 1`).run(a.my_escrow)
-        db.prepare(`UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, leader = ?, my_escrow = 0, my_max = 0, bid_count = bid_count + 1 WHERE id = ?`).run(price, round2(price + increment), pick(BIDDER_NAMES), a.id)
-        const nm = (db.prepare('SELECT name FROM cards WHERE id = ?').get(a.card_id) as { name: string }).name
-        logActivity('ebay', `Outbid on ${nm} — a rival's max beat yours at $${price.toFixed(2)}. $${a.my_escrow.toFixed(2)} escrow refunded.`, 0)
-      } else {
-        // Your proxy absorbs the challenger, but the price rises to the
-        // loser's max + increment — and your escrow tops up to cover it
-        // (you authorized up to your max; the hammer refunds the unused part).
-        const price = round2(Math.min(a.my_max, botMax + increment))
-        if (price <= a.current_bid) continue
-        const topUp = round2(price - a.current_bid)
-        db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(topUp)
-        db.prepare(`UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, my_escrow = ?, bid_count = bid_count + 1 WHERE id = ?`).run(price, round2(price + increment), price, a.id)
-        const nm2 = (db.prepare('SELECT name FROM cards WHERE id = ?').get(a.card_id) as { name: string }).name
-        logActivity('ebay', `A rival challenged ${nm2} — your proxy held at $${price.toFixed(2)} (escrow topped up $${topUp.toFixed(2)}).`, 0)
+    if (!raw.rivals_seeded) {
+      seedEbayAuctionRivals(raw.id, raw.market_at_list * raw.quantity, 'ebay_npc_rivals', raw.current_bid)
+      raw = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ?`).get(raw.id) as NpcAuctionRow
+    }
+    const a = raw
+    const rivals = db.prepare(`SELECT * FROM ebay_npc_rivals WHERE auction_id = ? ORDER BY id`).all(a.id) as EbayRivalRow[]
+    if (rivals.length === 0) continue
+    const opening = a.bid_count === 0 || !a.leader
+    const needed = opening ? a.current_bid : ebayNextBid(a.current_bid)
+    const age = now - new Date(a.listed_at).getTime()
+    const canAct = (r: EbayRivalRow) => {
+      if (r.name === a.leader) return false
+      if (r.max_bid < needed) return false
+      switch (r.style) {
+        case 'desperate':
+          return age >= 20_000
+        case 'sniper':
+          return msLeft > 0 && msLeft <= 30_000
+        case 'casual':
+          return r.bids_made === 0 && age >= 20_000 && (tickSlot + r.id) % 3 === 0
+        case 'steady':
+          return age >= 40_000 && (tickSlot + r.id) % 2 === 0
+        case 'collector':
+          return age >= 30_000 && (tickSlot + r.id) % 2 === 0
       }
-      continue
     }
-    const next = round2(Math.min(a.current_bid + increment, roomCap))
-    if (next <= a.current_bid) continue
-    db.prepare(`UPDATE ebay_npc_auctions SET current_bid = ?, min_next = ?, leader = ?, bid_count = bid_count + 1 WHERE id = ?`).run(next, round2(next + increment), pick(BIDDER_NAMES), a.id)
+    const order: EbayRivalStyle[] = msLeft <= 30_000
+      ? ['sniper', 'desperate', 'collector', 'steady', 'casual']
+      : ['desperate', 'collector', 'steady', 'casual', 'sniper']
+    let challenger: EbayRivalRow | undefined
+    for (const style of order) {
+      const group = rivals.filter((r) => r.style === style && canAct(r))
+      if (group.length > 0) {
+        challenger = group[tickSlot % group.length]
+        break
+      }
+    }
+    if (!challenger) continue
+    const latest = db.prepare(`SELECT * FROM ebay_npc_auctions WHERE id = ?`).get(a.id) as NpcAuctionRow
+    npcRivalChallenge(latest, challenger)
   }
 }
 
@@ -812,8 +1087,10 @@ function settleNpcAuction(a: NpcAuctionRow) {
   const winner = a.leader ?? 'a rival'
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(a.card_id) as { name: string }).name
   if (winner === 'you') {
-    db.prepare(`INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
+    const ins = db.prepare(`INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
                 VALUES (?, 'normal', ?, 1, 'collection', 'market', ?, ?)`).run(a.card_id, a.condition, a.current_bid, nowIso())
+    // BidBay lots come from other collectors — the dice can land a counterfeit.
+    import('./auth').then((au) => au.stampRisk(Number(ins.lastInsertRowid), a.card_id, 'normal', a.condition, 'ebay', `ebaynpcauc:${a.id}`)).catch(() => {})
     // The hammer is what you pay — refund whatever escrow headroom your max
     // didn't need (proxy bidding pays the runner-up's price, never your max).
     const overage = round2(a.my_escrow - a.current_bid)

@@ -445,6 +445,13 @@
   font-weight: 600;
   color: var(--text-dim);
 }
+.rd-lot-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.rd-lot-cell .pbi-wrap { justify-content: center; }
 .rd-lot-more {
   align-self: center;
   font-size: 11px;

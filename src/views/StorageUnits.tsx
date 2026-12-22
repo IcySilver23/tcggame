@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { StorageUnitsSection, StorageOpenResult, StorageCapacity } from '../api'
 import { useStore } from '../store'
@@ -241,14 +241,50 @@ export function StorageUnitsView() {
   const [keep, setKeep] = useState<Set<string>>(new Set())
   const [racksFree, setRacksFree] = useState<number | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const seenWon = useRef<Set<number> | null>(null)
+  const prevLeaders = useRef<Map<number, string>>(new Map())
 
   const load = () => {
     api.storageUnits()
-      .then((d) => { setData(d); setStatus('ready') })
+      .then((d) => {
+        // A win can land on the hammer tick while you are watching: surface
+        // the haul as soon as the locker leaves the block in your favour.
+        const wonNow = d.history.filter((h) => h.won)
+        if (seenWon.current == null) {
+          seenWon.current = new Set(wonNow.map((h) => h.id))
+        } else {
+          for (const h of wonNow) {
+            if (seenWon.current.has(h.id)) continue
+            seenWon.current.add(h.id)
+            toast(`SOLD — Unit ${h.unit_code} is yours for ${fmtUsd(h.paid ?? 0)}. Go open the door.`, 'good')
+            refreshState()
+            api.storageOpen(h.id).then((res) => {
+              if (res.ok) { setOpenHaul(res); setKeep(new Set()) }
+            }).catch(() => {})
+          }
+        }
+        const prev = prevLeaders.current
+        for (const u of d.units) {
+          const old = prev.get(u.id)
+          if (old === 'you' && u.current_bidder !== 'you') {
+            toast(`Outbid on unit ${u.unit_code} — ${u.current_bidder} is at ${fmtUsd(u.current_bid)}. Raise or walk.`, 'bad')
+          }
+          prev.set(u.id, u.current_bidder)
+        }
+        for (const id of [...prev.keys()]) {
+          if (!d.units.some((u) => u.id === id)) prev.delete(id)
+        }
+        setData(d)
+        setStatus('ready')
+      })
       .catch(() => setStatus((s) => (s === 'ready' ? s : 'error')))
     api.storageCapacity().then((c) => setRacksFree(c.rawFree)).catch(() => {})
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+    const t = setInterval(load, 3000)
+    return () => clearInterval(t)
+  }, [])
 
   const doBid = async (unitId: number, amount: number) => {
     setBusy(true)
@@ -261,11 +297,11 @@ export function StorageUnitsView() {
         if (h.ok) { setOpenHaul(h); setKeep(new Set()) }
         refreshState()
         load()
-      } else if (r.counter) {
-        toast(`${r.bidder} counters at ${fmtUsd(r.counter)} — raise or walk.`, 'bad')
+      } else if (r.outbid || r.counter) {
+        toast(`${r.bidder ?? 'A rival'} outbids you at ${fmtUsd(r.current ?? r.counter ?? 0)} — raise or walk.`, 'bad')
         load()
       } else {
-        toast('Your bid stands — no challenge. The gavel is falling.', 'good')
+        toast(`You lead at ${fmtUsd(r.current ?? amount)} — hammer coming.`, 'good')
         load()
       }
     } catch (e) {
@@ -428,7 +464,9 @@ export function StorageUnitsView() {
 
       {data.units.length > 0 && (
         <div className="st-units">
-          {data.units.map((u) => (
+          {data.units.map((u) => {
+            const hammerLeft = u.hammer_at ? Math.max(0, Math.ceil((new Date(u.hammer_at).getTime() - Date.now()) / 1000)) : null
+            return (
             <article key={u.id} className="st-unit">
               <div className="st-unit-head">
                 <div className="st-unit-title">
@@ -451,32 +489,40 @@ export function StorageUnitsView() {
 
               <div className="st-bid-row">
                 <div className="st-bid-stats">
-                  <span className="st-bid-cur">Current: <b>{fmtUsd(u.current_bid)}</b> <span className="st-dim">({u.current_bidder})</span></span>
-                  <span className="st-bid-open">opening {fmtUsd(u.street_price)}</span>
+                  <span className="st-bid-cur">
+                    Current: <b>{fmtUsd(u.current_bid)}</b>{' '}
+                    <span className="st-dim">({u.current_bidder === 'you' ? 'you lead' : u.current_bidder})</span>
+                  </span>
+                  {hammerLeft != null ? (
+                    <span className="st-bid-open"><Icon name="timer" size={12} /> hammer in {hammerLeft}s</span>
+                  ) : (
+                    <span className="st-bid-open">opening {fmtUsd(u.street_price)}</span>
+                  )}
                 </div>
                 <div className="st-bid-form">
                   <input
                     className="st-input"
                     aria-label={`Bid on unit ${u.unit_code}`}
                     inputMode="decimal"
-                    placeholder={String(Math.ceil(u.current_bid * 1.1))}
+                    placeholder={u.min_next.toFixed(2)}
                     value={bid[u.id] ?? ''}
                     onChange={(e) => setBid((b) => ({ ...b, [u.id]: e.target.value }))}
                   />
                   <Button
                     variant="primary"
-                    disabled={busy}
+                    disabled={busy || u.current_bidder === 'you'}
                     icon="gavel"
                     onClick={() => {
                       const amt = Number(bid[u.id])
                       if (!Number.isFinite(amt) || amt <= 0) { toast('Enter a bid first', 'bad'); return }
                       doBid(u.id, amt)
                     }}
-                  >PLACE BID</Button>
+                  >{u.current_bidder === 'you' ? 'LEADING' : 'PLACE BID'}</Button>
                 </div>
               </div>
             </article>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -497,7 +543,7 @@ export function StorageUnitsView() {
                     </b>
                   </span>
                 ) : (
-                  <span className="st-hist-lost">lost to another bidder</span>
+                  <span className="st-hist-lost">{h.passed ? 'passed — nobody bid' : 'lost to another bidder'}</span>
                 )}
               </li>
             ))}

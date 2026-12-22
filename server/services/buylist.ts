@@ -6,6 +6,7 @@ import { presentationFactor } from './supplies'
 import { factor as regimeFactor } from './regimes'
 import * as pnl from './pnl'
 import * as vault from './vault'
+import { deckGuardCards } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // THE BUYLIST — NPC shops that buy your cards outright, like Card Kingdom /
@@ -258,6 +259,8 @@ export function sell(
   const offer = collectionOffer(shopId)
   const chosen = offer.offers.filter((o) => inventoryIds.includes(o.inventoryId))
   if (chosen.length === 0) return { ok: false, error: 'No sellable cards in selection' }
+  const deckErr = deckGuardCards(chosen.map((o) => o.cardId))
+  if (deckErr) return { ok: false, error: deckErr }
   const grossCash = round2(chosen.reduce((s, o) => s + o.payoutCash, 0))
   // Guard the quote: the offer sheet is computed on demand, and a want-list
   // rotation or a re-graded copy can move a payout between "here's the quote"
@@ -336,6 +339,17 @@ export function shelf(shopId: number): { shop: BuyShop; rows: { id: number; card
   }
 }
 
+export async function prebuyInspectShelf(shopId: number, shelfRowId: number) {
+  const shop = SHOPS.find((s) => s.id === shopId)
+  if (!shop) return { ok: false as const, error: 'Unknown shop' }
+  const row = db.prepare('SELECT id, card_id, variant, condition FROM buylist_shelf WHERE id = ? AND shop_id = ?').get(shelfRowId, shopId) as
+    | { id: number; card_id: string; variant: string; condition: Condition }
+    | undefined
+  if (!row) return { ok: false as const, error: 'Row already sold' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`shelf:${shopId}:${row.id}`, { cardId: row.card_id, variant: row.variant, condition: row.condition, via: 'npc_shop' })
+}
+
 export function buyFromShelf(shopId: number, shelfRowId: number, payCredit: boolean): { ok: true; paid: number; method: 'cash' | 'credit' } | { ok: false; error: string } {
   const shop = SHOPS.find((s) => s.id === shopId)
   if (!shop) return { ok: false, error: 'Unknown shop' }
@@ -357,9 +371,11 @@ export function buyFromShelf(shopId: number, shelfRowId: number, payCredit: bool
     pnl.append('cases', -row.price, `Shelf buy from ${shop.name}`)
   }
   db.prepare('DELETE FROM buylist_shelf WHERE id = ?').run(shelfRowId)
-  db.prepare(`INSERT INTO inventory (card_id, variant, condition, quantity, status, cost_basis, acquired_via, acquired_ref, acquired_at)
+  const ins = db.prepare(`INSERT INTO inventory (card_id, variant, condition, quantity, status, cost_basis, acquired_via, acquired_ref, acquired_at)
               VALUES (?, ?, ?, 1, 'collection', ?, 'npc_shop', ?, ?)`)
     .run(row.card_id, row.variant, row.condition, row.price, `${shop.name} shelf`, nowIso())
+  // A shop's pre-owned shelf is second-hand cardboard — the dice can land a counterfeit.
+  import('./auth').then((a) => a.stampRisk(Number(ins.lastInsertRowid), row.card_id, row.variant, row.condition, 'npc_shop', `shelf:${shopId}:${row.id}`)).catch(() => {})
   logActivity('market', `Bought ${(db.prepare('SELECT name FROM cards WHERE id = ?').get(row.card_id) as { name: string }).name} (${row.condition}) off ${shop.name}'s shelf for $${row.price.toFixed(2)}${payCredit ? ' store credit' : ''}.`)
   return { ok: true, paid: row.price, method: payCredit ? 'credit' : 'cash' }
 }

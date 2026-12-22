@@ -6,6 +6,7 @@ import { CardImg, FirstUseTip, fmtUsd } from '../components'
 import { EmptyState, useEscape, useFocusTrap } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
 import cardBack from '../assets/card-back.png'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 // ---------------------------------------------------------------------------
 // ESTATE BUYOUTS — negotiation first, reveal second.
@@ -49,6 +50,7 @@ function Photo({ s }: { s: EstateSaleListing }) {
             <figcaption>
               <b title={g.name}>{g.name}</b>
               <span style={{ color: COND_COLOR(g.condition), fontWeight: 800 }}>{g.condition}</span>
+              <PrebuyInspectButton venue="estatebuy" id={`${s.id}:${g.rid}`} value={g.value} label="Inspect" />
             </figcaption>
           </figure>
         ))}

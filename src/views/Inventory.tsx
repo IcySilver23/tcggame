@@ -12,6 +12,7 @@ import { variantTag } from '../variant-label'
 import { assetUrl } from '../lib/asset-url'
 import { EmptyState as UiEmpty, StatTile } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
+import { FakeInspectGame } from '../ui/FakeInspectGame'
 
 /** Wrapper art for a sealed holding: the product photo, then the set logo,
  *  then the set symbol, then a box. The same ladder the Pack Shop shelf uses,
@@ -108,6 +109,10 @@ function InvTips({ items }: { items: { key: string; label: string; text: ReactNo
 
 const MOBILE_LIST_QUERY = '(max-width: 640px)'
 
+type InvCeremony =
+  | { kind: 'auth'; id: number; data: AuthReveal }
+  | { kind: 'grade'; id: number; data: GradingReveal }
+
 export function InventoryView() {
   const { toast, refreshState, openCard, density: storeDensity, browse, state } = useStore()
   // Phones open Inventory on compact rows unless the player already chose a
@@ -126,7 +131,7 @@ export function InventoryView() {
     return (m?.[1] as 'raw' | 'listed' | 'sealed' | 'grading' | 'incoming' | 'supplies' | 'auth' | undefined) ?? 'raw'
   })
   const [authData, setAuthData] = useState<AuthSection | null>(null)
-  const [authReveal, setAuthReveal] = useState<AuthReveal | null>(null)
+  const [ceremonyQueue, setCeremonyQueue] = useState<InvCeremony[]>([])
   const [items, setItems] = useState<InventoryRow[]>([])
   const [sales, setSales] = useState<SaleRow[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -141,11 +146,12 @@ export function InventoryView() {
   const [invSort, setInvSort] = useState('value_desc')
   const [sealedQ, setSealedQ] = useState('')
   const [sealedSort, setSealedSort] = useState('value_desc')
-  const [reveal, setReveal] = useState<GradingReveal | null>(null)
   const [gradePick, setGradePick] = useState<{ item: InventoryRow } | null>(null)
   const [authPick, setAuthPick] = useState<{ item: InventoryRow } | null>(null)
+  const [inspectId, setInspectId] = useState<number | null>(null)
   const [supplies, setSupplies] = useState<SuppliesStatus | null>(null)
-  const authCeremonyDone = useRef(false)
+  const authHandledIds = useRef(new Set<number>())
+  const ceremony = ceremonyQueue[0] ?? null
   const [protectPick, setProtectPick] = useState<{ item: InventoryRow } | null>(null)
   const [bulkPick, setBulkPick] = useState<{ items: InventoryRow[] } | null>(null)
   const [bulkGrade, setBulkGrade] = useState<{ items: InventoryRow[] } | null>(null)
@@ -167,6 +173,21 @@ export function InventoryView() {
   // left the tabs showing an empty collection, as if every card were gone.
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
+  // Every arrived authentication verdict is spent once, then queued. The
+  // handled-set keeps load() from asking for the same ticket again and makes
+  // the old "reopen the page for the next verdict" loop impossible.
+  const queueArrivedAuth = useCallback((tickets: AuthSection['tickets']) => {
+    for (const t of tickets) {
+      if (t.status !== 'arrived' || authHandledIds.current.has(t.inventoryId)) continue
+      authHandledIds.current.add(t.inventoryId)
+      api.authReveal(t.inventoryId)
+        .then((r) => {
+          if (r.ok) setCeremonyQueue((q) => [...q, { kind: 'auth', id: t.inventoryId, data: r }])
+        })
+        .catch(() => { authHandledIds.current.delete(t.inventoryId) })
+    }
+  }, [])
+
   const load = useCallback(async () => {
     try {
       // Ask the lab FIRST: /api/inventory resolves due grades server-side, so
@@ -176,10 +197,12 @@ export function InventoryView() {
       const g = await api.gradingPending()
       setPendingGrading(g.pending)
       const fresh = g.revealed.filter((r) => !revealedIds.current.has(r.inventoryId))
-      for (const r of fresh) revealedIds.current.add(r.inventoryId)
+      for (const r of fresh) {
+        revealedIds.current.add(r.inventoryId)
+        toast(`${r.name} came back ${r.gradeLabel}!`, r.value >= r.costBasis ? 'good' : 'bad')
+      }
       if (fresh.length > 0) {
-        setReveal(fresh[0])
-        toast(`${fresh[0].name} came back ${fresh[0].gradeLabel}!`, fresh[0].value >= fresh[0].costBasis ? 'good' : 'bad')
+        setCeremonyQueue((q) => [...q, ...fresh.map((r) => ({ kind: 'grade' as const, id: r.inventoryId, data: r }))])
       }
       setItems(await api.inventory())
       setSales(await api.sales())
@@ -189,46 +212,33 @@ export function InventoryView() {
       api.sealedFutures().then(setFutures).catch(() => {})
       api.gradingServices().then(setGradingSvc).catch(() => {})
       api.marketIncoming().then((r) => setIncoming(r.incoming)).catch(() => {})
-      api.authSection().then(setAuthData).catch(() => {})
+      api.authSection().then((a) => { setAuthData(a); queueArrivedAuth(a.tickets) }).catch(() => {})
       setStatus('ready')
     } catch {
       // Keep the last good binder on screen; only a failure with nothing to
       // show is the error state.
       setStatus((s) => (s === 'ready' ? s : 'error'))
     }
-  }, [])
+  }, [queueArrivedAuth])
 
   useEffect(() => { load() }, [load])
-
-  // The verdict-landed-while-you-were-away ceremony: auto-pop an arrived lab
-  // ticket ONCE, on view mount only. It must never live inside load() —
-  // arrived tickets stay listed in /api/auth until a reveal spends them, so a
-  // find() there re-opens the modal after every Close/action (the classic
-  // "authentication panel keeps reopening" loop). Verdicts that arrive (or
-  // remain) mid-session surface as manual reveals from the Auth tab's list.
-  useEffect(() => {
-    if (authCeremonyDone.current) return
-    authCeremonyDone.current = true
-    api.authSection().then((a) => {
-      const arrived = a.tickets.find((t) => t.status === 'arrived')
-      if (arrived) api.authReveal(arrived.inventoryId).then((r) => { if (r.ok) setAuthReveal(r) }).catch(() => {})
-    }).catch(() => {})
-  }, [])
 
   // Stamp every menu OPEN. A backdrop click inside the grace window is the
   // tail of the opening gesture — an impatient second click racing a slow
   // open-flush lands on the backdrop that just appeared and would bounce the
   // menu shut the instant it opened ("the grading menu keeps closing").
   useEffect(() => {
-    if (gradePick || authPick || authReveal || protectPick || bulkPick || bulkGrade || bulkReprice || reveal) {
+    if (gradePick || authPick || ceremony || protectPick || bulkPick || bulkGrade || bulkReprice) {
       menuOpenedAt.current = Date.now()
     }
-  }, [gradePick, authPick, authReveal, protectPick, bulkPick, bulkGrade, bulkReprice, reveal])
+  }, [gradePick, authPick, ceremony, protectPick, bulkPick, bulkGrade, bulkReprice])
 
   const closeMenu = (close: () => void) => {
     if (Date.now() - menuOpenedAt.current < 400) return
     close()
   }
+
+  const closeCeremony = () => setCeremonyQueue((q) => q.slice(1))
 
   const raw = items.filter((i) => i.status === 'collection')
   const listed = items.filter((i) => i.status === 'listed')
@@ -391,15 +401,20 @@ export function InventoryView() {
     const targets = raw.filter((i) => selected.has(i.id))
     if (targets.length === 0) return
     let ok = 0
+    let firstErr = ''
     for (const t of targets) {
       try {
         const price = t.source.usd ?? t.value
         if (!price) continue
         await api.listItem(t.id, Math.round(price * 100) / 100)
         ok++
-      } catch { /* skip */ }
+      } catch (e) {
+        if (!firstErr) firstErr = e instanceof Error ? e.message : 'Listing failed'
+      }
     }
-    toast(`Listed ${ok} card${ok === 1 ? '' : 's'} at market — NPC buyers incoming`, 'good')
+    if (firstErr && ok === 0) toast(firstErr, 'bad')
+    else if (firstErr) toast(`Listed ${ok} card${ok === 1 ? '' : 's'}. ${firstErr}`, 'bad')
+    else toast(`Listed ${ok} card${ok === 1 ? '' : 's'} at market — NPC buyers incoming`, 'good')
     setSelected(new Set())
     await load()
     refreshState()
@@ -442,6 +457,9 @@ export function InventoryView() {
         onClick: () => setGradePick({ item: i }),
       })
       if (i.status === 'collection') {
+        if ((i.source?.usd ?? i.value) >= 75 && i.authBadge !== 'fake' && i.authBadge !== 'authenticated') {
+          out.push({ label: 'Inspect for fakes', hint: 'Optional hand check — turn the card all around', onClick: () => setInspectId(i.id) })
+        }
         out.push({ label: 'Authenticate', hint: 'USPA panel checks this copy', onClick: () => setAuthPick({ item: i }) })
         out.push({ label: 'Sleeve / toploader', hint: 'Wear stops while it is stored', onClick: () => setProtectPick({ item: i }) })
       }
@@ -617,6 +635,9 @@ export function InventoryView() {
     const svcs = authData?.services ?? []
     const deskSvc = svcs.find((s) => 'requiresVouched' in s && s.requiresVouched)
     const reading = item.deskReading ?? null
+    const inLab = (authData?.tickets ?? []).some((t) => t.inventoryId === item.id)
+    const rawUsd = item.source?.usd ?? item.value
+    const canHandInspect = rawUsd >= 75 && item.authBadge !== 'fake' && item.authBadge !== 'authenticated' && !inLab
     return (
       <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setAuthPick(null)) }}>
         <div className="modal inv-modal" style={{ width: 'min(720px, 94vw)' }}>
@@ -665,6 +686,17 @@ export function InventoryView() {
               </button>
               <span className="faint small">targets this card — hints only, the lab decides</span>
             </div>
+            {canHandInspect && (
+              <div className="inv-scan-row">
+                <button
+                  className="inv-btn"
+                  onClick={() => { setAuthPick(null); setInspectId(item.id) }}
+                >
+                  <Icon name="search" size={15} /> Inspect the card yourself · free
+                </button>
+                <span className="faint small">optional mini-game — turn the card all around and look for counterfeit tells; the lab is still the only way to certify a genuine card</span>
+              </div>
+            )}
             {(authData?.tools?.length ?? 0) > 0 && (
               <div className="inv-tool-row">
                 {authData!.tools.map((t) => (
@@ -748,43 +780,51 @@ export function InventoryView() {
   }
 
   async function revealAuth(t: { inventoryId: number }) {
+    if (authHandledIds.current.has(t.inventoryId)) return
+    authHandledIds.current.add(t.inventoryId)
     try {
       const r = await api.authReveal(t.inventoryId)
       if (r.ok) {
-        setAuthReveal(r)
+        setCeremonyQueue((q) => [...q, { kind: 'auth', id: t.inventoryId, data: r }])
         refreshState()
         load()
-      } else toast(r.error ?? 'No verdict waiting.', 'bad')
-    } catch (e) { toast(e instanceof Error ? e.message : 'Failed', 'bad') }
+      } else {
+        authHandledIds.current.delete(t.inventoryId)
+        toast(r.error ?? 'No verdict waiting.', 'bad')
+      }
+    } catch (e) {
+      authHandledIds.current.delete(t.inventoryId)
+      toast(e instanceof Error ? e.message : 'Failed', 'bad')
+    }
   }
 
-  function AuthRevealModal() {
-    if (!authReveal || !authReveal.ok) return null
-    const fake = authReveal.verdict === 'fake'
+  function AuthRevealModal(data: AuthReveal) {
+    if (!data.ok) return null
+    const fake = data.verdict === 'fake'
     return (
-      <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(() => setAuthReveal(null)) }}>
+      <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeMenu(closeCeremony) }}>
         <div className="modal inv-modal inv-verdict-modal" style={{ width: 'min(560px, 94vw)' }}>
           <div className={`inv-verdict${fake ? ' is-fake' : ' is-real'}`}>
             <Icon name={fake ? 'x-circle' : 'shield-check'} size={26} />
             <h1>{fake ? 'Counterfeit' : 'Genuine'}</h1>
           </div>
-          <div className="sub muted inv-verdict-name">{authReveal.name}</div>
-          <div className="inv-verdict-art"><CardImg src={authReveal.image} alt={authReveal.name ?? ''} cardId={authReveal.cardId} /></div>
+          <div className="sub muted inv-verdict-name">{data.name}</div>
+          <div className="inv-verdict-art"><CardImg src={data.image} alt={data.name ?? ''} cardId={data.cardId} /></div>
           <div className="inv-verdict-note">
-            <b>{authReveal.message}</b>
+            <b>{data.message}</b>
             <div className="small muted" style={{ marginTop: 6 }}>
-              Lab fee {fmtUsd(authReveal.fee ?? 0)} · {fake ? `raw basis gone — the buylist wall pays $1` : `now worth ${fmtUsd(authReveal.rawValue ?? 0)} without the uncertainty haircut`}
+              Lab fee {fmtUsd(data.fee ?? 0)} · {fake ? `raw basis gone — the buylist wall pays $1` : `now worth ${fmtUsd(data.rawValue ?? 0)} without the uncertainty haircut`}
             </div>
           </div>
           <div className="inv-verdict-actions">
-            {fake && authReveal.inventoryId != null && (
+            {fake && data.inventoryId != null && (
               <button className="primary" onClick={async () => {
-                try { await api.authSellFake(authReveal.inventoryId!) ; toast('Sold to the training wall for $1.', 'good'); setAuthReveal(null); refreshState(); load() } catch { toast('Failed', 'bad') }
+                try { await api.authSellFake(data.inventoryId!) ; toast('Sold to the training wall for $1.', 'good'); closeCeremony(); refreshState(); load() } catch { toast('Failed', 'bad') }
               }}>
                 <Icon name="banknote" size={15} /> Sell to buylist for $1
               </button>
             )}
-            <button onClick={() => { setAuthReveal(null); load() }}>Close</button>
+            <button onClick={() => { closeCeremony(); load() }}>Close</button>
           </div>
         </div>
       </div>
@@ -1937,11 +1977,11 @@ export function InventoryView() {
         )}
       </section>
       {gradePick && GradePicker()}
-      {reveal && (
+      {ceremony?.kind === 'grade' && (
         <GradeRevealModal
-          reveal={reveal}
-          onClose={() => setReveal(null)}
-          onBackdropClose={() => closeMenu(() => setReveal(null))}
+          reveal={ceremony.data}
+          onClose={closeCeremony}
+          onBackdropClose={() => closeMenu(closeCeremony)}
           onSeeCollection={() => setTab('raw')}
         />
       )}
@@ -1950,7 +1990,15 @@ export function InventoryView() {
       {bulkGrade && BulkGradeModal()}
       {bulkReprice && BulkRepriceModal()}
       {authPick && AuthPicker()}
-      {authReveal && AuthRevealModal()}
+      {inspectId != null && (
+        <FakeInspectGame
+          key={inspectId}
+          inventoryId={inspectId}
+          onClose={() => { setInspectId(null); load(); refreshState() }}
+          onCaught={() => { load(); refreshState() }}
+        />
+      )}
+      {ceremony?.kind === 'auth' && AuthRevealModal(ceremony.data)}
     </div>
   )
 }

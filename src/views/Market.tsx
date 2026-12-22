@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../ui/icons'
 import type { ListingRow } from '../types'
 import { variantTag } from '../variant-label'
 import { useIsNarrow } from '../lib/use-is-narrow'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 // ---------------------------------------------------------------------------
 // ⇄ Marketplace — the price desk (roadmap problem #1: no two venues share a shape).
@@ -523,6 +524,7 @@ export function MarketView() {
                   <div className="mk-save-col"><span className="mk-metric-lbl">UNDER ANCHOR</span><strong className="mk-save">{save != null && save > 0 ? fmtUsd(save) : '—'}</strong></div>
                 </div>
                 <div className="mk-act">
+                  <PrebuyInspectButton venue="market" id={c.best.id} value={c.market} label="Inspect before buying" />
                   <button
                     type="button"
                     className="mk-btn mk-btn-primary"

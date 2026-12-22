@@ -5,6 +5,7 @@ import * as pnl from './pnl'
 import * as salesTax from './salestax'
 import { getShop } from './shop'
 import { loyaltyTick, loyaltyFactor, managerLoyaltyDraw, loyaltyView, dmLoyaltyView, regionalLoyaltyView } from './loyalty'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // The Chain (Phase 5 — Empire): your storefronts beyond the flagship. Store 1
@@ -617,6 +618,8 @@ export function stock(inventoryId: number, ask: number, store = 1) {
 
   // --- Fresh shipment from the collection or the flagship ------------------
   if (row.status === 'collection') {
+    const deckErr = deckGuardCard(row.card_id)
+    if (deckErr) return { ok: false as const, error: deckErr }
     const onBlock = db.prepare(`SELECT COUNT(*) AS n FROM ebay_auctions WHERE inventory_id = ? AND status = 'live'`).get(inventoryId) as { n: number }
     if (onBlock.n > 0) return { ok: false as const, error: 'That card is on the BidBay auction block — pull the lot or wait for the hammer' }
   } else if (row.status === 'in_case') {

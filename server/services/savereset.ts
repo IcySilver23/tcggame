@@ -139,6 +139,7 @@ export function resetSave(): void {
 
     // ---------------- the player's businesses, records, and holdings ---------
     del('shop_case_cards')           // → shop_cases (cascade), children of inventory
+    del('shop_case_sealed')          // displayed sealed lots → shop_cases
     del('shop_cases')
     del('shop_consignments')
     del('shop_sales')

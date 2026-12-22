@@ -276,18 +276,43 @@ export function debugSpawnSale(): boolean {
 // Glimpses — the photo. Top 2–3 of a shuffled stack, nothing else.
 // ---------------------------------------------------------------------------
 
-function glimpsesFor(saleId: number): { card_id: string; name: string; image_small: string | null; set_name: string; condition: string; hidden: boolean }[] {
+function glimpsesFor(saleId: number): { rid: number; card_id: string; name: string; image_small: string | null; set_name: string; condition: string; value: number; hidden: boolean }[] {
   // The photo is rows with a pinned condition — spawnSale pins the first
   // COND_W draws, legacy listings pinned all of theirs. Genuinely face-down
   // rows never appear here: the photo always shows what it claims to show.
   const rows = db
     .prepare(
-      `SELECT esc.card_id, esc.condition, c.name, c.image_small, s.name AS set_name
+      `SELECT esc.rowid AS rid, esc.card_id, esc.condition, esc.price, c.name, c.image_small, s.name AS set_name
        FROM estate_sale_cards esc JOIN cards c ON c.id = esc.card_id JOIN sets s ON s.id = c.set_id
        WHERE esc.sale_id = ? AND esc.condition IS NOT NULL ORDER BY RANDOM() LIMIT 3`,
     )
-    .all(saleId) as { card_id: string; condition: string; name: string; image_small: string | null; set_name: string }[]
-  return rows.map((r) => ({ card_id: r.card_id, name: r.name, image_small: r.image_small, set_name: r.set_name, condition: r.condition, hidden: false }))
+    .all(saleId) as { rid: number; card_id: string; condition: string; price: number; name: string; image_small: string | null; set_name: string }[]
+  return rows.map((r) => ({
+    rid: r.rid,
+    card_id: r.card_id,
+    name: r.name,
+    image_small: r.image_small,
+    set_name: r.set_name,
+    condition: r.condition,
+    value: round2(r.price),
+    hidden: false,
+  }))
+}
+
+export async function prebuyInspect(saleId: number, rid: number) {
+  const s = db.prepare(`SELECT id FROM estate_sales WHERE id = ? AND status = 'open'`).get(saleId)
+  if (!s) return { ok: false as const, error: 'That listing is gone — the heirs found another buyer.' }
+  const row = db
+    .prepare(`SELECT rowid AS rid, card_id, condition FROM estate_sale_cards WHERE sale_id = ? AND rowid = ? AND condition IS NOT NULL`)
+    .get(saleId, rid) as { rid: number; card_id: string; condition: string } | undefined
+  if (!row) return { ok: false as const, error: 'That card is face down in the photo — there is nothing to inspect before the binder opens.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`estatebuy:${saleId}:${row.rid}`, {
+    cardId: row.card_id,
+    variant: 'normal',
+    condition: row.condition,
+    via: 'estate_sale',
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -536,6 +561,7 @@ export function buy(saleId: number): { ok: false; error: string } | {
   const realized = round2(cards.reduce((a, c) => a + c.price, 0))
   const perCard = round2(due / cards.length)
 
+  const stamped: { inventoryId: number; cardId: string; condition: string; prebuyKey?: string }[] = []
   const tx = db.transaction(() => {
     db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(due)
     db.prepare(`UPDATE estate_sales SET status = 'sold', bought_at = ?, sold_for = ?, deal_price = NULL WHERE id = ?`).run(nowIso(), due, saleId)
@@ -543,7 +569,15 @@ export function buy(saleId: number): { ok: false; error: string } | {
       `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
        VALUES (?, 'normal', ?, 1, 'collection', 'estate_sale', ?, ?, ?)`,
     )
-    for (const c of cards.slice(0, admitted)) insert.run(c.card_id, c.condition, String(s.id), perCard, nowIso())
+    for (const c of cards.slice(0, admitted)) {
+      const res = insert.run(c.card_id, c.condition, String(s.id), perCard, nowIso())
+      stamped.push({
+        inventoryId: Number(res.lastInsertRowid),
+        cardId: c.card_id,
+        condition: c.condition,
+        prebuyKey: c.condition != null ? `estatebuy:${s.id}:${c.rid}` : undefined,
+      })
+    }
     logActivity(
       'estate',
       `Bought out ${s.seller_name} — ${cards.length} cards for $${due.toFixed(2)}, appraised at $${realized.toFixed(2)} (${realized >= due ? '+' : '-'}$${Math.abs(round2(realized - due)).toFixed(2)}).`,
@@ -551,6 +585,7 @@ export function buy(saleId: number): { ok: false; error: string } | {
     )
   })
   tx()
+  import('./auth').then((a) => a.stampRiskBatch(stamped, 'estate_sale')).catch(() => {})
 
   const profit = round2(realized - due)
   const pct = due > 0 ? Math.round((profit / due) * 100) : 0

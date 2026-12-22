@@ -2,6 +2,7 @@ import { db, nowIso, logActivity, getMeta, setMeta } from '../lib/db'
 import { gameDayMs } from '../lib/gameday'
 import { valueOf, round2, AUTH_THRESHOLD, SUSPICION_PCT, type Condition } from './market'
 import * as pnl from './pnl'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // THE VINTAGE AUTHENTICATION META — the roadmap's "why everyone pays it."
@@ -55,6 +56,10 @@ const RISK: Record<string, RiskProfile> = {
   mystery: { base: 0.1, deep: 0.001, high: 0.4 },
   storage: { base: 0.08, deep: 0.0007, high: 0.3 },
   estate: { base: 0.1, deep: 0.0009, high: 0.45 },
+  convention: { base: 0.06, deep: 0.0006, high: 0.25 },
+  online: { base: 0.05, deep: 0.0005, high: 0.2 },
+  live: { base: 0.07, deep: 0.0006, high: 0.28 },
+  shop: { base: 0.03, deep: 0.0003, high: 0.12 },
   default: { base: 0.008, deep: 0.00006, high: 0.035 },
 }
 
@@ -66,13 +71,18 @@ function profileFor(acquiredVia: string | null): RiskProfile {
   if (via.startsWith('mystery') || via.startsWith('yard') || via.startsWith('grabbag') || via.startsWith('box')) return RISK.mystery
   if (via.startsWith('storage') || via.startsWith('auction')) return RISK.storage
   if (via.startsWith('estate')) return RISK.estate
+  if (via.startsWith('convention') || via.startsWith('floor')) return RISK.convention
+  if (via.startsWith('market') || via.startsWith('ebay') || via.startsWith('forum')) return RISK.online
+  if (via.startsWith('npc_shop')) return RISK.shop
+  if (via.startsWith('live')) return RISK.live
   return RISK.default
 }
 
-/** Cards ripped from packs, boxes, decks or breaks are genuine print runs. */
+/** Cards from official products, packs, distributor orders or breaks are genuine print runs. */
 const PACK_PULL_ORIGINS = new Set([
   'pack', 'promo', 'till-gift', 'deck', 'pack_battle',
   'stream', 'live_break', 'live_rios', 'break_house',
+  'distributor',
 ])
 
 /** Counterfeit chance for a card of this value arriving through this channel. */
@@ -149,6 +159,417 @@ function ensureColumns() {
 ensureColumns()
 
 // ---------------------------------------------------------------------------
+// Hand inspection — the optional mini-game. A card worth $75+ can be turned
+// all around and checked for the visual tells a lab would look for. It can
+// expose a fake for free, but it can never earn an authentication jacket:
+// only the paid lab certifies a genuine card.
+// ---------------------------------------------------------------------------
+
+const INSPECT_ZONES = [
+  { id: 'front', label: 'Front artwork', hint: 'Look at the holo sheen and print pattern across the art.' },
+  { id: 'text', label: 'Name and text', hint: 'Read the font, spacing and symbols up close.' },
+  { id: 'edges', label: 'Edges', hint: 'Turn the card sideways and check all four cut edges.' },
+  { id: 'corners', label: 'Corners', hint: 'Look at how the rounded corners are cut and layered.' },
+  { id: 'back', label: 'Back', hint: 'Flip the card over and check the blue border and ink.' },
+  { id: 'surface', label: 'Surface and gloss', hint: 'Tilt the card under the light and check the finish.' },
+] as const
+
+export const INSPECT_TELL_ZONES = INSPECT_ZONES.map((z) => z.id)
+
+const INSPECT_TELLS: Record<string, string[]> = {
+  front: [
+    'The holo pattern repeats on a rigid grid — a printed overlay, not a foil layer.',
+    'The artwork edges carry a faint dot screen from a desktop printer.',
+    'The colour inside the art is too flat; the gloss sits on top of the ink.',
+  ],
+  text: [
+    'The name font is too round and the HP text sits a hair too high.',
+    'The ink bleeds into the yellow border, and the spacing drifts near the attack line.',
+    'The set symbol is the wrong shape and the copyright line is fuzzy.',
+  ],
+  edges: [
+    'One edge is cut too sharp and shows a pale core the other edges do not.',
+    'The side of the card feels rough, like two sheets pressed together.',
+    'A thin glue line runs along the left edge where the layers meet.',
+  ],
+  corners: [
+    'The corners are clipped at a different radius than the rest of the set.',
+    'The corner layers separate when you flex it; a fake back was glued on.',
+    'The bottom corners are square-cut under the rounding — the wrong die cut it.',
+  ],
+  back: [
+    'The blue on the back is too purple and the white border is slightly off-white.',
+    'The back ink bleeds through the stock, and the border lines are fuzzy.',
+    'The back looks freshly printed with no wear at all on a played card.',
+  ],
+  surface: [
+    'The gloss pools in patches under the light; cheap laminate never lays flat.',
+    'The stock bends too easily and stays bowed after a light flex.',
+    'The surface feels slick and waxy, with none of the card stock tooth.',
+  ],
+}
+
+const INSPECT_CLEAN: Record<string, string[]> = {
+  front: [
+    'Holo sheen rolls across the artwork evenly; no repeat line jumps out.',
+    'The art colours sit inside the black border cleanly.',
+    'Print texture across the art looks consistent under the light.',
+  ],
+  text: [
+    'The name and HP line up on the same baseline as the set symbol.',
+    'Font weight looks steady across the card text.',
+    'The energy symbols sit clean with no ink bleed.',
+  ],
+  edges: [
+    'All four edges show the same clean cut with a thin dark border.',
+    'The card edges feel smooth and even under the thumb.',
+    'No glue line or doubled edge shows along the sides.',
+  ],
+  corners: [
+    'The rounded corners match on all four sides and the layers sit tight.',
+    'Corner wear is even; nothing splits or peels.',
+    'The corner radius looks consistent with the set print run.',
+  ],
+  back: [
+    'The back blue is even from border to border, with no print streaks.',
+    'The back border and logo line up right; wear looks honest.',
+    'The card back has the correct gloss and no ink bleed from the front.',
+  ],
+  surface: [
+    'Under raking light the gloss breaks evenly across the face.',
+    'The stock feels right: stiff, smooth, and cool to the touch.',
+    'Tilting the light shows the same finish on the art and the border.',
+  ],
+}
+
+type InspectRow = {
+  id: number
+  card_id: string
+  variant: string
+  condition: string
+  quantity: number
+  status: string
+  graded_grade: string | null
+  fake_flag: number
+  fake_revealed: number
+  is_fake: number
+  auth_status: string | null
+  cost_basis: number
+  name: string
+  image_small: string | null
+  image_large: string | null
+  set_name: string
+}
+
+function inspectSeed(ref: string | number): number {
+  if (typeof ref === 'number') return Math.abs(ref)
+  let h = 2166136261
+  for (let i = 0; i < ref.length; i++) {
+    h ^= ref.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+function inspectTellSet(seed: number): Set<string> {
+  const n = Math.abs(seed)
+  const first = (n * 7 + 3) % INSPECT_ZONES.length
+  const out = new Set<string>([INSPECT_ZONES[first].id])
+  if (n % 2 === 0) {
+    const offset = 1 + ((n * 5) % (INSPECT_ZONES.length - 1))
+    out.add(INSPECT_ZONES[(first + offset) % INSPECT_ZONES.length].id)
+  }
+  return out
+}
+
+function inspectObservation(zoneId: string, seed: number, tell: boolean): string {
+  const table = tell ? INSPECT_TELLS : INSPECT_CLEAN
+  const pool = table[zoneId] ?? []
+  if (pool.length === 0) return 'Nothing unusual here.'
+  const zi = Math.max(0, INSPECT_ZONES.findIndex((z) => z.id === zoneId))
+  return pool[(Math.abs(seed) * 13 + zi * 7 + (tell ? 1 : 0)) % pool.length]
+}
+
+function loadInspectCard(inventoryId: number):
+  | { ok: true; row: InspectRow; raw: number; actuallyFake: boolean }
+  | { ok: false; error: string } {
+  const row = db
+    .prepare(
+      `SELECT i.id, i.card_id, i.variant, i.condition, i.quantity, i.status, i.graded_grade,
+              i.fake_flag, i.fake_revealed, i.is_fake, i.auth_status, i.cost_basis,
+              c.name, c.image_small, c.image_large, COALESCE(s.name, '') AS set_name
+       FROM inventory i JOIN cards c ON c.id = i.card_id LEFT JOIN sets s ON s.id = c.set_id
+       WHERE i.id = ?`,
+    )
+    .get(inventoryId) as InspectRow | undefined
+  if (!row || row.status !== 'collection') return { ok: false, error: 'That card is not in your collection.' }
+  if (row.graded_grade) return { ok: false, error: 'That card is in a slab — the label is the verdict, not a hand check.' }
+  if (row.quantity > 1) return { ok: false, error: 'Hand inspection works on single copies — split a playset before inspecting one.' }
+  if (row.fake_revealed || row.is_fake) return { ok: false, error: `${row.name} is already a known counterfeit.` }
+  if (row.auth_status === 'authenticated') return { ok: false, error: `${row.name} already wears an authentication jacket.` }
+  const inLab = db.prepare("SELECT id FROM auth_tickets WHERE inventory_id = ? AND status IN ('in_lab','arrived')").get(inventoryId)
+  if (inLab) return { ok: false, error: `${row.name} is at the lab right now — its verdict is the paperwork.` }
+  const raw = round2(valueOf(row.card_id, row.variant, row.condition as Condition))
+  if (raw < AUTH_THRESHOLD) return { ok: false, error: `Hand inspection is for cards worth $${AUTH_THRESHOLD} or more — fakes do not bother with cheaper cardboard.` }
+  return { ok: true, row, raw, actuallyFake: !!row.fake_flag || !!row.is_fake }
+}
+
+type PrebuySubject = {
+  key: string
+  seed: number
+  name: string
+  cardId: string
+  image: string | null
+  imageLarge: string | null
+  setName: string
+  condition: string
+  value: number
+  actuallyFake: boolean
+}
+
+type InspectTarget =
+  | { kind: 'inventory'; inventoryId: number; seed: number; name: string; cardId: string; image: string | null; imageLarge: string | null; setName: string; condition: string; value: number; actuallyFake: boolean }
+  | { kind: 'prebuy'; subject: PrebuySubject }
+
+type InspectStartOk = {
+  ok: true
+  session: string
+  prebuy?: boolean
+  inventoryId?: number
+  name: string
+  cardId: string
+  image: string | null
+  imageLarge: string | null
+  setName: string
+  condition: string
+  value: number
+  threshold: number
+  zones: { id: string; label: string; hint: string }[]
+}
+
+function prebuySubjectKey(key: string): string {
+  return `auth:inspect:prebuy:${key}`
+}
+
+function loadPrebuySubject(key: string): { ok: true; subject: PrebuySubject } | { ok: false; error: string } {
+  const raw = getMeta(prebuySubjectKey(key))
+  if (!raw) return { ok: false, error: 'This inspection expired. Open the offer again and restart the hand check.' }
+  try {
+    const s = JSON.parse(raw) as PrebuySubject
+    if (!s || s.key !== key || !s.cardId) return { ok: false, error: 'This inspection expired. Open the offer again and restart the hand check.' }
+    return { ok: true, subject: s }
+  } catch {
+    return { ok: false, error: 'This inspection expired. Open the offer again and restart the hand check.' }
+  }
+}
+
+function startPayload(target: InspectTarget): InspectStartOk {
+  const base = {
+    ok: true as const,
+    threshold: AUTH_THRESHOLD,
+    zones: INSPECT_ZONES.map((z) => ({ id: z.id, label: z.label, hint: z.hint })),
+  }
+  if (target.kind === 'inventory') {
+    return {
+      ...base,
+      session: `inv:${target.inventoryId}`,
+      inventoryId: target.inventoryId,
+      name: target.name,
+      cardId: target.cardId,
+      image: target.image,
+      imageLarge: target.imageLarge,
+      setName: target.setName,
+      condition: target.condition,
+      value: target.value,
+    }
+  }
+  const s = target.subject
+  return {
+    ...base,
+    session: `prebuy:${s.key}`,
+    prebuy: true,
+    name: s.name,
+    cardId: s.cardId,
+    image: s.image,
+    imageLarge: s.imageLarge,
+    setName: s.setName,
+    condition: s.condition,
+    value: s.value,
+  }
+}
+
+function resolveInspectTarget(ref: string | number): { ok: true; target: InspectTarget } | { ok: false; error: string } {
+  const text = String(ref)
+  if (text.startsWith('prebuy:')) {
+    const key = text.slice('prebuy:'.length)
+    const loaded = loadPrebuySubject(key)
+    if (!loaded.ok) return loaded
+    return { ok: true, target: { kind: 'prebuy', subject: loaded.subject } }
+  }
+  const idText = text.startsWith('inv:') ? text.slice('inv:'.length) : text
+  const inventoryId = Number(idText)
+  if (!Number.isFinite(inventoryId) || inventoryId <= 0) return { ok: false, error: 'That card is not in your collection.' }
+  const loaded = loadInspectCard(inventoryId)
+  if (!loaded.ok) return loaded
+  const row = loaded.row
+  return {
+    ok: true,
+    target: {
+      kind: 'inventory',
+      inventoryId: row.id,
+      seed: Math.abs(row.id),
+      name: row.name,
+      cardId: row.card_id,
+      image: row.image_small,
+      imageLarge: row.image_large,
+      setName: row.set_name,
+      condition: row.condition,
+      value: loaded.raw,
+      actuallyFake: loaded.actuallyFake,
+    },
+  }
+}
+
+export function inspectStart(inventoryId: number): InspectStartOk | { ok: false; error: string } {
+  const resolved = resolveInspectTarget(inventoryId)
+  if (!resolved.ok) return resolved
+  return startPayload(resolved.target)
+}
+
+export function prebuyInspectStart(
+  key: string,
+  offer: { cardId: string; variant?: string; condition?: string; via: string; forceFake?: boolean },
+): InspectStartOk | { ok: false; error: string } {
+  const card = db
+    .prepare(`SELECT c.name, c.image_small, c.image_large, COALESCE(s.name, '') AS set_name
+              FROM cards c LEFT JOIN sets s ON s.id = c.set_id WHERE c.id = ?`)
+    .get(offer.cardId) as { name: string; image_small: string | null; image_large: string | null; set_name: string } | undefined
+  if (!card) return { ok: false, error: 'That card is no longer available.' }
+  const condition = (offer.condition || 'NM') as Condition
+  const variant = offer.variant || 'normal'
+  const raw = round2(valueOf(offer.cardId, variant, condition))
+  if (raw < AUTH_THRESHOLD) {
+    return { ok: false, error: `Hand inspection is for cards worth $${AUTH_THRESHOLD} or more — fakes do not bother with cheaper cardboard.` }
+  }
+  const actuallyFake = prebuyFake(key, offer.cardId, variant, condition, offer.via, offer.forceFake)
+  const subject: PrebuySubject = {
+    key,
+    seed: inspectSeed(`prebuy:${key}`),
+    name: card.name,
+    cardId: offer.cardId,
+    image: card.image_small,
+    imageLarge: card.image_large,
+    setName: card.set_name,
+    condition,
+    value: raw,
+    actuallyFake,
+  }
+  setMeta(prebuySubjectKey(key), JSON.stringify(subject))
+  return startPayload({ kind: 'prebuy', subject })
+}
+
+export function inspectZone(ref: string | number, zoneId: string):
+  | { ok: true; zone: string; observation: string; tell: boolean }
+  | { ok: false; error: string } {
+  const resolved = resolveInspectTarget(ref)
+  if (!resolved.ok) return resolved
+  const zone = INSPECT_ZONES.find((z) => z.id === zoneId)
+  if (!zone) return { ok: false, error: 'Unknown inspection area.' }
+  const target = resolved.target
+  const seed = target.kind === 'inventory' ? target.seed : target.subject.seed
+  const actuallyFake = target.kind === 'inventory' ? target.actuallyFake : target.subject.actuallyFake
+  const tell = actuallyFake && inspectTellSet(seed).has(zone.id)
+  return {
+    ok: true,
+    zone: zone.id,
+    observation: inspectObservation(zone.id, seed, tell),
+    tell,
+  }
+}
+
+export function inspectReport(ref: string | number, zones: unknown):
+  | { ok: true; caught: boolean; fake: boolean; name: string; message: string }
+  | { ok: false; error: string } {
+  const resolved = resolveInspectTarget(ref)
+  if (!resolved.ok) return resolved
+  const valid = new Set<string>(INSPECT_ZONES.map((z) => z.id))
+  const seen = new Set((Array.isArray(zones) ? zones : []).map((z) => String(z)).filter((z) => valid.has(z)))
+  if (seen.size < valid.size) {
+    return { ok: false, error: 'Inspect every part of the card first — front, text, edges, corners, back and surface.' }
+  }
+  const target = resolved.target
+  if (target.kind === 'prebuy') {
+    const s = target.subject
+    if (!s.actuallyFake) {
+      return {
+        ok: true, caught: false, fake: false, name: s.name,
+        message: `No counterfeit tells on the ${s.name}. Your eye found nothing, but only a lab jacket proves a card genuine. If you buy it, it still sells at the unvetted haircut.`,
+      }
+    }
+    setMeta(`auth:prebuy:alerted:${s.key}`, '1')
+    return {
+      ok: true, caught: true, fake: true, name: s.name,
+      message: `COUNTERFEIT. Your hand inspection found a tell the forger could not hide: the ${s.name} offered here is fake. Do not buy this copy.`,
+    }
+  }
+  const row = db
+    .prepare(
+      `SELECT i.id, i.card_id, i.variant, i.condition, i.quantity, i.status, i.graded_grade,
+              i.fake_flag, i.fake_revealed, i.is_fake, i.auth_status, i.cost_basis,
+              c.name, c.image_small, c.image_large, COALESCE(s.name, '') AS set_name
+       FROM inventory i JOIN cards c ON c.id = i.card_id LEFT JOIN sets s ON s.id = c.set_id
+       WHERE i.id = ?`,
+    )
+    .get(target.inventoryId) as InspectRow | undefined
+  if (!row) return { ok: false, error: 'That card is not in your collection.' }
+  if (!target.actuallyFake) {
+    return {
+      ok: true, caught: false, fake: false, name: row.name,
+      message: `No counterfeit tells on the ${row.name}. Your eye found nothing, but only a lab jacket proves a card genuine — it still sells at the unvetted haircut.`,
+    }
+  }
+  const basis = round2(row.cost_basis * row.quantity)
+  const tx = db.transaction(() => {
+    db.prepare("UPDATE inventory SET fake_revealed = 1, is_fake = 1, auth_status = NULL WHERE id = ?").run(row.id)
+    db.prepare("DELETE FROM meta WHERE key LIKE ?").run(`auth:read:${row.id}:%`)
+  })
+  tx()
+  setMeta('auth:burned', '1')
+  setMeta('tut:auth', '1')
+  setMeta('auth:fakesCaught', String(Number(getMeta('auth:fakesCaught') ?? '0') + 1))
+  setMeta('auth:fakesBasisLost', String(round2(Number(getMeta('auth:fakesBasisLost') ?? '0') + basis)))
+  logActivity('auth', `🔍 Hand inspection caught a counterfeit: ${row.name}. The tell was plain once you turned the card all around — $${basis.toFixed(2)} of basis is now a $${FAKE_VALUE} training-wall fake.`, -basis)
+  return {
+    ok: true, caught: true, fake: true, name: row.name,
+    message: `COUNTERFEIT. Your hand inspection found a tell the forger could not hide: the ${row.name} is fake, and your $${basis.toFixed(2)} basis is now worth $${FAKE_VALUE} at the buylist wall.`,
+  }
+}
+
+/** Pre-roll and remember the hidden fake decision for an offer key. The same
+ * key is passed to stampRisk on purchase so an inspected copy keeps its verdict. */
+export function prebuyFake(
+  key: string,
+  cardId: string,
+  variant: string,
+  condition: string,
+  acquiredVia: string | null,
+  forceFake?: boolean,
+): boolean {
+  const k = `auth:prebuy:fake:${key}`
+  const stored = getMeta(k)
+  if (forceFake) {
+    if (stored !== '1') setMeta(k, '1')
+    return true
+  }
+  if (stored === '1' || stored === '0') return stored === '1'
+  const raw = round2(valueOf(cardId, variant || 'normal', (condition as Condition) || 'NM'))
+  const chance = fakeChanceFor(raw, acquiredVia)
+  const fake = chance > 0 && Math.random() < chance
+  setMeta(k, fake ? '1' : '0')
+  return fake
+}
+
+// ---------------------------------------------------------------------------
 // Rolling the risk — called by every acquisition path that can carry a fake.
 // ---------------------------------------------------------------------------
 
@@ -157,14 +578,26 @@ ensureColumns()
  * (hidden) flag. Returns the stamp applied. Cheap no-op below the threshold.
  * Call AFTER the inventory row exists — needs the card's id and value.
  */
-export function stampRisk(inventoryId: number, cardId: string, variant: string, condition: string, acquiredVia: string | null): void {
+export function stampRisk(
+  inventoryId: number,
+  cardId: string,
+  variant: string,
+  condition: string,
+  acquiredVia: string | null,
+  prebuyKey?: string,
+): void {
   try {
-    const row = db.prepare('SELECT id FROM inventory WHERE id = ?').get(inventoryId)
+    const row = db.prepare('SELECT id, graded_grade FROM inventory WHERE id = ?').get(inventoryId) as { id: number; graded_grade: string | null } | undefined
     if (!row) return
+    // A slab carries a lab's label — there is no hidden flag to stamp on it.
+    if (row.graded_grade) return
     const raw = valueOf(cardId, variant || 'normal', (condition as Condition) || 'NM')
     const chance = fakeChanceFor(raw, acquiredVia)
-    if (chance <= 0) return
-    if (Math.random() < chance) {
+    if (chance <= 0 && !prebuyKey) return
+    const fake = prebuyKey
+      ? prebuyFake(prebuyKey, cardId, variant || 'normal', condition || 'NM', acquiredVia)
+      : Math.random() < chance
+    if (fake) {
       db.prepare('UPDATE inventory SET fake_flag = 1 WHERE id = ?').run(inventoryId)
     }
   } catch (e) {
@@ -173,8 +606,11 @@ export function stampRisk(inventoryId: number, cardId: string, variant: string, 
 }
 
 /** Same roll for a batch of (inventoryId, card) rows — one statement set. */
-export function stampRiskBatch(rows: { inventoryId: number; cardId: string; variant?: string; condition?: string }[], acquiredVia: string | null): void {
-  for (const r of rows) stampRisk(r.inventoryId, r.cardId, r.variant ?? 'normal', r.condition ?? 'NM', acquiredVia)
+export function stampRiskBatch(
+  rows: { inventoryId: number; cardId: string; variant?: string; condition?: string; prebuyKey?: string }[],
+  acquiredVia: string | null,
+): void {
+  for (const r of rows) stampRisk(r.inventoryId, r.cardId, r.variant ?? 'normal', r.condition ?? 'NM', acquiredVia, r.prebuyKey)
 }
 
 /**
@@ -578,8 +1014,10 @@ export function authReveal(inventoryId: number): {
 export function sellFakeToBuylist(inventoryId: number): { ok: true; paid: number; name: string } | { ok: false; error: string } {
   const inv = db
     .prepare(`SELECT i.*, c.name FROM inventory i JOIN cards c ON c.id = i.card_id WHERE i.id = ? AND (i.fake_revealed = 1 OR i.is_fake = 1) AND i.status = 'collection'`)
-    .get(inventoryId) as { id: number; quantity: number; name: string; cost_basis: number } | undefined
+    .get(inventoryId) as { id: number; card_id: string; quantity: number; name: string; cost_basis: number } | undefined
   if (!inv) return { ok: false, error: 'Not a revealed counterfeit in your collection.' }
+  const deckErr = deckGuardCard(inv.card_id)
+  if (deckErr) return { ok: false, error: deckErr }
   const basis = round2(inv.cost_basis * inv.quantity)
   const tx = db.transaction(() => {
     db.prepare('UPDATE game_state SET cash = cash + ? WHERE id = 1').run(FAKE_VALUE)

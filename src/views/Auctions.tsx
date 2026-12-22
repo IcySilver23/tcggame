@@ -7,6 +7,7 @@ import {
 } from '../components'
 import { EmptyState as UiEmpty } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 // ---------------------------------------------------------------------------
 // 🔨 Auction House — the room (roadmap: one verb per venue).
@@ -62,7 +63,7 @@ const AUCTION_TIPS: { icon: IconName; label: string; text: string }[] = [
 /** The bid desk: a hidden max, priced against the live min and the estimate. */
 function BidDesk({ lot, onBid }: { lot: AuctionLot; onBid: (id: number, max: number) => void }) {
   const { toast } = useStore()
-  const minBid = lot.current_bid > 0 ? round2(lot.current_bid * 1.05) : 0.5
+  const minBid = lot.current_bid > 0 ? round2(Math.max(lot.current_bid + 0.25, lot.current_bid * 1.05)) : 0.5
   const [val, setVal] = useState(minBid.toFixed(2))
   // A new lot on the stage starts from its own minimum — a stale max from the
   // previous lot is how people overpay by a factor of ten.
@@ -153,22 +154,34 @@ export function AuctionView() {
   const [focusId, setFocusId] = useState<number | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
+  const prevLeaders = useRef<Map<number, string | null>>(new Map())
   const load = (initial = false) => {
     if (initial) setStatus('loading')
     api.auctions()
-      .then((d) => { setData(d); setStatus('ready') })
+      .then((d) => {
+        const prev = prevLeaders.current
+        for (const lot of d.live) {
+          const old = prev.get(lot.id)
+          if (old === 'you' && lot.leader !== 'you' && lot.seller !== 'you') {
+            toast(`Outbid on ${lot.name} — ${lot.leader ?? 'a rival'} is at ${fmtUsd(lot.current_bid)}. Escrow returned.`, 'bad')
+          }
+        }
+        prevLeaders.current = new Map(d.live.map((lot) => [lot.id, lot.leader]))
+        setData(d)
+        setStatus('ready')
+      })
       .catch(() => { if (initial) setStatus('error') })
   }
   useEffect(() => { load(true) }, [])
   useEffect(() => {
-    const t = setInterval(load, 10000)
+    const t = setInterval(load, 5000)
     return () => clearInterval(t)
   }, [])
 
   const onBid = async (id: number, max: number) => {
     try {
       const r = await api.auctionBid(id, max)
-      if (r.ok) { toast(r.message ?? 'Bid placed', 'good'); refreshState(); load() }
+      if (r.ok) { toast(r.message ?? 'Bid placed', r.outbid ? 'bad' : 'good'); refreshState(); load() }
       else toast(r.error ?? 'Bid failed', 'bad')
     } catch { toast('Bid failed', 'bad') }
   }
@@ -298,6 +311,11 @@ export function AuctionView() {
                     {focused.set_name}
                     {focused.rarity ? ` · ${focused.rarity}` : ''} · {focused.graded_grade ?? focused.condition}
                   </div>
+                  {focused.seller !== 'you' && !focused.graded_grade && !cd.expired && (
+                    <div style={{ marginTop: 8 }}>
+                      <PrebuyInspectButton venue="auction" id={focused.id} value={focused.anchor} />
+                    </div>
+                  )}
 
                   <div className="au-bid">
                     <div className="au-label">CURRENT BID</div>

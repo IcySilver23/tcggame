@@ -15,6 +15,9 @@ import { isNonprofit, NONPROFIT_TRAFFIC_FACTOR, NONPROFIT_SPEND_FACTOR, roundUps
 import { rivalPoachFactor } from './rival'
 import * as seasonal from './seasonal'
 import * as shopstats from './shopstats'
+import * as sealed from './sealed'
+import * as sealedfutures from './sealedfutures'
+import { deckGuardCard } from './deckguard'
 
 const fmtUsd = (n: number): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
 const signedUsd = (n: number): string => `${n >= 0 ? '+' : ''}${fmtUsd(n)}`
@@ -78,6 +81,34 @@ type ShopRow = {
 
 export function getShop(): ShopRow | undefined {
   return db.prepare(`SELECT * FROM shop WHERE id = 1`).get() as ShopRow | undefined
+}
+
+/** Slots used in a case: one per displayed card row or sealed lot. */
+function caseUsed(caseId: number): number {
+  const cards = (db.prepare(`SELECT COUNT(*) AS n FROM shop_case_cards WHERE case_id = ?`).get(caseId) as { n: number }).n
+  const lots = (db.prepare(`SELECT COUNT(*) AS n FROM shop_case_sealed WHERE case_id = ?`).get(caseId) as { n: number }).n
+  return cards + lots
+}
+
+/** Per-unit market value of a sealed lot at its condition. */
+function sealedAnchor(productId: string, condition: string): number {
+  const d = sealed.priceDetail(productId)
+  const mult = sealedfutures.conditionMultiplier(d.oopMonths, condition === 'worn' ? 'worn' : 'fresh')
+  return round2((d.market || 0) * mult)
+}
+
+/** Return every displayed sealed lot to sealed inventory; returns units restored. */
+export function restoreCaseSealed(): number {
+  const rows = db.prepare(`SELECT product_id, condition, quantity, cost, acquired_at FROM shop_case_sealed`).all() as { product_id: string; condition: string; quantity: number; cost: number; acquired_at: string }[]
+  if (rows.length === 0) return 0
+  const ins = db.prepare(`INSERT INTO sealed_inventory (product_id, quantity, cost, condition, acquired_at) VALUES (?, ?, ?, ?, ?)`)
+  let units = 0
+  for (const r of rows) {
+    ins.run(r.product_id, r.quantity, r.cost, r.condition, r.acquired_at)
+    units += r.quantity
+  }
+  db.prepare(`DELETE FROM shop_case_sealed`).run()
+  return units
 }
 
 function dayKey(at = Date.now()): string {
@@ -216,7 +247,10 @@ export function settleRent() {
   if (!shop) return
   const today = dayKey()
   if (shop.last_rent_day === today) return
-  const stocked = (db.prepare(`SELECT COALESCE(SUM(i.quantity),0) AS n FROM shop_case_cards scc JOIN inventory i ON i.id = scc.inventory_id`).get() as { n: number }).n
+  const stockedCards = (db.prepare(`SELECT COALESCE(SUM(i.quantity),0) AS n FROM shop_case_cards scc JOIN inventory i ON i.id = scc.inventory_id`).get() as { n: number }).n
+  const stockedSealed = (db.prepare(`SELECT COALESCE(SUM(quantity),0) AS n FROM shop_case_sealed`).get() as { n: number }).n
+  const stocked = stockedCards + stockedSealed
+
   const owned = shop.bought_at != null
   const rent = currentRent(shop)
   db.prepare(`UPDATE shop SET today_customers = 0, today_revenue = 0, last_rent_day = ? WHERE id = 1`).run(today)
@@ -350,6 +384,7 @@ export function closeShop() {
   const cased = db.prepare(`SELECT inventory_id FROM shop_case_cards`).all() as { inventory_id: number }[]
   db.prepare(`UPDATE inventory SET status = 'collection', listing_price = NULL, listed_at = NULL WHERE status = 'in_case'`).run()
   db.prepare(`DELETE FROM shop_case_cards`).run()
+  const sealedBack = restoreCaseSealed()
   // Consigned cardboard goes back to its owners — never yours to keep.
   const consigned = (db.prepare(`SELECT COUNT(*) AS n FROM shop_consignments WHERE status IN ('offered','active')`).get() as { n: number }).n
   db.prepare(`UPDATE shop_consignments SET status = 'pulled' WHERE status IN ('offered','active')`).run()
@@ -358,7 +393,7 @@ export function closeShop() {
   db.prepare(`DELETE FROM shop WHERE id = 1`).run()
   if (consigned > 0) logActivity('shop', `The counter closed with ${consigned} consigned card${consigned === 1 ? '' : 's'} on it — all handed back to their owners.`, 0)
   const profit = round2(shop.lifetime_revenue - shop.lifetime_cost)
-  logActivity('shop', `Closed ${shop.name}. ${cased.length} card${cased.length === 1 ? '' : 's'} back in the binder. Lifetime: ${fmtUsd(shop.lifetime_revenue)} revenue over ${shop.customer_count} sales (${signedUsd(profit)} net of goods).`)
+  logActivity('shop', `Closed ${shop.name}. ${cased.length} card${cased.length === 1 ? '' : 's'} back in the binder${sealedBack > 0 ? `, ${sealedBack} sealed unit${sealedBack === 1 ? '' : 's'} back in stock` : ''}. Lifetime: ${fmtUsd(shop.lifetime_revenue)} revenue over ${shop.customer_count} sales (${signedUsd(profit)} net of goods).`)
   return { ok: true as const }
 }
 
@@ -372,7 +407,8 @@ export function caseList() {
   const shop = getShop()
   return rows.map((c) => {
     const marker = db.prepare(`SELECT value FROM meta WHERE key = ?`).get(`shopCase:${c.id}`)
-    const used = (db.prepare(`SELECT COUNT(*) AS n FROM shop_case_cards WHERE case_id = ?`).get(c.id) as { n: number }).n
+        const used = caseUsed(c.id)
+
     return {
       ...c,
       owned: Boolean(marker),
@@ -413,13 +449,16 @@ export function stock(caseId: number, inventoryId: number, ask: number) {
   if (!ask || ask <= 0) return { ok: false as const, error: 'Set a real price' }
   const c = db.prepare(`SELECT slots FROM shop_cases WHERE id = ?`).get(caseId) as { slots: number } | undefined
   if (!c) return { ok: false as const, error: 'No such case' }
-  const used = (db.prepare(`SELECT COUNT(*) AS n FROM shop_case_cards WHERE case_id = ?`).get(caseId) as { n: number }).n
+    const used = caseUsed(caseId)
+
   if (used >= c.slots) return { ok: false as const, error: 'That case is full' }
   const row = db
     .prepare(`SELECT id, card_id, status, graded_grade FROM inventory WHERE id = ?`)
     .get(inventoryId) as { id: number; card_id: string; status: string; graded_grade: string | null } | undefined
   if (!row) return { ok: false as const, error: 'Card not found' }
   if (row.status !== 'collection') return { ok: false as const, error: 'Only cards sitting in your collection can go in a case' }
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return { ok: false as const, error: deckErr }
   const onBlock = db.prepare(`SELECT COUNT(*) AS n FROM ebay_auctions WHERE inventory_id = ? AND status = 'live'`).get(inventoryId) as { n: number }
   if (onBlock.n > 0) return { ok: false as const, error: 'That card is on the BidBay auction block — pull the lot or wait for the hammer' }
   if (row.graded_grade) return { ok: false as const, error: 'Slabs only go in the Locked slab tower — buy that case first' }
@@ -447,6 +486,68 @@ export function unstock(inventoryId: number) {
   if (!row) return { ok: false as const, error: 'That card is not displayed' }
   db.prepare(`DELETE FROM shop_case_cards WHERE inventory_id = ?`).run(inventoryId)
   db.prepare(`UPDATE inventory SET status = 'collection', listing_price = NULL, listed_at = NULL WHERE id = ?`).run(inventoryId)
+  return { ok: true as const }
+}
+
+/** Sealed stock eligible for cases: genuine, not escrow collateral, priced by market. */
+export function stockableSealed() {
+  const rows = db
+    .prepare(
+      `SELECT si.id, si.product_id, si.quantity, si.condition, si.cost, si.acquired_at,
+              pp.name, pp.image_url, s.name AS set_name
+       FROM sealed_inventory si JOIN pack_products pp ON pp.id = si.product_id
+       LEFT JOIN sets s ON s.id = pp.set_id
+       WHERE si.quantity > 0 AND COALESCE(si.is_fake, 0) = 0 AND si.escrow_loan IS NULL
+       ORDER BY si.acquired_at DESC, si.id DESC LIMIT 200`,
+    )
+    .all() as { id: number; product_id: string; quantity: number; condition: string; cost: number; acquired_at: string; name: string; image_url: string | null; set_name: string | null }[]
+  const out = rows.map((r) => {
+    const anchor = sealedAnchor(r.product_id, r.condition)
+    return { ...r, anchor, suggestedAsk: round2(anchor * r.quantity) }
+  })
+  return { ok: true as const, rows: out }
+}
+
+/** Put a whole sealed lot on display in a case — the lot leaves sealed stock. */
+export function stockSealed(caseId: number, sealedId: number, ask: number) {
+  const shop = getShop()
+  if (!shop) return { ok: false as const, error: 'Lease a shop first' }
+  const marker = db.prepare(`SELECT value FROM meta WHERE key = ?`).get(`shopCase:${caseId}`)
+  if (!marker) return { ok: false as const, error: 'Buy that case first' }
+  if (!ask || ask <= 0) return { ok: false as const, error: 'Set a real price' }
+  const c = db.prepare(`SELECT slots FROM shop_cases WHERE id = ?`).get(caseId) as { slots: number } | undefined
+  if (!c) return { ok: false as const, error: 'No such case' }
+  if (caseUsed(caseId) >= c.slots) return { ok: false as const, error: 'That case is full' }
+  const row = db
+    .prepare(`SELECT id, product_id, quantity, cost, condition, acquired_at, COALESCE(is_fake, 0) AS is_fake, escrow_loan FROM sealed_inventory WHERE id = ? AND quantity > 0`)
+    .get(sealedId) as { id: number; product_id: string; quantity: number; cost: number; condition: string; acquired_at: string; is_fake: number; escrow_loan: number | null } | undefined
+  if (!row) return { ok: false as const, error: 'Sealed stock not found' }
+  if (row.is_fake) return { ok: false as const, error: 'Known counterfeit — that sealed stock cannot go on display' }
+  if (row.escrow_loan != null) return { ok: false as const, error: 'That stock is collateral on a sealed loan — it stays in escrow' }
+  const name = (db.prepare(`SELECT name FROM pack_products WHERE id = ?`).get(row.product_id) as { name: string } | undefined)?.name ?? row.product_id
+  const tx = db.transaction(() => {
+    db.prepare(`DELETE FROM sealed_inventory WHERE id = ?`).run(row.id)
+    db.prepare(
+      `INSERT INTO shop_case_sealed (case_id, product_id, condition, quantity, cost, acquired_at, ask)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(caseId, row.product_id, row.condition, row.quantity, row.cost, row.acquired_at, round2(ask))
+  })
+  tx()
+  logActivity('shop', `Displayed sealed ${name}${row.quantity > 1 ? ` ×${row.quantity}` : ''} in the case at ${fmtUsd(ask)}`)
+  return { ok: true as const }
+}
+
+/** Take a displayed sealed lot back out of the case and into sealed stock. */
+export function unstockSealed(id: number) {
+  const shop = getShop()
+  if (!shop) return { ok: false as const, error: 'No shop' }
+  const row = db.prepare(`SELECT * FROM shop_case_sealed WHERE id = ?`).get(id) as { id: number; product_id: string; condition: string; quantity: number; cost: number; acquired_at: string } | undefined
+  if (!row) return { ok: false as const, error: 'That sealed lot is not displayed' }
+  const tx = db.transaction(() => {
+    db.prepare(`DELETE FROM shop_case_sealed WHERE id = ?`).run(id)
+    db.prepare(`INSERT INTO sealed_inventory (product_id, quantity, cost, condition, acquired_at) VALUES (?, ?, ?, ?, ?)`).run(row.product_id, row.quantity, row.cost, row.condition, row.acquired_at)
+  })
+  tx()
   return { ok: true as const }
 }
 
@@ -513,7 +614,13 @@ export function shopTick() {
        FROM shop_case_cards scc JOIN inventory i ON i.id = scc.inventory_id`,
     )
     .all() as { case_id: number; id: number; card_id: string; variant: string; condition: string; quantity: number; listing_price: number | null; cost_basis: number }[]
-  if (displayed.length === 0) return
+  const displayedSealed = db
+    .prepare(
+      `SELECT scs.id, scs.case_id, scs.product_id, scs.condition, scs.quantity, scs.cost, scs.ask, pp.name
+       FROM shop_case_sealed scs JOIN pack_products pp ON pp.id = scs.product_id`,
+    )
+    .all() as { id: number; case_id: number; product_id: string; condition: string; quantity: number; cost: number; ask: number; name: string }[]
+  if (displayed.length === 0 && displayedSealed.length === 0) return
 
   const hour = hourCurve()
   const rep = repMultiplier(shop.reputation)
@@ -525,6 +632,10 @@ export function shopTick() {
   const insertSale = db.prepare(
     `INSERT INTO shop_sales (case_id, inventory_id, card_id, quantity, price, cost_basis, buyer, sold_at, roundup)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+  const insertSealedSale = db.prepare(
+    `INSERT INTO shop_sales (case_id, inventory_id, card_id, product_id, quantity, price, cost_basis, buyer, sold_at, roundup)
+     VALUES (?, 0, '', ?, ?, ?, ?, ?, ?, ?)`,
   )
   let cashIn = 0
   let costOut = 0
@@ -600,6 +711,50 @@ export function shopTick() {
     logActivity(
       'shop',
       `Shop sale: ${r.quantity > 1 ? `${r.quantity}× ` : ''}${name} → ${buyer} for ${fmtUsd(proceeds)} (${signedUsd(profit)} vs cost${ratio < 0.9 ? ' — word of mouth building' : ratio > 1.2 ? ' — overpriced, rep slipping' : ''})`,
+      proceeds,
+    )
+  }
+
+  for (const r of displayedSealed) {
+    const ask = r.ask ?? 0
+    if (ask <= 0) continue
+    const anchor = sealedAnchor(r.product_id, r.condition)
+    if (anchor <= 0) continue // no market data — walk-ins can't judge it
+    const unitAsk = ask / Math.max(1, r.quantity)
+    const ratio = unitAsk / anchor
+    const priceFactor = Math.min(1.5, Math.max(0.02, 1.45 - ratio))
+    // Sealed lots are pricey: the same liquidity drag applies as to cards.
+    const liq = 1 / liquidityFactor(anchor)
+    let chance = Math.min(0.26, 0.05 * hour * rep * counter * priceFactor * liq)
+    chance *= seasonal.walkInMultiplier()
+    chance *= shopTrafficFactor()
+    try { chance *= rivalPoachFactor() } catch { /* non-fatal */ }
+    if (nonprofit) chance *= NONPROFIT_TRAFFIC_FACTOR
+    if (Math.random() >= chance) continue
+    const buyer = pick(BUYER_NAMES)
+    const cost = round2(r.cost * r.quantity)
+    const proceeds = round2(ask)
+    const profit = round2(proceeds - cost)
+    let roundUp = 0
+    if (askRoundUp) {
+      const nextDollar = Math.ceil(proceeds)
+      const spare = round2(nextDollar - proceeds)
+      if (spare > 0.004 && Math.random() < ROUNDUP_OFFER_RATE) roundUp = spare
+    }
+    insertSealedSale.run(r.case_id, r.product_id, r.quantity, proceeds, r.cost, buyer, nowIso(), roundUp)
+    db.prepare(`DELETE FROM shop_case_sealed WHERE id = ?`).run(r.id)
+    cashIn += proceeds
+    costOut += cost
+    sales++
+    const repDelta = ratio < 0.9 ? 1 : ratio > 1.2 ? -1 : 0
+    if (roundUp > 0 && Math.random() < ROUNDUP_REP_CHANCE) {
+      db.prepare('UPDATE shop SET reputation = reputation + 1 WHERE id = 1').run()
+      logActivity('shop', `🕊️ ${buyer} rounded up $${roundUp.toFixed(2)} for the cause and told a friend about ${shop.name}.`, roundUp)
+    }
+    if (repDelta !== 0) db.prepare(`UPDATE shop SET reputation = reputation + ? WHERE id = 1`).run(repDelta)
+    logActivity(
+      'shop',
+      `Shop sale: ${r.quantity > 1 ? `${r.quantity}× ` : ''}sealed ${r.name} → ${buyer} for ${fmtUsd(proceeds)} (${signedUsd(profit)} vs cost${ratio < 0.9 ? ' — word of mouth building' : ratio > 1.2 ? ' — overpriced, rep slipping' : ''})`,
       proceeds,
     )
   }
@@ -827,6 +982,15 @@ export function status() {
          WHERE scc.case_id = ?`,
       )
       .all(c.id) as { id: number; card_id: string; variant: string; condition: string; quantity: number; listing_price: number | null; cost_basis: number; name: string; image_small: string | null; set_name: string }[]
+    const sealedRows = db
+      .prepare(
+        `SELECT scs.id, scs.product_id, scs.condition, scs.quantity, scs.cost, scs.ask, scs.acquired_at,
+                pp.name, pp.image_url, s.name AS set_name
+         FROM shop_case_sealed scs JOIN pack_products pp ON pp.id = scs.product_id
+         LEFT JOIN sets s ON s.id = pp.set_id
+         WHERE scs.case_id = ?`,
+      )
+      .all(c.id) as { id: number; product_id: string; condition: string; quantity: number; cost: number; ask: number; acquired_at: string; name: string; image_url: string | null; set_name: string | null }[]
     return {
       ...c,
       cards: cards.map((r) => {
@@ -836,15 +1000,21 @@ export function status() {
         const unitAsk = ask / Math.max(1, r.quantity)
         return { ...r, ask, anchor, delta: anchor > 0 ? unitAsk / anchor - 1 : null }
       }),
+      sealed: sealedRows.map((r) => {
+        const ask = r.ask
+        const anchor = sealedAnchor(r.product_id, r.condition)
+        const unitAsk = ask / Math.max(1, r.quantity)
+        return { id: r.id, product_id: r.product_id, condition: r.condition, quantity: r.quantity, cost_basis: r.cost, name: r.name, image_url: r.image_url, set_name: r.set_name ?? '', ask: round2(ask), anchor, delta: anchor > 0 ? unitAsk / anchor - 1 : null }
+      }),
     }
   })
   const recent = db
-    .prepare(`SELECT ss.*, c.name FROM shop_sales ss JOIN cards c ON c.id = ss.card_id ORDER BY ss.id DESC LIMIT 12`)
+    .prepare(`SELECT ss.*, COALESCE(c.name, pp.name, ss.card_id) AS name FROM shop_sales ss LEFT JOIN cards c ON c.id = ss.card_id LEFT JOIN pack_products pp ON pp.id = ss.product_id ORDER BY ss.id DESC LIMIT 12`)
     .all() as { id: number; card_id: string; quantity: number; price: number; cost_basis: number; buyer: string; sold_at: string; name: string; roundup: number }[]
   const boxes = bulk.status()
   const bags = grabbags.status()
   const tier = TIERS.find((t) => t.id === shop.tier)!
-  const displayedUnits = cases.reduce((a, c) => a + c.cards.reduce((b, r) => b + r.quantity, 0), 0)
+  const displayedUnits = cases.reduce((a, c) => a + c.cards.reduce((b, r) => b + r.quantity, 0) + c.sealed.reduce((b, r) => b + r.quantity, 0), 0)
   return {
     open: true as const,
     shop: {

@@ -42,14 +42,17 @@ export function todayRolls(): { rolls: TodayRoll[]; resetsAt: string; dayNumber:
   if (shopRow) {
     const owned = shopRow.bought_at != null
     const base = shop.tierBaseRent(shopRow.tier)
-    const stocked = (db.prepare(`SELECT COALESCE(SUM(i.quantity),0) AS n FROM shop_case_cards scc JOIN inventory i ON i.id = scc.inventory_id`).get() as { n: number }).n
+        const stockedCards = (db.prepare(`SELECT COALESCE(SUM(i.quantity),0) AS n FROM shop_case_cards scc JOIN inventory i ON i.id = scc.inventory_id`).get() as { n: number }).n
+    const stockedSealed = (db.prepare(`SELECT COALESCE(SUM(quantity),0) AS n FROM shop_case_sealed`).get() as { n: number }).n
+    const stocked = stockedCards + stockedSealed
+
     if (!owned) {
       const rent = shop.currentRent(shopRow)
       rolls.push({
         kind: 'rent',
         label: 'Shop rent',
         detail: stocked > 0
-          ? `${shopRow.name} — ${stocked} cards on display${rent > base ? ` · crept up from $${base.toFixed(2)}` : ''}`
+          ? `${shopRow.name} — ${stocked} item${stocked === 1 ? '' : 's'} on display${rent > base ? ` · crept up from $${base.toFixed(2)}` : ''}`
           : `${shopRow.name} — cases empty, landlord waives it`,
         amount: stocked > 0 ? rent : 0,
         cadence: 'daily',

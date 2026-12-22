@@ -3,6 +3,7 @@ import { getGameState, round2, valuesOfRows } from './market'
 import { dealerMultiplier, instantSell } from './resale'
 import { presentationFactor } from './supplies'
 import { SHOPS, collectionOffer, sell as buylistSell } from './buylist'
+import { deckCardIds } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // INVENTORY AUTO-SELL — a standing rule that turns low-value spare raw cards
@@ -15,8 +16,8 @@ import { SHOPS, collectionOffer, sell as buylistSell } from './buylist'
 // inventory screen loads, and on the state poll after new cards arrive.
 //
 // Safety rails: favorites, sleeved / toploaded cards, graded slabs, confirmed
-// fakes, listed or live-auction cards, and cards parked in binders, bulk
-// boxes, grab bags, shop cases or franchise shelves are never touched.
+// fakes, listed or live-auction cards, deck cards, and cards parked in binders,
+// bulk boxes, grab bags, shop cases or franchise shelves are never touched.
 // ---------------------------------------------------------------------------
 
 export type AutoSellConfig = { enabled: boolean; threshold: number }
@@ -80,7 +81,7 @@ type Planned = {
 }
 
 function candidateRows(): CandidateRow[] {
-  return db.prepare(
+  const rows = db.prepare(
     `SELECT i.id, i.card_id, i.variant, i.condition, i.quantity, i.graded_grade, i.protection,
             i.fake_revealed, i.is_fake, i.auth_status
      FROM inventory i
@@ -94,6 +95,8 @@ function candidateRows(): CandidateRow[] {
        AND NOT EXISTS (SELECT 1 FROM franchise_shelf_cards fs WHERE fs.inventory_id = i.id)
        AND NOT EXISTS (SELECT 1 FROM ebay_auctions ea WHERE ea.inventory_id = i.id AND ea.status = 'live')`,
   ).all() as CandidateRow[]
+  const inDeck = deckCardIds()
+  return rows.filter((r) => !inDeck.has(r.card_id))
 }
 
 /** Build the sell plan for one limit without changing any rows. */
@@ -222,7 +225,7 @@ export function setAutoSell(enabled: boolean, threshold: number): AutoSellResult
   logActivity(
     'inventory',
     next.enabled
-      ? `Auto-sell on: spare raw cards worth under ${money(next.threshold)} sell automatically. Favorites, protected cards, slabs and parked stock stay safe.`
+      ? `Auto-sell on: spare raw cards worth under ${money(next.threshold)} sell automatically. Favorites, protected cards, slabs, deck cards and parked stock stay safe.`
       : 'Auto-sell off: new cards stay in your inventory.',
     0,
     '#/inventory',

@@ -54,7 +54,17 @@ export function SellRoutes({ inventoryId, compact, onSold }: { inventoryId: numb
 
   if (failed) return null
   if (!data) return null
-  if (!data.ok) return null
+  if (!data.ok) {
+    if (!data.error) return null
+    return (
+      <div className={`sr ${compact ? 'sr-compact' : ''}`}>
+        <div className="sr-head">
+          <b>Can't sell yet</b>
+        </div>
+        <div className="sr-foot">{data.error}</div>
+      </div>
+    )
+  }
 
   const sorted = [...data.routes].sort((a, b) => b.net - a.net)
   const best = sorted.find((r) => !r.locked) ?? sorted[0]

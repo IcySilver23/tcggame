@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   api,
   type EbayAuction,
@@ -12,6 +12,7 @@ import { EmptyState as UiEmptyState } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
 import { variantTag } from '../variant-label'
 import { ShipSection } from './ShipBay'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 // ---------------------------------------------------------------------------
 // 📦 BidBay — rebuilt as a 1:1 eBay storefront (roadmap item 2.0).
@@ -421,6 +422,14 @@ function ResultCard({
         )}
 
         <div className="bb-actions">
+          {(r.kind === 'buy' || r.kind === 'auction') && r.qty === 1 && (
+            <PrebuyInspectButton
+              venue={r.kind === 'buy' ? 'ebay' : 'ebaynpcauc'}
+              id={r.key.slice(1)}
+              value={r.market > 0 ? r.market : undefined}
+              label="Inspect"
+            />
+          )}
           {canBuy && (
             <button type="button" className="bb-cta" onClick={onBuy} title={`Buy now for ${fmtUsd(r.price * r.qty)}`}>
               Buy It Now
@@ -525,6 +534,16 @@ function ItemPage({
                 : `+$1.29 shipping · arrives in 1–2 game-days`}
             </div>
             {r.qty > 1 && <div className="bb-bb-line">Lot of {r.qty} — {fmtUsd(r.price * r.qty)} total</div>}
+            {(r.kind === 'buy' || r.kind === 'auction') && r.qty === 1 && (
+              <div style={{ margin: '8px 0' }}>
+                <PrebuyInspectButton
+                  venue={r.kind === 'buy' ? 'ebay' : 'ebaynpcauc'}
+                  id={r.key.slice(1)}
+                  value={r.market > 0 ? r.market : undefined}
+                  label="Inspect before buying"
+                />
+              </div>
+            )}
 
             {isAuction ? (
               <>
@@ -658,7 +677,18 @@ export function BidBayView() {
   const loadMarket = () => api.ebayMarket().then(setMarket).catch(() => {})
   const loadLots = () => api.ebayAuctions().then((d) => setLots(d.live)).catch(() => {})
   const loadRecent = () => api.ebayAuctions().then((d) => setRecent(d.recent)).catch(() => {})
-  const loadNpcLots = () => api.ebayNpcAuctions().then(setNpcLots).catch(() => {})
+  const prevNpcLeaders = useRef<Map<number, string | null>>(new Map())
+  const loadNpcLots = () => api.ebayNpcAuctions().then((rows) => {
+    const prev = prevNpcLeaders.current
+    for (const a of rows) {
+      const old = prev.get(a.id)
+      if (old === 'you' && a.leader !== 'you') {
+        toast(`Outbid on ${a.name} — ${a.leader ?? 'a rival'} is at ${fmtUsd(a.current_bid)}. Escrow refunded.`, 'bad')
+      }
+    }
+    prevNpcLeaders.current = new Map(rows.map((a) => [a.id, a.leader]))
+    setNpcLots(rows)
+  }).catch(() => {})
 
   useEffect(() => { load(true); loadMarket(); loadLots(); loadRecent(); loadNpcLots() }, [])
   useEffect(() => {
@@ -795,7 +825,7 @@ export function BidBayView() {
     const max = Number(raw)
     if (!raw || !(max > 0)) { toast('Enter your maximum bid', 'bad'); return }
     const r = await api.ebayNpcBid(a.id, max)
-    if (r.ok) { toast(r.message ?? 'Bid placed', 'good'); setBidMax((m) => ({ ...m, [key]: '' })); refreshState(); loadNpcLots() }
+    if (r.ok) { toast(r.message ?? 'Bid placed', r.outbid ? 'bad' : 'good'); setBidMax((m) => ({ ...m, [key]: '' })); refreshState(); loadNpcLots() }
     else toast(r.error ?? 'Bid failed', 'bad')
   }
   const toggleWatch = async (cardId: string, name: string) => {

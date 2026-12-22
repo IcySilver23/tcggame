@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { fmtUsd, timeAgo } from '../components'
 import { Button, EmptyState as UiEmptyState, Tabs } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 // ---------------------------------------------------------------------------
 // 🫂 The community scene — the local collector forum. Where the street layer
@@ -152,6 +153,11 @@ function BuyRow({ b }: { b: ForumGroupBuy }) {
         <div className="fo-perk-effect">
           Lot {fmtUsd(b.totalCost)} · your share {fmtUsd(b.myShare)} paid · lands in ~{b.etaDays} day{b.etaDays === 1 ? '' : 's'}
         </div>
+        {b.cardId && (
+          <div style={{ marginTop: 6 }}>
+            <PrebuyInspectButton venue="forum" id={b.cardId} label="Inspect target" />
+          </div>
+        )}
       </div>
       <div className="fo-perk-nums">
         <span className={`fo-pill${landed ? ' is-open' : ' is-neutral'}`}>
@@ -529,23 +535,25 @@ export function ForumView() {
               </div>
               <div className="fo-cobuy-grid">
                 {POOL.map((p) => (
-                  <button
-                    key={p.cardId}
-                    type="button"
-                    className="fo-cobuy"
-                    disabled={busy || s.groupBuyList.length > 0}
-                    title={p.flavor}
-                    onClick={() =>
-                      run(() => api.forumGroupBuy(p.cardId), (r) => {
-                        toast(`Co-buy started: ${r.cardName}, ${r.splitN} collectors splitting the lot — your share ${fmtUsd(r.myShare)}`, 'good')
-                        refreshState()
-                        load()
-                      })
-                    }
-                  >
-                    <div className="fo-cobuy-name"><Icon name="handshake" size={15} /> {p.name}</div>
-                    <div className="fo-cobuy-fl">{p.flavor}</div>
-                  </button>
+                  <div key={p.cardId} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="fo-cobuy"
+                      disabled={busy || s.groupBuyList.length > 0}
+                      title={p.flavor}
+                      onClick={() =>
+                        run(() => api.forumGroupBuy(p.cardId), (r) => {
+                          toast(`Co-buy started: ${r.cardName}, ${r.splitN} collectors splitting the lot — your share ${fmtUsd(r.myShare)}`, 'good')
+                          refreshState()
+                          load()
+                        })
+                      }
+                    >
+                      <div className="fo-cobuy-name"><Icon name="handshake" size={15} /> {p.name}</div>
+                      <div className="fo-cobuy-fl">{p.flavor}</div>
+                    </button>
+                    <PrebuyInspectButton venue="forum" id={p.cardId} label="Inspect before starting" />
+                  </div>
                 ))}
               </div>
               <div className="fo-note fo-note-inline">

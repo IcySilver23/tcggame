@@ -4,6 +4,7 @@ import { round2, valueOf, gradedPriceOf, type Condition } from './market'
 import { factor as regimeFactor } from './regimes'
 import { presentationFactor } from './supplies'
 import * as pnl from './pnl'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // THE GOLD EXCHANGE — pawn shops & instant cash. The exit door of last resort:
@@ -113,6 +114,8 @@ export function quotes(): { quotes: PawnQuote[]; terms: typeof TERMS; activeLoan
 export function sellOutright(inventoryId: number): { ok: true; paid: number } | { ok: false; error: string } {
   const row = db.prepare(`SELECT id, card_id, variant, condition, quantity, graded_grade, protection FROM inventory WHERE id = ? AND status = 'collection'`).get(inventoryId) as { id: number; card_id: string; variant: string; condition: Condition; quantity: number; graded_grade: string | null; protection: string | null } | undefined
   if (!row) return { ok: false, error: 'Card not in your collection (already hocked or listed?)' }
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return { ok: false, error: deckErr }
   // AUTH META: the pawn counter doesn't launder counterfeits — the guy has
   // seen every fake on the wall twice. Known fakes exit at the buylist's $1.
   const pf = db.prepare('SELECT fake_revealed, is_fake FROM inventory WHERE id = ?').get(inventoryId) as { fake_revealed: number; is_fake: number } | undefined

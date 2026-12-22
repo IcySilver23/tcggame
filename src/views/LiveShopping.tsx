@@ -4,6 +4,7 @@ import { TearPack, RecordMoment, glowClass, CardImg, FirstUseTip, fmtUsd } from 
 import type { LiveItem, LiveSection, LiveChannel, LiveBreakBoard } from '../api'
 import { useStore } from '../store'
 import { Icon, type IconName } from '../ui/icons'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 import { EmptyState as UIEmptyState, Tabs as UITabs, useEscape, useFocusTrap, type TabItem } from '../ui/components'
 
 // ---------------------------------------------------------------------------
@@ -456,6 +457,11 @@ export function LiveShoppingView() {
                             ? <>bid {fmtUsd(show.onCam.currentBid ?? show.onCam.ask ?? 0)} · {show.onCam.bids} bids</>
                             : <>asking {fmtUsd(show.onCam.ask ?? 0)}</>}
                         </span>
+                        {show.onCam.status === 'open' && show.onCam.cardId && show.onCam.kind !== 'mystery' && show.onCam.kind !== 'teamspot' && (
+                          <div style={{ marginTop: 4 }}>
+                            <PrebuyInspectButton venue="live" id={show.onCam.id} value={show.onCam.market} label="Inspect" />
+                          </div>
+                        )}
                       </div>
                     </>
                   ) : (
@@ -710,6 +716,11 @@ function PinnedBar({ item, now, busy, bid, setBid, onBid, onSnipe, onBin, onMyst
             : isTimed ? `${item.bids} bids · market ${fmtUsd(item.market)}`
             : <>market {fmtUsd(item.market)}{item.bids ? ` · ${item.bids} bids` : ''}</>}
         </span>
+        {item.status === 'open' && item.cardId && item.kind !== 'mystery' && item.kind !== 'teamspot' && (
+          <div style={{ marginTop: 4 }}>
+            <PrebuyInspectButton venue="live" id={item.id} value={item.market} label="Inspect" />
+          </div>
+        )}
       </div>
       <div className="ls-pin-price">
         <b>{fmtUsd(price)}</b>
@@ -884,6 +895,11 @@ function RailRow({ it, now, busy, bid, setBid, onBid, onSnipe, onBin, onMystery,
           {deal && <span className={`ls-deal${deal === 'RICH' ? ' is-rich' : ''}`}>{deal === 'DEAL' ? 'DEAL' : 'OVERPRICED'}</span>}
           {isSudden && <span className="ls-sd"><Icon name="zap" size={11} /> Sudden Death</span>}
         </span>
+        {it.status === 'open' && it.cardId && it.kind !== 'mystery' && it.kind !== 'teamspot' && (
+          <div style={{ marginTop: 3 }}>
+            <PrebuyInspectButton venue="live" id={it.id} value={it.market} label="Inspect" />
+          </div>
+        )}
         <div className="ls-row-act">
           <span className="ls-price">
             {fmtUsd(price)}

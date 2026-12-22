@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { CardImg, FirstUseTip, fmtUsd, SlabCard } from '../components'
 import { EmptyState, useEscape, useFocusTrap } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 import cardBack from '../assets/card-back.png'
 import { assetUrl } from '../lib/asset-url'
 
@@ -344,6 +345,11 @@ function Detail({
               </div>
               <h2 className="ld-title">{r.name}</h2>
               {r.setName && <span className="ld-chat-listing-sub">{r.setName}</span>}
+              {r.kind === 'card' && r.cardId && (
+                <div style={{ marginTop: 6 }}>
+                  <PrebuyInspectButton venue="local" id={r.id} value={r.anchor} />
+                </div>
+              )}
             </div>
             <div className="ld-chat-ask">
               <span>asking</span>

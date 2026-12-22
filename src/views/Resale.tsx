@@ -5,6 +5,7 @@ import { byNum, CardImg, FirstUseTip, fmtUsd, LoadFailure, SortSelect } from '..
 import { Button, Dialog, EmptyState as UiEmpty, LoadingState, Tabs } from '../ui/components'
 import { Icon } from '../ui/icons'
 import { variantTag } from '../variant-label'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 // ---------------------------------------------------------------------------
 // Resale desk — the business screen.
@@ -333,19 +334,21 @@ export function ResaleView() {
                     {open && (
                       <div className="rd-lot">
                         {d.preview.map((c, i) => (
-                          <button
-                            type="button"
-                            key={`${c.cardId}-${i}`}
-                            className="rd-lot-card"
-                            onClick={() => openCard(c.cardId)}
-                            aria-label={`${c.name} — ${c.condition}, ${fmtUsd(c.market)}`}
-                          >
-                            <CardImg src={c.image} alt={c.name} cardId={c.cardId} />
-                            <span>
-                              <b style={{ color: COND_COLOR[c.condition] ?? 'var(--text-faint)' }}>{c.condition}</b>
-                              <b>{fmtUsd(c.market)}</b>
-                            </span>
-                          </button>
+                          <div key={`${c.cardId}-${i}`} className="rd-lot-cell">
+                            <button
+                              type="button"
+                              className="rd-lot-card"
+                              onClick={() => openCard(c.cardId)}
+                              aria-label={`${c.name} — ${c.condition}, ${fmtUsd(c.market)}`}
+                            >
+                              <CardImg src={c.image} alt={c.name} cardId={c.cardId} />
+                              <span>
+                                <b style={{ color: COND_COLOR[c.condition] ?? 'var(--text-faint)' }}>{c.condition}</b>
+                                <b>{fmtUsd(c.market)}</b>
+                              </span>
+                            </button>
+                            <PrebuyInspectButton venue="resale" id={`${d.id}:${i}`} value={c.market} label="Inspect" />
+                          </div>
                         ))}
                         {d.cards > d.preview.length && (
                           <span className="rd-lot-more">

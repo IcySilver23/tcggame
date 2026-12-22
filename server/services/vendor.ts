@@ -4,6 +4,7 @@ import { valueOf, liquidityFactor, round2, type Condition } from './market'
 import { walkInMultiplier as seasonalWalkInMult } from './seasonal'
 import { getActiveShow } from './conventions'
 import { type ShowRow, type Venue, upcomingShow, venueById, dealerRoster, marketHeatIndex } from './shows'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // Vendor tables — rent a spot at the current show and sell your own cards.
@@ -164,6 +165,8 @@ export function stock(inventoryId: number, ask: number) {
     .get(inventoryId) as { id: number; card_id: string; status: string; quantity: number; graded_grade: string | null } | undefined
   if (!row) return { ok: false as const, error: 'Card not found' }
   if (row.status !== 'collection') return { ok: false as const, error: 'Only cards sitting in your collection (not listed, grading, or already on a table) can be stocked' }
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return { ok: false as const, error: deckErr }
   if (row.graded_grade) return { ok: false as const, error: 'Slabs stay home — table sales are raw cards only' }
   // A card can only live in one display at a time: stocking frees any binder pocket.
   import('./binders').then((b) => b.cleanupSlotsForInventory([inventoryId])).catch(() => {})

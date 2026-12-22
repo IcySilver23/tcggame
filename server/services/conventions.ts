@@ -320,6 +320,23 @@ export function boothStock(boothId: number) {
   return { ok: true as const, booth, items: out }
 }
 
+export async function prebuyInspect(itemId: number) {
+  const show = getActiveShow()
+  if (!show) return { ok: false as const, error: 'No show is running right now' }
+  if (!hasPaidEntry(show.id)) return { ok: false as const, error: 'Pay entry at the door first' }
+  const item = db
+    .prepare(
+      `SELECT ci.id, ci.card_id, ci.variant, ci.condition, ci.graded_grade
+       FROM convention_items ci JOIN convention_booths cb ON cb.id = ci.booth_id
+       WHERE ci.id = ? AND ci.status = 'available' AND cb.convention_id = ?`,
+    )
+    .get(itemId, show.id) as { id: number; card_id: string; variant: string; condition: Condition; graded_grade: string | null } | undefined
+  if (!item) return { ok: false as const, error: 'Someone else grabbed it — sold out' }
+  if (item.graded_grade) return { ok: false as const, error: 'That card is in a slab — the label is the verdict, not a hand check.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`convention:${item.id}`, { cardId: item.card_id, variant: item.variant, condition: item.condition, via: 'convention' })
+}
+
 export function buyConventionItem(itemId: number) {
   const show = getActiveShow()
   if (!show) return { ok: false, error: 'No show running' }
@@ -335,16 +352,20 @@ export function buyConventionItem(itemId: number) {
   if (state.cash < item.ask) return { ok: false, error: 'Not enough cash' }
 
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(item.card_id) as { name: string }).name
+  let invId = 0
   const tx = db.transaction(() => {
     db.prepare(`UPDATE convention_items SET status = 'sold', sold_at = ? WHERE id = ?`).run(nowIso(), item.id)
     db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(round2(item.ask))
-    db.prepare(
+    const ins = db.prepare(
       `INSERT INTO inventory (card_id, variant, condition, quantity, status, graded_grade, acquired_via, acquired_ref, cost_basis, acquired_at)
        VALUES (?, ?, ?, 1, 'collection', ?, 'convention', ?, ?, ?)`,
     ).run(item.card_id, item.variant, item.condition, item.graded_grade, String(show.id), item.ask, nowIso())
+    invId = Number(ins.lastInsertRowid)
     logActivity('buy', `Bought ${name}${item.graded_grade ? ` (${item.graded_grade})` : ` (${item.condition})`} from ${item.vendor_name} at ${show.name} for $${item.ask.toFixed(2)}`, -item.ask)
   })
   tx()
+  // Dealer tables are second-hand cardboard — the dice can land a counterfeit.
+  import('./auth').then((a) => a.stampRisk(invId, item.card_id, item.variant, item.condition, 'convention', `convention:${item.id}`)).catch(() => {})
   const anchor = item.graded_grade ? gradedPriceOf(item.card_id, item.graded_grade).usd : valueOf(item.card_id, item.variant, 'NM')
   const verdict = anchor > 0 ? (item.ask < anchor * 0.9 ? 'Steal.' : item.ask > anchor * 1.15 ? 'You paid tourist price.' : 'About market.') : ''
   return { ok: true, paid: item.ask, anchor, verdict, message: `${name} secured — ${verdict}` }

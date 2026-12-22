@@ -2,6 +2,7 @@ import { db } from '../lib/db'
 import { valueOfRow, round2, type Condition } from './market'
 import { dealerMultiplier } from './resale'
 import { fireSaleValue } from './pawn'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // Which door pays most?
@@ -47,6 +48,8 @@ export function forCard(inventoryId: number) {
     .prepare(`SELECT id, card_id, variant, condition, quantity, graded_grade FROM inventory WHERE id = ? AND status = 'collection'`)
     .get(inventoryId) as Row | undefined
   if (!row) return { ok: false as const, error: 'That card is not in your collection' }
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return { ok: false as const, error: deckErr }
 
   const market = round2(valueOfRow({
     card_id: row.card_id,

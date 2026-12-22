@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { FirstUseTip, fmtUsd } from '../components'
 import { EmptyState as UiEmpty } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 // ---------------------------------------------------------------------------
 // 🧾 The Buylist — the counter (roadmap: one verb per venue).
@@ -598,6 +599,7 @@ export function BuylistView() {
                       <span className="bl-right bl-muted">{fmtUsd(r.market)}</span>
                       <span className={`bl-right bl-pay ${r.price < r.market * 0.95 ? 'is-deal' : ''}`}>{fmtUsd(r.price)}</span>
                       <span className="bl-buy-actions">
+                        <PrebuyInspectButton venue="shelf" id={`${shelf.shopId}:${r.id}`} value={r.market} label="Inspect" />
                         <button
                           type="button"
                           className="bl-btn bl-btn-sm bl-btn-primary"

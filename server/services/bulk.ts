@@ -4,6 +4,7 @@ import { getShop } from './shop'
 import * as pnl from './pnl'
 import * as salesTax from './salestax'
 import { isNonprofit, NONPROFIT_SPEND_FACTOR } from './tax'
+import { deckGuardCards, deckGuardInventoryIds } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // Bulk boxes — the dollar bin. Package junk cards at a flat per-card price;
@@ -75,6 +76,8 @@ export function fill(boxId: number, inventoryIds: number[]) {
   if (inventoryIds.length > room) return { ok: false as const, error: `Only ${room} slots left in the ${box.label}` }
   const shop = getShop()
   if (!shop) return { ok: false as const, error: 'No shop' }
+  const deckErr = deckGuardInventoryIds(inventoryIds)
+  if (deckErr) return { ok: false as const, error: deckErr }
 
   let added = 0
   let basis = 0
@@ -147,6 +150,11 @@ export function sellBox(boxId: number) {
   if (!box) return { ok: false as const, error: 'No such box' }
   const count = boxCount(boxId)
   if (count === 0) return { ok: false as const, error: 'Box is already empty' }
+  const boxCards = db
+    .prepare(`SELECT i.card_id FROM bulk_box_cards b JOIN inventory i ON i.id = b.inventory_id WHERE b.box_id = ?`)
+    .all(boxId) as { card_id: string }[]
+  const deckErr = deckGuardCards(boxCards.map((r) => r.card_id))
+  if (deckErr) return { ok: false as const, error: deckErr }
   // A dealer buys the whole box at 60% of the sticker price, cash on the spot.
   const gross = round2(count * box.price_per_card * 0.6)
   const tx = db.transaction(() => {

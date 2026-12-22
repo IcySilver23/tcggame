@@ -4,6 +4,7 @@ import { round2, gradedPriceOf, valueOf, type Condition } from './market'
 import { GRADING_SERVICES } from './grading'
 import { presentationFactor } from './supplies'
 import * as pnl from './pnl'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // THE FLOOR — card shows as an attendee. You already rent booths at these
@@ -124,6 +125,23 @@ function boxesPendingFor(boothId: number): number {
 // Buying: table stock + the haggle.
 // ---------------------------------------------------------------------------
 
+export async function prebuyInspect(itemId: number) {
+  const show = activeShow()
+  if (!show) return { ok: false as const, error: 'No show running' }
+  if (!entered(show.id)) return { ok: false as const, error: 'Pay entry at the door first' }
+  const item = db
+    .prepare(
+      `SELECT ci.id, ci.card_id, ci.variant, ci.condition, ci.graded_grade
+       FROM convention_items ci JOIN convention_booths cb ON cb.id = ci.booth_id
+       WHERE ci.id = ? AND ci.status = 'available' AND cb.convention_id = ?`,
+    )
+    .get(itemId, show.id) as { id: number; card_id: string; variant: string; condition: Condition; graded_grade: string | null } | undefined
+  if (!item) return { ok: false as const, error: 'Someone else grabbed it.' }
+  if (item.graded_grade) return { ok: false as const, error: 'That card is in a slab — the label is the verdict, not a hand check.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`convention:${item.id}`, { cardId: item.card_id, variant: item.variant, condition: item.condition, via: 'floor' })
+}
+
 export function tableStock(boothId: number) {
   const show = activeShow()
   if (!show) return { ok: false as const, error: 'No show running' }
@@ -196,16 +214,19 @@ export function haggle(itemId: number, offer: number) {
   const accept = () => {
     const state = db.prepare(`SELECT cash FROM game_state WHERE id = 1`).get() as { cash: number }
     if (state.cash < bid) return { ok: true as const, accepted: false, counter: null, message: `Deal's on — but your wallet isn't. You need $${bid.toFixed(2)}.` }
+    let invId = 0
     const tx = db.transaction(() => {
       db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(bid)
-      db.prepare(
+      const ins = db.prepare(
         `INSERT INTO inventory (card_id, variant, condition, quantity, status, graded_grade, acquired_via, acquired_ref, cost_basis, acquired_at)
          VALUES (?, ?, ?, 1, 'collection', ?, 'floor', ?, ?, ?)`,
       ).run(item.card_id, item.variant, item.condition, item.graded_grade, `show:${show.id}`, bid, nowIso())
+      invId = Number(ins.lastInsertRowid)
       db.prepare(`UPDATE convention_items SET status = 'sold', sold_at = ? WHERE id = ?`).run(nowIso(), item.id)
       db.prepare(`UPDATE convention_booths SET player_offered = ? WHERE id = ?`).run(bid, item.booth_id)
     })
     tx()
+    import('./auth').then((a) => a.stampRisk(invId, item.card_id, item.variant, item.condition, 'floor', `convention:${item.id}`)).catch(() => {})
     logActivity('buy', `Floor deal: ${name} off ${item.vendor_name}'s table for $${bid.toFixed(2)} (asked $${item.ask.toFixed(2)}).`, -bid)
     return { ok: true as const, accepted: true, paid: bid, card: name, message: `Handshake. ${name} is yours for $${bid.toFixed(2)}.` }
   }
@@ -253,15 +274,18 @@ export function buyAtAsk(itemId: number) {
   const state = db.prepare(`SELECT cash FROM game_state WHERE id = 1`).get() as { cash: number }
   if (state.cash < item.ask) return { ok: false as const, error: 'Not enough cash' }
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(item.card_id) as { name: string }).name
+  let invId = 0
   const tx = db.transaction(() => {
     db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(round2(item.ask))
-    db.prepare(
+    const ins = db.prepare(
       `INSERT INTO inventory (card_id, variant, condition, quantity, status, graded_grade, acquired_via, acquired_ref, cost_basis, acquired_at)
        VALUES (?, ?, ?, 1, 'collection', ?, 'floor', ?, ?, ?)`,
     ).run(item.card_id, item.variant, item.condition, item.graded_grade, `show:${show.id}`, item.ask, nowIso())
+    invId = Number(ins.lastInsertRowid)
     db.prepare(`UPDATE convention_items SET status = 'sold', sold_at = ? WHERE id = ?`).run(nowIso(), item.id)
   })
   tx()
+  import('./auth').then((a) => a.stampRisk(invId, item.card_id, item.variant, item.condition, 'floor', `convention:${item.id}`)).catch(() => {})
   logActivity('buy', `Floor buy: paid ${item.vendor_name}'s sticker, $${item.ask.toFixed(2)}, for ${name}.`, -item.ask)
   return { ok: true as const, paid: item.ask, card: name }
 }
@@ -342,6 +366,8 @@ export function sellToDealer(
     )
     .get(inventoryId) as { id: number; card_id: string; condition: Condition; graded_grade: string | null; cost_basis: number; name: string; protection: string | null; fake_revealed: number; is_fake: number } | undefined
   if (!inv) return { ok: false as const, error: 'That card is not in your binder.' }
+  const deckErr = deckGuardCard(inv.card_id)
+  if (deckErr) return { ok: false as const, error: deckErr }
 
   // AUTH META: the training wall pays a flat dollar for a known fake — the
   // dealer's loupe catches what the player's paid verdict already did.
@@ -425,16 +451,19 @@ export function buyWithCredit(boothId: number, itemId: number) {
   const fromCash = round2(item.ask - fromCredit)
   if (fromCash > state.cash) return { ok: false as const, error: 'Not enough cash to cover what credit doesn’t.' }
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(item.card_id) as { name: string }).name
+  let invId = 0
   const tx = db.transaction(() => {
     setMeta(`floor:sell:${show.id}:${boothId}:credit`, String(round2(credit - fromCredit)))
     if (fromCash > 0) db.prepare('UPDATE game_state SET cash = cash - ? WHERE id = 1').run(fromCash)
-    db.prepare(
+    const ins = db.prepare(
       `INSERT INTO inventory (card_id, variant, condition, quantity, status, graded_grade, acquired_via, acquired_ref, cost_basis, acquired_at)
        VALUES (?, ?, ?, 1, 'collection', ?, 'floor', ?, ?, ?)`,
     ).run(item.card_id, item.variant, item.condition, item.graded_grade, `show:${show.id}`, round2(item.ask), nowIso())
+    invId = Number(ins.lastInsertRowid)
     db.prepare(`UPDATE convention_items SET status = 'sold', sold_at = ? WHERE id = ?`).run(nowIso(), item.id)
   })
   tx()
+  import('./auth').then((a) => a.stampRisk(invId, item.card_id, item.variant, item.condition, 'floor', `convention:${item.id}`)).catch(() => {})
   logActivity('buy', `Credit + cash at ${item.vendor_name}'s table: ${name} for $${item.ask.toFixed(2)} ($${fromCredit.toFixed(2)} credit, $${fromCash.toFixed(2)} cash).`, -fromCash)
   return { ok: true as const, paid: item.ask, creditUsed: fromCredit, cashUsed: fromCash, card: name }
 }

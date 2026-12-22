@@ -4,6 +4,7 @@ import { getShop } from './shop'
 import * as pnl from './pnl'
 import * as salesTax from './salestax'
 import { isNonprofit, NONPROFIT_SPEND_FACTOR } from './tax'
+import { deckCardIds, deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // YOUR OWN REPACKS — the one product line where you make the margin instead of
@@ -135,14 +136,17 @@ export function assemble(opts: { price: number; chaseInventoryId: number; publis
     | { id: number; card_id: string; variant: string; condition: Condition; cost_basis: number; quantity: number; graded_grade: string | null; status: string }
     | undefined
   if (!chase || chase.status !== 'collection' || chase.quantity < 1) return { ok: false as const, error: 'That chase card is not in your collection' }
+  const deckErr = deckGuardCard(chase.card_id)
+  if (deckErr) return { ok: false as const, error: deckErr }
   const chaseValue = round2(valueOf(chase.card_id, chase.variant || 'normal', chase.condition || 'NM'))
   if (chaseValue < price * REPACK_TERMS.minChaseMultiple) {
     return { ok: false as const, error: `A $${price} repack needs a chase worth at least $${(price * REPACK_TERMS.minChaseMultiple).toFixed(2)} (this one is ~$${chaseValue.toFixed(2)})` }
   }
 
   const need = NEED_FILLER
+  const inDeck = deckCardIds()
   const cheap = collectionRows()
-    .filter((r) => r.id !== chaseInventoryId && isFiller(r))
+    .filter((r) => r.id !== chaseInventoryId && isFiller(r) && !inDeck.has(r.card_id))
     .sort((a, b) => a.anchor - b.anchor)
     .slice(0, need)
   if (cheap.length < need) {

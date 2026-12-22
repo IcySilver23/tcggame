@@ -11,6 +11,19 @@ function baseSpecies(name: string): string {
   return name.replace(/^Mega\s+/i, '').replace(/\s+ex$/i, '').trim()
 }
 
+// The room has regulars, not dice. Each lot draws a persistent manner:
+// some rooms never notice a lot, casuals bid once, steady/collector bidders
+// keep raising, snipers hold for the final seconds, and desperate bidders
+// answer every time until their hidden ceiling.
+type LiveBidStyle = 'casual' | 'steady' | 'collector' | 'sniper' | 'desperate'
+const LIVE_BID_STYLES: LiveBidStyle[] = ['casual', 'steady', 'collector', 'sniper', 'desperate']
+function liveBidStyle(id: number): LiveBidStyle {
+  return LIVE_BID_STYLES[Math.abs(id) % LIVE_BID_STYLES.length]
+}
+function liveRoomAbsent(id: number): boolean {
+  return Math.abs(id) % 11 === 0
+}
+
 // ---------------------------------------------------------------------------
 // NPC LIVE SHOPPING — the Whatnot wing of the scene. The sellers you've been
 // out-hustling all game went live: hosts open scheduled channels on the event
@@ -753,8 +766,19 @@ function createMystery(showId: number, pool: { cardId: string; variant: string; 
   ).run(showId, pool.length, ask, round2(ev), JSON.stringify(pool), nowIsoGame())
 }
 
+/** Pre-buy hand inspection for a single-card live lot. */
+export async function prebuyInspect(itemId: number) {
+  const it = db.prepare(`SELECT * FROM live_items WHERE id = ? AND status = 'open'`).get(itemId) as ItemRow | undefined
+  if (!it) return { ok: false as const, error: 'Gone — someone out-thumbed you.' }
+  if (!it.card_id || it.kind === 'mystery' || it.kind === 'teamspot') return { ok: false as const, error: 'This lot hides its contents until the reveal.' }
+  if (it.qty !== 1) return { ok: false as const, error: 'Hand inspection works on single copies — this lot has multiple cards.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`live:${it.id}`, { cardId: it.card_id, variant: it.variant || 'normal', condition: 'NM', via: 'live' })
+}
+
 /** Award a won item to the player — money, binder, provenance, feed. */
 function awardToPlayer(it: ItemRow, paid: number, via: string, hostName: string): void {
+  const stamped: { inventoryId: number; cardId: string; variant: string; condition: string; prebuyKey?: string }[] = []
   const tx = db.transaction(() => {
     db.prepare('UPDATE game_state SET cash = cash - ? WHERE id = 1').run(paid)
     if (it.kind === 'mystery' && it.contents) {
@@ -764,17 +788,23 @@ function awardToPlayer(it: ItemRow, paid: number, via: string, hostName: string)
         `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
          VALUES (?, ?, 'NM', 1, 'collection', ?, ?, ?, ?)`,
       )
-      for (const c of contents) ins.run(c.cardId, c.variant, via, `show:${it.show_id}`, per, nowIso())
+      for (const c of contents) {
+        const res = ins.run(c.cardId, c.variant, via, `show:${it.show_id}`, per, nowIso())
+        stamped.push({ inventoryId: Number(res.lastInsertRowid), cardId: c.cardId, variant: c.variant, condition: 'NM' })
+      }
     } else if (it.card_id) {
-      db.prepare(
+      const res = db.prepare(
         `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, acquired_ref, cost_basis, acquired_at)
          VALUES (?, ?, 'NM', ?, 'collection', ?, ?, ?, ?)`,
       ).run(it.card_id, it.variant, it.qty, via, `show:${it.show_id}`, round2(paid / Math.max(1, it.qty)), nowIso())
+      stamped.push({ inventoryId: Number(res.lastInsertRowid), cardId: it.card_id, variant: it.variant ?? 'normal', condition: 'NM', prebuyKey: `live:${it.id}` })
     }
     db.prepare(`UPDATE live_items SET status = 'sold', winner = 'you', current_bid = ?, player_bid = ? WHERE id = ?`).run(paid, paid, it.id)
     db.prepare('UPDATE live_shows SET proceeds = proceeds + ? WHERE id = ?').run(paid, it.show_id)
   })
   tx()
+  // Single-card live buys are second-hand sales — the dice can land a counterfeit.
+  if (stamped.length > 0) import('./auth').then((a) => a.stampRiskBatch(stamped, via)).catch(() => {})
   logActivity('live', `📺 Won on ${hostName}'s show — ${describeItem(it)} for ${fmtMoney(paid)}.`, -paid, '#/live')
 }
 
@@ -899,10 +929,16 @@ function npcBidWars(showId: number, now: number): void {
   // Classic auctions and rip-it-or-ship-it sealed packs.
   const open = db.prepare(`SELECT * FROM live_items WHERE show_id = ? AND kind IN ('auction','ripship') AND status = 'open'`).all(showId) as ItemRow[]
   for (const a of open) {
-    if (Math.random() > TERMS.npcBidChance) continue
-    const inc = round2(Math.max(TERMS.minIncrement, (a.current_bid ?? 0) * 0.06))
+    if (a.npc_ceiling == null || liveRoomAbsent(a.id)) continue
+    const style = liveBidStyle(a.id)
+    const msLeft = new Date(a.ends_at ?? 0).getTime() - now
+    if (style === 'sniper' && msLeft > 60_000) continue
+    if (style === 'casual' && a.bids > 0) continue
+    if (style === 'steady' && (Math.floor(now / TERMS.npcBidEveryMs) + a.id) % 2 !== 0) continue
+    const pct = style === 'desperate' ? 0.12 : style === 'collector' ? 0.1 : style === 'sniper' ? 0.15 : 0.06
+    const inc = round2(Math.max(TERMS.minIncrement, (a.current_bid ?? 0) * pct))
     const next = round2((a.current_bid ?? 0) + inc)
-    if (a.npc_ceiling == null || next > a.npc_ceiling) continue
+    if (next > a.npc_ceiling) continue
     db.prepare(`UPDATE live_items SET current_bid = ?, bids = bids + 1, extended = extended + 1, ends_at = ? WHERE id = ? AND extended < ${TERMS.extensionMax}`)
       .run(next, new Date(now + TERMS.extensionMs).toISOString(), a.id)
     if (a.player_bid != null && a.player_bid >= a.current_bid!) {
@@ -1231,13 +1267,20 @@ export function bid(itemId: number, amount: number): { ok: true; leading: boolea
   const extended = inWindow && it.extended < TERMS.extensionMax
   const newEnds = extended ? new Date(now + TERMS.extensionMs).toISOString() : it.ends_at
 
-  const leading = it.npc_ceiling == null || amount2 > it.npc_ceiling
+  const absent = it.npc_ceiling == null || liveRoomAbsent(it.id)
+  const ceiling = it.npc_ceiling ?? Infinity
+  // A sniper room lets your early bid stand, then answers near the hammer.
+  const waitingSniper = !absent && !isSd && liveBidStyle(it.id) === 'sniper' && endsMs - now > TERMS.extensionMs && amount2 <= ceiling
+  const leading = absent || amount2 > ceiling || waitingSniper
   db.prepare(`UPDATE live_items SET current_bid = MAX(COALESCE(current_bid,0), ?), player_bid = ?, bids = bids + 1, ends_at = ?, extended = extended + ? WHERE id = ?`)
     .run(amount2, amount2, newEnds, extended ? 1 : 0, itemId)
 
-  if (!leading) {
-    // NPC snaps back over you if their ceiling allows; the bid war chat tells you.
-    const snap = round2(Math.min(it.npc_ceiling ?? amount2, amount2 + round2(Math.max(TERMS.minIncrement, amount2 * 0.05))))
+  if (!leading && it.npc_ceiling != null) {
+    // Active rooms snap back over you at once; desperate rooms jump further.
+    // The bid war chat tells you which regular answered.
+    const style = liveBidStyle(it.id)
+    const jump = round2(Math.max(TERMS.minIncrement, amount2 * (style === 'desperate' ? 0.12 : style === 'collector' ? 0.1 : 0.05)))
+    const snap = round2(Math.min(it.npc_ceiling, amount2 + jump))
     if (snap > amount2) {
       db.prepare(`UPDATE live_items SET current_bid = ?, bids = bids + 1, extended = extended + 1, ends_at = ? WHERE id = ?`)
         .run(snap, new Date(now + TERMS.extensionMs).toISOString(), itemId)

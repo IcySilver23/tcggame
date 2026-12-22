@@ -173,13 +173,20 @@ export function groupBuysOpen(): boolean {
   return forumRep() >= GROUP_BUY_MIN_REP
 }
 
-export function listGroupBuys(): { ok: true; buys: { id: number; cardName: string; totalCost: number; myShare: number; splitN: number; status: string; etaDays: number }[] } | { ok: false; error: string } {
+export function listGroupBuys(): { ok: true; buys: { id: number; cardName: string; cardId: string | null; totalCost: number; myShare: number; splitN: number; status: string; etaDays: number }[] } | { ok: false; error: string } {
   if (!groupBuysOpen()) return { ok: false, error: `Group-buys unlock at ${GROUP_BUY_MIN_REP} forum standing` }
-  const buys = db.prepare(`SELECT * FROM forum_groupbuys WHERE status != 'delivered' ORDER BY id DESC LIMIT 10`).all() as { id: number; card_name: string; total_cost: number; my_share: number; split_n: number; status: string; eta_days: number }[]
+  const buys = db.prepare(`SELECT * FROM forum_groupbuys WHERE status != 'delivered' ORDER BY id DESC LIMIT 10`).all() as { id: number; card_name: string; card_id: string | null; total_cost: number; my_share: number; split_n: number; status: string; eta_days: number }[]
   return {
     ok: true,
-    buys: buys.map((b) => ({ id: b.id, cardName: b.card_name, totalCost: round2(b.total_cost), myShare: round2(b.my_share), splitN: b.split_n, status: b.status, etaDays: b.eta_days })),
+    buys: buys.map((b) => ({ id: b.id, cardName: b.card_name, cardId: b.card_id, totalCost: round2(b.total_cost), myShare: round2(b.my_share), splitN: b.split_n, status: b.status, etaDays: b.eta_days })),
   }
+}
+
+export async function prebuyInspect(cardId: string) {
+  const pool = GROUPBUY_POOL.find((p) => p.cardId === cardId)
+  if (!pool) return { ok: false as const, error: 'No forum interest in that card right now — pick from the board' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`forumgb:${pool.cardId}`, { cardId: pool.cardId, via: 'forum_groupbuy' })
 }
 
 /** Start a group-buy: pick a target card, the forum splits the market cost. */
@@ -213,13 +220,19 @@ export function forumTick(): void {
   for (const b of due) {
     const admit = db.prepare(`SELECT COUNT(*) AS n FROM inventory WHERE status = 'collection'`).get() as { n: number }
     void admit
+    let invId = 0
     const tx = db.transaction(() => {
-      db.prepare(`INSERT INTO inventory (card_id, variant, condition, quantity, cost_basis, acquired_via, status, graded_grade, fake_flag, is_fake, fake_revealed, auth_status, acquired_at)
+      const ins = db.prepare(`INSERT INTO inventory (card_id, variant, condition, quantity, cost_basis, acquired_via, status, graded_grade, fake_flag, is_fake, fake_revealed, auth_status, acquired_at)
         VALUES (?, 'normal', 'NM', 1, ?, 'forum_groupbuy', 'collection', NULL, 0, 0, 0, NULL, ?)`)
         .run(b.card_id, round2(b.total_cost), nowIso())
+      invId = Number(ins.lastInsertRowid)
       db.prepare(`UPDATE forum_groupbuys SET status = 'delivered' WHERE id = ?`).run(b.id)
     })
     tx()
+    if (b.card_id && invId) {
+      const cardId = b.card_id
+      import('./auth').then((a) => a.stampRisk(invId, cardId, 'normal', 'NM', 'forum_groupbuy', `forumgb:${cardId}`)).catch(() => {})
+    }
     logActivity('forum', `📦 The ${b.card_name} group-buy delivered — your co-buy lands in the binder at ${'$' + round2(b.total_cost).toFixed(2)} basis (${b.split_n} collectors split it, your share was ${'$' + round2(b.my_share).toFixed(2)}).`)
   }
 }

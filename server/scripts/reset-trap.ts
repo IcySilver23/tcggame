@@ -205,6 +205,7 @@ ins(`INSERT INTO auth_tickets (inventory_id, service_id, fee, created_at, due_at
 seedAuto('shop')
 seedAuto('shop_cases')
 seedAuto('shop_case_cards')
+  seedAuto('shop_case_sealed')
 seedAuto('shop_consignments')
 seedAuto('shop_sales')
 seedAuto('shop_ledger')
@@ -319,7 +320,7 @@ const wipedTables = [
   'resale_deal_cards', 'resale_deals', 'pawn_loans', 'pawn_shelf', 'buylist_wants', 'buylist_credit_history',
   'buylist_shelf', 'yard_sale_cards', 'yard_sales', 'local_listings', 'auth_tickets',
   // 0.5.87 additions
-  'shop', 'shop_cases', 'shop_case_cards', 'shop_consignments', 'shop_sales', 'shop_ledger', 'shop_daily',
+  'shop', 'shop_cases', 'shop_case_cards', 'shop_case_sealed', 'shop_consignments', 'shop_sales', 'shop_ledger', 'shop_daily',
   'shop_employees', 'franchise', 'regional_managers', 'franchise_shelf_cards', 'franchise_sales',
   'storage_units', 'storage_unit_cards', 'storage_rentals', 'vault_policy', 'bulk_boxes', 'bulk_box_cards',
   'grab_bags', 'grab_bag_cards', 'supplies', 'loans', 'tax_filings', 'tax_filings_old', 'tax_payments',

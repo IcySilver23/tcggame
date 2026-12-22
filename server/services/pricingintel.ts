@@ -293,7 +293,7 @@ export function transfer(inventoryId: number, toKind: 'flagship' | 'satellite', 
     const shop = getShop()
     if (!shop) return { ok: false as const, error: 'No flagship to transfer to' }
     const cases = db.prepare(`SELECT id, slots FROM shop_cases ORDER BY id`).all() as { id: number; slots: number }[]
-    const free = cases.find((c) => (db.prepare(`SELECT COUNT(*) AS n FROM shop_case_cards WHERE case_id = ?`).get(c.id) as { n: number }).n < c.slots)
+    const free = cases.find((c) => ((db.prepare(`SELECT COUNT(*) AS n FROM shop_case_cards WHERE case_id = ?`).get(c.id) as { n: number }).n + (db.prepare(`SELECT COUNT(*) AS n FROM shop_case_sealed WHERE case_id = ?`).get(c.id) as { n: number }).n) < c.slots)
     if (!free) return { ok: false as const, error: 'Every flagship case is full — pull a card or buy a case' }
     // shop.stock() requires the card back in the collection first; do the
     // pull + case insert as one nested transaction (savepoint).

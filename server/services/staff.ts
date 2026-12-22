@@ -214,9 +214,9 @@ function buyerWork(e: Employee) {
   // Cases with open slots, prefer emptier ones.
   const cases = db
     .prepare(
-      `SELECT sc.id, sc.slots, (SELECT COUNT(*) FROM shop_case_cards x WHERE x.case_id = sc.id) AS used
+      `SELECT sc.id, sc.slots, ((SELECT COUNT(*) FROM shop_case_cards x WHERE x.case_id = sc.id) + (SELECT COUNT(*) FROM shop_case_sealed x WHERE x.case_id = sc.id)) AS used
        FROM shop_cases sc JOIN meta m ON m.key = 'shopCase:' || sc.id
-       WHERE sc.slots > (SELECT COUNT(*) FROM shop_case_cards x WHERE x.case_id = sc.id)`,
+       WHERE sc.slots > ((SELECT COUNT(*) FROM shop_case_cards x WHERE x.case_id = sc.id) + (SELECT COUNT(*) FROM shop_case_sealed x WHERE x.case_id = sc.id))`,
     )
     .all() as { id: number; slots: number; used: number }[]
   if (cases.length === 0) return

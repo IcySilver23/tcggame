@@ -128,7 +128,8 @@ export function appraisal() {
       raw += latestMarket(r.card_id) * COND_MULT[r.condition] * r.quantity
     }
   }
-  const sealedRows = db.prepare('SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE quantity > 0 AND COALESCE(is_fake, 0) = 0').all() as { product_id: string; quantity: number; cost: number; condition: string }[]
+  const sealedRows = db.prepare(`SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE quantity > 0 AND COALESCE(is_fake, 0) = 0
+    UNION ALL SELECT product_id, quantity, cost, condition FROM shop_case_sealed WHERE quantity > 0`).all() as { product_id: string; quantity: number; cost: number; condition: string }[]
   let sealed = 0
   for (const s of sealedRows) {
     const condMult = sealedConditionMult(priceDetail(s.product_id).oopMonths, s.condition === 'worn' ? 'worn' : 'fresh')

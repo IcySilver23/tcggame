@@ -6,6 +6,7 @@ import { rollPack } from './packs'
 import { listBattlableProducts } from './packbattles'
 import { settleStream, sponsorForKind, maybeGenerateOffer } from './sponsors'
 import { settleBreakFor, linkBreakFor } from './streamlinks'
+import { deckGuardCard, deckGuardInventoryIds } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // Streaming room — run your own pack-opening stream. Real product, real rips,
@@ -511,6 +512,7 @@ CREATE TABLE IF NOT EXISTS stream_lots (
 try { db.exec(`ALTER TABLE stream_lots ADD COLUMN kind TEXT NOT NULL DEFAULT 'single'`) } catch { /* exists */ }
 try { db.exec(`ALTER TABLE stream_lots ADD COLUMN cards INTEGER NOT NULL DEFAULT 1`) } catch { /* exists */ }
 try { db.exec(`ALTER TABLE stream_lots ADD COLUMN market REAL`) } catch { /* exists */ }
+try { db.exec(`ALTER TABLE stream_lots ADD COLUMN last_bid_at TEXT`) } catch { /* exists */ }
 db.exec(`
 CREATE TABLE IF NOT EXISTS stream_lot_cards (
   lot_id INTEGER NOT NULL,
@@ -524,11 +526,38 @@ const LOT_BID_EVERY_MS = 6_000
 
 const BIDDER_HANDLES = ['slabseeker', 'wagie_gradr', 'holo_hannah', 'dextright', 'packripper88', 'vintageVick', 'dexhole', 'packsbyanna', 'moonbreon_mia', 'binderbee']
 
+// Stream room bidding mirrors Live Shopping's regulars: a persistent style per
+// lot instead of a dice roll every tick. Some lots never draw a bidder, casual
+// bidders open once and vanish, steady/collector bidders climb in steps, a
+// sniper waits for the final seconds and a desperate bidder keeps answering.
+const STREAM_BID_STYLES = ['casual', 'steady', 'collector', 'sniper', 'desperate'] as const
+type StreamBidStyle = (typeof STREAM_BID_STYLES)[number]
+function streamBidStyle(id: number): StreamBidStyle {
+  return STREAM_BID_STYLES[Math.abs(id) % STREAM_BID_STYLES.length]
+}
+function streamRoomAbsent(id: number): boolean {
+  return Math.abs(id) % 11 === 0
+}
+const STREAM_BID_CADENCE: Record<StreamBidStyle, number> = {
+  casual: 0,
+  steady: 7_500,
+  collector: 5_000,
+  sniper: 3_000,
+  desperate: 3_000,
+}
+const STREAM_BID_JUMP: Record<StreamBidStyle, number> = {
+  casual: 0.25,
+  steady: 0.24,
+  collector: 0.28,
+  sniper: 0.5,
+  desperate: 0.4,
+}
+
 type LotRow = {
   id: number; stream_id: number; inventory_id: number | null; card_id: string; variant: string
   start_price: number; reserve: number; current_bid: number | null; bids: number; ceiling: number | null
   status: string; sold_price: number | null; winner: string | null; chat: string; created_at: string; ends_at: string
-  kind: string; cards: number; market: number | null
+  kind: string; cards: number; market: number | null; last_bid_at: string | null
 }
 
 function pushLotChat(lotId: number, lines: { who: string; avatar: string; text: string }[]): void {
@@ -739,6 +768,8 @@ export function listStreamLot(inventoryId: number, startPrice?: number | null, r
     .prepare(`SELECT id, card_id, variant, quantity, cost_basis FROM inventory WHERE id = ? AND status = 'collection' AND graded_grade IS NULL`)
     .get(inventoryId) as { id: number; card_id: string; variant: string; quantity: number; cost_basis: number } | undefined
   if (!inv) return { ok: false as const, error: 'That card is not free to sell — it is listed, graded or already escrowed.' }
+  const deckErr = deckGuardCard(inv.card_id)
+  if (deckErr) return { ok: false as const, error: deckErr }
   const auctioned = (db.prepare(`SELECT COUNT(*) AS n FROM ebay_auctions WHERE inventory_id = ? AND status = 'live'`).get(inv.id) as { n: number }).n
   if (auctioned > 0) return { ok: false as const, error: 'That copy is in a live BidBay auction — it cannot go on the block until the auction ends.' }
   const market = round2(valueOf(inv.card_id, inv.variant))
@@ -862,6 +893,8 @@ export function listStreamStack(inventoryIds: number[], startPrice?: number | nu
   if (waiting) return { ok: false as const, error: 'One pile is already waiting for the hammer — the queue is one deep.' }
   const resolved = resolveStack(inventoryIds)
   if (!resolved.ok) return resolved
+  const deckErr = deckGuardInventoryIds(inventoryIds)
+  if (deckErr) return { ok: false as const, error: deckErr }
   const { copies, market, distinctSets } = resolved
   // A stack opens at a hammer, not at a whistle: the floor is $2.99 because a
   // pile worth one bid is not worth the airtime.
@@ -998,22 +1031,44 @@ export function streamLotTick(): void {
     const ends = new Date(l.ends_at).getTime()
     if (now >= ends) { settleLot(l); continue }
     // The room needs a beat to see the card before anyone opens it.
-    if (now - new Date(l.created_at).getTime() < LOT_BID_EVERY_MS) continue
-    if (Math.random() > 0.55) continue
+    const created = new Date(l.created_at).getTime()
+    if (now - created < LOT_BID_EVERY_MS) continue
+    if (streamRoomAbsent(l.id)) continue
+    const style = streamBidStyle(l.id)
     const target = round2(l.ceiling ?? l.start_price)
     const bid = l.current_bid ?? 0
     if (bid >= target) continue // the room is at its ceiling; it just watches now
     // Nobody opens a lot above what the room will pay for it. Without this the
     // opening bid walked straight past the ceiling and every over-ask sold.
     if (bid === 0 && l.start_price > target) continue
+    if (style === 'casual' && l.bids > 0) continue
+    if (style === 'sniper' && ends - now > 15_000) continue
+    const lastBid = l.last_bid_at ? new Date(l.last_bid_at).getTime() : 0
+    if (lastBid > 0 && now - lastBid < STREAM_BID_CADENCE[style]) continue
     // Bidding is not linear: a cold lot sits on one low bid, a contested one
     // climbs fast toward whatever the room is actually willing to pay.
     const next =
       bid === 0
         ? round2(Math.min(l.start_price, target))
-        : round2(Math.min(target, bid + Math.max(1, (target - bid) * (0.25 + Math.random() * 0.4))))
-    db.prepare('UPDATE stream_lots SET current_bid = ?, bids = bids + 1 WHERE id = ?').run(next, l.id)
-    if (Math.random() < 0.45) pushLotChat(l.id, [{ who: pick(BIDDER_HANDLES), avatar: pick(VIEWER_AVATARS), text: pick([`$${next.toFixed(2)}`, `I'm in at $${next.toFixed(2)}`, `$${next.toFixed(2)} — that's my ceiling`, `let me have it at $${next.toFixed(2)}`]) }])
+        : round2(Math.min(target, bid + Math.max(1, (target - bid) * STREAM_BID_JUMP[style])))
+    db.prepare('UPDATE stream_lots SET current_bid = ?, bids = bids + 1, last_bid_at = ? WHERE id = ?')
+      .run(next, new Date(now).toISOString(), l.id)
+    // Chat follows the style instead of a dice roll: snipers only speak up in
+    // the final seconds, and every style gets lines that fit it.
+    const seq = l.bids + 1
+    if (style === 'casual' || style === 'sniper' || seq % 2 === 0) {
+      const idx = Math.abs(l.id * 7 + seq * 3)
+      const who = BIDDER_HANDLES[idx % BIDDER_HANDLES.length]
+      const avatar = VIEWER_AVATARS[(idx + seq) % VIEWER_AVATARS.length]
+      const lines = style === 'sniper'
+        ? [`$${next.toFixed(2)} — last seconds`, `$${next.toFixed(2)} right at the hammer`]
+        : style === 'desperate'
+          ? [`$${next.toFixed(2)} — don't test me`, `$${next.toFixed(2)}, again`, `I'm taking it at $${next.toFixed(2)}`]
+          : style === 'casual'
+            ? [`$${next.toFixed(2)}`, `I'll open it at $${next.toFixed(2)}`]
+            : [`$${next.toFixed(2)}`, `I'm in at $${next.toFixed(2)}`, `$${next.toFixed(2)} — that's my ceiling`, `let me have it at $${next.toFixed(2)}`]
+      pushLotChat(l.id, [{ who, avatar, text: lines[(idx + l.bids) % lines.length] }])
+    }
   }
 }
 

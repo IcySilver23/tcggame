@@ -266,6 +266,19 @@ type EstateLotOut = {
 /** The house's cut on an estate lot — hammer plus this is what you hand over. */
 export const ESTATE_PREMIUM = 0.12
 
+export async function prebuyInspect(lotId: number, cardId: string, condition: string) {
+  const show = db.prepare(`SELECT * FROM conventions WHERE closes_at > ? ORDER BY id DESC LIMIT 1`).get(nowIso()) as { id: number } | undefined
+  if (!show) return { ok: false as const, error: 'No show running' }
+  const paid = db.prepare(`SELECT value FROM meta WHERE key = ?`).get(`conventionEntry:${show.id}`)
+  if (!paid) return { ok: false as const, error: 'Pay entry at the door first' }
+  const lot = db.prepare(`SELECT id FROM estate_lots WHERE id = ? AND convention_id = ? AND status = 'available'`).get(lotId, show.id)
+  if (!lot) return { ok: false as const, error: 'That lot already sold' }
+  const row = db.prepare(`SELECT card_id FROM estate_lot_cards WHERE lot_id = ? AND card_id = ? AND condition = ? LIMIT 1`).get(lotId, cardId, condition)
+  if (!row) return { ok: false as const, error: 'That card is not in this lot.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`estatelot:${lotId}:${cardId}:${condition}`, { cardId, variant: 'normal', condition, via: 'estate_lot' })
+}
+
 export function buyEstateLot(lotId: number) {
   const show = db
     .prepare(`SELECT * FROM conventions WHERE closes_at > ? ORDER BY id DESC LIMIT 1`)
@@ -330,10 +343,19 @@ export function buyEstateLot(lotId: number) {
     return { ok: false as const, error: `Only ${admitted} of ${cards.length} cards fit, and that still costs $${charged.toFixed(2)} — not enough cash` }
   }
 
+  const stamped: { inventoryId: number; cardId: string; condition: string; prebuyKey?: string }[] = []
   const tx = db.transaction(() => {
     db.prepare(`UPDATE estate_lots SET status = 'sold', bought_at = ?, true_value = ? WHERE id = ?`).run(nowIso(), realized, lotId)
     db.prepare(`UPDATE game_state SET cash = cash - ? WHERE id = 1`).run(charged)
-    for (const c of kept) insertInv.run(c.card_id, c.condition, String(show.id), basisEach, nowIso())
+    for (const c of kept) {
+      const res = insertInv.run(c.card_id, c.condition, String(show.id), basisEach, nowIso())
+      stamped.push({
+        inventoryId: Number(res.lastInsertRowid),
+        cardId: c.card_id,
+        condition: c.condition,
+        prebuyKey: `estatelot:${lotId}:${c.card_id}:${c.condition}`,
+      })
+    }
     const delta = round2(realized - charged)
     const pct = charged > 0 ? Math.round((delta / charged) * 100) : 0
     const verdict =
@@ -351,6 +373,7 @@ export function buyEstateLot(lotId: number) {
     )
   })
   tx()
+  import('./auth').then((a) => a.stampRiskBatch(stamped, 'estate_lot')).catch(() => {})
 
   const delta = round2(realized - lot.ask)
   const pct = charged > 0 ? Math.round((delta / charged) * 100) : 0

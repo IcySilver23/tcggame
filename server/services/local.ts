@@ -4,6 +4,7 @@ import { resolvePrice, gradedPriceOf, round2, type Condition } from './market'
 import * as sealed from './sealed'
 import * as pnl from './pnl'
 import * as vault from './vault'
+import { deckGuardCard, deckGuardCards } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // FACEBOOK MARKETPLACE & CRAIGSLIST — the wild west. No storefront, no fees,
@@ -372,6 +373,20 @@ function tellFor(ask: number, anchor: number): '🐟' | '🤔' | null {
 // Reading the feed.
 // ---------------------------------------------------------------------------
 
+export async function prebuyInspect(listingId: number): Promise<{ ok: true; session: string; name: string; cardId: string; image: string | null; imageLarge: string | null; setName: string; condition: string; value: number; threshold: number; zones: { id: string; label: string; hint: string }[]; prebuy?: boolean } | { ok: false; error: string }> {
+  const r = db.prepare(`SELECT * FROM local_listings WHERE id = ? AND sold = 0 AND expires_at > ?`).get(listingId, nowIso()) as LocalRow | undefined
+  if (!r) return { ok: false, error: 'That listing is gone.' }
+  if ((r.kind ?? 'card') !== 'card' || !r.card_id) return { ok: false, error: 'Only a listed single card can be hand-inspected before buying.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`local:${r.id}`, {
+    cardId: r.card_id,
+    variant: r.variant,
+    condition: r.condition,
+    via: 'local_deal',
+    forceFake: !!r.is_fake,
+  })
+}
+
 export function feed(): FeedRow[] {
   spawnPass()
   const rows = db
@@ -588,7 +603,12 @@ export function meet(listingId: number, offered?: number): MeetResult {
     if (!row) continue
     const blind = kind === 'mystery_box'
     if (kind === 'mystery_slab') continue // already graded — nothing hidden to stamp
-    if (!isFake || blind) import('./auth').then((a) => a.stampRisk(invId, row.card_id, row.variant, row.condition, via)).catch(() => {})
+    if (kind === 'card' && !isFake) {
+      const prebuyKey = `local:${r.id}`
+      import('./auth').then((a) => a.stampRisk(invId, row.card_id, row.variant, row.condition, via, prebuyKey)).catch(() => {})
+    } else if (!isFake || blind) {
+      import('./auth').then((a) => a.stampRisk(invId, row.card_id, row.variant, row.condition, via)).catch(() => {})
+    }
   }
 
   const basis = price
@@ -697,6 +717,8 @@ export function listMine(inventoryId: number, ask: number): { ok: boolean; error
   const row = db.prepare(`SELECT * FROM inventory WHERE id = ? AND status = 'collection'`).get(inventoryId) as
     | { id: number; card_id: string; variant: string; condition: string; quantity: number; graded_grade: string | null; is_fake: number; fake_revealed: number } | undefined
   if (!row) return { ok: false, error: 'Card is not in your collection' }
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return { ok: false, error: deckErr }
   if (row.graded_grade) return { ok: false, error: 'Graded slabs sell at the auction house — the locals want raw cardboard' }
   // AUTH META: known fakes (corner-test or USPA verdict) stay off the feed —
   // the buylist training wall is the only market that will touch them.
@@ -747,6 +769,8 @@ export function listBundle(inventoryIds: number[], ask: number): { ok: boolean; 
      FROM inventory WHERE id IN (${marks}) AND status = 'collection'`,
   ).all(...ids) as { id: number; card_id: string; variant: string; condition: string; graded_grade: string | null; is_fake: number; fake_revealed: number }[]
   if (rows.length !== ids.length) return { ok: false, error: 'One of those cards already left your collection' }
+  const deckErr = deckGuardCards(rows.map((r) => r.card_id))
+  if (deckErr) return { ok: false, error: deckErr }
   if (rows.some((r) => r.graded_grade)) return { ok: false, error: 'Graded slabs sell at the auction house — lots are raw cardboard' }
   if (rows.some((r) => r.is_fake || r.fake_revealed)) return { ok: false, error: 'A known counterfeit is in that pile — buylist shops pay $1 flat for it' }
   const existing = db.prepare(`SELECT COUNT(*) n FROM local_listings WHERE inventory_id IN (${marks}) AND sold = 0 AND expires_at > ?`).get(...ids, nowIso()) as { n: number }
@@ -1020,6 +1044,8 @@ function seedFakes() {
 export function sellFakeToBuylist(inventoryId: number) {
   const inv = db.prepare(`SELECT i.*, c.name FROM inventory i JOIN cards c ON c.id = i.card_id WHERE i.id = ? AND i.is_fake = 1 AND i.status = 'collection'`).get(inventoryId) as { id: number; name: string } | undefined
   if (!inv) return { ok: false as const, error: 'Not a known fake in your collection.' }
+  const deckErr = deckGuardCard((inv as { card_id?: string }).card_id ?? '')
+  if (deckErr) return { ok: false as const, error: deckErr }
   const tx = db.transaction(() => {
     db.prepare('UPDATE game_state SET cash = cash + ? WHERE id = 1').run(FAKE_VALUE)
     db.prepare('UPDATE inventory SET quantity = quantity - 1 WHERE id = ?').run(inv.id)

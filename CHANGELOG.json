@@ -1,15 +1,65 @@
 {
  "entries": [
   {
+   "version": "1.3.0",
+   "date": "2026-12-22",
+   "title": "Look before you buy",
+   "highlights": [
+    "Visible raw singles worth $75 or more can be inspected for fakes before you buy, and cards in your collection can be checked by hand with the same mini-game.",
+    "Second-hand singles can now be counterfeit wherever you buy them, so check before you pay; blind lots stay hidden until bought.",
+    "Auction House, BidBay, storage lockers and live bids now use persistent rival bidders with hidden limits and styles instead of dice rolls.",
+    "Card Shop display cases can now hold sealed stock beside your cards, and authentication and grading verdicts now play one after another.",
+    "Cards in a saved TCG deck can no longer be sold, listed or put into shop stock anywhere."
+   ],
+   "categories": [
+    {
+     "name": "New Content",
+     "items": [
+      "Visible raw singles worth $75 or more now have a free Inspect for fakes button before purchase: Local Deals listings, Market quotes, BidBay market listings and NPC auctions, Auction House lots, Buylist shop shelves, convention booths and floor tables, live room single-card lots, Resale lot preview cards, Forum group-buy targets, estate preview cards and Estate Buyout photo cards.",
+      "Raw single cards worth $75 or more in your collection also have an optional hand-inspection mini-game from Inventory → Authenticate or the card row menu: drag, tilt, flip and zoom the card on a 3D turntable, check all six areas and report a counterfeit. A clean look never proves a card genuine, the paid USPA lab is still needed for full authentication, and graded cards, known fakes, cards already at the lab, authenticated cards, playsets, multi-card lots and cards under $75 are excluded.",
+      "A caught fake is flagged, logged with the other caught fakes and sold only to the $1 buylist wall. Before buying, the hidden counterfeit roll is made before the inspection and stored with the offer, then reused at purchase, so a card that shows a tell stays counterfeit if you buy it anyway. Blind lots — flea bins, yard-sale mystery boxes, storage lockers, estate face-down cards and mystery live piles — still cannot be inspected before buying.",
+      "Second-hand single cards can now be counterfeit wherever you buy them: Yard Sales, Flea Markets, Local Deals, estate lots and buyouts, card show booths and floor haggles, the Auction House, storage lockers, resale dealer lots, BidBay and Marketplace orders, wishlist agents, live-room singles and bins, forum group-buys and pre-owned shop shelves. The fake stays hidden until authentication, like other wide buys.",
+      "Counterfeit risk differs by channel: uncurated mystery lots, estates and yard-sale boxes roll hotter than dealer tables or pre-owned shop shelves. Graded slabs and official products never roll a hidden fake.",
+      "Auction House, BidBay auctions, storage lockers, Live Shopping auctions and stream rooms now use persistent rival bidders with hidden limits and distinct styles — casual, steady, collector, sniper and desperate — instead of random dice rolls. Some lots draw no bidders, snipers wait for the last seconds, and desperate rivals answer your bid immediately.",
+      "You can now be outbid at the Auction House, and outbid alerts appear there and on BidBay when a rival beats your maximum. Storage auctions keep real bids and a hammer countdown, and spam-clicking the same bid no longer wins.",
+      "Bid chat follows the bidder's style: casual bidders send one opening line, snipers only speak near the hammer, and steady, collector and desperate bidders chat as they climb.",
+      "Card Shop display cases can now hold sealed products from your sealed stock alongside cards. The stock picker lists eligible sealed lots with their set, condition, quantity and market value, each lot fills one case slot, and displayed sealed lots sell to walk-in customers on the same fairness, liquidity, reputation and traffic rules as cards.",
+      "Sealed lots can be taken out of a case individually, and closing the shop or losing it to the bank returns all displayed sealed lots to your sealed stock. Counterfeit and sealed-loan escrow stock are not offered for display.",
+      "Authentication and grading verdicts now play one after another when several are waiting, with no need to reopen Inventory. Closing a result opens the next waiting verdict, and verdicts that arrive while you are playing join the same queue."
+     ]
+    },
+    {
+     "name": "Bug fixes",
+     "items": [
+      "Saved TCG decks used card ids without holding copies back, so a card in a deck could still be sold. Every sell, listing, trade-in and shop-stock path now refuses cards that appear in a saved deck and shows a message to remove the card from the deck first.",
+      "Auto-sell skips cards used in saved decks. The free Starter Loaner Deck is not a saved deck, so it never blocks a sale.",
+      "Places that sell second-hand cards used to skip the hidden counterfeit roll: card show booths and haggles, estate lots and buyouts, the Auction House, BidBay and Marketplace orders, wishlist agent orders, live-room singles, forum group-buys and pre-owned shop shelves now use it. Distributor direct orders and official packs stay genuine."
+     ]
+    }
+   ],
+   "features": [
+    "Visible raw singles worth $75 or more now have a free Inspect for fakes button before purchase: Local Deals listings, Market quotes, BidBay market listings and NPC auctions, Auction House lots, Buylist shop shelves, convention booths and floor tables, live room single-card lots, Resale lot preview cards, Forum group-buy targets, estate preview cards and Estate Buyout photo cards.",
+    "Raw single cards worth $75 or more in your collection also have an optional hand-inspection mini-game from Inventory → Authenticate or the card row menu: drag, tilt, flip and zoom the card on a 3D turntable, check all six areas and report a counterfeit. A clean look never proves a card genuine, the paid USPA lab is still needed for full authentication, and graded cards, known fakes, cards already at the lab, authenticated cards, playsets, multi-card lots and cards under $75 are excluded.",
+    "A caught fake is flagged, logged with the other caught fakes and sold only to the $1 buylist wall. Before buying, the hidden counterfeit roll is made before the inspection and stored with the offer, then reused at purchase, so a card that shows a tell stays counterfeit if you buy it anyway. Blind lots — flea bins, yard-sale mystery boxes, storage lockers, estate face-down cards and mystery live piles — still cannot be inspected before buying.",
+    "Second-hand single cards can now be counterfeit wherever you buy them: Yard Sales, Flea Markets, Local Deals, estate lots and buyouts, card show booths and floor haggles, the Auction House, storage lockers, resale dealer lots, BidBay and Marketplace orders, wishlist agents, live-room singles and bins, forum group-buys and pre-owned shop shelves. The fake stays hidden until authentication, like other wide buys.",
+    "Counterfeit risk differs by channel: uncurated mystery lots, estates and yard-sale boxes roll hotter than dealer tables or pre-owned shop shelves. Graded slabs and official products never roll a hidden fake.",
+    "Auction House, BidBay auctions, storage lockers, Live Shopping auctions and stream rooms now use persistent rival bidders with hidden limits and distinct styles — casual, steady, collector, sniper and desperate — instead of random dice rolls. Some lots draw no bidders, snipers wait for the last seconds, and desperate rivals answer your bid immediately.",
+    "You can now be outbid at the Auction House, and outbid alerts appear there and on BidBay when a rival beats your maximum. Storage auctions keep real bids and a hammer countdown, and spam-clicking the same bid no longer wins.",
+    "Bid chat follows the bidder's style: casual bidders send one opening line, snipers only speak near the hammer, and steady, collector and desperate bidders chat as they climb.",
+    "Card Shop display cases can now hold sealed products from your sealed stock alongside cards. The stock picker lists eligible sealed lots with their set, condition, quantity and market value, each lot fills one case slot, and displayed sealed lots sell to walk-in customers on the same fairness, liquidity, reputation and traffic rules as cards.",
+    "Sealed lots can be taken out of a case individually, and closing the shop or losing it to the bank returns all displayed sealed lots to your sealed stock. Counterfeit and sealed-loan escrow stock are not offered for display.",
+    "Authentication and grading verdicts now play one after another when several are waiting, with no need to reopen Inventory. Closing a result opens the next waiting verdict, and verdicts that arrive while you are playing join the same queue.",
+    "Saved TCG decks used card ids without holding copies back, so a card in a deck could still be sold. Every sell, listing, trade-in and shop-stock path now refuses cards that appear in a saved deck and shows a message to remove the card from the deck first.",
+    "Auto-sell skips cards used in saved decks. The free Starter Loaner Deck is not a saved deck, so it never blocks a sale.",
+    "Places that sell second-hand cards used to skip the hidden counterfeit roll: card show booths and haggles, estate lots and buyouts, the Auction House, BidBay and Marketplace orders, wishlist agent orders, live-room singles, forum group-buys and pre-owned shop shelves now use it. Distributor direct orders and official packs stay genuine."
+   ]
+  },
+  {
    "version": "1.2.0",
    "date": "2026-12-22",
    "title": "A sharper table, a fuller shelf",
    "highlights": [
-    "Every Trainer, Stadium, Tool and Ability now plays from its printed text in TCG Battle, with costs, timing and damage checked against the cards.",
-    "Abilities show as readable cards in battle, promo tins and boxes now hold their packs, and fake sealed packs can show up in Local Deals.",
-    "The Card Shop, Chain and Consignment screens are compact, Collector's Academy has its own sidebar button, and What's New opens after updates.",
-    "Yard Sale piles show top-only peeks, guaranteed stacks and full-pile prices; a new outcome test suite checks cards against their printed text.",
-    "Complex card text is modelled with simple choices where a rare target sequence is needed, and the battle log says so."
+    "Every Trainer, Stadium, Tool and Ability now plays from its printed text in TCG Battle, with costs, timing and damage checked against the cards."
    ],
    "categories": [
     {
@@ -92,7 +142,7 @@
     "The What's New panel has a richer newest-release card, numbered highlights, clickable earlier-update rows, and a full changelog with sticky search, year filters, year headings, change counts and an empty state with Clear filters. Escape closes the popup and version jumps still work.",
     "Yard Sale peeks now describe only what is on top of the pile instead of guessing a value, every new table guarantees at least 3 multi-card piles and one with a $2+ per-card value when available, and pile tags show stack counts. People selling stacks are modelled as a simple quantity multiplier on the same card and condition; existing live sales keep their current piles but show the cleaner peek text.",
     "McDonald's Collection 2021–2024 booster packs are no longer sold in the Card Shop or offered in daily deals, pack battles, live shows and tournaments. Their cards now appear in the Promos Pack pool alongside older McDonald's collections and store-campaign gifts; packs already in sealed stock stay and open normally, and no other shop prices or odds changed.",
-      "Buying a pile or mystery box at a Yard Sale no longer jumps the page back to the top when the receipt closes; the table keeps your place."
+    "Buying a pile or mystery box at a Yard Sale no longer jumps the page back to the top when the receipt closes; the table keeps your place."
    ]
   },
   {

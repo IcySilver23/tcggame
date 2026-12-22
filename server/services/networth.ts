@@ -54,7 +54,8 @@ export function currentTotals(): Totals {
   }
 
   let sealed = 0
-  const sealedRows = db.prepare(`SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0`).all() as { product_id: string; quantity: number; cost: number; condition: string }[]
+  const sealedRows = db.prepare(`SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0
+    UNION ALL SELECT product_id, quantity, cost, condition FROM shop_case_sealed`).all() as { product_id: string; quantity: number; cost: number; condition: string }[]
   for (const r of sealedRows) {
     const condMult = sealedConditionMult(sealedPriceDetail(r.product_id).oopMonths, r.condition === 'worn' ? 'worn' : 'fresh')
     sealed += r.quantity * (sealedPriceOf(r.product_id).market || r.cost) * condMult // market value at condition — sealed appreciates

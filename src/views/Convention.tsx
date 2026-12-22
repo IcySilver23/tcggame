@@ -22,6 +22,7 @@ import { useStore } from '../store'
 import { DensityToggle, FirstUseTip, fmtUsd, SlabCard } from '../components'
 import { Tabs, useEscape, useFocusTrap } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
+import { PrebuyInspectButton } from '../ui/PrebuyInspectButton'
 
 const SPECIALTY_LABEL: Record<string, string> = {
   deals: 'Deal Bins',
@@ -338,6 +339,11 @@ function FloorTableView({ boothId, onBack, onBought, onSell }: { boothId: number
                     <span className="cv-price">{fmtUsd(it.ask)}</span>
                     <span className="cv-item-mkt">mkt {fmtUsd(it.anchor)}</span>
                   </div>
+                  {!it.graded_grade && (
+                    <div style={{ marginBottom: 6 }}>
+                      <PrebuyInspectButton venue="floor" id={it.id} value={it.anchor} label="Inspect before buying" />
+                    </div>
+                  )}
                   {data.soured ? (
                     <button type="button" className="cv-btn cv-btn-primary cv-btn-block" disabled={busy === it.id} onClick={() => buyAtAsk(it)}>
                       {busy === it.id ? 'Working…' : 'Pay sticker'}
@@ -696,6 +702,7 @@ function EstateFloor({ entered, onSold }: { entered: boolean; onSold: () => void
                       onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden' }} />
                     <span className="cv-lot-peek-name">{p.name}</span>
                     <span className="cv-badge cv-badge-xs">{p.condition}</span>
+                    <PrebuyInspectButton venue="estatelot" id={`${lot.id}|${p.card_id}|${p.condition}`} value={p.value} label="Inspect" />
                   </div>
                 ))}
               </div>
@@ -1298,6 +1305,11 @@ function BoothSection({ booths, onBought }: { booths: ConventionBoothRow[]; onBo
                     <span className="cv-price">{fmtUsd(it.ask)}</span>
                     <span className="cv-item-mkt">mkt {fmtUsd(it.anchor)}</span>
                   </div>
+                  {!it.graded_grade && (
+                    <div style={{ marginBottom: 6 }}>
+                      <PrebuyInspectButton venue="convention" id={it.id} value={it.anchor} label="Inspect before buying" />
+                    </div>
+                  )}
                   <button
                     type="button"
                     className="cv-btn cv-btn-primary cv-btn-block"

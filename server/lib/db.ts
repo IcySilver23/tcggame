@@ -171,6 +171,19 @@ try { db.exec("ALTER TABLE inventory ADD COLUMN protection TEXT") } catch { /* e
 try { db.exec("ALTER TABLE binders ADD COLUMN cover TEXT NOT NULL DEFAULT 'vinyl'") } catch { /* exists */ }
 try { db.exec("ALTER TABLE card_shows ADD COLUMN guests TEXT NOT NULL DEFAULT '[]'") } catch { /* exists */ }
 try { db.exec("ALTER TABLE shop_ledger ADD COLUMN location TEXT NOT NULL DEFAULT 'main'") } catch { /* exists */ }
+// Storage auctions now keep a real live bid and rival bidder roster.
+try { db.exec('ALTER TABLE storage_units ADD COLUMN current_bid REAL NOT NULL DEFAULT 0') } catch { /* exists */ }
+try { db.exec("ALTER TABLE storage_units ADD COLUMN current_bidder TEXT NOT NULL DEFAULT 'no bids yet'") } catch { /* exists */ }
+try { db.exec('ALTER TABLE storage_units ADD COLUMN bid_count INTEGER NOT NULL DEFAULT 0') } catch { /* exists */ }
+try { db.exec('ALTER TABLE storage_units ADD COLUMN hammer_at TEXT') } catch { /* exists */ }
+try { db.exec('ALTER TABLE storage_units ADD COLUMN extended INTEGER NOT NULL DEFAULT 0') } catch { /* exists */ }
+try { db.exec('ALTER TABLE storage_units ADD COLUMN rivals_seeded INTEGER NOT NULL DEFAULT 0') } catch { /* exists */ }
+try { db.prepare("UPDATE storage_units SET current_bid = street_price WHERE status = 'open' AND current_bid = 0").run() } catch { /* non-fatal */ }
+// Auction House lots now carry a persistent rival bidder roster.
+try { db.exec('ALTER TABLE auctions ADD COLUMN rivals_seeded INTEGER NOT NULL DEFAULT 0') } catch { /* exists */ }
+// BidBay auctions (player-sold and NPC-sold) carry the same persistent roster.
+try { db.exec('ALTER TABLE ebay_auctions ADD COLUMN rivals_seeded INTEGER NOT NULL DEFAULT 0') } catch { /* exists */ }
+try { db.exec('ALTER TABLE ebay_npc_auctions ADD COLUMN rivals_seeded INTEGER NOT NULL DEFAULT 0') } catch { /* exists */ }
 try { db.exec("ALTER TABLE inventory ADD COLUMN protected_at TEXT") } catch { /* exists */ }
 try { db.exec("ALTER TABLE inventory ADD COLUMN worn_at TEXT") } catch { /* exists */ }
 try { db.exec("ALTER TABLE franchise ADD COLUMN promoted_from INTEGER") } catch { /* exists */ }
@@ -193,6 +206,8 @@ try { db.exec('ALTER TABLE stream_break_spots ADD COLUMN team_dex INTEGER') } ca
 // What a resale lot really cost: a partial lot charges less than its ask.
 try { db.exec('ALTER TABLE resale_deals ADD COLUMN paid REAL') } catch { /* exists */ }
 try { db.exec('ALTER TABLE shop_sales ADD COLUMN roundup REAL NOT NULL DEFAULT 0') } catch { /* exists */ }
+// Sealed lots on the shop floor: the sale row names the product, not a card.
+try { db.exec('ALTER TABLE shop_sales ADD COLUMN product_id TEXT') } catch { /* exists */ }
 // Employees with lives: mood drifts with fair pay, xp trains quality stars up,
 // day_off/day_off_ask hold granted and pending days off (game-day keys), poach
 // and huff hold open crisis JSON ({ offered, rival, filed } / { kind, filed }).

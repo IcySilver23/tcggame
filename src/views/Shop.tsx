@@ -191,13 +191,15 @@ function LeasePanel({ onLeased }: { onLeased: () => void }) {
   )
 }
 
-function CaseCard({ shopCase, onUnstock, onStockInto }: {
+function CaseCard({ shopCase, onUnstock, onUnstockSealed, onStockInto }: {
   shopCase: ShopCaseRow
   onUnstock: (id: number, name: string) => void
+  onUnstockSealed: (id: number, name: string) => void
   onStockInto: (c: ShopCaseRow) => void
 }) {
   const { openCard } = useStore()
   const full = shopCase.used >= shopCase.slots
+  const empty = shopCase.cards.length === 0 && shopCase.sealed.length === 0
   return (
     <div className="shop-case">
       <div className="shop-case-head">
@@ -205,7 +207,7 @@ function CaseCard({ shopCase, onUnstock, onStockInto }: {
           <b><Icon name="box" size={15} /> {shopCase.label}</b>
           <div className="faint small">{shopCase.blurb}</div>
         </div>
-        <button className={shopCase.cards.length === 0 ? 'small primary' : 'small'} disabled={full} onClick={() => onStockInto(shopCase)}>
+        <button className={empty ? 'small primary' : 'small'} disabled={full} onClick={() => onStockInto(shopCase)}>
           <Icon name={full ? 'lock' : 'plus'} size={13} /> {full ? 'Full' : 'Stock'}
         </button>
       </div>
@@ -213,9 +215,9 @@ function CaseCard({ shopCase, onUnstock, onStockInto }: {
         <ProgressBar value={shopCase.used} max={Math.max(1, shopCase.slots)} tone={full ? 'negative' : 'accent'} label={`${shopCase.label} slots used`} />
         <span className="small faint">{shopCase.used}/{shopCase.slots}</span>
       </div>
-      {shopCase.cards.length === 0 ? (
+      {empty ? (
         <div className="shop-case-empty">
-          <span className="faint small">Empty — no cards in this case yet.</span>
+          <span className="faint small">Empty — no stock in this case yet.</span>
           <button className="small" onClick={() => onStockInto(shopCase)}><Icon name="plus" size={13} /> Stock this case</button>
         </div>
       ) : (
@@ -236,6 +238,23 @@ function CaseCard({ shopCase, onUnstock, onStockInto }: {
               </span>
             </div>
           ))}
+          {shopCase.sealed.map((r) => (
+            <div key={`sealed-${r.id}`} className="shop-case-card">
+              <span className="shop-case-thumb" aria-hidden style={{ display: 'grid', placeItems: 'center' }}>
+                {r.image_url
+                  ? <img src={r.image_url} alt={r.name} onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden' }} />
+                  : <Icon name="package" size={18} />}
+              </span>
+              <span className="shop-case-main">
+                <span className="shop-case-name" title={r.name}>{r.name}{r.quantity > 1 ? ` ×${r.quantity}` : ''}</span>
+                <DeltaBadge delta={r.delta} />
+              </span>
+              <span className="shop-case-nums">
+                <b>{fmtUsd(r.ask)}</b>
+                <button className="small ghost" onClick={() => onUnstockSealed(r.id, r.name)}>Take out</button>
+              </span>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -245,17 +264,24 @@ function CaseCard({ shopCase, onUnstock, onStockInto }: {
 function StockPicker({ targetCase, onClose, onStocked }: { targetCase: ShopCaseRow; onClose: () => void; onStocked: () => void }) {
   const { toast, refreshState } = useStore()
   const [rows, setRows] = useState<ShopStockRow[] | null>(null)
+  const [sealedRows, setSealedRows] = useState<ShopStockRow[] | null>(null)
   const [q, setQ] = useState('')
   const [ask, setAsk] = useState<Record<number, string>>({})
+  const [askSealed, setAskSealed] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     api.shopStockable().then((r) => setRows(r.ok ? r.rows : [])).catch(() => setRows([]))
+    api.shopStockableSealed().then((r) => setSealedRows(r.ok ? r.rows : [])).catch(() => setSealedRows([]))
   }, [])
 
   const shown = useMemo(
     () => (rows ?? []).filter((r) => matchesQuery(r, q, (x) => [x.name, x.set_name, x.rarity])),
     [rows, q],
+  )
+  const sealedShown = useMemo(
+    () => (sealedRows ?? []).filter((r) => matchesQuery(r, q, (x) => [x.name, x.set_name, x.condition])),
+    [sealedRows, q],
   )
 
   const put = async (r: ShopStockRow) => {
@@ -275,44 +301,90 @@ function StockPicker({ targetCase, onClose, onStocked }: { targetCase: ShopCaseR
     }
   }
 
+  const putSealed = async (r: ShopStockRow) => {
+    const raw = askSealed[r.id] ?? r.suggestedAsk.toFixed(2)
+    const num = Number(raw)
+    if (!(num > 0)) { toast('Set a real price', 'bad'); return }
+    setBusy(true)
+    try {
+      const res = await api.shopStockSealed(targetCase.id, r.id, Math.round(num * 100) / 100)
+      if (res.ok) {
+        toast(`${r.name} in the ${targetCase.label.toLowerCase()}`, 'good')
+        refreshState()
+        onStocked()
+      } else toast(res.error ?? 'Could not stock', 'bad')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="shop-inset">
       <div className="shop-inset-head">
-        <b className="small"><Icon name="package-search" size={15} /> Stock the {targetCase.label} — pick from your binder</b>
+        <b className="small"><Icon name="package-search" size={15} /> Stock the {targetCase.label} — pick from your binder and sealed stock</b>
         <button className="small ghost" onClick={onClose}>Close</button>
       </div>
       <div className="shop-search-row">
         <Icon name="search" size={15} />
-        <input className="input" placeholder="Search your collection…" value={q} aria-label="Search your collection" onChange={(e) => setQ(e.target.value)} />
+        <input className="input" placeholder="Search cards and sealed stock…" value={q} aria-label="Search cards and sealed stock" onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="shop-picker-scroll">
-        {!rows ? (
-          <div className="faint small">Opening the binder…</div>
-        ) : shown.length === 0 ? (
-          <div className="faint small">Nothing eligible (listed, slotted, and graded cards stay put).</div>
+        {(!rows || !sealedRows) ? (
+          <div className="faint small">Opening the binder and sealed stock…</div>
+        ) : shown.length === 0 && sealedShown.length === 0 ? (
+          <div className="faint small">Nothing eligible (listed, slotted, graded cards, and escrowed or fake sealed stock stay put).</div>
         ) : (
-          <div className="shop-table-wrap">
-            <table className="table shop-stock-picker-table">
-              <tbody>
-                {shown.map((r) => (
-                  <tr key={r.id}>
-                    <td className="shop-stock-info" style={{ textAlign: 'left' }}>
-                      <b className="small">{r.name}</b> {r.quantity > 1 && <span className="badge">×{r.quantity}</span>}
-                      <span className="faint small"> · {r.set_name} · {r.condition}</span>
-                    </td>
-                    <td className="shop-stock-market faint small">mkt {fmtUsd(r.anchor)}{r.quantity > 1 ? ` ×${r.quantity} = ${fmtUsd(r.anchor * r.quantity)}` : ''}</td>
-                    <td className="shop-stock-price">
-                      <input className="input" inputMode="decimal" value={ask[r.id] ?? r.suggestedAsk.toFixed(2)}
-                        aria-label={`Ask for ${r.name}`}
-                        title={r.quantity > 1 ? `Total for all ${r.quantity} copies ($${(r.anchor).toFixed(2)} each)` : undefined}
-                        onChange={(e) => setAsk({ ...ask, [r.id]: e.target.value.replace(/[^0-9.]/g, '') })} />
-                    </td>
-                    <td className="shop-stock-action"><button className="small" disabled={busy} onClick={() => put(r)}>Display</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {shown.length > 0 && (
+              <div className="shop-table-wrap">
+                <table className="table shop-stock-picker-table">
+                  <tbody>
+                    {shown.map((r) => (
+                      <tr key={r.id}>
+                        <td className="shop-stock-info" style={{ textAlign: 'left' }}>
+                          <b className="small">{r.name}</b> {r.quantity > 1 && <span className="badge">×{r.quantity}</span>}
+                          <span className="faint small"> · {r.set_name} · {r.condition}</span>
+                        </td>
+                        <td className="shop-stock-market faint small">mkt {fmtUsd(r.anchor)}{r.quantity > 1 ? ` ×${r.quantity} = ${fmtUsd(r.anchor * r.quantity)}` : ''}</td>
+                        <td className="shop-stock-price">
+                          <input className="input" inputMode="decimal" value={ask[r.id] ?? r.suggestedAsk.toFixed(2)}
+                            aria-label={`Ask for ${r.name}`}
+                            title={r.quantity > 1 ? `Total for all ${r.quantity} copies ($${(r.anchor).toFixed(2)} each)` : undefined}
+                            onChange={(e) => setAsk({ ...ask, [r.id]: e.target.value.replace(/[^0-9.]/g, '') })} />
+                        </td>
+                        <td className="shop-stock-action"><button className="small" disabled={busy} onClick={() => put(r)}>Display</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {sealedShown.length > 0 && (
+              <div className="shop-table-wrap">
+                <div className="faint small" style={{ padding: '6px 4px 2px' }}>Sealed stock</div>
+                <table className="table shop-stock-picker-table">
+                  <tbody>
+                    {sealedShown.map((r) => (
+                      <tr key={`sealed-${r.id}`}>
+                        <td className="shop-stock-info" style={{ textAlign: 'left' }}>
+                          <b className="small">{r.name}</b> {r.quantity > 1 && <span className="badge">×{r.quantity}</span>}
+                          <span className="faint small"> · {r.set_name} · {r.condition} · sealed</span>
+                        </td>
+                        <td className="shop-stock-market faint small">mkt {fmtUsd(r.anchor)}{r.quantity > 1 ? ` ×${r.quantity} = ${fmtUsd(r.anchor * r.quantity)}` : ''}</td>
+                        <td className="shop-stock-price">
+                          <input className="input" inputMode="decimal" value={askSealed[r.id] ?? r.suggestedAsk.toFixed(2)}
+                            aria-label={`Ask for ${r.name}`}
+                            title={r.quantity > 1 ? `Total for all ${r.quantity} units ($${(r.anchor).toFixed(2)} each)` : undefined}
+                            onChange={(e) => setAskSealed({ ...askSealed, [r.id]: e.target.value.replace(/[^0-9.]/g, '') })} />
+                        </td>
+                        <td className="shop-stock-action"><button className="small" disabled={busy} onClick={() => putSealed(r)}>Display</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -3098,6 +3170,15 @@ export function ShopView() {
     } else toast(res.error ?? 'Failed', 'bad')
   }
 
+  const unstockSealed = async (id: number, name: string) => {
+    const res = await api.shopUnstockSealed(id)
+    if (res.ok) {
+      toast(`${name} back in sealed stock`, 'good')
+      load()
+      refreshState()
+    } else toast(res.error ?? 'Failed', 'bad')
+  }
+
   const buyCase = async (caseId: number) => {
     const res = await api.shopBuyCase(caseId)
     if (res.ok) {
@@ -3110,7 +3191,7 @@ export function ShopView() {
   const closeShop = async () => {
     const res = await api.shopClose()
     if (res.ok) {
-      toast('Shop closed — cards back in the binder', 'good')
+      toast('Shop closed — stock back in your collection', 'good')
       load()
       refreshState()
     } else toast(res.error ?? 'Failed', 'bad')
@@ -3155,7 +3236,7 @@ export function ShopView() {
         <div className="shop-hero-main">
           <div className="shop-kicker">{s.tierLabel} · {propertyHeadline(s.property)}</div>
           <h1 className="shop-title">{s.name}</h1>
-          <div className="shop-sub">{s.displayedUnits} {s.displayedUnits === 1 ? 'card' : 'cards'} on display · {s.todayCustomers} sale{s.todayCustomers === 1 ? '' : 's'} today</div>
+          <div className="shop-sub">{s.displayedUnits} item{s.displayedUnits === 1 ? '' : 's'} on display · {s.todayCustomers} sale{s.todayCustomers === 1 ? '' : 's'} today</div>
         </div>
         <div className="shop-hero-side">
           <button type="button" className="primary small shop-hero-cta" onClick={startStocking}>
@@ -3211,7 +3292,7 @@ export function ShopView() {
           {ownedCases.length > 0 ? (
             <div id="shop-floor-cases" className="shop-case-list">
               {ownedCases.map((c) => (
-                <CaseCard key={c.id} shopCase={c} onUnstock={unstock} onStockInto={setStockInto} />
+                <CaseCard key={c.id} shopCase={c} onUnstock={unstock} onUnstockSealed={unstockSealed} onStockInto={setStockInto} />
               ))}
             </div>
           ) : (
@@ -3286,7 +3367,7 @@ export function ShopView() {
           <details className="shop-fold shop-fold-danger">
             <summary><Icon name="door" size={14} /> Shop settings</summary>
             <div className="shop-fold-body">
-              <div className="small faint">Close the shop for good. Displayed cards return to your binder.</div>
+              <div className="small faint">Close the shop for good. Displayed cards return to your binder and sealed lots to stock.</div>
               <button className="small" onClick={closeShop}>Close the shop</button>
             </div>
           </details>

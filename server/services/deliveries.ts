@@ -21,6 +21,7 @@ export type IncomingRow = {
   eta_days: number
   due_at: string
   purchased_at: string
+  prebuy_key?: string | null
 }
 
 db.exec(`CREATE TABLE IF NOT EXISTS incoming_deliveries (
@@ -34,8 +35,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS incoming_deliveries (
   seller TEXT,
   eta_days INTEGER NOT NULL DEFAULT 1,
   due_at TEXT NOT NULL,
-  purchased_at TEXT NOT NULL
+  purchased_at TEXT NOT NULL,
+  prebuy_key TEXT
 )`)
+const incomingCols = (db.prepare(`PRAGMA table_info(incoming_deliveries)`).all() as { name: string }[]).map((c) => c.name)
+if (!incomingCols.includes('prebuy_key')) db.exec(`ALTER TABLE incoming_deliveries ADD COLUMN prebuy_key TEXT`)
 db.exec(`CREATE INDEX IF NOT EXISTS idx_incoming_due ON incoming_deliveries (due_at)`)
 
 /** Schedule a parcel: due `etaDays` game-days from now. */
@@ -48,13 +52,14 @@ export function schedule(o: {
   via: string
   seller?: string | null
   etaDays: number
+  prebuyKey?: string
 }): void {
   const etaDays = Math.max(1, Math.round(o.etaDays))
   const due = new Date(Date.now() + etaDays * gameDayMs()).toISOString()
   db.prepare(
-    `INSERT INTO incoming_deliveries (card_id, variant, condition, quantity, cost_basis, via, seller, eta_days, due_at, purchased_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(o.cardId, o.variant ?? 'normal', o.condition ?? 'NM', o.quantity ?? 1, o.costBasis, o.via, o.seller ?? null, etaDays, due, nowIso())
+    `INSERT INTO incoming_deliveries (card_id, variant, condition, quantity, cost_basis, via, seller, eta_days, due_at, purchased_at, prebuy_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(o.cardId, o.variant ?? 'normal', o.condition ?? 'NM', o.quantity ?? 1, o.costBasis, o.via, o.seller ?? null, etaDays, due, nowIso(), o.prebuyKey ?? null)
 }
 
 /** Everything still on the road, soonest first. */
@@ -77,11 +82,16 @@ export function deliverDue(): number {
     // room (or auto-scrap makes some) — retried on the next tick.
     const admit = vault.admitRawFor(d.quantity, 'Delivery')
     if (!admit.ok) continue
-    db.prepare(
+    const ins = db.prepare(
       `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
        VALUES (?, ?, ?, ?, 'collection', ?, ?, ?)`,
     ).run(d.card_id, d.variant, d.condition, d.quantity, d.via === 'ebay' ? 'market' : d.via, d.cost_basis, nowIso())
     db.prepare(`DELETE FROM incoming_deliveries WHERE id = ?`).run(d.id)
+    // Marketplace and BidBay orders are second-hand buys — the dice can land a
+    // counterfeit. Distributor direct orders are new stock and stay genuine.
+    if (d.via === 'market' || d.via === 'ebay') {
+      import('./auth').then((a) => a.stampRisk(Number(ins.lastInsertRowid), d.card_id, d.variant, d.condition, d.via, d.prebuy_key ?? undefined)).catch(() => {})
+    }
     n++
     const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(d.card_id) as { name: string }).name
     const channel = d.via === 'ebay' ? 'ebay' : 'buy'

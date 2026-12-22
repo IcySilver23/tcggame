@@ -592,11 +592,29 @@ CREATE TABLE IF NOT EXISTS auctions (
   opened_at TEXT NOT NULL,
   closes_at TEXT NOT NULL,
   extended INTEGER NOT NULL DEFAULT 0, -- snipe-guard used
+  rivals_seeded INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'live', -- live | won | lost | passed | settled
   final_bid REAL,
   settled_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_auctions_status ON auctions (status);
+
+-- The room's rival bidders: each has a hidden max and a bidding style.
+--   casual     — one low bid, then gone (or never notices the lot)
+--   steady     — bids in normal steps up to the max
+--   collector  — wants the card, pays near or over market
+--   sniper     — holds back until the final seconds
+--   desperate  — immediately raises anyone, even past market, up to the max
+CREATE TABLE IF NOT EXISTS auction_rivals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  auction_id INTEGER NOT NULL REFERENCES auctions(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  style TEXT NOT NULL,
+  max_bid REAL NOT NULL,
+  bids_made INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_auction_rivals ON auction_rivals (auction_id);
 
 -- =====================================================================
 -- PHASE 3: ESTATE LOTS (mystery bundles sold at conventions)
@@ -668,7 +686,13 @@ CREATE TABLE IF NOT EXISTS storage_units (
   status TEXT NOT NULL DEFAULT 'open', -- open | won | settled
   opened_at TEXT,
   closes_at TEXT NOT NULL,             -- bid window end
-  opened_by TEXT                       -- NPC snipe name if they outbid you
+  opened_by TEXT,                      -- NPC snipe name if they outbid you
+  current_bid REAL NOT NULL DEFAULT 0,
+  current_bidder TEXT NOT NULL DEFAULT 'no bids yet',
+  bid_count INTEGER NOT NULL DEFAULT 0,
+  hammer_at TEXT,                      -- going-going-gone countdown once bids start
+  extended INTEGER NOT NULL DEFAULT 0, -- sniper extension used
+  rivals_seeded INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_storage_units ON storage_units (status, closes_at);
 
@@ -679,6 +703,17 @@ CREATE TABLE IF NOT EXISTS storage_unit_cards (
   hidden_collection INTEGER NOT NULL DEFAULT 0  -- 1 = part of the found-collection jackpot subset
 );
 CREATE INDEX IF NOT EXISTS idx_storage_unit_cards ON storage_unit_cards (unit_id);
+
+CREATE TABLE IF NOT EXISTS storage_unit_rivals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  unit_id INTEGER NOT NULL REFERENCES storage_units(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  style TEXT NOT NULL,                 -- casual | steady | collector | sniper | desperate
+  max_bid REAL NOT NULL,
+  bids_made INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_storage_unit_rivals ON storage_unit_rivals (unit_id);
 
 -- =====================================================================
 -- PHASE 3: NET WORTH HISTORY (weekly dashboard chart)
@@ -1065,6 +1100,20 @@ CREATE TABLE IF NOT EXISTS shop_case_cards (
 );
 CREATE INDEX IF NOT EXISTS idx_shop_case_cards ON shop_case_cards (case_id);
 
+-- Sealed stock displayed in a case. A stocked lot leaves sealed_inventory and
+-- lives here until it sells or goes back to the shelf — one lot fills one slot.
+CREATE TABLE IF NOT EXISTS shop_case_sealed (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id INTEGER NOT NULL REFERENCES shop_cases(id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL,
+  condition TEXT NOT NULL DEFAULT 'fresh',
+  quantity INTEGER NOT NULL,
+  cost REAL NOT NULL,                 -- per-unit cost basis
+  acquired_at TEXT NOT NULL,
+  ask REAL NOT NULL                   -- total ask for the lot
+);
+CREATE INDEX IF NOT EXISTS idx_shop_case_sealed ON shop_case_sealed (case_id);
+
 -- Walk-in ledger.
 CREATE TABLE IF NOT EXISTS shop_sales (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1076,7 +1125,8 @@ CREATE TABLE IF NOT EXISTS shop_sales (
   cost_basis REAL NOT NULL,           -- per-unit
   buyer TEXT NOT NULL,
   sold_at TEXT NOT NULL,
-  roundup REAL NOT NULL DEFAULT 0     -- spare change donated to the cause
+  roundup REAL NOT NULL DEFAULT 0,    -- spare change donated to the cause
+  product_id TEXT                     -- sealed product id when a sealed lot sells
 );
 
 -- =====================================================================
@@ -1446,6 +1496,7 @@ CREATE TABLE IF NOT EXISTS ebay_auctions (
   bid_count INTEGER NOT NULL DEFAULT 0,
   leader TEXT,
   extended INTEGER NOT NULL DEFAULT 0, -- snipe guard used?
+  rivals_seeded INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'live', -- live | sold | expired | cancelled
   fee REAL, shipping REAL, net REAL,
   paid INTEGER NOT NULL DEFAULT 0,
@@ -1454,6 +1505,16 @@ CREATE TABLE IF NOT EXISTS ebay_auctions (
   sold_at TEXT,
   ships_at TEXT
 );
+CREATE TABLE IF NOT EXISTS ebay_auction_rivals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  auction_id INTEGER NOT NULL REFERENCES ebay_auctions(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  style TEXT NOT NULL,
+  max_bid REAL NOT NULL,
+  bids_made INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ebay_auction_rivals ON ebay_auction_rivals (auction_id);
 
 -- Shipping & condition disputes: one row per sold BidBay order (fixed-price
 -- and auction). The sale leaves the binder immediately; the MONEY waits in
@@ -1494,12 +1555,23 @@ CREATE TABLE IF NOT EXISTS ebay_npc_auctions (
   my_escrow REAL NOT NULL DEFAULT 0,   -- player's escrowed max bid (0 = not leading)
   my_max REAL NOT NULL DEFAULT 0,      -- player's committed proxy max
   bid_count INTEGER NOT NULL DEFAULT 0,
+  rivals_seeded INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'live', -- live | sold | passed
   hammer REAL, winner TEXT,
   listed_at TEXT NOT NULL,
   closes_at TEXT NOT NULL,
   settled_at TEXT
 );
+CREATE TABLE IF NOT EXISTS ebay_npc_rivals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  auction_id INTEGER NOT NULL REFERENCES ebay_npc_auctions(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  style TEXT NOT NULL,
+  max_bid REAL NOT NULL,
+  bids_made INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ebay_npc_rivals ON ebay_npc_rivals (auction_id);
 
 -- Yard sales: weekend driveways. Asks are vibes-priced against true_market;
 -- peeks are calibrated at 25-35% of real value; boxes are sealed until bought.

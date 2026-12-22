@@ -180,14 +180,19 @@ function seizeFixtures() {
   const shopRow = db.prepare(`SELECT name FROM shop WHERE id = 1`).get() as { name: string } | undefined
   if (!shopRow) return
   const seized = db.prepare(`SELECT COUNT(*) AS n FROM shop_case_cards`).get() as { n: number }
+  const floorSealed = db.prepare(`SELECT product_id, condition, quantity, cost, acquired_at FROM shop_case_sealed`).all() as { product_id: string; condition: string; quantity: number; cost: number; acquired_at: string }[]
+  const seizedSealed = floorSealed.reduce((a, r) => a + r.quantity, 0)
   // The bank takes the shop: cases emptied, stock returned, lease terminated.
   db.prepare(`UPDATE inventory SET status = 'collection', listing_price = NULL, listed_at = NULL WHERE status = 'in_case'`).run()
   db.prepare(`DELETE FROM shop_case_cards`).run()
+  const putBack = db.prepare(`INSERT INTO sealed_inventory (product_id, quantity, cost, condition, acquired_at) VALUES (?, ?, ?, ?, ?)`)
+  for (const r of floorSealed) putBack.run(r.product_id, r.quantity, r.cost, r.condition, r.acquired_at)
+  db.prepare(`DELETE FROM shop_case_sealed`).run()
   const caseKeys = (db.prepare(`SELECT key FROM meta WHERE key LIKE 'shopCase:%'`).all() as { key: string }[]).map((k) => k.key)
   for (const k of caseKeys) db.prepare(`DELETE FROM meta WHERE key = ?`).run(k)
   db.prepare(`DELETE FROM shop WHERE id = 1`).run()
   db.prepare(`UPDATE finance SET missed_drafts = 0, credit_score = MAX(300, credit_score - 40) WHERE id = 1`).run()
-  logActivity('finance', `🚨 REPOSSESSION: three missed drafts and the bank seized ${shopRow.name} — ${seized.n} displayed cards returned to you, cases and lease gone. Rebuild your credit and start again.`, 0)
+  logActivity('finance', `🚨 REPOSSESSION: three missed drafts and the bank seized ${shopRow.name} — ${seized.n} displayed card${seized.n === 1 ? '' : 's'}${seizedSealed > 0 ? ` and ${seizedSealed} sealed unit${seizedSealed === 1 ? '' : 's'}` : ''} returned to you, cases and lease gone. Rebuild your credit and start again.`, 0)
 }
 
 export function status() {

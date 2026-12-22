@@ -3,6 +3,7 @@ import { valueOf, valueOfRow, round2, type Condition } from './market'
 import { cleanupSlotsForInventory } from './binders'
 import { BARE_SALE_CUT, presentationFactor } from './supplies'
 import * as vault from './vault'
+import { deckGuardCard } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // Phase 4 — Reselling operation. Sellers with real cards message you offers;
@@ -62,7 +63,7 @@ type DealRow = {
   expires_at: string
 }
 
-type LotCard = { cardId: string; name: string; image: string | null; setName: string; condition: Condition; market: number }
+type LotCard = { position: number; cardId: string; name: string; image: string | null; setName: string; condition: Condition; market: number }
 
 const fmtUsd = (n: number): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
 
@@ -176,12 +177,22 @@ function dealCards(dealId: number): LotCard[] {
   const rows = db
     .prepare(`SELECT card_id, condition FROM resale_deal_cards WHERE deal_id = ? ORDER BY position`)
     .all(dealId) as { card_id: string; condition: Condition }[]
-  return rows.map((r) => {
+  return rows.map((r, i) => {
     const mult = r.condition === 'NM' ? 1 : r.condition === 'LP' ? 0.8 : r.condition === 'MP' ? 0.65 : r.condition === 'HP' ? 0.5 : 0.35
     const market = round2(valueOf(r.card_id) * mult)
     const meta = cardMeta(r.card_id)
-    return { cardId: r.card_id, name: meta.name, image: cardImage(r.card_id), setName: meta.setName, condition: r.condition, market }
+    return { position: i, cardId: r.card_id, name: meta.name, image: cardImage(r.card_id), setName: meta.setName, condition: r.condition, market }
   })
+}
+
+export async function prebuyInspect(dealId: number, position: number) {
+  const d = db.prepare(`SELECT * FROM resale_deals WHERE id = ? AND status = 'open'`).get(dealId) as DealRow | undefined
+  if (!d) return { ok: false as const, error: 'Deal not found or gone' }
+  const cards = dealCards(dealId)
+  const card = cards.find((c) => c.position === position)
+  if (!card) return { ok: false as const, error: 'That card is not in this lot.' }
+  const auth = await import('./auth')
+  return auth.prebuyInspectStart(`resale:${dealId}:${position}`, { cardId: card.cardId, variant: 'normal', condition: card.condition, via: 'resale' })
 }
 
 export function inspectDeal(id: number) {
@@ -253,7 +264,7 @@ export function buyDeal(id: number) {
     `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at, acquired_ref)
      VALUES (?, 'normal', ?, 1, 'collection', 'resale', ?, ?, ?)`,
   )
-  const added: { inventoryId: number; cardId: string; condition: string }[] = []
+  const added: { inventoryId: number; cardId: string; condition: string; prebuyKey: string }[] = []
   const chargedCents = Math.round(charged * 100)
   const baseCents = Math.floor(chargedCents / admitted)
   const extraCents = chargedCents - baseCents * admitted
@@ -269,7 +280,7 @@ export function buyDeal(id: number) {
       // adds up to what the wallet paid, even when the ask does not divide evenly.
       const cardBasis = (baseCents + (i < extraCents ? 1 : 0)) / 100
       const res = ins.run(c.cardId, c.condition, cardBasis, nowIso(), `resale_deal:${d.id}`)
-      added.push({ inventoryId: Number(res.lastInsertRowid), cardId: c.cardId, condition: c.condition })
+      added.push({ inventoryId: Number(res.lastInsertRowid), cardId: c.cardId, condition: c.condition, prebuyKey: `resale:${d.id}:${c.position}` })
     })
     db.prepare(`UPDATE resale_deals SET status = 'bought', paid = ? WHERE id = ?`).run(charged, d.id)
   })
@@ -365,6 +376,8 @@ export function instantSell(inventoryId: number) {
     .prepare(`SELECT id, card_id, variant, condition, quantity, graded_grade, cost_basis, acquired_via, protection FROM inventory WHERE id = ? AND status = 'collection'`)
     .get(inventoryId) as { id: number; card_id: string; variant: string; condition: string; quantity: number; graded_grade: string | null; cost_basis: number; acquired_via: string; protection: string | null } | undefined
   if (!r) return { ok: false as const, error: 'Card not in stock' }
+  const deckErr = deckGuardCard(r.card_id)
+  if (deckErr) return { ok: false as const, error: deckErr }
   const market = round2(valueOfRow({ card_id: r.card_id, variant: r.variant, condition: r.condition, graded_grade: r.graded_grade }))
   // Same rate the shelf quoted — this is the half that made the quote a lie.
   const mult = dealerMultiplier(r.id)

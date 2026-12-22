@@ -5,6 +5,7 @@ import * as pnl from './pnl'
 import * as salesTax from './salestax'
 import { isNonprofit, NONPROFIT_SPEND_FACTOR } from './tax'
 import { packAppetiteMultiplier } from './seasonal'
+import { deckGuardInventoryIds } from './deckguard'
 
 // ---------------------------------------------------------------------------
 // Mystery grab bags — sealed packs of 10 junk cards with one guaranteed hit
@@ -72,6 +73,8 @@ export function assemble(price: number, junkIds: number[], hitId: number) {
   if (!Array.isArray(junkIds) || junkIds.length !== BAG_SIZE - 1) return { ok: false as const, error: `Pick exactly ${BAG_SIZE - 1} junk cards` }
   if (new Set(junkIds).size !== junkIds.length) return { ok: false as const, error: 'Duplicate cards picked' }
   const all = [...junkIds, hitId]
+  const deckErr = deckGuardInventoryIds(all)
+  if (deckErr) return { ok: false as const, error: deckErr }
 
   let basis = 0
   let hitValue = 0

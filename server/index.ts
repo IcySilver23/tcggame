@@ -25,6 +25,7 @@ import * as binders from './services/binders'
 import * as pricesources from './services/pricesources'
 import * as grading from './services/grading'
 import * as auth from './services/auth'
+import * as prebuy from './services/prebuy'
 import * as substats from './services/substats'
 import * as trading from './services/trading'
 import * as conventions from './services/conventions'
@@ -80,6 +81,7 @@ import * as tcgcsv from './services/tcgcsv'
 import * as sponsors from './services/sponsors'
 import * as resale from './services/resale'
 import * as sellroutes from './services/sellroutes'
+import { deckGuardCard } from './services/deckguard'
 import * as ebay from './services/ebay'
 import * as shipping from './services/shipping'
 import * as schedule from './services/schedule'
@@ -540,7 +542,8 @@ app.get('/api/state', (c) => {
   let collectionTotal = 0
   for (const r of invRows) collectionTotal += r.quantity * (r.graded_grade ? market.gradedPriceOf(r.card_id, r.graded_grade).usd : market.valueOf(r.card_id, r.variant, (r.condition as market.Condition) || 'NM'))
 
-  const sealedRows = db.prepare('SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0').all() as { product_id: string; quantity: number; cost: number; condition: string }[]
+  const sealedRows = db.prepare(`SELECT product_id, quantity, cost, condition FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0
+    UNION ALL SELECT product_id, quantity, cost, condition FROM shop_case_sealed`).all() as { product_id: string; quantity: number; cost: number; condition: string }[]
   let sealedValue = 0
   for (const r of sealedRows) {
     const cond = r.condition === 'worn' ? sealedfutures.conditionMultiplier(sealed.priceDetail(r.product_id).oopMonths, 'worn') : sealedfutures.conditionMultiplier(sealed.priceDetail(r.product_id).oopMonths, 'fresh')
@@ -576,7 +579,7 @@ app.get('/api/state', (c) => {
   // The starting tutorial watches real save counts so each guided task ticks
   // itself after the player does the work. Read-only: nothing here writes.
   const tutorialLoop = {
-    sealed: (db.prepare('SELECT COALESCE(SUM(quantity),0) AS n FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0').get() as { n: number }).n,
+    sealed: (db.prepare(`SELECT (SELECT COALESCE(SUM(quantity),0) FROM sealed_inventory WHERE COALESCE(is_fake, 0) = 0) + (SELECT COALESCE(SUM(quantity),0) FROM shop_case_sealed) AS n`).get() as { n: number }).n,
     openedPacks: (db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM pull_history WHERE owner = 'player'").get() as { n: number }).n,
     sales: progress.salesCount,
   }
@@ -1074,7 +1077,7 @@ app.post('/api/market/buy/:listingId', (c) => {
   db.prepare('DELETE FROM listings WHERE id = ?').run(id)
   // The ETA on the listing is real: the card is on the road for eta_days
   // game-days and lands in the vault when the parcel is due.
-  deliveries.schedule({ cardId: listing.card_id, variant: listing.variant, condition: listing.condition, costBasis: total, via: 'market', seller: listing.seller_name, etaDays: listing.eta_days })
+  deliveries.schedule({ cardId: listing.card_id, variant: listing.variant, condition: listing.condition, costBasis: total, via: 'market', seller: listing.seller_name, etaDays: listing.eta_days, prebuyKey: `market:${listing.id}` })
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(listing.card_id) as { name: string }).name
   logActivity('buy', `Bought ${name} (${listing.condition}) for $${total.toFixed(2)} incl. shipping — ETA ${listing.eta_days} game-day${listing.eta_days === 1 ? '' : 's'}`, -total)
   return c.json({ ok: true, total, message: `${name} purchased for $${total.toFixed(2)} — arriving in ${listing.eta_days} game-day${listing.eta_days === 1 ? '' : 's'}` })
@@ -1098,7 +1101,7 @@ app.post('/api/market/buy-direct', async (c) => {
   if (!admit.ok) return c.json({ error: admit.error }, 400)
   db.prepare('UPDATE game_state SET cash = cash - ? WHERE id = 1').run(total)
   // Direct buys ship from the distributor: one game-day on the truck.
-  deliveries.schedule({ cardId: body.cardId, costBasis: total, via: 'market', etaDays: 1 })
+  deliveries.schedule({ cardId: body.cardId, costBasis: total, via: 'distributor', etaDays: 1 })
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(body.cardId) as { name: string }).name
   logActivity('buy', `Bought ${name} (NM) at market for $${total.toFixed(2)} — arriving next game-day`, -total)
   return c.json({ ok: true, total, message: `${name} purchased at market for $${total.toFixed(2)} — arriving in 1 game-day` })
@@ -1265,6 +1268,22 @@ app.post('/api/auth/desk-eligibility', async (c) => {
   const body = await c.req.json<{ inventoryId: number }>()
   return c.json(auth.deskReviewEligibility(Number(body.inventoryId)))
 })
+app.post('/api/auth/inspect-start', async (c) => {
+  const body = await c.req.json<{ inventoryId: number }>()
+  return c.json(auth.inspectStart(Number(body.inventoryId)))
+})
+app.post('/api/auth/inspect-prebuy', async (c) => {
+  const body = await c.req.json<{ venue?: string; id?: string | number }>()
+  return c.json(await prebuy.prebuyStart(String(body.venue ?? ''), body.id ?? ''))
+})
+app.post('/api/auth/inspect-zone', async (c) => {
+  const body = await c.req.json<{ session?: string; inventoryId?: number; zone: string }>()
+  return c.json(auth.inspectZone(body.session ?? Number(body.inventoryId), String(body.zone)))
+})
+app.post('/api/auth/inspect-report', async (c) => {
+  const body = await c.req.json<{ session?: string; inventoryId?: number; zones?: unknown }>()
+  return c.json(auth.inspectReport(body.session ?? Number(body.inventoryId), body.zones))
+})
 app.post('/api/auth/submit', async (c) => {
   const body = await c.req.json<{ inventoryId: number; serviceId: string }>()
   return c.json(auth.submitForAuth(Number(body.inventoryId), String(body.serviceId)), 200)
@@ -1356,6 +1375,8 @@ app.post('/api/inventory/list', async (c) => {
   const body = await c.req.json<{ id: number; price: number }>()
   const row = db.prepare(`SELECT * FROM inventory WHERE id = ? AND status = 'collection'`).get(body.id) as { id: number; card_id: string; quantity: number } | undefined
   if (!row) return c.json({ error: 'Item not available to list' }, 400)
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return c.json({ error: deckErr }, 400)
   const onBlock = db.prepare(`SELECT COUNT(*) AS n FROM ebay_auctions WHERE inventory_id = ? AND status = 'live'`).get(body.id) as { n: number }
   if (onBlock.n > 0) return c.json({ error: 'That card is on the BidBay auction block — pull the lot or wait for the hammer' }, 400)
   if (!body.price || body.price <= 0) return c.json({ error: 'Invalid price' }, 400)
@@ -2104,6 +2125,26 @@ app.post('/api/shop/unstock', async (c) => {
   return c.json(r, r.ok ? 200 : 400)
 })
 
+app.get('/api/shop/stockable-sealed', (c) => {
+  const r = shop.stockableSealed()
+  return c.json({
+    ok: true as const,
+    rows: r.rows.map((x) => ({ id: x.id, name: x.name, set_name: x.set_name, condition: x.condition, quantity: x.quantity, anchor: x.anchor, suggestedAsk: x.suggestedAsk })),
+  })
+})
+
+app.post('/api/shop/stock-sealed', async (c) => {
+  const body = await c.req.json<{ caseId: number; sealedId: number; ask: number }>()
+  const r = shop.stockSealed(Number(body.caseId), Number(body.sealedId), Number(body.ask))
+  return c.json(r, r.ok ? 200 : 400)
+})
+
+app.post('/api/shop/unstock-sealed', async (c) => {
+  const body = await c.req.json<{ id: number }>()
+  const r = shop.unstockSealed(Number(body.id))
+  return c.json(r, r.ok ? 200 : 400)
+})
+
 // ---------------------------------------------------------------------------
 // Advanced finance (Phase 4) — credit line, loans, overdrafts
 // ---------------------------------------------------------------------------
@@ -2784,6 +2825,8 @@ setInterval(() => {
   try { liveshopping.sdMicroTick() } catch (e) { console.error('[live] sd micro-tick:', e instanceof Error ? e.message : e) }
   // The stream's live lot runs on the same heartbeat: bids land, the hammer falls.
   try { streaming.streamLotTick() } catch (e) { console.error('[stream] lot tick:', e instanceof Error ? e.message : e) }
+  // Storage lockers: snipers strike in the final seconds and the hammer falls.
+  try { storage.storageMicroTick() } catch (e) { console.error('[storage] micro-tick:', e instanceof Error ? e.message : e) }
 }, 2_500).unref?.()
 
 app.post('/api/tournaments/join', async (c) => {
@@ -3015,6 +3058,8 @@ app.post('/api/sell-routes/:inventoryId/:routeId', (c) => {
     .prepare(`SELECT id, card_id, variant, condition, quantity, graded_grade FROM inventory WHERE id = ? AND status = 'collection'`)
     .get(id) as { id: number; card_id: string; variant: string; condition: string; quantity: number; graded_grade: string | null } | undefined
   if (!row) return c.json({ ok: false, error: 'That card is no longer in your collection.' })
+  const deckErr = deckGuardCard(row.card_id)
+  if (deckErr) return c.json({ ok: false, error: deckErr })
   const name = (db.prepare('SELECT name FROM cards WHERE id = ?').get(row.card_id) as { name: string } | undefined)?.name ?? row.card_id
   const cash = market.getGameState().cash
   const sales = (db.prepare('SELECT COUNT(*) AS n FROM sale_history').get() as { n: number }).n

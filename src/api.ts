@@ -292,6 +292,9 @@ export const api = {
   shopStockable: () => req<{ ok: true; rows: ShopStockRow[] } | { ok: false; error: string }>('/api/shop/stockable'),
   shopStock: (caseId: number, inventoryId: number, ask: number) => post<{ ok: boolean; error?: string }>('/api/shop/stock', { caseId, inventoryId, ask }),
   shopUnstock: (inventoryId: number) => post<{ ok: boolean; error?: string }>('/api/shop/unstock', { inventoryId }),
+  shopStockableSealed: () => req<{ ok: true; rows: ShopStockRow[] } | { ok: false; error: string }>('/api/shop/stockable-sealed'),
+  shopStockSealed: (caseId: number, sealedId: number, ask: number) => post<{ ok: boolean; error?: string }>('/api/shop/stock-sealed', { caseId, sealedId, ask }),
+  shopUnstockSealed: (id: number) => post<{ ok: boolean; error?: string }>('/api/shop/unstock-sealed', { id }),
   consignmentAccept: (id: number, ask: number) => post<{ ok: boolean; error?: string }>('/api/shop/consignment/accept', { id, ask }),
   consignmentDecline: (id: number) => post<{ ok: boolean; error?: string }>('/api/shop/consignment/decline', { id }),
   consignmentReturn: (id: number) => post<{ ok: boolean; error?: string }>('/api/shop/consignment/return', { id }),
@@ -448,7 +451,7 @@ export const api = {
   substatComps: (inventoryId: number) =>
     req<{ band: number; copyValue: number | null; copyKnown: boolean; copyFactor: number; low: number | null; high: number | null; read: { stats: { centering: number; whitening: number; corners: number; printLine: number }; summary: string } | null }>(`/api/substats/comps/${inventoryId}`),
   storageBid: (unitId: number, amount: number) =>
-    post<{ ok: boolean; won?: boolean; paid?: number | null; counter?: number | null; bidder?: string; error?: string }>(`/api/storage/bid/${unitId}`, { amount }),
+    post<{ ok: boolean; won?: boolean; paid?: number | null; counter?: number | null; bidder?: string; current?: number; leading?: boolean; outbid?: boolean; hammerAt?: string | null; error?: string }>(`/api/storage/bid/${unitId}`, { amount }),
   storageOpen: (unitId: number) =>
     post<StorageOpenResult>(`/api/storage/open/${unitId}`),
   storageSort: (unitId: number, keep: string[]) =>
@@ -529,6 +532,10 @@ export const api = {
   authSubmit: (inventoryId: number, serviceId: string) => post<AuthSubmitResult>(`/api/auth/submit`, { inventoryId, serviceId }),
   authReveal: (inventoryId: number) => post<AuthReveal>(`/api/auth/reveal`, { inventoryId }),
   authSellFake: (inventoryId: number) => post<{ ok: boolean; paid?: number; name?: string; error?: string }>(`/api/auth/sell-fake`, { inventoryId }),
+  fakeInspectStart: (inventoryId: number) => post<FakeInspectStart>('/api/auth/inspect-start', { inventoryId }),
+  fakeInspectPrebuy: (venue: string, id: number | string) => post<FakeInspectStart>('/api/auth/inspect-prebuy', { venue, id }),
+  fakeInspectZone: (session: string, zone: string) => post<FakeInspectZoneResult>('/api/auth/inspect-zone', { session, zone }),
+  fakeInspectReport: (session: string, zones: string[]) => post<FakeInspectReport>('/api/auth/inspect-report', { session, zones }),
 
   // ------------------------------------------------------- NPC live shopping
   live: (showId?: number) => req<LiveSection>(`/api/live${showId ? `?showId=${showId}` : ''}`),
@@ -548,7 +555,7 @@ export const api = {
 
   auctions: () => req<AuctionList>('/api/auctions'),
   auctionBid: (id: number, maxBid: number) =>
-    post<{ ok: boolean; escrowed?: number; minBid?: number; message?: string; error?: string }>(`/api/auctions/bid/${id}`, { maxBid }),
+    post<{ ok: boolean; escrowed?: number; minBid?: number; message?: string; outbid?: boolean; error?: string }>(`/api/auctions/bid/${id}`, { maxBid }),
   auctionConsign: (inventoryId: number) =>
     post<{ ok: boolean; open?: number; message?: string; error?: string }>('/api/auctions/consign', { inventoryId }),
   tradeHistory: () => req<TradeHistoryRow[]>('/api/trades/history'),
@@ -570,7 +577,7 @@ export const api = {
   ebayAuctionStart: (id: number, startBid?: number) => post<{ ok: boolean; error?: string; start?: number }>('/api/ebay/auctions/start', { id, startBid }),
   ebayAuctionCancel: (id: number) => post<{ ok: boolean; error?: string }>(`/api/ebay/auctions/cancel/${id}`),
   ebayNpcAuctions: () => req<EbayNpcAuction[]>('/api/ebay/npc-auctions'),
-  ebayNpcBid: (id: number, max: number) => post<{ ok: boolean; error?: string; message?: string }>(`/api/ebay/npc-auctions/bid/${id}`, { max }),
+  ebayNpcBid: (id: number, max: number) => post<{ ok: boolean; error?: string; message?: string; outbid?: boolean }>(`/api/ebay/npc-auctions/bid/${id}`, { max }),
   ebayWatch: (cardId: string, maxPrice?: number | null) => post<{ ok: boolean; error?: string }>('/api/ebay/watch', { card_id: cardId, max_price: maxPrice ?? null }),
   ebayUnwatch: (cardId: string) => post<{ ok: boolean }>(`/api/ebay/unwatch/${encodeURIComponent(cardId)}`),
 
@@ -1279,6 +1286,32 @@ export type AuthReveal = {
   error?: string
 }
 
+export type FakeInspectStart =
+  | {
+      ok: true
+      session: string
+      prebuy?: boolean
+      inventoryId?: number
+      name: string
+      cardId: string
+      image: string | null
+      imageLarge: string | null
+      setName: string
+      condition: string
+      value: number
+      threshold: number
+      zones: { id: string; label: string; hint: string }[]
+    }
+  | { ok: false; error: string }
+
+export type FakeInspectZoneResult =
+  | { ok: true; zone: string; observation: string; tell: boolean }
+  | { ok: false; error: string }
+
+export type FakeInspectReport =
+  | { ok: true; caught: boolean; fake: boolean; name: string; message: string }
+  | { ok: false; error: string }
+
 export type GradingHint = {
   serviceId: string
   serviceName: string
@@ -1804,6 +1837,20 @@ export type ShopCaseCard = {
   delta: number | null
 }
 
+export type ShopCaseSealed = {
+  id: number
+  product_id: string
+  condition: string
+  quantity: number
+  cost_basis: number
+  name: string
+  image_url: string | null
+  set_name: string
+  ask: number
+  anchor: number
+  delta: number | null
+}
+
 export type ShopCaseRow = {
   id: number
   tier: string
@@ -1815,6 +1862,7 @@ export type ShopCaseRow = {
   used: number
   locked: boolean
   cards: ShopCaseCard[]
+  sealed: ShopCaseSealed[]
 }
 
 export type ShopSaleRow = {
@@ -2458,11 +2506,14 @@ export type StorageUnitOut = {
   minutes_left: number
   current_bid: number
   current_bidder: string
+  min_next: number
+  bid_count: number
+  hammer_at: string | null
 }
 
 export type StorageUnitsSection = {
   units: StorageUnitOut[]
-  history: { id: number; unit_code: string; facility: string; flavor_label: string; paid: number | null; contents_value: number | null; profit: number | null; won: boolean }[]
+  history: { id: number; unit_code: string; facility: string; flavor_label: string; paid: number | null; contents_value: number | null; profit: number | null; won: boolean; passed?: boolean }[]
   bulkRate: number
 }
 
@@ -3951,7 +4002,7 @@ export type EstateSaleListing = {
   countersUsed: number
   finalSaid: boolean
   glimpse_note: string
-  glimpses: { card_id: string; name: string; image_small: string | null; set_name: string; condition: string; hidden: boolean }[]
+  glimpses: { rid: number; card_id: string; name: string; image_small: string | null; set_name: string; condition: string; value: number; hidden: boolean }[]
   condBand: { lo: number; hi: number }
   condHidden: number
   hoursLeft: number
