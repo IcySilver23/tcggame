@@ -1467,3 +1467,39 @@ html[data-reduce-motion="1"] .ui-spinner {
   animation-duration: 1.6s !important;
   animation-iteration-count: infinite !important;
 }
+
+/* ---------- Hidden dev panel (#/dev) ---------- */
+.dev-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.dev-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.dev-kicker { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--ds-accent-ink); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.dev-head h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: .03em; }
+.dev-sub { margin: 0; max-width: 660px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.dev-sub code, .dev-card code, .dev-note code { padding: 1px 5px; border-radius: 5px; background: var(--panel3); font-size: 12px; }
+.dev-status { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid var(--border-soft); border-radius: 999px; background: var(--panel); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.dev-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.dev-status.is-on { color: var(--text); border-color: color-mix(in srgb, var(--ds-accent) 35%, var(--border-soft)); }
+.dev-status.is-on .dot { background: #52d68a; box-shadow: 0 0 0 3px rgba(82, 214, 138, .14); }
+.dev-status.is-off { color: var(--text-faint); }
+.dev-card { padding: 18px 20px; border: 1px solid var(--border-soft); border-radius: 16px; background: linear-gradient(180deg, var(--panel-hi), transparent 56%), var(--panel); box-shadow: var(--ds-shadow-soft); }
+.dev-card h2 { margin: 0 0 6px; font-size: 17px; }
+.dev-notice { border-color: color-mix(in srgb, var(--ds-accent) 40%, var(--border-soft)); }
+.dev-notice b { display: block; margin-bottom: 4px; font-size: 13px; }
+.dev-notice p { margin: 0; line-height: 1.55; }
+.dev-steps { margin: 14px 0 16px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.dev-steps b { color: var(--text); }
+.dev-steps a { color: var(--ds-accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+.dev-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.dev-form input { flex: 1 1 320px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel2); color: var(--text); font-size: 13px; }
+.dev-form input:focus { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
+.dev-error { margin-top: 8px; color: var(--red, #e0644d); font-size: 12.5px; }
+.dev-note { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 0; color: var(--text-faint); font-size: 11.5px; line-height: 1.55; }
+.dev-note .ui-icon { margin-top: 1px; flex: none; }
+.dev-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--panel); }
+.dev-toolbar-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dev-toolbar a.ui-btn { text-decoration: none; }
+.dev-frame { width: 100%; height: max(680px, calc(100vh - 250px)); border: 1px solid var(--border-soft); border-radius: 16px; background: var(--panel); box-shadow: var(--ds-shadow-soft); }
+@media (max-width: 760px) {
+  .dev-frame { height: 78vh; min-height: 560px; }
+  .dev-card { padding: 15px; }
+}
+

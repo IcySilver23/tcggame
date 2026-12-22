@@ -9,6 +9,7 @@ import '@fontsource/outfit/600.css'
 import '@fontsource/outfit/700.css'
 import App from './App'
 import { initPwa } from './pwa'
+import { initAnalytics } from './analytics'
 import { initBackend, onMobileBootProgress } from './mobile/backend'
 import './styles.css'
 import './styles/ui.css'
@@ -84,6 +85,7 @@ function BootError({ message }: { message: string }) {
 }
 
 initPwa()
+initAnalytics()
 
 const root = ReactDOM.createRoot(document.getElementById('root')!)
 root.render(<BootScreen />)

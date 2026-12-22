@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { api } from './api'
+import { trackEvent } from './analytics'
 import { setSoundEnabled, soundEnabled } from './audio'
 import { installClientClock } from './lib/clock'
 import type { CardDetailResponse, GameStateResponse } from './types'
@@ -225,7 +226,10 @@ export const useStore = create<Store>((set, get) => ({
     set({ detailCardId: cardId, detail: null, detailLoading: true })
     try {
       const d = await api.cardDetail(cardId)
-      if (get().detailCardId === cardId) set({ detail: d, detailLoading: false })
+      if (get().detailCardId === cardId) {
+        set({ detail: d, detailLoading: false })
+        trackEvent('card_view', { card: cardId })
+      }
     } catch {
       if (get().detailCardId === cardId) set({ detailLoading: false })
     }

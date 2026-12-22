@@ -1,4 +1,5 @@
 // Typed API client — every call hits the local TCG Life server.
+import { trackEvent } from './analytics'
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -40,10 +41,16 @@ export const api = {
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v))
     return req<import('./types').ListingRow[]>(`/api/market/listings?${qs}`)
   },
-  buyListing: (id: string) => post<{ ok: boolean; total: number; message: string }>(`/api/market/buy/${encodeURIComponent(id)}`),
+  buyListing: (id: string) => post<{ ok: boolean; total: number; message: string }>(`/api/market/buy/${encodeURIComponent(id)}`).then((r) => {
+    if (r.ok) trackEvent('market_buy', { source: 'listing', total: r.total })
+    return r
+  }),
   marketIncoming: () => req<{ incoming: MarketIncomingRow[] }>('/api/market/incoming'),
   buyCardDirect: (cardId: string, _price: number) =>
-    post<{ ok: boolean; total: number; message: string }>('/api/market/buy-direct', { cardId }),
+    post<{ ok: boolean; total: number; message: string }>('/api/market/buy-direct', { cardId }).then((r) => {
+      if (r.ok) trackEvent('market_buy', { source: 'direct', card: cardId, total: r.total })
+      return r
+    }),
 
   inventory: () => req<import('./types').InventoryRow[]>('/api/inventory'),
   /** Card pickers only need name/image/value — not the full priced collection. */
@@ -74,7 +81,10 @@ export const api = {
   gradingServices: () => req<GradingService[]>('/api/grading/services'),
   gradingPending: () => req<{ pending: GradingPendingRow[]; revealed: GradingReveal[] }>('/api/grading/pending'),
   gradingSubmit: (inventoryId: number, serviceId: string) =>
-    post<{ ok: boolean; cost: number }>('/api/grading/submit', { inventoryId, serviceId }),
+    post<{ ok: boolean; cost: number }>('/api/grading/submit', { inventoryId, serviceId }).then((r) => {
+      if (r.ok) trackEvent('grading_submit', { service: serviceId, cost: r.cost })
+      return r
+    }),
   gradingReveal: (inventoryId: number) =>
     req<GradingReveal>(`/api/grading/reveal/${inventoryId}`),
   gradingStats: () => req<GradingStats>('/api/grading/stats'),
@@ -95,13 +105,27 @@ export const api = {
   tillGift: () => req<import('./types').TillGiftStatus>('/api/shop/till-gift'),
   /** Every purchase lands sealed; opening is a separate choice in Inventory. */
   buyProduct: (productId: string, qty: number) =>
-    post<{ ok: boolean; cost: number; tillPacks?: import('./types').TillPackGrant }>(`/api/shop/buy/${encodeURIComponent(productId)}`, { qty }),
-  openPack: (productId: string) => post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; perPack?: { sessionId: string; totalValue: number; spent: number }[] }>('/api/packs/open', { productId }),
+    post<{ ok: boolean; cost: number; tillPacks?: import('./types').TillPackGrant }>(`/api/shop/buy/${encodeURIComponent(productId)}`, { qty }).then((r) => {
+      if (r.ok) trackEvent('product_buy', { product: productId, qty, cost: r.cost })
+      return r
+    }),
+  openPack: (productId: string) =>
+    post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; perPack?: { sessionId: string; totalValue: number; spent: number }[] }>('/api/packs/open', { productId }).then((r) => {
+      trackEvent('pack_open', { product: productId, packs: r.packsOpened ?? 1, value: r.totalValue })
+      return r
+    }),
   /** Rip several of the same sealed product at once — one combined session. */
   openMany: (productId: string, qty: number) =>
-    post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; units?: number; perPack?: { sessionId: string; cards?: import('./types').OpenedCard[]; totalValue: number; spent: number }[] }>('/api/packs/open-many', { productId, qty }),
+    post<import('./types').OpenSession & { packsInBox?: number; packsOpened?: number; units?: number; perPack?: { sessionId: string; cards?: import('./types').OpenedCard[]; totalValue: number; spent: number }[] }>('/api/packs/open-many', { productId, qty }).then((r) => {
+      trackEvent('pack_open', { product: productId, qty, packs: r.packsOpened ?? qty, value: r.totalValue })
+      return r
+    }),
   /** Start a box: one pack comes out, the promo (if any) is already banked. */
-  openBox: (productId: string) => post<import('./types').BoxOpen>('/api/packs/box', { productId }),
+  openBox: (productId: string) =>
+    post<import('./types').BoxOpen>('/api/packs/box', { productId }).then((r) => {
+      trackEvent('pack_open', { product: productId, packs: 1 })
+      return r
+    }),
   /** The next wrapper out of a box that is already open. */
   openBoxNext: (boxId: number) => post<import('./types').BoxOpen>('/api/packs/box/next', { boxId }),
   /** Skip to the end: open every remaining wrapper and return the whole box. */
@@ -222,7 +246,10 @@ export const api = {
   vendorStock: (inventoryId: number, ask: number) => post<{ ok: boolean; slotsLeft?: number; error?: string }>('/api/convention/table/stock', { inventoryId, ask }),
   vendorUnstock: (inventoryId: number) => post<{ ok: boolean; error?: string }>('/api/convention/table/unstock', { inventoryId }),
   shop: () => req<ShopStatus>('/api/shop'),
-  shopLease: (name: string, tier: string) => post<{ ok: boolean; name?: string; deposit?: number; error?: string }>('/api/shop/lease', { name, tier }),
+  shopLease: (name: string, tier: string) => post<{ ok: boolean; name?: string; deposit?: number; error?: string }>('/api/shop/lease', { name, tier }).then((r) => {
+    if (r.ok) trackEvent('shop_lease', { tier, deposit: r.deposit })
+    return r
+  }),
   shopClose: () => post<{ ok: boolean; error?: string }>('/api/shop/close'),
   franchise: () => req<FranchiseStatus>('/api/franchise'),
   franchiseOpen: (name: string, tier: string, managerName: string, managerQuality: number, managerWage: number, store = 1) =>
@@ -329,7 +356,10 @@ export const api = {
   battleProducts: () => req<BattleProduct[]>('/api/battles/products'),
   battleRecord: () => req<BattleRecord>('/api/battles/record'),
   battleStart: (productId: string, opponentId: string) =>
-    post<BattleResult>('/api/battles/start', { productId, opponentId }),
+    post<BattleResult>('/api/battles/start', { productId, opponentId }).then((r) => {
+      trackEvent('pack_battle_start', { product: productId })
+      return r
+    }),
   battleDuck: (opponentId: string) =>
     post<{ ok: boolean; grudge?: number; message?: string; error?: string }>(`/api/battles/duck/${opponentId}`),
   tcgDecks: () => req<TcgDecksResponse>('/api/tcg/decks'),
@@ -349,7 +379,10 @@ export const api = {
   tcgClaimRankedReward: (rewardId: string) =>
     post<TcgRankedClaimResult>('/api/tcg/ranked/claim', { rewardId }),
   tcgStartBattle: (deckId: number, mode: TcgBattleMode = 'casual') =>
-    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode }),
+    post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/start', { deckId, mode }).then((r) => {
+      if (r.ok) trackEvent('tcg_battle_start', { mode })
+      return r
+    }),
   tcgBattleAction: (action: TcgBattleAction) =>
     post<{ ok: true; battle: TcgBattleView } | { ok: false; error: string }>('/api/tcg/battles/action', { action }),
   tcgBattleAiStep: () =>

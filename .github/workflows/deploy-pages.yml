@@ -33,6 +33,7 @@ jobs:
       - name: Build site for GitHub Pages
         env:
           GITHUB_PAGES: '1'
+          VITE_UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
         run: npm run build
 
       - name: Add the latest Android APK

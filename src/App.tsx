@@ -14,6 +14,7 @@ import { Button, EmptyState, IconButton, ProgressBar, Tooltip } from './ui/compo
 import { ToastStack } from './ui/ToastStack'
 import { ReleaseGift } from './views/ReleaseGift'
 import { AppUpdateBanner, InstallAppBanner } from './ui/InstallPrompt'
+import { trackPageview } from './analytics'
 
 // Route-level code splitting (roadmap 16.0): each screen is its own chunk, so
 // the shell, sidebar and day clock paint without waiting on the market, the
@@ -46,6 +47,7 @@ const ShopView = lazy(() => import('./views/Shop').then((m) => ({ default: m.Sho
 const CardDetailModal = lazy(() => import('./views/CardDetail').then((m) => ({ default: m.CardDetailModal })))
 const StartingTutorial = lazy(() => import('./views/Tutorial').then((m) => ({ default: m.StartingTutorial })))
 const ChangelogModal = lazy(() => import('./views/WhatsNew').then((m) => ({ default: m.ChangelogModal })))
+const DevPanelView = lazy(() => import('./views/DevPanel').then((m) => ({ default: m.DevPanelView })))
 
 /** What the content pane shows while a screen's chunk is in flight. */
 function ScreenFallback({ label }: { label: string }) {
@@ -59,7 +61,7 @@ const HoloDebugLauncher = import.meta.env.DEV
   : null
 
 export type ViewId =
-  | 'home' | 'town' | 'profile' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events'  | 'tcg' | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy'
+  | 'home' | 'town' | 'profile' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events'  | 'tcg' | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy' | 'dev'
 
 type UnlockState = { cash: number; collectionValue: number; inventoryValue: number; netWorth: number; progress: { cardsOwned: number; salesCount: number; followers: number; hasShop: boolean; hasResale: boolean } }
 type NavEntry = { id: ViewId; label: string; icon: string; section: string; /** When set, the view stays locked (shown as a 🔒 hint row) until the predicate fires. */ locked?: (s: UnlockState) => boolean; hint?: string; /** One sentence of the locked screen's own guidance, shown on the lock row. */ note?: string; /** Tie-break for next-unlock sorting when two goals need the same progress. */ goal?: number }
@@ -209,6 +211,7 @@ const PRIMARY_OF: Record<ViewId, string> = {
   inventory: 'collection', grading: 'business', shop: 'business', resale: 'business', stream: 'business',
   tcg: 'play', battles: 'play', events: 'play',
   profile: 'profile', settings: 'profile', 'pulls-history': 'profile', achievements: 'profile', academy: 'profile',
+  dev: 'dev',
 }
 
 /**
@@ -674,7 +677,7 @@ export default function App() {
   // 'set' and 'binder' are param routes (not nav entries) — only known with a param.
   // 'opening' and 'pulls-history' are hidden ceremony-adjacent views (deep-linked
   // from the Pack Shop and the ceremony summary) — known without a nav entry.
-  const knownView = !!activeEntry || view === 'home' || view === 'opening' || view === 'pulls-history' || ((view === 'set' || view === 'binder') && !!routeParam)
+  const knownView = !!activeEntry || view === 'home' || view === 'opening' || view === 'pulls-history' || view === 'dev' || ((view === 'set' || view === 'binder') && !!routeParam)
   const snap: UnlockState | null = state?.progress
     ? { cash: state.cash, collectionValue: state.collectionValue, inventoryValue: state.inventoryValue, netWorth: state.netWorth, progress: state.progress }
     : null
@@ -700,10 +703,14 @@ export default function App() {
 
   const activePrimary = unknownView
     ? 'home'
-    : view === 'inventory' && routeParam === 'storage'
-      ? 'business'
-      : PRIMARY_OF[view] ?? 'home'
-  const activePrimaryDef = PRIMARY_NAV.find((p) => p.id === activePrimary) ?? PRIMARY_NAV[0]
+    : view === 'dev'
+      ? 'dev'
+      : view === 'inventory' && routeParam === 'storage'
+        ? 'business'
+        : PRIMARY_OF[view] ?? 'home'
+  const activePrimaryDef = view === 'dev'
+    ? { id: 'dev', label: 'Dev', icon: 'settings' as IconName, route: 'dev' as ViewId, sub: [] }
+    : PRIMARY_NAV.find((p) => p.id === activePrimary) ?? PRIMARY_NAV[0]
   const badgeFor = (id: string) => {
     if (id === 'business') return (state?.counters?.authVerdicts ?? 0) + (state?.counters?.gradingReady ?? 0)
     if (id === 'profile') return state?.academyReady ?? 0
@@ -720,7 +727,8 @@ export default function App() {
   }
 
   const currentLabel =
-    view === 'set' ? 'Set Detail'
+    view === 'dev' ? 'Dev panel'
+    : view === 'set' ? 'Set Detail'
     : view === 'binder' ? 'Binder'
     : view === 'pulls-history' ? 'Pull History'
     : view === 'opening' ? 'Pack Opening'
@@ -731,6 +739,15 @@ export default function App() {
     : view === 'events' ? eventsModeLabel(routeParam) ?? 'Events'
     : view === 'tcg' ? tcgHeading(routeParam)
     : NAV.find((n) => n.id === view)?.label ?? 'TCG Life'
+
+  useEffect(() => {
+    document.title = view === 'dev'
+      ? 'Dev panel · TCG Life'
+      : view === 'home' && !routeParam
+        ? 'TCG Life — Collector life sim'
+        : `${currentLabel} · TCG Life`
+    trackPageview()
+  }, [routeKey, view, routeParam, currentLabel])
 
   return (
     <div className={`app app-v2${immersive ? ' is-immersive' : ''}`}>
@@ -898,6 +915,7 @@ export default function App() {
               {view === 'settings' && <SettingsView />}
               {view === 'academy' && <AcademyView />}
               {view === 'pulls-history' && <PullHistoryView />}
+              {view === 'dev' && <DevPanelView />}
             </>
           )}
           </Suspense>
