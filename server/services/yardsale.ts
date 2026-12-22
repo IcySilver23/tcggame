@@ -5,8 +5,9 @@ import { round2, type Condition } from './market'
 // YARD SALES — the Saturday-morning gamble. NPC households put card tables on
 // the lawn; most price from vibes, a few know exactly what they have. There is
 // no market column on the table: each pile gets a one-line PEEK ("rubber-banded,
-// looks like a prize-era holo") calibrated at ~25–35% of true value — reading
-// the table IS the skill. Offers are welcome: sellers have a hidden rigidity,
+// looks like a prize-era holo") that describes what is on top — reading
+// the table IS the skill. Piles can be stacks: the tag shows ×N and every
+// copy comes home. Offers are welcome: sellers have a hidden rigidity,
 // lowball too hard and they wave you off (two counters max, then the attitude
 // sours). Some sales also run a MYSTERY BOX — flat price, contents generated at
 // spawn, revealed the moment you pay. Windows are weekend mornings; by Sunday
@@ -43,13 +44,13 @@ CREATE TABLE IF NOT EXISTS yard_sale_cards (
 )`)
 
 export const TERMS = {
-  peekCalibration: [0.25, 0.35] as [number, number],
   counterWindow: 0.15,     // offers within ask × (rigidity + this) draw a counter
   counterMax: 2,
   boxAskPct: 0.55,         // box ask ≈ 55% of contents EV (they didn't price it either)
   tableSize: [8, 14] as [number, number],
   boxSize: [16, 26] as [number, number],
   windowHours: [6, 14] as [number, number],
+  minStacks: 3,            // every table has at least this many multi-card piles
 }
 
 const SELLERS = [
@@ -59,7 +60,7 @@ const SELLERS = [
 ]
 const NEIGHBORHOODS = ['Maple Grove', 'the Fairview sale circle', 'Old Town blocks', 'the Lakeside subdivision', 'Route 9 frontage', 'Heritage Hills']
 
-// Peek frames by TRUE value band; calibration number rides on the end.
+// Peek frames by per-card value band; quantity is shown by the pile tag, not guessed here.
 const PEEK_FRAMES: [number, string][] = [
   [40, 'in a toploader under the folding table — they keep asking people not to breathe on it'],
   [12, 'a thick holo in a screwdown, clearly the good stuff'],
@@ -68,11 +69,17 @@ const PEEK_FRAMES: [number, string][] = [
   [0, 'a shoebox of commons, mostly doubles'],
 ]
 
-function peekFor(trueValue: number): string {
-  const frame = PEEK_FRAMES.find(([min]) => trueValue >= min)?.[1] ?? PEEK_FRAMES[PEEK_FRAMES.length - 1][1]
-  const skill = TERMS.peekCalibration[0] + Math.random() * (TERMS.peekCalibration[1] - TERMS.peekCalibration[0])
-  const guess = Math.max(0.05, trueValue * skill)
-  return `Looks like ${guess >= 1 ? `$${guess.toFixed(0)}` : `${Math.round(guess * 100)}¢`} of card, if the tape means anything — ${frame}.`
+function peekFor(unitValue: number): string {
+  const frame = PEEK_FRAMES.find(([min]) => unitValue >= min)?.[1] ?? PEEK_FRAMES[PEEK_FRAMES.length - 1][1]
+  return `${frame.charAt(0).toUpperCase()}${frame.slice(1)}.`
+}
+
+/** Older saves stored "Looks like 12¢ of card, if the tape means anything — …"; show only the read. */
+function displayPeek(raw: string): string {
+  const match = raw.match(/^Looks like [^—]*—\s*(.+)$/s)
+  if (!match) return raw
+  const frame = match[1].trim()
+  return frame ? `${frame.charAt(0).toUpperCase()}${frame.slice(1)}` : raw
 }
 
 function rand(min: number, max: number) { return min + Math.random() * (max - min) }
@@ -132,18 +139,42 @@ function createSale() {
     // The card table: vibes-priced singles and small stacks.
     const tableN = randInt(TERMS.tableSize[0], TERMS.tableSize[1])
     const usedTable = new Set<string>()
+    type TablePick = { cardId: string; condition: Condition; unitValue: number; qty: number; mult: number }
+    const picks: TablePick[] = []
     for (let i = 0; i < tableN; i++) {
       const c = pick(valued)
       if (usedTable.has(c.id)) continue
       usedTable.add(c.id)
       const m = c.m as number
       const condition = pick(conds)
-      const trueV = round2(m * (condition === 'NM' ? 1 : condition === 'LP' ? 0.8 : condition === 'MP' ? 0.65 : condition === 'HP' ? 0.5 : 0.35))
-      const qty = m < 2 ? randInt(1, 4) : 1
+      const unitValue = round2(m * (condition === 'NM' ? 1 : condition === 'LP' ? 0.8 : condition === 'MP' ? 0.65 : condition === 'HP' ? 0.5 : 0.35))
+      // Cheap piles are mostly stacks; mid and pricey cards still show up as doubles now and then.
+      let qty = 1
+      if (m < 2) qty = randInt(1, 4)
+      else if (m < 12) qty = Math.random() < 0.4 ? randInt(2, 3) : 1
+      else if (m < 40) qty = Math.random() < 0.25 ? 2 : 1
+      else qty = Math.random() < 0.12 ? 2 : 1
       // Vibes pricing: most sellers guess wildly, a rare few price near market.
       const mult = Math.random() < 0.12 ? rand(0.9, 1.1) : rand(0.25, 2.2)
-      const ask = Math.max(0.1, round2(trueV * mult))
-      insert.run(saleId, c.id, condition, qty, ask, peekFor(trueV), trueV, 'available')
+      picks.push({ cardId: c.id, condition, unitValue, qty, mult })
+    }
+    // Guarantee a few multi-card piles, and at least one above the bargain bin.
+    const multi = picks.filter((p) => p.qty > 1)
+    const target = Math.min(picks.length, TERMS.minStacks)
+    if (multi.length < target) {
+      const singles = picks.filter((p) => p.qty === 1).sort((a, b) => a.unitValue - b.unitValue)
+      for (const p of singles.slice(0, target - multi.length)) {
+        p.qty = p.unitValue < 2 ? randInt(2, 4) : 2
+      }
+    }
+    if (!picks.some((p) => p.qty > 1 && p.unitValue >= 2)) {
+      const mid = picks.filter((p) => p.unitValue >= 2).sort((a, b) => a.unitValue - b.unitValue)[0]
+      if (mid) mid.qty = Math.max(mid.qty, 2)
+    }
+    for (const p of picks) {
+      const trueV = round2(p.unitValue * p.qty)
+      const ask = Math.max(0.1, round2(trueV * p.mult))
+      insert.run(saleId, p.cardId, p.condition, p.qty, ask, peekFor(p.unitValue), trueV, 'available')
     }
 
     // The mystery box, if this household runs one.
@@ -199,7 +230,7 @@ export function section(): unknown {
         playerOffered: s.player_offered,
         sellerCounters: s.seller_counters,
         // Table rows only; the box stays sealed. Names stay hidden — the peek is the data.
-        table: cards.filter((c) => c.status === 'available').map(({ id, condition, qty, ask, peek }) => ({ id, condition, qty, ask, peek })),
+        table: cards.filter((c) => c.status === 'available').map(({ id, condition, qty, ask, peek }) => ({ id, condition, qty, ask, peek: displayPeek(peek) })),
         boxCount: cards.filter((c) => c.status === 'boxed').length,
       }
     }),

@@ -3888,7 +3888,7 @@ export type FleaSection = {
 }
 
 export type YardSection = {
-  terms: { peekCalibration: [number, number]; counterMax: number; boxAskPct: number; tableSize: [number, number]; boxSize: [number, number]; windowHours: [number, number] }
+  terms: { counterMax: number; boxAskPct: number; tableSize: [number, number]; boxSize: [number, number]; windowHours: [number, number]; minStacks: number }
   isWeekend: boolean
   sales: YardSaleRow[]
 }

@@ -56,7 +56,7 @@ function Pile({
       {/* The peek IS the data — no name, no image, no market column. */}
       <p className="yd-peek">{c.peek}</p>
 
-      <div className="yd-tag" aria-label={`Asking ${fmtUsd(c.ask)}`}>
+      <div className="yd-tag" aria-label={`${c.qty > 1 ? `Stack of ${c.qty} cards, ` : ''}${c.condition} condition, asking ${fmtUsd(c.ask)}`}>
         <span className="yd-tag-cond">{c.condition}{c.qty > 1 ? ` ×${c.qty}` : ''}</span>
         <b className="yd-tag-ask">{fmtUsd(c.ask)}</b>
       </div>
@@ -329,7 +329,8 @@ export function YardSalesView() {
         <div className="yd-guide">
           <div className="yd-guide-head"><Icon name="eye" size={14} /> The peek is the whole game</div>
           <ul className="yd-guide-list">
-            <li><Icon name="book" size={14} /><span><b>Read the peek</b> — one line per pile, calibrated around <b>30% of true value</b> — no names, no prices to check against</span></li>
+            <li><Icon name="book" size={14} /><span><b>Read the peek</b> — a rough read on what is on top of each pile — no names, no prices to check against</span></li>
+            <li><Icon name="layers" size={14} /><span><b>Some piles are stacks</b> — the tag marks <b>×2 or more</b> when you carry home several copies</span></li>
             <li><Icon name="sparkles" size={14} /><span><b>Vibes pricing</b> — most households guess wildly: some piles are <b>4× over</b>, a few are <b>near-giveaways</b>, 1 in 8 prices it right</span></li>
             <li><Icon name="messages" size={14} /><span><b>Haggle carefully</b> — they counter <b>twice at most</b>, then they sour — pay the sticker to stay friendly</span></li>
             <li><Icon name="package" size={14} /><span><b>The box</b> — some garages run a <b>mystery box</b>: flat price, contents unknown until you pay</span></li>

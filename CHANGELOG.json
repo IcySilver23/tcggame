@@ -1,14 +1,28 @@
 {
  "entries": [
   {
+   "version": "1.1.6",
+   "date": "2026-12-22",
+   "title": "A cleaner read on the table",
+   "highlights": [
+    "Yard Sale peeks no longer guess a cent value — each pile just describes what is on top.",
+    "Yard Sale tables now guarantee some multi-card stacks, including piles above the bargain bin.",
+    "The pile tag shows ×2 or more, and buying a stack brings home every copy at its full worth.",
+    "The Yard Sales guide now explains the cleaner peeks and stack tags."
+   ],
+   "features": [
+    "Yard Sale peeks no longer start with a guess such as Looks like 5¢ of card. Each peek now only describes what is on top of the pile, like A shiny one in a penny sleeve, kept out of the sun. Peeks are still the only clue to a pile's quality, and the Yard Sales guide now describes them that way.",
+    "Every new Yard Sale table guarantees at least 3 multi-card piles, and at least one of those is a pile with a per-card value of $2 or more whenever the table has one. Cheap cards can still arrive in piles of up to 4 copies, and mid-value and pricey cards can now appear as doubles or triples too.",
+    "A stack is priced for the whole pile: its ask and its revealed worth now count every copy, so a ×3 pile is worth 3 times the single-card value. Buying or haggling for a stack still brings home all of its copies, and the pile tag shows the ×2 or more count beside the condition.",
+    "People selling stacks is modelled as a simple quantity multiplier on the same card and condition, not a curated collection of different cards. Existing live sales keep their current piles but show the cleaner peek text; newly spawned driveways use the new stack mix."
+   ]
+  },
+  {
    "version": "1.1.5",
    "date": "2026-12-22",
    "title": "More cards you can play",
    "highlights": [
-    "Marnie, Gutsy Pickaxe and Area Zero Underdepths now work in TCG Battle.",
-    "Marnie shuffles both hands to the bottom, then draws 5 cards for you and 4 for your opponent.",
-    "Gutsy Pickaxe reveals the top card: Fighting Energy goes onto a Benched Pokémon, and any other card goes into your hand.",
-    "Area Zero Underdepths now expands the Bench to 8 Pokémon for players with a Tera Pokémon in play."
+    "Marnie, Gutsy Pickaxe and Area Zero Underdepths now work in TCG Battle."
    ],
    "features": [
     "Marnie is now a supported Supporter card. Both players shuffle their hands and put them on the bottom of their decks, then you draw 5 cards and your opponent draws 4. If neither player had any cards in hand to put on the bottom, nobody draws. The usual one Supporter per turn and first-turn Supporter rules still apply.",
