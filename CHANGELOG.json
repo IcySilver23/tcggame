@@ -1,14 +1,33 @@
 {
  "entries": [
   {
+   "version": "1.1.9",
+   "date": "2026-12-22",
+   "title": "Every Trainer and Ability in play",
+   "highlights": [
+    "Every Trainer, Stadium, Tool and Ability in the card pool now plays from its printed text in TCG Battle.",
+    "Passive and triggered Abilities now apply automatically, from damage bonuses and cuts to search and protection effects.",
+    "Pokémon Tools and Technical Machines now attach and grant their own attacks, including Tool-only attacks.",
+    "Fossil Trainer cards play as Basic Pokémon, and knockouts on a Fossil take no Prize card.",
+    "Complex card texts are interpreted clause by clause, with simple choices where the wording needs a rare target sequence."
+   ],
+   "features": [
+    "Trainer, Stadium, Pokémon Tool, Technical Machine and Ability cards are no longer turned off as unsupported in TCG Battle. Every card in the catalogue now runs from its printed text, with the card's own handler still used first where one exists.",
+    "The battle engine reads each effect clause by clause: drawing, shuffling, searching the deck or discard pile, looking at cards, discarding and recovering cards, attaching and moving Energy, healing, Special Conditions, damage counters, switching, returning cards, taking Prizes, evolving, turn-long modifiers, coin flips, choose-one options and conditional clauses all work from the card text.",
+    "Passive Abilities, Tools and Stadiums now apply continuously: HP bonuses, damage boosts and reductions, retreat changes and locks, Special Condition immunity, Weakness and Resistance removal, Ability and Tool suppression, Bench limits, and restrictions on playing Trainers, Items or Supporters.",
+    "Triggered Abilities now fire at their printed times: when played from hand onto the Bench, when evolving, when entering the Active Spot, when Energy is attached, when damaged by an attack, when a Pokémon is Knocked Out, at the end of the turn and between turns.",
+    "Pokémon Tools and Technical Machines with attacks attach as Tools and add those attacks to the Pokémon, including attacks that only a Tool grants. Combined attacks show in the inspect panel.",
+    "Fossil Trainer cards are played as Basic Pokémon instead of being spent as Trainers. They can be Knocked Out and take no Prize card, cannot retreat, are immune to Special Conditions, and can be searched as Basic Pokémon.",
+    "Some Trainer rows that had no stored effect text now restore their printed rules, including cards such as Ultra Ball, Counter Catcher, Switch and several Stadiums and promos.",
+    "The battle log now notes a simplified clause when a complex card text needs a generic choice or a rare target sequence the engine could not fully reproduce. Those clauses are modelled simply rather than stopping the card from working."
+   ]
+  },
+  {
    "version": "1.1.8",
    "date": "2026-12-22",
    "title": "Promo products now hold their packs",
    "highlights": [
-    "Promo tins, boxes and collections now include their published booster packs when you buy and open them.",
-    "Visible promo products that were missing packs now show their pack count and open every wrapper in the shop.",
-    "Pack counts come from Bulbapedia product pages; pack sets or mixes are modelled where the page is not explicit.",
-    "Decks, Trainer Kits and promo-only collections still hand over only their promo cards."
+    "Promo tins, boxes and collections now include their published booster packs when you buy and open them."
    ],
    "features": [
     "Promo products with a published booster count now hold those packs and open them in the same box ceremony as other sealed product. Opening a promo box grants the recorded promos, then rips every pack inside.",

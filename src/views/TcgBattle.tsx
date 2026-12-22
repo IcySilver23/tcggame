@@ -78,7 +78,22 @@ function fmtSeasonDate(iso: string): string {
 }
 
 function isBasicPokemon(card: TcgBattleCard): boolean {
-  return card.supertype === 'Pokémon' && card.stage === 'Basic'
+  if (card.supertype === 'Pokémon' && card.stage === 'Basic') return true
+  return card.supertype === 'Trainer' && card.stage === 'Basic' && /as if it were a (?:Colorless )?Basic Pok[eé]mon/i.test(card.effect ?? '')
+}
+
+function cardHasActivatedStadiumEffect(card: TcgBattleCard | null | undefined): boolean {
+  return Boolean(card && /(?:Once during each player's turn|Once during your turn|As often as you like during your turn)/i.test(card.effect ?? ''))
+}
+
+function attacksForPokemonView(pokemon: TcgBattlePokemon | null, card: TcgBattleCard | null, cards: Record<string, TcgBattleCard>): TcgBattleCard['attacks'] {
+  const attacks = card ? [...card.attacks] : []
+  if (!pokemon) return attacks
+  for (const toolId of pokemon.tools) {
+    const tool = cards[toolId]
+    if (tool?.attacks?.length) attacks.push(...tool.attacks)
+  }
+  return attacks
 }
 
 function isBasicEnergy(card: TcgBattleCard): boolean {
@@ -150,7 +165,9 @@ function trainerKind(card: TcgBattleCard): string {
   if (!isTrainer(card)) return ''
   if (card.subtypes.includes('Supporter')) return 'Supporter'
   if (card.subtypes.includes('Stadium')) return 'Stadium'
-  if (card.subtypes.some((sub) => sub.toLowerCase().includes('tool'))) return 'Pokémon Tool'
+  if (card.subtypes.some((sub) => /tool|technical machine/i.test(sub))) return 'Pokémon Tool'
+  if (card.subtypes.includes('Item')) return 'Item'
+  if (/attach this card to 1 of your Pok[eé]mon|the Pok[eé]mon this card is attached to/i.test(card.effect ?? '')) return 'Pokémon Tool'
   return 'Item'
 }
 
@@ -636,7 +653,7 @@ export function BattleBoard({
   const energySelected = Boolean(selectionCard && isEnergy(selectionCard) && selectionCard.supported !== false)
   const basicSelected = Boolean(selectionCard && isBasicPokemon(selectionCard))
   const evoSelected = Boolean(selectionCard && (selectionCard.stage === 'Stage1' || selectionCard.stage === 'Stage2'))
-  const trainerSelected = Boolean(selectionCard && isTrainer(selectionCard))
+  const trainerSelected = Boolean(selectionCard && isTrainer(selectionCard) && !isBasicPokemon(selectionCard))
   const trainerWantsTarget = Boolean(selectionCard && needsOwnTarget(selectionCard))
   const playerActiveCard = player.active ? cards[player.active.cardId] ?? null : null
   const playerActive = player.active
@@ -700,7 +717,6 @@ export function BattleBoard({
       })
     }
     if (isTrainer(card)) {
-      if (card.supported === false) return false
       const kind = trainerKind(card)
       if (kind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1)) return false
       if (kind === 'Stadium' && battle.flags.stadiumPlayed) return false
@@ -775,7 +791,6 @@ export function BattleBoard({
       return
     }
     if (isTrainer(card)) {
-      if (card.supported === false) { toast('This card text is not supported in the battle engine yet.', 'bad'); return }
       const kind = trainerKind(card)
       if (kind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1)) {
         toast(battle.flags.supporterUsed ? 'One Supporter per turn.' : 'A Supporter cannot be played on your first turn.', 'bad')
@@ -924,14 +939,14 @@ export function BattleBoard({
   const abilityState = (pokemon: TcgBattlePokemon, card: TcgBattleCard, index: number): { usable: boolean; reason: string } => {
     const ability = card.abilities[index]
     if (!ability) return { usable: false, reason: 'No ability.' }
-    if (PASSIVE_ABILITIES.includes(ability.name)) return { usable: false, reason: 'Passive — always on.' }
+    if (ability.active === false || PASSIVE_ABILITIES.includes(ability.name)) return { usable: false, reason: 'Passive or triggered — runs automatically.' }
     if (ability.supported === false) return { usable: false, reason: 'Not supported in this battle yet.' }
     if (!playerTurn) return { usable: false, reason: 'Not your turn.' }
     if (isSetup) return { usable: false, reason: 'Not during setup.' }
     if (busy) return { usable: false, reason: 'Wait for the action to finish.' }
     if (battle.finished) return { usable: false, reason: 'Battle finished.' }
     const key = `${pokemon.instanceId}:${ability.name}`
-    if (battle.flags.abilityUsed.includes(key) && !REPEATABLE_ABILITIES.includes(ability.name)) {
+    if (battle.flags.abilityUsed.includes(key) && !(ability.repeatable || REPEATABLE_ABILITIES.includes(ability.name))) {
       return { usable: false, reason: 'Already used this turn.' }
     }
     return { usable: true, reason: 'Use this ability.' }
@@ -967,8 +982,7 @@ export function BattleBoard({
   }
 
   const selectedTrainerKind = selectedCard ? trainerKind(selectedCard) : ''
-  const selectedUnsupported = Boolean(selectedCard && isTrainer(selectedCard) && selectedCard.supported === false)
-  const selectedSupporterBlocked = selectedUnsupported || (selectedTrainerKind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1))
+  const selectedSupporterBlocked = selectedTrainerKind === 'Supporter' && (battle.flags.supporterUsed || battle.turn === 1)
   const selectedStadiumBlocked = selectedTrainerKind === 'Stadium' && battle.flags.stadiumPlayed
   const selectedGutsyBlocked = Boolean(selectedCard && selectedCard.name === 'Gutsy Pickaxe' && player.bench.length === 0)
   const playerDiscardCards = pileView?.side === 'player' ? player.discard : pileView?.side === 'opponent' ? opponent.discard : []
@@ -1248,9 +1262,9 @@ export function BattleBoard({
                   <div className="tcg-stadium-info">
                     <span className="tcg-stadium-label">STADIUM</span>
                     <b>{stadiumCard?.name ?? battle.stadium.cardId}</b>
-                    {battle.stadium.cardId === 'sv1-178' && playerTurn && !battle.flags.stadiumUsed && (
+                    {cardHasActivatedStadiumEffect(stadiumCard) && playerTurn && !battle.flags.stadiumUsed && (
                       <button className="small primary" disabled={busy} onClick={() => send({ type: 'use-stadium' })}>
-                        Use Mesagoza
+                        Use {stadiumCard?.name ?? 'Stadium'}
                       </button>
                     )}
                   </div>
@@ -1381,9 +1395,8 @@ export function BattleBoard({
                   {selectedCard.abilities.map((ability, index) => (
                     <div className="tcg-card-ability" key={index}>
                       <div className="tcg-card-ability-head">
-                        <span className="tcg-card-ability-tag">{PASSIVE_ABILITIES.includes(ability.name) ? 'Passive' : 'Ability'}</span>
+                        <span className="tcg-card-ability-tag">{ability.active === false ? 'Passive' : 'Ability'}</span>
                         <b>{ability.name}</b>
-                        {ability.supported === false && <span className="tcg-card-ability-note">not supported</span>}
                       </div>
                       <span className="tcg-card-ability-effect">{ability.effect}</span>
                     </div>
@@ -1430,9 +1443,7 @@ export function BattleBoard({
                     className="small primary"
                     disabled={busy || !playerTurn || selectedSupporterBlocked || selectedStadiumBlocked || selectedGutsyBlocked}
                     title={
-                      selectedUnsupported
-                        ? 'This card text is not supported in the battle engine yet.'
-                        : selectedSupporterBlocked
+                      selectedSupporterBlocked
                         ? battle.flags.supporterUsed ? 'One Supporter per turn.' : 'A Supporter cannot be played on your first turn.'
                         : selectedStadiumBlocked
                           ? 'A Stadium is already in play or was played this turn.'
@@ -1442,7 +1453,7 @@ export function BattleBoard({
                     }
                     onClick={() => send({ type: 'play-trainer', handIndex: selectedHand })}
                   >
-                    {selectedUnsupported ? 'Not supported' : selectedStadiumBlocked ? 'Stadium unavailable' : selectedSupporterBlocked ? 'Supporter unavailable' : selectedGutsyBlocked ? 'Needs Bench' : `Play ${selectedTrainerKind === 'Stadium' ? 'Stadium' : selectedTrainerKind === 'Supporter' ? 'Supporter' : 'Trainer'}`}
+                    {selectedStadiumBlocked ? 'Stadium unavailable' : selectedSupporterBlocked ? 'Supporter unavailable' : selectedGutsyBlocked ? 'Needs Bench' : `Play ${selectedTrainerKind === 'Stadium' ? 'Stadium' : selectedTrainerKind === 'Supporter' ? 'Supporter' : 'Trainer'}`}
                   </button>
                 )}
                 <button className="small ghost" onClick={() => setSelectedHand(null)}>Close</button>
@@ -1545,7 +1556,7 @@ export function BattleBoard({
                   {card.abilities.length > 0 && (
                     <div className="tcg-inspect-abilities">
                       {card.abilities.map((ability, abilityIndex) => {
-                        const passive = PASSIVE_ABILITIES.includes(ability.name)
+                        const passive = ability.active === false || PASSIVE_ABILITIES.includes(ability.name)
                         const status = ownTarget && ownPokemon
                           ? abilityState(ownPokemon, card, abilityIndex)
                           : { usable: false, reason: '' }
@@ -1576,8 +1587,10 @@ export function BattleBoard({
                       })}
                     </div>
                   )}
-                  {card.attacks.length === 0 && <div className="tcg-inspect-noattack">No attacks.</div>}
-                  {card.attacks.map((attack) => {
+                  {(() => {
+                    const attackList = ownActive && ownTarget && ownPokemon && playerActive === ownPokemon ? attacksForPokemonView(ownPokemon, card, cards) : card.attacks
+                    if (attackList.length === 0) return <div className="tcg-inspect-noattack">No attacks.</div>
+                    return attackList.map((attack, attackIndex) => {
                     const locked = Boolean(playerActive && playerActive.lockedAttackName === attack.name && playerActive.lockedAttackTurn === battle.turn)
                     const payable = ownActive && canPay(playerActive, playerActiveCard, attack.cost, cards)
                     const usable = ownActive && !busy && !blocked && !locked && payable
@@ -1585,11 +1598,11 @@ export function BattleBoard({
                     return (
                       <button
                         type="button"
-                        key={attack.index}
+                        key={`${attack.name}-${attackIndex}`}
                         className={`tcg-inspect-attack${usable ? ' is-usable' : ownTarget ? ' is-blocked' : ''}`}
                         disabled={!usable}
                         aria-label={usable ? `Use ${attack.name}` : attack.name}
-                        onClick={() => { setInspectCard(null); send({ type: 'attack', attackIndex: attack.index }) }}
+                        onClick={() => { setInspectCard(null); send({ type: 'attack', attackIndex }) }}
                       >
                         <span className="tcg-inspect-attack-head">
                           <AttackCost cost={attack.cost} />
@@ -1600,7 +1613,8 @@ export function BattleBoard({
                         {ownTarget && !usable && <span className="tcg-inspect-attack-hint">{reason}</span>}
                       </button>
                     )
-                  })}
+                    })
+                  })()}
                   <div className="tcg-inspect-stats">
                     <span>
                       weakness{' '}

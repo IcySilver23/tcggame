@@ -2769,6 +2769,9 @@ export type TcgBattleAbility = {
   name: string
   effect: string
   supported?: boolean
+  /** Active Abilities can be clicked; passive and triggered ones run automatically. */
+  active?: boolean
+  repeatable?: boolean
 }
 
 export type TcgBattleCard = {
