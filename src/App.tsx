@@ -6,7 +6,7 @@ import { api, type TodayResponse, type TodayRoll, type UpdateStatus } from './ap
 // Route metadata (labels, gates, legacy hashes) lives in its own module so the
 // shell never imports a screen just to name it in the breadcrumb.
 import { collectionModeLabel, dealVenueLabel, DEALS_GATE, DEAL_VENUE_IDS, eventsModeLabel, inventoryModeLabel, LEGACY_EVENT_ROUTES, marketModeLabel, tcgHeading } from './route-meta'
-import { useWhatsNewBadge } from './changelog-badge'
+import { useWhatsNewBadge, verNewer } from './changelog-badge'
 import { uiSound } from './audio'
 import { NotificationBell } from './views/Notifications'
 import { Icon, type IconName } from './ui/icons'
@@ -514,6 +514,10 @@ export default function App() {
   const [whatsNewCount, refreshWhatsNew] = useWhatsNewBadge()
   const mainRef = useRef<HTMLElement | null>(null)
   const [showChangelog, setShowChangelog] = useState(false)
+  // A newer build opens What's New by itself once this save is past the
+  // release-gift check. The desktop updater already does this with justUpdated;
+  // the hosted site and phone apps have no updater marker, so compare versions.
+  const [unseenChangelog, setUnseenChangelog] = useState(false)
   // The 1.0 thank-you pop-up checks the save on startup. StartingTutorial and
   // the update prompt wait until it is done, and while it is open.
   const [releaseGift, setReleaseGift] = useState<{ checked: boolean; open: boolean }>({ checked: false, open: false })
@@ -589,6 +593,24 @@ export default function App() {
   // release page, or a setup in Downloads — gets the offer. The marker is
   // cleared only after we have acted on it, so a failed hand-off cannot make
   // the changelog pop up on every reload.
+  useEffect(() => {
+    let alive = true
+    api.changelogSeen()
+      .then((seen) => {
+        if (!alive) return
+        const unseen = seen.seen ? verNewer(seen.current, seen.seen) : seen.veteran
+        if (unseen) setUnseenChangelog(true)
+      })
+      .catch(() => { /* offline or the save is still starting */ })
+    return () => { alive = false }
+  }, [])
+
+  useEffect(() => {
+    if (!unseenChangelog || !releaseGift.checked || releaseGift.open) return
+    setUnseenChangelog(false)
+    if (!showChangelog) setShowChangelog(true)
+  }, [unseenChangelog, releaseGift.checked, releaseGift.open, showChangelog])
+
   useEffect(() => {
     let alive = true
     const check = () => {

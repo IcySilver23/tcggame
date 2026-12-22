@@ -1,15 +1,27 @@
 {
  "entries": [
   {
+   "version": "1.1.1",
+   "date": "2026-12-22",
+   "title": "What's New opens for you",
+   "highlights": [
+    "The What's New panel now opens by itself when you start TCG Life on a newer version, in the browser and in the installed apps. It opens once per version.",
+    "The Card Shop has a bright new storefront look, quick actions and clearer tabs. On phones, the stock picker fits without sideways scrolling.",
+    "Inventory can now auto-sell spare raw cards under a dollar limit you choose. Bulk boxes also have an Add all button to fill a bin fast.",
+    "New saves get a starting tour that walks through buying a pack, opening it and selling a card. You can replay it from Settings.",
+    "Fake cards now come only from fake packs at Local Deals, and phones get one-row Collection and Market navigation plus a Settings table that fits."
+   ],
+   "features": [
+    "The What's New panel now opens by itself at startup when the running version is newer than the last version this save has seen. This works on the hosted website, the Android app and the iPhone and iPad Home Screen app. The panel opens once per version and marks that version as seen.",
+    "A save with play history that has never opened the changelog opens it on the first launch after this update. Fresh saves stay quiet. The earlier big update notes are still in the full changelog."
+   ]
+  },
+  {
    "version": "1.1.0",
    "date": "2026-12-22",
    "title": "A bigger, brighter TCG Life",
    "highlights": [
-    "The Card Shop has a bright new storefront look, quick actions and clearer tabs. On phones, the stock picker fits without sideways scrolling.",
-    "Inventory can now auto-sell spare raw cards under a dollar limit you choose. Bulk boxes also have an Add all button to fill a bin fast.",
-    "New saves get a starting tour that walks through buying a pack, opening it and selling a card. You can replay it from Settings.",
-    "Fake cards now come only from fake packs at Local Deals. Genuine packs, boxes, decks and live breaks can no longer give a fake card.",
-    "Phones get shorter pages, one-row Collection and Market navigation, a Settings table that fits, and a What's New panel with search and year filters."
+    "The Card Shop has a bright new storefront look, quick actions and clearer tabs. On phones, the stock picker fits without sideways scrolling."
    ],
    "features": [
     "New saves get a hands-on starting tour of the main loop: buy a sealed pack, open it, and sell a card. The Buy task opens the Pack Shop, the Open task opens Collection → Inventory → Sealed, and the Sell task opens Market → Buylist. Each task ticks itself from your real save, and a small guide lets you skip or move to the next step. The guide hides during the pack-opening ceremony.",
