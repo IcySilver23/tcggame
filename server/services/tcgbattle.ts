@@ -477,12 +477,17 @@ function benchLimit(state: BattleState, side: BattleSide): number {
   if (state.stadium && isAreaZeroUnderdepths(state.cards[state.stadium.cardId])) {
     limit = hasTeraInPlay(state, side) ? AREA_ZERO_BENCH_SIZE : BENCH_SIZE
   }
+  if (state.stadium) {
+    const stText = normalizeRuleText(state.cards[state.stadium.cardId]?.effect ?? '')
+    const strictCap = /can't have more than (\d+) benched/i.exec(stText)
+    if (strictCap) limit = Math.min(limit, Number(strictCap[1]))
+  }
   for (const entry of passiveRuleTexts(state)) {
     if (entry.side !== side && !/each player|both players/.test(entry.text.toLowerCase())) continue
     const more = /(?:can have|has|have) (?:up to )?(\d+) (?:more )?pok[eé]mon on (?:their|your) bench|bench has (\d+) more spaces?/i.exec(entry.text)
     if (more) limit = Math.max(limit, BENCH_SIZE + Number(more[1] ?? more[2] ?? 0))
     const cap = /(?:can have|may have) up to (\d+) (?:pok[eé]mon )?on (?:their|your|the) bench/i.exec(entry.text)
-    if (cap) limit = Math.max(limit, Number(cap[1]))
+    if (cap) limit = Math.min(limit, Number(cap[1]))
   }
   return limit
 }
@@ -625,9 +630,21 @@ function canPayWithUnits(units: string[][], cost: string[]): boolean {
   return match(0)
 }
 
+function templeOfSinnohActive(state: BattleState): boolean {
+  if (!state.stadium) return false
+  const stadium = state.cards[state.stadium.cardId]
+  if (!stadium) return false
+  return /all special energy attached to pok[eé]mon[^.]*provide colorless energy and have no other effect/i.test(normalizeRuleText(stadium.effect ?? ''))
+}
+
 function energyUnitsForPokemon(state: BattleState, pokemon: BattlePokemon): string[][] {
   const holder = cardOf(state, pokemon)
-  return pokemon.energy.flatMap((id) => energyUnitsFor(state.cards[id], holder))
+  const temple = templeOfSinnohActive(state)
+  return pokemon.energy.flatMap((id) => {
+    const card = state.cards[id]
+    if (temple && card && isSpecialEnergy(card)) return [['Colorless']]
+    return energyUnitsFor(card, holder)
+  })
 }
 
 function isTrainer(card: BattleCard): boolean {
@@ -710,8 +727,14 @@ export function canPayCost(
   cost: string[],
   cards: Record<string, BattleCard>,
   holderCard?: BattleCard,
+  state?: BattleState,
 ): boolean {
-  const units = energyCardIds.flatMap((id) => energyUnitsFor(cards[id], holderCard))
+  const temple = Boolean(state && templeOfSinnohActive(state))
+  const units = energyCardIds.flatMap((id) => {
+    const card = cards[id]
+    if (temple && card && isSpecialEnergy(card)) return [['Colorless']]
+    return energyUnitsFor(card, holderCard)
+  })
   return canPayWithUnits(units, cost)
 }
 
@@ -1470,6 +1493,8 @@ function abilitySuppressed(state: BattleState, side: BattleSide, pokemon: Battle
     if (/abilities of (?:each|all|both).*?(?:don't|doesn't) work|no pok[eé]mon in play has (?:an )?ability|pok[eé]mon in play have no abilities/i.test(st)) {
       if (!/basic pok[eé]mon/.test(st) || stageOf(card) === 'Basic') return true
     }
+    if (/with a rule box[^.]*have no abilities|pok[eé]mon with a rule box[^.]*have no abilities/i.test(st) && hasRuleBox(card)) return true
+    if (/each pok[eé]mon[^.]*have no abilities/i.test(st)) return true
   }
   return false
 }
@@ -1500,13 +1525,45 @@ function hasToolNamed(state: BattleState, pokemon: BattlePokemon, name: string):
   return pokemon.tools.some((id) => state.cards[id]?.name === name)
 }
 
+function hpBonusQualifierMatches(text: string, holderCard: BattleCard): boolean {
+  const t = normalizeRuleText(text).toLowerCase()
+  if (/\bbasic pok[eé]mon\b/.test(t) && !isBasicPokemon(holderCard)) return false
+  if (/\bstage 1\b/.test(t) && stageOf(holderCard) !== 'Stage1') return false
+  if (/\bstage 2\b/.test(t) && stageOf(holderCard) !== 'Stage2') return false
+  if (/evolution pok[eé]mon|evolved pok[eé]mon/.test(t) && !isEvolutionCard(holderCard)) return false
+  if (/\bancient\b/.test(t) && !holderCard.subtypes.some((s) => /^Ancient$/i.test(s))) return false
+  if (/\bfuture\b/.test(t) && !holderCard.subtypes.some((s) => /^Future$/i.test(s))) return false
+  if (/\btera\b/.test(t) && !isTeraPokemon(holderCard)) return false
+  if (/single strike/.test(t) && !holderCard.subtypes.some((s) => /^Single Strike$/i.test(s))) return false
+  if (/rapid strike/.test(t) && !holderCard.subtypes.some((s) => /^Rapid Strike$/i.test(s))) return false
+  if (/fusion strike/.test(t) && !holderCard.subtypes.some((s) => /^Fusion Strike$/i.test(s))) return false
+  if (/ultra beast/.test(t) && !holderCard.subtypes.some((s) => /^Ultra Beast$/i.test(s))) return false
+  if (/team rocket/.test(t) && !holderCard.name.toLowerCase().includes("team rocket")) return false
+  if (/\bn's\b/.test(t) && !holderCard.name.toLowerCase().startsWith("n's")) return false
+  if (/cynthia's/.test(t) && !holderCard.name.toLowerCase().startsWith("cynthia's")) return false
+  if (/ethan's/.test(t) && !holderCard.name.toLowerCase().startsWith("ethan's")) return false
+  if (/pok[eé]mon[ -]?ex\b/.test(t) && !(isPokemonEx(holderCard) || holderCard.subtypes.some((s) => /^ex$/i.test(s)))) return false
+  if (/pok[eé]mon vmax\b/.test(t) && !holderCard.subtypes.some((s) => /^VMAX$/i.test(s))) return false
+  if (/pok[eé]mon vstar\b/.test(t) && !holderCard.subtypes.some((s) => /^VSTAR$/i.test(s))) return false
+  if (/pok[eé]mon v\b/.test(t) && !holderCard.subtypes.some((s) => /^V$/i.test(s))) return false
+  if (/pok[eé]mon[ -]?gx\b/.test(t) && !holderCard.subtypes.some((s) => /^GX$/i.test(s))) return false
+  const typeMatch = /\{?(grass|fire|water|lightning|psychic|fighting|darkness|metal|fairy|dragon|colorless)\}? pok[eé]mon/i.exec(t)
+  if (typeMatch) {
+    const type = typeMatch[1][0].toUpperCase() + typeMatch[1].slice(1)
+    if (!holderCard.types.some((x) => x.toLowerCase() === type.toLowerCase())) return false
+  }
+  return true
+}
+
 function toolHpBonus(state: BattleState, toolId: string, holderCard: BattleCard): number {
   if (toolsSuppressed(state)) return 0
   const tool = state.cards[toolId]
   if (!tool) return 0
-  if (tool.name === "Hero's Cape") return 100
-  if (tool.name === "Cynthia's Power Weight" && holderCard.name.startsWith("Cynthia's")) return 70
-  return 0
+  const text = normalizeRuleText(tool.effect ?? '')
+  const match = /(?:gets|has) \+(\d+) hp|\+(\d+) hp/i.exec(text)
+  if (!match) return 0
+  if (!hpBonusQualifierMatches(text, holderCard)) return 0
+  return Number(match[1] ?? match[2] ?? 0)
 }
 
 function attachedToolHpBonus(state: BattleState, pokemon: BattlePokemon, holderCard: BattleCard): number {
@@ -1523,12 +1580,15 @@ function effectiveRetreatCost(state: BattleState, side: BattleSide, pokemon: Bat
     if (!/retreat cost|retreats? (?:cost|for free)|has no retreat cost|can't retreat/.test(t)) continue
     const holder = entry.pokemon
     if (holder) {
+      if (entry.tool && holder !== pokemon) continue
       const activeOnly = /as long as this pok[eé]mon is your active|this pok[eé]mon is your active/.test(t)
       if (activeOnly && state.players[entry.side].active !== holder) continue
       if (holder !== pokemon && !/each of your pok[eé]mon|your pok[eé]mon in play|each [a-z]+ pok[eé]mon|both yours and your opponent|each pok[eé]mon in play/i.test(t)) continue
       if (holder !== pokemon && !holderMatchesRuleText(state, side, pokemon, t) && !/each of your pok[eé]mon|your pok[eé]mon in play|each [a-z]+ pok[eé]mon|both yours and your opponent|each pok[eé]mon in play/i.test(t)) continue
     } else if (!entry.stadium) continue
-    const less = /retreat cost[^.]*?(?:is )?\{?colorless\}? (\d+)? ?less|retreat cost is (\d+) less|retreat cost[^.]*?1 less/i.exec(t)
+    const fewerSymbols = /(?:\{colorless\})+ less/.test(t) ? (t.match(/\{colorless\}/g)?.length ?? 0) : 0
+    if (fewerSymbols > 0) { cost = Math.max(0, cost - fewerSymbols); continue }
+    const less = /retreat cost[^.]*?(?:is )?(\d+) less|retreat cost is (\d+) less|retreat cost[^.]*?1 less/i.exec(t)
     const lessMatch = /(\d+) less/.exec(t)
     if (less) {
       const amount = Number(less[1] ?? less[2] ?? lessMatch?.[1] ?? (/1 less/.test(t) ? 1 : 0))
@@ -1540,8 +1600,7 @@ function effectiveRetreatCost(state: BattleState, side: BattleSide, pokemon: Bat
   }
   if (state.stadium?.cardId === 'sv1-167' && isBasicPokemon(card)) cost = Math.max(0, cost - 1)
   const foe = state.players[otherSide(side)]
-  if (foe.active && hasAbilityName(state, foe.active, 'Trap Territory')) cost += 1
-  if (hasToolNamed(state, pokemon, 'Air Balloon')) cost = Math.max(0, cost - 2)
+  if (foe.active && hasAbilityName(state, foe.active, 'Trap Territory') && !abilitySuppressed(state, otherSide(side), foe.active)) cost += 1
   if (hasToolNamed(state, pokemon, 'Gravity Gemstone')) cost += 1
   if (foe.active && foe.active !== pokemon && hasToolNamed(state, foe.active, 'Gravity Gemstone')) cost += 1
   return cost
@@ -1998,6 +2057,22 @@ function logAttackEffectPrevented(state: BattleState, side: BattleSide, pokemon:
   log(state, side, 'attack-effect-prevented', { source: 'Mist Energy', target: pokemon.cardId, attack: attackName })
 }
 
+function hasFullHpKnockoutPrevention(state: BattleState, side: BattleSide, pokemon: BattlePokemon): boolean {
+  const card = cardOf(state, pokemon)
+  if (!abilitySuppressed(state, side, pokemon)) {
+    for (const ability of card.abilities) {
+      if (ability.name === 'Sturdy' || /full hp and would be knocked out/i.test(normalizeRuleText(ability.effect))) return true
+    }
+  }
+  if (!toolsSuppressed(state)) {
+    for (const toolId of pokemon.tools) {
+      const tool = state.cards[toolId]
+      if (/full hp and would be knocked out/i.test(normalizeRuleText(tool?.effect ?? ''))) return true
+    }
+  }
+  return false
+}
+
 function canBeAffectedByCondition(state: BattleState, side: BattleSide, pokemon: BattlePokemon, condition: string): boolean {
   const holderCard = cardOf(state, pokemon)
   if (isFossilCard(holderCard)) return false
@@ -2289,7 +2364,7 @@ function resolveKnockouts(state: BattleState, byAttack = false): void {
         const foe = state.players[foeSide]
         const fossil = isFossilCard(knockedCard)
         let prizeCount = fossil ? 0 : hasRuleBox(knockedCard) ? (isMegaEvolutionEx(knockedCard) ? 3 : 2) : 1
-        if (byAttack && hasSpecialEnergy(state, knocked, 'Legacy Energy') && !player.legacyEnergyUsed) {
+        if (byAttack && !templeOfSinnohActive(state) && hasSpecialEnergy(state, knocked, 'Legacy Energy') && !player.legacyEnergyUsed) {
           prizeCount = Math.max(0, prizeCount - 1)
           player.legacyEnergyUsed = true
           log(state, side, 'legacy-energy', { pokemon: knocked.cardId, prizeCount })
@@ -2632,7 +2707,8 @@ function endTurn(state: BattleState): void {
       log(state, state.current, 'end-turn-discard-hand', { source: effect.source })
     }
   }
-  // Ignition Energy is discarded at the end of its owner's turn.
+  // Ignition Energy and Technical Machines are discarded at the end of the
+  // owner's turn.
   const ending = state.players[state.current]
   for (const pokemon of allPokemon(ending)) {
     for (let i = pokemon.energy.length - 1; i >= 0; i--) {
@@ -2641,7 +2717,16 @@ function endTurn(state: BattleState): void {
         log(state, state.current, 'discard-energy', { pokemon: pokemon.cardId, energy: 'Ignition Energy', reason: 'end-of-turn' })
       }
     }
+    for (let i = pokemon.tools.length - 1; i >= 0; i--) {
+      const toolId = pokemon.tools[i]
+      const tool = state.cards[toolId]
+      if (!/discard (?:this card|it) at the end of your turn/i.test(normalizeRuleText(tool?.effect ?? ''))) continue
+      pokemon.tools.splice(i, 1)
+      ending.discard.push(toolId)
+      log(state, state.current, 'discard-tool', { pokemon: pokemon.cardId, toolId, reason: 'end-of-turn' })
+    }
   }
+  refreshPassiveHp(state, state.current)
   applyDelayedCountersAtTurnEnd(state, state.current)
   if (state.finished) return
   // Expire things that only applied during the turn that just ended.
@@ -2758,22 +2843,25 @@ function attachEnergyAction(state: BattleState, side: BattleSide, handIndex: num
     target: targetPokemon.cardId,
     targetInstance: targetPokemon.instanceId,
   })
-  if (card.name === 'Enriching Energy') {
-    drawCards(state, side, 4)
-    log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, drawn: 4 })
-  }
-  if (card.name === 'Growing Grass Energy' && targetCard.types.includes('Grass')) {
-    targetPokemon.maxHp += 20
-    targetPokemon.hp += 20
-    log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, hp: 20 })
-  }
-  if (card.name === 'Bubbly Water Energy' && targetCard.types.includes('Water')) {
-    clearActiveConditions(state, side, targetPokemon, card.name)
-    log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, cured: true })
+  if (!templeOfSinnohActive(state)) {
+    if (card.name === 'Enriching Energy') {
+      drawCards(state, side, 4)
+      log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, drawn: 4 })
+    }
+    if (card.name === 'Growing Grass Energy' && targetCard.types.includes('Grass')) {
+      targetPokemon.maxHp += 20
+      targetPokemon.hp += 20
+      log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, hp: 20 })
+    }
+    if (card.name === 'Bubbly Water Energy' && targetCard.types.includes('Water')) {
+      clearActiveConditions(state, side, targetPokemon, card.name)
+      log(state, side, 'energy-effect', { name: card.name, target: targetPokemon.cardId, cured: true })
+    }
   }
   triggerOnAttachAbility(state, side, targetPokemon, cardId)
   refreshPassiveHp(state, side)
   if (
+    !templeOfSinnohActive(state) &&
     card.name === 'Telepathic Psychic Energy' &&
     targetCard.types.includes('Psychic') &&
     player.bench.length < benchLimit(state, side) &&
@@ -2842,7 +2930,7 @@ function evolvePokemon(
   side: BattleSide,
   pokemon: BattlePokemon,
   evolutionCardId: string,
-  options: { rareCandy?: boolean; fromDeck?: boolean } = {},
+  options: { rareCandy?: boolean; fromDeck?: boolean; allowSameTurn?: boolean } = {},
 ): void {
   const evolution = state.cards[evolutionCardId]
   if (!evolution) throw new Error(`missing card data for ${evolutionCardId}`)
@@ -2858,15 +2946,16 @@ function evolvePokemon(
     }
   } else {
     const check = canEvolve(state, side, pokemon, evolution)
-    if (!check.ok) throw new Error(check.reason ?? 'cannot evolve')
+    if (!check.ok && !(options.allowSameTurn && check.reason === 'already evolved this turn')) throw new Error(check.reason ?? 'cannot evolve')
   }
   const oldCard = cardOf(state, pokemon)
   const damage = Math.max(0, pokemon.maxHp - pokemon.hp)
   pokemon.under.push(pokemon.cardId)
   pokemon.cardId = evolutionCardId
   const grassBonus = evolution.types.includes('Grass') && pokemon.energy.some((id) => state.cards[id]?.name === 'Growing Grass Energy') ? 20 : 0
-  pokemon.maxHp = (evolution.hp ?? 0) + grassBonus + attachedToolHpBonus(state, pokemon, evolution)
+  pokemon.maxHp = (evolution.hp ?? 0) + grassBonus
   pokemon.hp = Math.max(0, pokemon.maxHp - damage)
+  pokemon.passiveHp = 0
   pokemon.evolvedTurn = state.turn
   // Evolving clears Special Conditions, except Poison when the opposing side
   // has Poison Sacs in play.
@@ -3000,6 +3089,9 @@ function useAbilityAction(state: BattleState, side: BattleSide, target: BattleTa
   if (!ability) throw new Error('that Pokémon has no Ability at that index')
   if (!abilityIsActiveText(ability.effect)) {
     throw new Error(`${ability.name} is a passive or triggered Ability and cannot be clicked`)
+  }
+  if (ability.name === 'Squawk and Seize' && player.turnsStarted > 1) {
+    throw new Error('Squawk and Seize can be used only on your first turn')
   }
   if (abilityUsedThisTurn(state, pokemon, ability) && !isRepeatableAbility(ability.name, ability.effect)) {
     throw new Error(`${ability.name} has already been used this turn`)
@@ -3460,6 +3552,76 @@ function useStadiumAction(state: BattleState): void {
     })
     return
   }
+  if (name === 'Grand Tree') {
+    if (state.flags.stadiumUsed) throw new Error('Grand Tree has already been used this turn')
+    const side = state.current
+    const player = state.players[side]
+    state.flags.stadiumUsed = true
+    log(state, side, 'stadium-use', { name, cardId: stadiumCard.id, target: state.current })
+    const finish = (): void => {
+      shuffle(state, player.deck)
+      resolveKnockouts(state, false)
+    }
+    const eligibleBasic = (mon: BattlePokemon): boolean => {
+      if (!isBasicPokemon(cardOf(state, mon))) return false
+      if (player.turnsStarted <= 1) return false
+      if (mon.playedTurn >= state.turn) return false
+      if (mon.evolvedTurn === state.turn) return false
+      return player.deck.some((id) => {
+        const c = state.cards[id]
+        return Boolean(c && c.supertype === 'Pokémon' && stageOf(c) === 'Stage1' && c.evolvesFrom === cardOf(state, mon).name)
+      })
+    }
+    const basics = allPokemon(player).filter(eligibleBasic)
+    if (basics.length === 0) {
+      log(state, side, 'stadium', { name, found: null })
+      finish()
+      return
+    }
+    const evolveBasic = (mon: BattlePokemon): void => {
+      const current = cardOf(state, mon)
+      const evo1 = player.deck.find((id) => {
+        const c = state.cards[id]
+        return Boolean(c && c.supertype === 'Pokémon' && stageOf(c) === 'Stage1' && c.evolvesFrom === current.name)
+      })
+      if (!evo1) { finish(); return }
+      const idx1 = player.deck.indexOf(evo1)
+      if (idx1 >= 0) player.deck.splice(idx1, 1)
+      evolvePokemon(state, side, mon, evo1, { fromDeck: true })
+      const evolved = cardOf(state, mon)
+      const evo2 = player.deck.find((id) => {
+        const c = state.cards[id]
+        return Boolean(c && c.supertype === 'Pokémon' && stageOf(c) === 'Stage2' && c.evolvesFrom === evolved.name)
+      })
+      log(state, side, 'stadium', { name, evolved: evolved.name, target: mon.cardId })
+      const doStage2 = (): void => {
+        if (!evo2) { finish(); return }
+        const idx2 = player.deck.indexOf(evo2)
+        if (idx2 < 0) { finish(); return }
+        player.deck.splice(idx2, 1)
+        evolvePokemon(state, side, mon, evo2, { fromDeck: true, allowSameTurn: true })
+        log(state, side, 'stadium', { name, evolved: cardOf(state, mon).name, target: mon.cardId })
+        finish()
+      }
+      if (!evo2) { finish(); return }
+      if (side === 'player' && !state.autoResolve) {
+        askYesNo(state, side, name, `Grand Tree: evolve ${evolved.name} into ${state.cards[evo2]?.name}?`, doStage2, finish)
+      } else {
+        doStage2()
+      }
+    }
+    if (basics.length === 1) evolveBasic(basics[0])
+    else {
+      const options = makePokemonOptionsForSide(state, side, side, (mon) => basics.includes(mon)).map((entry) => entry.option)
+      askChoice(state, side, name, 'Grand Tree: choose a Basic Pokémon to evolve', options, (optionId) => {
+        const idx = optionId === 'active' ? -1 : Number(optionId.replace(/^bench-/, ''))
+        const target = idx === -1 ? player.active : player.bench[idx]
+        if (target) evolveBasic(target)
+        else finish()
+      })
+    }
+    return
+  }
   if (!stadiumHasActivatedEffect(stadiumCard.effect ?? '')) {
     throw new Error(`${name} is a passive Stadium`)
   }
@@ -3512,12 +3674,18 @@ function playTrainerAction(state: BattleState, side: BattleSide, handIndex: numb
   }
   const restriction = trainerPlayRestriction(state, side, card)
   if (restriction) throw new Error(restriction)
-  if (card.effect && !/as if it were a .*Pokémon/i.test(card.effect)) {
+  const costHandledByHandler = name === 'Ultra Ball' || name === 'Secret Box'
+  if (!costHandledByHandler && card.effect && !/as if it were a .*Pokémon/i.test(card.effect)) {
+    const [heldCard] = player.hand.splice(handIndex, 1)
     const cost = effectPlayCost(state, side, card)
     if (cost) {
-      cost(() => resolveTrainerPlay(state, side, handIndex, cardId, card, target, choice, kind))
+      cost(() => {
+        player.hand.unshift(heldCard)
+        resolveTrainerPlay(state, side, 0, cardId, card, target, choice, kind)
+      })
       return
     }
+    player.hand.splice(handIndex, 0, heldCard)
   }
 
   resolveTrainerPlay(state, side, handIndex, cardId, card, target, choice, kind)
@@ -3554,6 +3722,10 @@ function resolveTrainerPlay(
     if (old && oldWasAreaZero) {
       enforceBenchLimits(state, { forcedLimit: BENCH_SIZE, order: [old.side, otherSide(old.side)] })
     }
+    const stadiumText = normalizeRuleText(card.effect ?? '')
+    if (/can't have more than \d+ benched/i.test(stadiumText)) {
+      enforceBenchLimits(state, { order: [side, otherSide(side)] })
+    }
     const onPlay = stadiumOnPlayText(card.effect ?? '')
     if (onPlay && /^(?:When|Whenever|Upon playing|If you play)/i.test(onPlay)) {
       runEffectText(state, side, onPlay, { source: name, stadium: true, done: () => resolveKnockouts(state, false) })
@@ -3571,10 +3743,6 @@ function resolveTrainerPlay(
       targetPokemon.tools.push(cardId)
       const toolCard = state.cards[cardId]
       const hpBonus = toolCard ? toolHpBonus(state, cardId, cardOf(state, targetPokemon)) : 0
-      if (hpBonus > 0) {
-        targetPokemon.maxHp += hpBonus
-        targetPokemon.hp += hpBonus
-      }
       refreshPassiveHp(state, side)
       log(state, side, 'tool', { cardId, name, target: targetPokemon.cardId, hpBonus })
       resolveKnockouts(state, false)
@@ -4888,18 +5056,30 @@ function passiveDamageReductionFor(
 
 function passiveDamageBoostFor(state: BattleState, side: BattleSide, attacker: BattlePokemon, defender: BattlePokemon): number {
   let bonus = 0
-  const defenderSide = otherSide(side)
+  const defenderCard = cardOf(state, defender)
   for (const entry of passiveRuleTexts(state)) {
-    const t = entry.text.toLowerCase()
-    const match = /attacks? (?:used by|of) ([^.]+?) do (\d+) more damage(?:\([^)]*\))?/i.exec(entry.text)
-      ?? /attacks? used by ([^.]+?) do (\d+) more damage/i.exec(entry.text)
-    const increase = /damage (?:done|dealt) by [^.]*? is increased by (\d+)/i.exec(entry.text)
-    if (!match && !increase) continue
-    const amount = Number(match?.[2] ?? increase?.[1] ?? 0)
-    if (amount <= 0) continue
-    const subject = (match?.[1] ?? 'your pokemon').toLowerCase()
+    const text = entry.text
+    const t = text.toLowerCase()
     const holder = entry.pokemon
-    const isThis = /this pok[eé]mon|the pok[eé]mon this card is attached to/.test(subject)
+    if (entry.tool && (holder !== attacker || entry.side !== side)) continue
+    const itUses = /attacks it uses do (\d+) more damage(?:\s*to ([^.(]+))?/i.exec(text)
+    const itsAttacks = /its attacks do (\d+) more damage(?:\s*to ([^.(]+))?/i.exec(text)
+    const generic = /attacks? (?:used by|of) ([^.]+?) do (\d+) more damage(?:\s*to ([^.(]+))?/i.exec(text)
+    const increase = /damage (?:done|dealt) by ([^.]*?) is increased by (\d+)/i.exec(text)
+    if (!generic && !itUses && !itsAttacks && !increase) continue
+    const amount = Number(generic?.[2] ?? itUses?.[1] ?? itsAttacks?.[1] ?? increase?.[2] ?? 0)
+    if (amount <= 0) continue
+    const condCtx = { source: entry.source, pokemon: holder, chosenPokemon: holder } as EffectContext
+    const condPrefix = /^if ([^,]+),\s*/i.exec(t)
+    if (condPrefix && conditionMet(state, entry.side, condPrefix[1], condCtx) !== true) continue
+    if (/\bpoisoned pok[eé]mon\b/.test(t) && !(holder && holder.status.poisoned)) continue
+    if (/\bburned pok[eé]mon\b/.test(t) && !(holder && holder.status.burned)) continue
+    if (/\basleep pok[eé]mon\b/.test(t) && !(holder && holder.status.asleep)) continue
+    if (/\bparalyzed pok[eé]mon\b/.test(t) && !(holder && holder.status.paralyzed)) continue
+    if (/\bconfused pok[eé]mon\b/.test(t) && !(holder && holder.status.confused)) continue
+    const subjectText = generic?.[1] ?? increase?.[1] ?? ''
+    const subject = subjectText.toLowerCase()
+    const isThis = Boolean(itUses || itsAttacks) || /this pok[eé]mon|this card is attached to|the pok[eé]mon this card/.test(subject)
     if (isThis) {
       if (holder !== attacker) continue
     } else {
@@ -4912,16 +5092,23 @@ function passiveDamageBoostFor(state: BattleState, side: BattleSide, attacker: B
       } else if (holder && holder !== attacker) {
         if (!/each|all/.test(subject)) continue
       }
-      if (holder === attacker && !/this pok[eé]mon|the pok[eé]mon this card is attached to/.test(subject) && !attackerMatchesRuleSubject(state, side, attacker, subject)) continue
-      if (!attackerMatchesRuleSubject(state, side, attacker, subject) && !/each|all|both players|each player|pok[eé]mon in play/i.test(subject)) continue
+      if (holder === attacker && !attackerMatchesRuleSubject(state, side, attacker, subject) && !/each|all|both players|each player|pok[eé]mon in play/i.test(subject)) continue
+      if (!attackerMatchesRuleSubject(state, side, attacker, subject) && !/each|all|both players|each player|pok[eé]mon in play|your opponent's/i.test(subject)) continue
       const type = energyTypeFromText(subject)
       if (type && !cardOf(state, attacker).types.some((x) => x.toLowerCase() === type.toLowerCase())) continue
     }
-    // Subject qualifiers such as "to your opponent's Active Pokémon" do not
-    // change the amount in this engine; damage is applied to the Active.
+    const qualifier = (itUses?.[2] ?? itsAttacks?.[2] ?? generic?.[3] ?? '').toLowerCase()
+    if (qualifier) {
+      if (/pok[eé]mon[ -]?ex\b/.test(qualifier) && !(isPokemonEx(defenderCard) || defenderCard.subtypes.some((s) => /^ex$/i.test(s)))) continue
+      if (/vmax\b/.test(qualifier) && !defenderCard.subtypes.some((s) => /^VMAX$/i.test(s))) continue
+      if (/vstar\b/.test(qualifier) && !defenderCard.subtypes.some((s) => /^VSTAR$/i.test(s))) continue
+      if (/pok[eé]mon v\b/.test(qualifier) && !defenderCard.subtypes.some((s) => /^V$/i.test(s))) continue
+      if (/gx\b/.test(qualifier) && !defenderCard.subtypes.some((s) => /^GX$/i.test(s))) continue
+      if (/rule box/.test(qualifier) && !hasRuleBox(defenderCard)) continue
+      if (/\btera\b/.test(qualifier) && !isTeraPokemon(defenderCard)) continue
+      if (/benched/.test(qualifier) && !state.players[otherSide(side)].bench.includes(defender)) continue
+    }
     bonus += amount
-    void defender
-    void defenderSide
   }
   for (const effect of activeTurnEffects(state)) {
     if (effect.kind !== 'damage-boost') continue
@@ -5155,17 +5342,7 @@ function damageForAttack(
     )
     if (kingambitInPlay) bonus += 30
   }
-  for (const toolId of attacker.tools) {
-    if (!hasTool(state, attacker, toolId)) continue
-    const toolName = state.cards[toolId]?.name
-    if (toolId === 'sv1-197' || toolName === 'Vitality Band') bonus += 10
-    if (toolId === 'sv1-169' || toolName === 'Defiance Band') {
-      if (state.players[side].prizes.length > state.players[otherSide(side)].prizes.length) bonus += 30
-    }
-    if (toolName === 'Brave Bangle' && !hasRuleBox(attackerCard)) bonus += 30
-    if (toolName === 'Maximum Belt' && hasRuleBox(defenderCard)) bonus += 50
-    if (toolName === 'Binding Mochi' && attacker.status.poisoned) bonus += 40
-  }
+  if (hasSpecialEnergy(state, attacker, 'Double Turbo Energy') && !templeOfSinnohActive(state)) bonus -= 20
   bonus += passiveDamageBoostFor(state, side, attacker, defender)
   if (attacker.attackPenaltyNext > 0) {
     base = Math.max(0, base - attacker.attackPenaltyNext)
@@ -5203,6 +5380,18 @@ function applyAttackText(
   const player = state.players[side]
   const foeSide = otherSide(side)
   const foe = state.players[foeSide]
+  const benchDamage = (target: BattlePokemon, amount: number): void => {
+    const owner = player.bench.includes(target) ? side : foe.bench.includes(target) ? foeSide : null
+    if (owner && owner !== side) {
+      const waveVeil = allPokemon(state.players[owner]).some((mon) => hasAbilityName(state, mon, 'Wave Veil') && !abilitySuppressed(state, owner, mon))
+      if (waveVeil) {
+        log(state, side, 'ability', { name: 'Wave Veil', target: target.cardId, prevented: amount })
+        return
+      }
+    }
+    target.hp = Math.max(0, target.hp - amount)
+    log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+  }
 
   // Status conditions on the opponent's Active. Read the coin flip recorded
   // for this attack rather than the attack log entry that follows it.
@@ -5324,20 +5513,14 @@ function applyAttackText(
   // Bench and spread damage.
   if (/This attack also does (\d+) damage to each of your Benched Pokémon\./.test(text)) {
     const amount = Number(/also does (\d+) damage to each of your Benched/.exec(text)![1])
-    for (const p of player.bench) {
-      p.hp = Math.max(0, p.hp - amount)
-      log(state, side, 'bench-damage', { pokemon: p.cardId, damage: amount })
-    }
+    for (const p of player.bench) benchDamage(p, amount)
   }
   if (/This attack also does (\d+) damage to 1 of your opponent's Benched Pokémon\./.test(text)) {
     const amount = Number(/also does (\d+) damage to 1 of your opponent's Benched/.exec(text)![1])
     const benchEntries = opponentPokemonOptions(state, side, (p) => foe.bench.includes(p))
     if (benchEntries.length > 0) {
       const hitBench = (target: BattlePokemon | null): void => {
-        if (target) {
-          target.hp = Math.max(0, target.hp - amount)
-          log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
-        }
+        if (target) benchDamage(target, amount)
         done()
       }
       if (benchEntries.length === 1) hitBench(benchEntries[0].pokemon)
@@ -5354,10 +5537,7 @@ function applyAttackText(
     const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0)
     if (targets.length > 0) {
       const hitOne = (target: BattlePokemon | null): void => {
-        if (target) {
-          target.hp = Math.max(0, target.hp - amount)
-          log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
-        }
+        if (target) benchDamage(target, amount)
         done()
       }
       if (targets.length === 1) hitOne(targets[0].pokemon)
@@ -5368,23 +5548,25 @@ function applyAttackText(
       return
     }
   }
-  if (/This attack does (\d+) damage to 3 of your opponent's Pokémon\./.test(text)) {
-    const amount = Number(/does (\d+) damage to 3 of your opponent's Pokémon/.exec(text)![1])
-    let left = Math.min(3, allPokemon(foe).length)
+  const multiTarget = /This attack does (\d+) damage to (\d+) of your opponent's Pokémon\./.exec(text)
+  if (multiTarget && Number(multiTarget[2]) >= 2) {
+    const amount = Number(multiTarget[1])
+    let left = Math.min(Number(multiTarget[2]), allPokemon(foe).length)
+    const picked = new Set<BattlePokemon>()
     const step = (): void => {
       if (left <= 0) {
         done()
         return
       }
-      const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0)
+      const targets = opponentPokemonOptions(state, side, (p) => p.hp > 0 && !picked.has(p))
       if (targets.length === 0) {
         done()
         return
       }
       const hit = (target: BattlePokemon | null): void => {
         if (target) {
-          target.hp = Math.max(0, target.hp - amount)
-          log(state, side, 'bench-damage', { pokemon: target.cardId, damage: amount })
+          picked.add(target)
+          benchDamage(target, amount)
         }
         left--
         step()
@@ -6248,6 +6430,71 @@ function applyAttackText(
   if (/Search your deck for a Basic \{(\w+)\} Energy card and attach it to this Pokémon/.test(text)) {
     // handled above
   }
+  if (/Choose up to 2 of your Benched Pokémon\. For each of those Pokémon, search your deck for a card that evolves from that Pokémon and put it onto that Pokémon to evolve it\. Then, shuffle your deck\./.test(text)) {
+    let evolvedCount = 0
+    const stepEvolve = (): void => {
+      if (evolvedCount >= 2) {
+        shuffle(state, player.deck)
+        done()
+        return
+      }
+      const candidates = player.bench.filter((mon) => {
+        if (mon.evolvedTurn === state.turn) return false
+        const current = cardOf(state, mon)
+        return player.deck.some((id) => {
+          const c = state.cards[id]
+          return Boolean(c && c.supertype === 'Pokémon' && c.evolvesFrom === current.name)
+        })
+      })
+      if (candidates.length === 0) {
+        shuffle(state, player.deck)
+        done()
+        return
+      }
+      const options: BattleChoiceOption[] = candidates.map((mon) => {
+        const index = player.bench.indexOf(mon)
+        return {
+          id: `bench-${index}`,
+          label: pokemonChoiceLabel(state, mon, `Bench ${index + 1}`),
+          kind: 'target' as const,
+          cardId: mon.cardId,
+          target: { zone: 'bench' as const, index },
+        }
+      })
+      if (evolvedCount > 0) options.push({ id: 'skip', label: 'Done', kind: 'skip' as const })
+      askChoice(state, side, attack.name, 'Choose up to 2 of your Benched Pokémon to evolve', options, (optionId) => {
+        if (optionId === 'skip') {
+          shuffle(state, player.deck)
+          done()
+          return
+        }
+        const index = Number(optionId.replace(/^bench-/, ''))
+        const target = player.bench[index]
+        if (!target) {
+          shuffle(state, player.deck)
+          done()
+          return
+        }
+        const current = cardOf(state, target)
+        const evoId = player.deck.find((id) => {
+          const c = state.cards[id]
+          return Boolean(c && c.supertype === 'Pokémon' && c.evolvesFrom === current.name)
+        })
+        if (!evoId) { stepEvolve(); return }
+        const deckIdx = player.deck.indexOf(evoId)
+        if (deckIdx >= 0) player.deck.splice(deckIdx, 1)
+        try {
+          evolvePokemon(state, side, target, evoId, { fromDeck: true })
+          evolvedCount++
+        } catch {
+          player.deck.push(evoId)
+        }
+        stepEvolve()
+      })
+    }
+    stepEvolve()
+    return
+  }
 
   void attackerCard
   void defenderCard
@@ -6464,7 +6711,7 @@ function trainerPlayRestriction(state: BattleState, side: BattleSide, card: Batt
 function effectPlayCost(state: BattleState, side: BattleSide, card: BattleCard): ((next: () => void) => void) | null {
   const text = normalizeRuleText(card.effect ?? fallbackTrainerText(card))
   if (!text) return null
-  const discardCondition = /(?:You can (?:play|use) this card only if|You must) discard ([^.]*?) from your hand/i.exec(text)?.[1]
+  const discardCondition = /(?:You can (?:play|use) this card only if|You must)\s+(?:you\s+)?discard ([^.]*?) from your hand/i.exec(text)?.[1]
   if (!discardCondition) return null
   const player = state.players[side]
   const countText = /^(\d+|a|an|another|one|two|three|four)/i.exec(discardCondition.trim())?.[1] ?? '1'
@@ -6650,6 +6897,28 @@ function effectDrawClause(state: BattleState, side: BattleSide, clause: string, 
     next()
     return true
   }
+  if (/each player shuffles their hand(?: and puts? it on the bottom of their deck| into their deck)?\.?$/i.test(clause.trim())) {
+    let any = false
+    for (const s of SIDES) {
+      const p = state.players[s]
+      if (p.hand.length === 0) continue
+      any = true
+      shuffle(state, p.hand)
+      p.deck.push(...p.hand)
+      p.hand = []
+    }
+    ctx.lastSuccess = any
+    next()
+    return true
+  }
+  const eachPrizeDraw = /each player draws (?:a card|(\d+) cards?) for each of their remaining prize cards?/i.exec(clause)
+  if (eachPrizeDraw) {
+    const per = eachPrizeDraw[1] ? Number(eachPrizeDraw[1]) : 1
+    for (const s of SIDES) drawCards(state, s, Math.max(0, state.players[s].prizes.length * per))
+    ctx.lastSuccess = true
+    next()
+    return true
+  }
   const eachPlayerDraw = /each player draws (\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten) cards?/i.exec(clause)
   if (eachPlayerDraw) {
     const n = numberFromText(eachPlayerDraw[1], 1)
@@ -6752,6 +7021,12 @@ function effectSwitchClause(state: BattleState, side: BattleSide, clause: string
     }
     chooseEffectTarget(state, foeSide, ctx.source, `${ctx.source}: choose an opponent's Benched Pokémon to switch in`, entries, doPick)
   }
+  const eachSwitch = /each player switches their active pok[eé]mon with 1 of their benched/i.test(clause)
+  if (eachSwitch) {
+    // Printed order: the opponent switches first, then the player.
+    doOpp(() => doOwn(next))
+    return true
+  }
   if (bothSwitch) {
     doOwn(() => doOpp(next))
     return true
@@ -6798,11 +7073,13 @@ function effectHealClause(state: BattleState, side: BattleSide, clause: string, 
     return mon.hp < mon.maxHp || (cure && hasAnySpecialCondition(mon))
   }
   const applyTo = (mon: BattlePokemon, targetSide: BattleSide): void => {
-    if (amount > 0) healDamage(state, targetSide, mon, amount, ctx.source)
+    const healed = amount > 0 ? healDamage(state, targetSide, mon, amount, ctx.source) : 0
     if (cure) {
       mon.status = emptyStatus()
       log(state, targetSide, 'condition-cure', { pokemon: mon.cardId, condition: 'All' })
     }
+    ctx.chosenPokemon = mon
+    ctx.lastSuccess = healed > 0 || Boolean(cure)
   }
   if (/heal 30 damage from your active pok[eé]mon\.? if that pok[eé]mon is an arven's/i.test(t)) {
     const active = player.active
@@ -6897,6 +7174,12 @@ function effectDamageCountersClause(state: BattleState, side: BattleSide, clause
   const permanent = /permanent/i.test(clause)
   const count = Number(m[1]) * (permanent ? 1 : 1)
   const targetText = m[2].toLowerCase()
+  if (/that pok[eé]mon|this pok[eé]mon/.test(targetText)) {
+    const chosen = ctx.chosenPokemon ?? ctx.pokemon ?? player.active
+    if (chosen) placeDamageCountersOn(state, side, chosen, count, ctx.source)
+    next()
+    return true
+  }
   const own = /your pok[eé]mon|your active|your benched/.test(targetText) && !/opponent/.test(targetText)
   const targetSide = own ? side : foeSide
   const targetPlayer = state.players[targetSide]
@@ -7076,6 +7359,22 @@ function effectDiscardClause(state: BattleState, side: BattleSide, clause: strin
   if (/discard your hand\.?$/i.test(lower)) {
     discardHand(state, side)
     ctx.lastSuccess = true
+    next()
+    return true
+  }
+  const allAttachedEnergy = /^discard all (?:basic |special )?energy(?: cards?)?(?: attached)?(?: to| from) (that pok[eé]mon|this pok[eé]mon|the pok[eé]mon|your active pok[eé]mon)/i.exec(text)
+  if (allAttachedEnergy) {
+    const target = /that pok[eé]mon|this pok[eé]mon|the pok[eé]mon/.test(allAttachedEnergy[1].toLowerCase())
+      ? ctx.chosenPokemon ?? ctx.pokemon ?? player.active
+      : player.active
+    const ownerSide: BattleSide = target && (player.active === target || player.bench.includes(target)) ? side : foeSide
+    if (target && target.energy.length > 0) {
+      const removed = [...target.energy]
+      target.energy = []
+      state.players[ownerSide].discard.push(...removed)
+      log(state, ownerSide, 'discard-energy', { pokemon: target.cardId, count: removed.length, energyIds: removed, source: ctx.source })
+      ctx.lastSuccess = true
+    }
     next()
     return true
   }
@@ -7924,6 +8223,7 @@ function execEffectClause(state: BattleState, side: BattleSide, rawClause: strin
     .replace(/^(?:At the end of your turn|At the end of each turn|Between turns),\s*/i, '')
     .replace(/^At the end of your opponent's turn,\s*/i, '')
     .replace(/^While this card is in play,\s*/i, '')
+    .replace(/^Once during your first turn[^,]*,\s*(?:you may\s*)?/i, '')
     .replace(/^Once during your turn[^,]*,\s*(?:you may\s*)?/i, '')
     .replace(/^As often as you (?:like|would like) during your turn[^,]*,\s*(?:you may\s*)?/i, '')
     .replace(/^At any time during your turn[^,]*,\s*(?:you may\s*)?/i, '')
@@ -8180,14 +8480,17 @@ function execEffectClause(state: BattleState, side: BattleSide, rawClause: strin
     return
   }
   if (/Each player shuffles their (?:hand and puts it on the bottom of their deck|hand into their deck)/i.test(clause) && !/draw/i.test(clause)) {
+    let any = false
     for (const s of SIDES) {
       const p = state.players[s]
+      if (p.hand.length > 0) any = true
       if (/bottom of their deck/i.test(clause)) {
         shuffle(state, p.hand)
         p.deck.push(...p.hand)
         p.hand = []
       } else shuffleHandIntoDeck(state, s)
     }
+    ctx.lastSuccess = any
     next()
     return
   }
@@ -8229,8 +8532,8 @@ function execEffectClause(state: BattleState, side: BattleSide, rawClause: strin
   // Core action helpers, in specificity order.
   if (effectLookClause(state, side, clause, ctx, next)) return
   if (effectSearchClause(state, side, clause, ctx, next)) return
-  if (effectRecoverClause(state, side, clause, ctx, next)) return
   if (effectAttachClause(state, side, clause, ctx, next)) return
+  if (effectRecoverClause(state, side, clause, ctx, next)) return
   if (effectDiscardClause(state, side, clause, ctx, next)) return
   if (effectTurnModifierClause(state, side, clause, ctx, next)) return
   if (effectPrizeClause(state, side, clause, ctx, next)) return
@@ -8346,7 +8649,7 @@ function conditionMet(state: BattleState, side: BattleSide, condition: string, c
   if (/^you use this (?:ability|power)|^you used this (?:ability|power)/.test(t)) return true
   if (/^heads\b|coin.*heads/.test(t)) return (ctx.heads ?? 0) > 0
   if (/^tails\b|coin.*tails/.test(t)) return (ctx.heads ?? 1) === 0
-  if (/^you do\b|^you did\b|^you drew any|^you attached energy|^you discarded|^that player did|^they do\b|^you put any|^you played any|^you shuffled any/.test(t)) {
+  if (/^you do\b|^you did\b|^you drew any|^you attached energy|^you discarded|^that player did|^they do\b|^you put any|^you played any|^you shuffled any|^either player put any|^either player put|^any player put/.test(t)) {
     return ctx.lastSuccess ?? false
   }
   if (/^you don't\b|^you did not|^you didn't/.test(t)) return !(ctx.lastSuccess ?? false)
@@ -8451,6 +8754,19 @@ function conditionMet(state: BattleState, side: BattleSide, condition: string, c
     if (type) return allPokemon(player).some((mon) => cardOf(state, mon).types.includes(type))
   }
   if (/this pok[eé]mon has a pok[eé]mon tool attached/.test(t)) return Boolean((ctx.pokemon ?? player.active)?.tools.length)
+  if (/doesn't have a rule box|does not have a rule box|has no rule box|without a rule box/.test(t)) {
+    const holder = ctx.pokemon ?? ctx.chosenPokemon ?? player.active
+    return Boolean(holder && !hasRuleBox(cardOf(state, holder)))
+  }
+  if (/the pok[eé]mon this card is attached to|this pok[eé]mon/.test(t) && / is (?:poisoned|burned|asleep|paralyzed|confused)\b/.test(t)) {
+    const holder = ctx.pokemon ?? ctx.chosenPokemon ?? player.active
+    if (!holder) return false
+    if (/poisoned/.test(t)) return holder.status.poisoned
+    if (/burned/.test(t)) return holder.status.burned
+    if (/asleep/.test(t)) return holder.status.asleep
+    if (/paralyzed/.test(t)) return holder.status.paralyzed
+    if (/confused/.test(t)) return holder.status.confused
+  }
   if (/the pok[eé]mon this card is attached to/.test(t)) {
     const holder = ctx.pokemon ?? player.active
     if (!holder) return false
@@ -8572,7 +8888,7 @@ function criterionPredicate(state: BattleState, side: BattleSide, phrase: string
       return true
     }
   })
-  return (card: BattleCard) => matchers.every((matcher) => matcher(card))
+  return (card: BattleCard) => (combo ? matchers.some((matcher) => matcher(card)) : matchers.every((matcher) => matcher(card)))
 }
 
 function chooseEffectTarget(
@@ -8630,21 +8946,20 @@ function passiveHpBonusFor(state: BattleState, side: BattleSide, pokemon: Battle
   let bonus = 0
   for (const entry of passiveRuleTexts(state)) {
     const text = entry.text
-    const appliesHolder = entry.pokemon === pokemon || /the pok[eé]mon this card is attached to/.test(text.toLowerCase())
-    const globalToSide = entry.side === side || /both yours and your opponent|each pok[eé]mon in play|both players/.test(text.toLowerCase())
-    if (!appliesHolder && !globalToSide) continue
+    const lower = text.toLowerCase()
     const holder = entry.pokemon
-    if (holder && entry.pokemon !== pokemon) {
-      const activeOnly = /as long as this pok[eé]mon is your active|this pok[eé]mon is your active/.test(text.toLowerCase())
-      if (activeOnly && state.players[entry.side].active !== holder) continue
-      if (!holderMatchesRuleText(state, side, pokemon, text) && !/each of your pok[eé]mon|your pok[eé]mon in play|each [a-z]+ pok[eé]mon|your basic pok[eé]mon|your evolved pok[eé]mon|both yours and your opponent|each pok[eé]mon in play/i.test(text)) continue
-    }
-    if (!holder && !entry.stadium) continue
-    const hpMatch = /(?:gets|has) \+(\d+) hp|\+(\d+) hp/.exec(text)
+    const isGlobal = /each of your pok[eé]mon|your pok[eé]mon in play|each [a-z]+ pok[eé]mon|all of your pok[eé]mon|both yours and your opponent|each pok[eé]mon in play|your (?:basic|evolved|stage \d) pok[eé]mon/i.test(lower)
+    if (entry.tool) {
+      if (holder !== pokemon) continue
+    } else if (holder && holder !== pokemon) {
+      if (!isGlobal) continue
+      if (entry.side !== side && !/both|each pok[eé]mon in play|each player/i.test(lower)) continue
+    } else if (!holder && !entry.stadium) continue
+    if (!isGlobal && /this pok[eé]mon|this card is attached to/.test(lower) && holder !== pokemon) continue
+    const hpMatch = /(?:gets|has) \+(\d+) hp|\+(\d+) hp/i.exec(text)
     if (hpMatch) {
       const amount = Number(hpMatch[1] ?? hpMatch[2])
-      const qualifier = /only if|if this|if the|your .*? pok[eé]mon|[a-z]+ pok[eé]mon in play/i.test(text)
-      if (!qualifier || holderMatchesRuleText(state, side, pokemon, text) || /each of your|your pok[eé]mon in play|both yours and your opponent|each pok[eé]mon in play/i.test(text)) bonus += amount
+      if (hpBonusQualifierMatches(text, card)) bonus += amount
     }
     const perEnergy = /(?:gets|has) \+(\d+) hp for each ([^.]*?)(?:energy|card)/i.exec(text)
     if (perEnergy) {
@@ -8694,7 +9009,7 @@ function executeAttack(
   if (active.lockedAttackName && active.lockedAttackTurn === state.turn && chosen.name === active.lockedAttackName) {
     throw new Error(`${chosen.name} cannot be used this turn`)
   }
-  if (!canPayCost(active.energy, chosen.cost, state.cards, attacker)) throw new Error('not enough Energy for that attack')
+  if (!canPayCost(active.energy, chosen.cost, state.cards, attacker, state)) throw new Error('not enough Energy for that attack')
   if (active.attackFlinchNext) {
     const heads = coinFlip(state, side, `${attacker.name} attack check`)
     active.attackFlinchNext = false
@@ -8727,17 +9042,11 @@ function executeAttack(
     if (preventsAttackEffects(state, foeActive)) {
       logAttackEffectPrevented(state, side, foeActive, chosen.name)
     } else {
-      const foeCard = cardOf(state, foeActive)
       for (const tool of foeActive.tools) {
-        const bonus = toolHpBonus(state, tool, foeCard)
-        if (bonus > 0) {
-          const damage = Math.max(0, foeActive.maxHp - foeActive.hp)
-          foeActive.maxHp = Math.max(10, foeActive.maxHp - bonus)
-          foeActive.hp = Math.max(0, foeActive.maxHp - damage)
-        }
         state.players[foeSide].discard.push(tool)
       }
       foeActive.tools = []
+      refreshPassiveHp(state, foeSide)
       log(state, side, 'discard-tools', { target: foeActive.cardId })
     }
   }
@@ -8805,6 +9114,10 @@ function executeAttack(
       if (foeActive.preventAllNext) finalDamage = 0
       if (foeActive.preventBasicNext && isBasicPokemon(attacker)) finalDamage = 0
       if (hasAbilityName(state, foeActive, 'Well-Baked Body') && !abilitySuppressed(state, foeSide, foeActive) && attackerType === 'Fire') finalDamage = 0
+      if (foeActive.hp === foeActive.maxHp && finalDamage >= foeActive.hp && hasFullHpKnockoutPrevention(state, foeSide, foeActive)) {
+        finalDamage = Math.max(0, foeActive.hp - 10)
+        log(state, foeSide, 'ability-survive', { pokemon: foeActive.cardId, remaining: 10 })
+      }
       foeActive.hp = Math.max(0, foeActive.hp - finalDamage)
     }
   }
@@ -8828,19 +9141,13 @@ function executeAttack(
     active.hp = Math.max(0, active.hp - mods.selfDamage)
     log(state, side, 'self-damage', { pokemon: active.cardId, damage: mods.selfDamage })
   }
-  const boomerangIds = active.energy.filter((id) => state.cards[id]?.name === 'Boomerang Energy')
+  const boomerangIds = templeOfSinnohActive(state) ? [] : active.energy.filter((id) => state.cards[id]?.name === 'Boomerang Energy')
   // Attack effects that trigger only if damage was dealt are still printed
   // effects on the attack; apply them after the hit.
   applyAttackText(state, side, active, foeActive, chosen, () => {
     // Defender retaliation abilities, tools and Energy (even if knocked out).
     if (finalDamage > 0 || instantKo) {
-      if (hasAbilityName(state, foeActive, 'Counterattack Quills') && !abilitySuppressed(state, foeSide, foeActive)) {
-        placeDamageCountersOn(state, foeSide, active, 3, 'Counterattack Quills')
-      }
-      if (hasTool(state, foeActive, 'sv1-193')) {
-        placeDamageCountersOn(state, foeSide, active, 2, 'Rocky Helmet')
-      }
-      if (hasSpecialEnergy(state, foeActive, 'Spiky Energy')) {
+      if (!templeOfSinnohActive(state) && hasSpecialEnergy(state, foeActive, 'Spiky Energy')) {
         placeDamageCountersOn(state, foeSide, active, 2, 'Spiky Energy')
       }
       triggerOnDamagedByAttack(state, foeSide, foeActive, active)
@@ -8870,8 +9177,7 @@ function damageForAttackReduction(
 ): number {
   let reduction = defender.reduceNext
   if (hasAbilityName(state, defender, 'Exoskeleton') && !abilitySuppressed(state, otherSide(attackerSide), defender)) reduction += 20
-  if (hasTool(state, defender, 'sv1-192') && cardOf(state, defender).types.includes('Fighting')) reduction += 30
-  if (cardOf(state, defender).types.includes('Fighting') && hasSpecialEnergy(state, defender, 'Rocky Fighting Energy')) reduction += 30
+  if (cardOf(state, defender).types.includes('Fighting') && hasSpecialEnergy(state, defender, 'Rocky Fighting Energy') && !templeOfSinnohActive(state)) reduction += 30
   if (hasAbilityName(state, defender, 'Well-Baked Body') && !abilitySuppressed(state, otherSide(attackerSide), defender) && attackerType === 'Fire') reduction += 999
   reduction += passiveDamageReductionFor(state, otherSide(attackerSide), defender, attackerSide, attacker, attackerType)
   void attacker

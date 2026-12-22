@@ -79,16 +79,19 @@ export function abilityIsRepeatableText(text: string | null | undefined): boolea
 }
 
 export function abilityIsActiveText(text: string | null | undefined): boolean {
-  const t = normalizeRuleText(text)
-  if (!t) return false
+  const raw = normalizeRuleText(text)
+  if (!raw) return false
+  // Abilities with a printed use cost put the cost first (Kirlia, Radiant
+  // Greninja and similar cards): check the timing sentence that follows.
+  const t = raw.replace(/^You must [^.]*? in order to use this Ability\.\s*/i, '').trim() || raw
   // Triggered abilities that happen on play, evolve, attach or damage are not
   // clickable even when they also say "Once during your turn".
-  if (/^(?:Once during your turn[^.]*?,\s*)?(?:when|whenever) (?:you play this Pok[eé]mon from your hand|this Pok[eé]mon (?:is|would be|moves|retreats)|you attach|an Energy|you evolve|this Pok[eé]mon evolves)/i.test(t)) return false
+  if (/^(?:Once during your (?:first )?turn[^.]*?,\s*)?(?:when|whenever) (?:you play this Pok[eé]mon from your hand|this Pok[eé]mon (?:is|would be|moves|retreats)|you attach|an Energy|you evolve|this Pok[eé]mon evolves)/i.test(t)) return false
   // Triggered and always-on rules run from their hooks, not a click.
   if (/^(?:When|Whenever|If this Pokémon is|If any damage|Any damage done|Prevent all|As long as|Your |Each |The |This Pokémon (?:takes|can't|is not|has no)|Damage done|Attacks used|Benched|All )/i.test(t)) {
     if (!/^(?:Once|As often as|At any time|During your turn)/i.test(t)) return false
   }
-  if (/^(?:Once during your turn|As often as you (?:like|would like) during your turn|At any time during your turn|During your turn, you may|Once during your turn \(before your attack\)|Once during your turn, (?:if|when)|Once during your turn, you may)/i.test(t)) {
+  if (/^(?:Once during your (?:first )?turn|As often as you (?:like|would like) during your turn|At any time during your turn|During your turn, you may|Once during your turn \(before your attack\)|Once during your turn, (?:if|when)|Once during your turn, you may)/i.test(t)) {
     return true
   }
   // Pokémon Powers that work from the Bench or Active Spot on your turn.

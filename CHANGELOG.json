@@ -1,15 +1,33 @@
 {
  "entries": [
   {
+   "version": "1.1.10",
+   "date": "2026-12-22",
+   "title": "Cards that keep their word",
+   "highlights": [
+    "Iono, Super Rod, Earthen Vessel, Ultra Ball and more now resolve with their printed costs, counts and card types.",
+    "Stadium, Tool and Ability rules now apply at the right time, from Bench limits and HP bonuses to Temple of Sinnoh and Wave Veil.",
+    "Fixed double retaliation damage from Counterattack Quills and Rocky Helmet, and attacks that hit two of your opponent's Pokémon.",
+    "An outcome test suite now checks what cards actually do against their printed text, including control cases."
+   ],
+   "features": [
+    "Iono now has each player put their hand on the bottom of their deck and draw for each of their own remaining Prize cards, including the case where neither player had cards to bottom. Super Rod now recovers any combination of up to 3 Pokémon and Basic Energy from the discard pile, not only one type.",
+    "Earthen Vessel now discards another card from your hand as its cost, then searches 2 Basic Energy cards. Ultra Ball, Secret Box and other cards with a discard-to-play condition pay that cost once before resolving, and Radiant Greninja's Concealed Cards still draws 2 after discarding its Energy.",
+    "Abilities are recognized with their printed costs and timing: Kirlia's Refinement, Radiant Greninja's Concealed Cards, Squawkabilly ex's Squawk and Seize (first turn only, once) and other costed or first-turn Abilities work, while Path to the Peak removes Abilities only from Rule Box Pokémon.",
+    "Stadium and Tool rules now apply dynamically: Collapsed Stadium enforces a 4-Pokémon Bench limit when played, Jamming Tower turns off Tools already in play, Grand Tree evolves a Basic with a Stage 1 from the deck and then offers the Stage 2, and Temple of Sinnoh makes Special Energy provide only Colorless while suppressing their other effects, including Double Turbo Energy's attack penalty.",
+    "HP and damage modifiers now use the card text instead of card-specific hardcoding: Bravery Charm, Hero's Cape, Ancient Booster Energy Capsule and other HP Tools apply once; Air Balloon reduces Retreat Cost; Choice Belt, Maximum Belt, Defiance Band, Vitality Band and similar Tools only add damage when their printed conditions are met.",
+    "Retaliation and protection effects no longer double up: Counterattack Quills and Rocky Helmet place their damage counters once, Sturdy leaves a full-HP Pokémon at 10 HP, Exoskeleton reduces damage by 20, and Well-Baked Body prevents Burn and all damage from Fire attackers.",
+    "Wave Veil now prevents all attack damage to the owner's Benched Pokémon, including multi-target attacks such as Moonlight Shuriken, while the same attack still damages the Bench without Wave Veil. Attacks that hit 2 or 3 of your opponent's Pokémon now choose different targets.",
+    "Technical Machine: Evolution grants its own attack and is discarded at the end of the turn, and Exp. Share moves a Basic Energy to the holder when the Active Pokémon is Knocked Out. Dark Patch, Max Potion, Escape Rope, Marnie and the tested search and Energy Trainers now match their printed results in battle tests.",
+    "Complex card text still uses the clause-by-clause reader. When a card needs a rare target sequence the engine cannot fully reproduce, it picks a simple choice and notes the simplification in the battle log."
+   ]
+  },
+  {
    "version": "1.1.9",
    "date": "2026-12-22",
    "title": "Every Trainer and Ability in play",
    "highlights": [
-    "Every Trainer, Stadium, Tool and Ability in the card pool now plays from its printed text in TCG Battle.",
-    "Passive and triggered Abilities now apply automatically, from damage bonuses and cuts to search and protection effects.",
-    "Pokémon Tools and Technical Machines now attach and grant their own attacks, including Tool-only attacks.",
-    "Fossil Trainer cards play as Basic Pokémon, and knockouts on a Fossil take no Prize card.",
-    "Complex card texts are interpreted clause by clause, with simple choices where the wording needs a rare target sequence."
+    "Every Trainer, Stadium, Tool and Ability in the card pool now plays from its printed text in TCG Battle."
    ],
    "features": [
     "Trainer, Stadium, Pokémon Tool, Technical Machine and Ability cards are no longer turned off as unsupported in TCG Battle. Every card in the catalogue now runs from its printed text, with the card's own handler still used first where one exists.",
