@@ -25,5 +25,18 @@ prof-*.cjs
 # downloaded build tooling (build-exe.sh re-fetches UPX on demand)
 tools/
 
+# Android build output and generated Capacitor web assets
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+
+# Android signing secrets (keep the release key out of git)
+android/keystore/
+android/keystore.properties
+
 # Freebuff workspace metadata
 .freebuff/

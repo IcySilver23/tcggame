@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { markCatalogChanged } from './lib/derived-cache'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { variantTag } from '../src/variant-label'
 import { db, getMeta, setMeta, getSetting, setSetting, logActivity, nowIso } from './lib/db'
@@ -122,6 +123,7 @@ declare const __TCGLIFE_VERSION__: string | undefined
 import pkg from '../package.json'
 import * as notify from './services/notify'
 const APP_VERSION: string = typeof __TCGLIFE_VERSION__ !== 'undefined' ? __TCGLIFE_VERSION__ : (pkg as { version: string }).version
+const MOBILE = process.env.TCGLIFE_MOBILE === '1'
 
 // ---------------------------------------------------------------------------
 // Bootstrap
@@ -445,12 +447,19 @@ app.get('/api/packart', async (c) => {
 
 app.get('/api/changelog', (c) => c.json({ current: APP_VERSION, entries: CHANGELOG }))
 
+// Tells the page whether a desktop server is present. On a phone-only install
+// this route answers with the app shell, so the page starts its local worker.
+app.get('/api/ping', (c) => c.json({ ok: true, runtime: 'tcg-life-server', mobile: MOBILE }))
+
 // In-place updates from the GitHub release page (or a newer setup in
 // Downloads). The check is read-only and cached; apply downloads the release's
 // installer, launches a detached helper and then exits so the setup can replace
 // this exe. The next launch reads the marker in %LOCALAPPDATA%\TCGLife and opens
 // What's New by itself.
-app.get('/api/update', async (c) => c.json(await updater.checkForUpdate(APP_VERSION)))
+app.get('/api/update', async (c) => {
+  if (MOBILE) return c.json({ currentVersion: APP_VERSION, available: false, justUpdated: null, canSelfUpdate: false })
+  return c.json(await updater.checkForUpdate(APP_VERSION))
+})
 
 app.post('/api/update/apply', async (c) => {
   const body = await c.req.json<{ version?: string }>().catch(() => ({}) as { version?: string })
@@ -2739,7 +2748,7 @@ setInterval(() => {
   try { liveshopping.sdMicroTick() } catch (e) { console.error('[live] sd micro-tick:', e instanceof Error ? e.message : e) }
   // The stream's live lot runs on the same heartbeat: bids land, the hammer falls.
   try { streaming.streamLotTick() } catch (e) { console.error('[stream] lot tick:', e instanceof Error ? e.message : e) }
-}, 2_500).unref()
+}, 2_500).unref?.()
 
 app.post('/api/tournaments/join', async (c) => {
   const body = await c.req.json<{ size: number }>()
@@ -3257,6 +3266,7 @@ app.get('/api/settings', (c) => {
     quota: market.refreshSimulatedMarket().quota,
     tcgcsv: tcgcsv.tcgcsvStatus(),
     benchmark: benchmarkStatus(),
+    mobile: { urls: mobileAccessUrls() },
     dataSources: [
       { name: 'pokemontcg.io API v2', role: 'Card identity, sets, images, TCGplayer & Cardmarket prices', url: 'https://pokemontcg.io' },
       { name: 'TCGplayer', role: 'USD market prices (via pokemontcg.io)', url: 'https://tcgplayer.com' },
@@ -3345,7 +3355,7 @@ if (process.env.TCGLIFE_PARENT_PID) {
       console.log('[server] parent window gone — exiting')
       process.exit(0)
     }
-  }, 4000).unref()
+  }, 4000).unref?.()
 }
 
 ensureGameState()
@@ -3406,7 +3416,7 @@ streaming.recoverOrphanStreams()
 breaks.settleOrphanBreaks()
 streaming.backfillFollowersGain()
 sealed.ensureSealedTable()
-sealed.startSealedBackfill()
+if (!MOBILE) sealed.startSealedBackfill()
 // VIS-6: rebuild the trade-offer bell from live pending offers and clear old
 // stacked trade notices before the UI reads the list.
 notify.syncTradeOffers()
@@ -3415,7 +3425,7 @@ notify.syncTradeOffers()
 shelfEv.scheduleShelfEvCheck('boot')
 // Real pack wrapper art: match TCGplayer's sealed catalog to our generated
 // pack_products (one fetch per unmatched set — after that, only new sets).
-setTimeout(() => {
+if (!MOBILE) setTimeout(() => {
   tcgcsv.syncPackArt()
     .then((r) => { if (r.matched > 0) console.log(`[tcgcsv] pack art: ${r.matched} product image(s) matched`) })
     .catch((e) => console.warn('[tcgcsv] pack art sync failed:', e instanceof Error ? e.message : e))
@@ -3444,8 +3454,10 @@ setTimeout(() => market.tick(), 4_000)
 // without hammering — see services/benchmark.ts). The portfolio's benchmark
 // chart and what-if panel read this cache; real closes first, the labeled
 // ~10%/yr model when the feed is dry.
-setTimeout(() => refreshBenchmarkCache().then((r) => console.log(String.raw`[benchmark] boot refresh: ${r.fetched} closes, covered=${r.covered}`)).catch((e) => console.error(String.raw`[benchmark] boot refresh failed:`, e instanceof Error ? e.message : e)), 14_000)
-setInterval(() => refreshBenchmarkCache().catch((e) => console.error('[benchmark] refresh failed:', e instanceof Error ? e.message : e)), 6 * 3600_000)
+if (!MOBILE) {
+  setTimeout(() => refreshBenchmarkCache().then((r) => console.log(String.raw`[benchmark] boot refresh: ${r.fetched} closes, covered=${r.covered}`)).catch((e) => console.error(String.raw`[benchmark] boot refresh failed:`, e instanceof Error ? e.message : e)), 14_000)
+  setInterval(() => refreshBenchmarkCache().catch((e) => console.error('[benchmark] refresh failed:', e instanceof Error ? e.message : e)), 6 * 3600_000)
+}
 
 // Weekly catalog delta-sync: pull new sets + cards from pokemontcg.io so the
 // catalog stays current as releases drop. The weekly check runs shortly after
@@ -3460,20 +3472,23 @@ async function maybeWeeklyCatalogDelta() {
     console.error('[sync] weekly catalog delta failed (will retry next interval):', err instanceof Error ? err.message : err)
   }
 }
-setTimeout(maybeWeeklyCatalogDelta, 30_000)
-setInterval(maybeWeeklyCatalogDelta, 24 * 3600_000)
+if (!MOBILE) {
+  setTimeout(maybeWeeklyCatalogDelta, 30_000)
+  setInterval(maybeWeeklyCatalogDelta, 24 * 3600_000)
+}
 
 // External price backfill: re-price unpriced cards from the free TCGplayer
 // mirror, then PriceCharting/eBay within their daily quotas — shortly after
 // boot. When the quotas are out, unpriced cards get clearly-labeled simulated
 // market prices until the quotas reset.
-setTimeout(() => pricesources.autoStartPriceBackfill(), 12_000)
+if (!MOBILE) setTimeout(() => pricesources.autoStartPriceBackfill(), 12_000)
 
 // The simulated market (the fallback tier for cards with no live quote) drifts
 // once per game day from services/pricetick.ts — real rows always outrank
 // simulated ones in resolvePrice, so a fresh day never blanks the market.
 
-sync.startSyncLoop()
+if (!MOBILE) sync.startSyncLoop()
+
 
 // ---------------------------------------------------------------------------
 // Packaged/single-exe mode: when a built SPA (dist/) sits next to the app root,
@@ -3492,10 +3507,22 @@ const DIST_DIR = path.join(APP_ROOT, 'dist')
 const INDEX_HTML = path.join(DIST_DIR, 'index.html')
 const HAS_SPA = fs.existsSync(INDEX_HTML)
 
+// Addresses a phone on the same Wi-Fi can open. The server listens on all
+// interfaces so the game is reachable from Android and iPhone browsers.
+function mobileAccessUrls(): string[] {
+  const ips = new Set<string>()
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const addr of list ?? []) {
+      if (!addr.internal && (addr.family === 'IPv4' || String(addr.family) === '4')) ips.add(addr.address)
+    }
+  }
+  return [...ips].map((ip) => `http://${ip}:${PORT}/`)
+}
+
 if (HAS_SPA) {
   const MIME: Record<string, string> = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
-    '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+    '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
     '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2',
   }
   app.get('*', (c) => {
@@ -3503,9 +3530,13 @@ if (HAS_SPA) {
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '')
     const file = path.join(DIST_DIR, rel)
     if (file.startsWith(DIST_DIR) && rel && fs.existsSync(file) && fs.statSync(file).isFile()) {
-      return c.body(fs.readFileSync(file), 200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream' })
+      const ext = path.extname(file).toLowerCase()
+      return c.body(fs.readFileSync(file), 200, {
+        'Content-Type': MIME[ext] ?? 'application/octet-stream',
+        ...(rel === 'sw.js' || rel === 'manifest.webmanifest' || ext === '.html' ? { 'Cache-Control': 'no-cache' } : {}),
+      })
     }
-    return c.body(fs.readFileSync(INDEX_HTML), 200, { 'Content-Type': 'text/html; charset=utf-8' })
+    return c.body(fs.readFileSync(INDEX_HTML), 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })
   })
 }
 
@@ -3517,11 +3548,13 @@ function openBrowser(url: string) {
   })
 }
 
-serve({ fetch: app.fetch, port: PORT }, (info: { port: number }) => {
+serve({ fetch: app.fetch, port: PORT, hostname: process.env.TCGLIFE_HOST || '0.0.0.0' }, (info: { port: number }) => {
   console.log(`[server] TCG Life API listening on http://localhost:${info.port} (v${APP_VERSION})`)
   if (HAS_SPA) {
     const url = `http://localhost:${info.port}/`
     console.log(`[server] Game UI: ${url}`)
+    const phoneUrls = mobileAccessUrls()
+    if (phoneUrls.length > 0) console.log(`[server] On your phone (same Wi-Fi): ${phoneUrls.join(', ')}`)
     // Auto-open the browser in packaged mode.
     openBrowser(url)
   }

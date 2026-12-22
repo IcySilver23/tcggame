@@ -556,6 +556,7 @@ export const api = {
       tcgcsv: { lastSync: string | null; lastAttempt: string | null }
       benchmark: { rows: number; oldestDay: string | null; newestDay: string | null; covered: boolean; lastFetchAt: string | null; lastSuccessAt: string | null; lastHost: 'query1' | 'query2' | null; mode: 'real' | 'model' }
       delta: import('./api').CatalogDeltaStatus
+      mobile: { urls: string[] }
       dataSources: { name: string; role: string; url: string }[]
     }>('/api/settings'),
   catalogDelta: () => req<import('./api').CatalogDeltaStatus>('/api/sync/delta'),

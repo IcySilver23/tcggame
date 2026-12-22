@@ -5,6 +5,9 @@ import { THEMES, useStore } from '../store'
 import { EmptyState, fmtDate, fmtUsd, LoadFailure } from '../components'
 import { fmtGameDayKey } from '../format'
 import { uiSound } from '../audio'
+import { getPwaInstallState, isAndroidDevice, isIosDevice, isIosSafari, isNativeApp, promptPwaInstall, reloadToLatestApp, subscribePwaInstall } from '../pwa'
+import { isLocalBackend } from '../mobile/backend'
+import { checkForHostedUpdate, type HostedUpdate } from '../appUpdate'
 import { Icon } from '../ui/icons'
 
 type SettingsData = Awaited<ReturnType<typeof api.settings>>
@@ -58,6 +61,40 @@ export function SettingsView() {
   const [backups, setBackups] = useState<SaveBackupRow[] | null>(null)
   const [lastBackupDay, setLastBackupDay] = useState<string | null>(null)
   const [shopInfo, setShopInfo] = useState<{ rent: number; tierLabel: string } | null>(null)
+  const [install, setInstall] = useState(getPwaInstallState())
+  const [installing, setInstalling] = useState(false)
+  const nativeAndroid = isNativeApp() && isAndroidDevice()
+  const hostedPhoneApp = nativeAndroid || (!isNativeApp() && isIosDevice() && isLocalBackend() && install.standalone)
+  const [appVersion, setAppVersion] = useState<string | null>(null)
+  const [updateCheck, setUpdateCheck] = useState<'idle' | 'checking' | 'latest' | 'available' | 'error'>('idle')
+  const [hostedUpdate, setHostedUpdate] = useState<HostedUpdate | null>(null)
+  const [updatingApp, setUpdatingApp] = useState(false)
+  useEffect(() => subscribePwaInstall(() => setInstall(getPwaInstallState())), [])
+  useEffect(() => {
+    if (!hostedPhoneApp) return
+    api.changelogSummary().then((r) => setAppVersion(r.current)).catch(() => {})
+  }, [hostedPhoneApp])
+  const checkUpdate = async () => {
+    setUpdateCheck('checking')
+    try {
+      const next = await checkForHostedUpdate()
+      setHostedUpdate(next)
+      setUpdateCheck(next ? 'available' : 'latest')
+    } catch {
+      setUpdateCheck('error')
+    }
+  }
+  const applyIosUpdate = async () => {
+    if (updatingApp) return
+    setUpdatingApp(true)
+    await reloadToLatestApp()
+  }
+  const installApp = async () => {
+    setInstalling(true)
+    const outcome = await promptPwaInstall()
+    setInstalling(false)
+    if (outcome === 'accepted') toast('TCG Life installed on this device', 'good')
+  }
   // Live numbers for the pace panel — your actual rent and your last snapshot
   // moment, so the table shows YOUR day rather than a generic one.
   useEffect(() => {
@@ -353,6 +390,101 @@ export function SettingsView() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="panel mt14" id="phone-install">
+        <h2><span className="icon-label"><Icon name="smartphone" size={16} /> Play on your phone</span></h2>
+        {isLocalBackend() ? (
+          <p className="small muted mb14">
+            TCG Life is running fully on this device. Your cards, cash and progress are saved in this browser or
+            home-screen app, so you do not need a computer.
+          </p>
+        ) : (
+          <p className="small muted mb14">
+            TCG Life works in Chrome on Android and Safari on iPhone. Your phone plays the same save as this computer,
+            so keep the game running here and connect both devices to the same Wi-Fi. You can also open the hosted
+            game directly on your phone to play without a computer.
+          </p>
+        )}
+        {install.standalone ? (
+          hostedPhoneApp ? (
+            <div className="row pwa-install-row">
+              <p className="small" style={{ margin: 0 }}>
+                You are playing in the installed app{appVersion ? ` (version ${appVersion})` : ''}.
+              </p>
+              <button type="button" className="icon-label" onClick={checkUpdate} disabled={updateCheck === 'checking'}>
+                <Icon name="download" size={14} /> {updateCheck === 'checking' ? 'Checking…' : 'Check for update'}
+              </button>
+              {updateCheck === 'latest' && <span className="small muted">You have the latest version.</span>}
+              {updateCheck === 'error' && <span className="small muted">Could not check for updates. Try again later.</span>}
+              {updateCheck === 'available' && hostedUpdate && (
+                <>
+                  <span className="small muted">Version {hostedUpdate.latest} is available.</span>
+                  {nativeAndroid ? (
+                    <a className="ui-btn ui-btn-primary icon-label" href={hostedUpdate.apkUrl}>
+                      <Icon name="download" size={14} /> Download APK
+                    </a>
+                  ) : (
+                    <button type="button" className="primary icon-label" onClick={applyIosUpdate} disabled={updatingApp}>
+                      <Icon name="download" size={14} /> {updatingApp ? 'Updating…' : 'Update now'}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <p className="small">You are playing in the installed app.</p>
+          )
+        ) : isAndroidDevice() && isLocalBackend() ? (
+          <div className="row pwa-install-row">
+            <a
+              className="ui-btn ui-btn-primary icon-label"
+              href="/TCG-Life-Android.apk"
+              download="TCG-Life-Android.apk"
+            >
+              <Icon name="download" size={14} /> Download APK
+            </a>
+            <span className="small muted">Downloads the Android app file. Open it to install TCG Life like any app.</span>
+          </div>
+        ) : install.canInstall ? (
+          <div className="row pwa-install-row">
+            <button className="primary icon-label" onClick={installApp} disabled={installing}>
+              <Icon name="download" size={14} /> {installing ? 'Opening install…' : 'Download app'}
+            </button>
+            <span className="small muted">Adds a home-screen icon and opens without browser controls, like an app.</span>
+          </div>
+        ) : install.ios ? (
+          <p className="small">
+            {isIosSafari() ? (
+              <>
+                On iPhone or iPad: tap <b>Share</b> in Safari, tap <b>Add to Home Screen</b>, then tap <b>Add</b>.
+                TCG Life then opens from your home screen with the full game and checks for updates.
+              </>
+            ) : (
+              <>
+                On iPhone or iPad: open this page in <b>Safari</b> first, then tap <b>Share</b>, <b>Add to Home Screen</b>, and <b>Add</b>.
+              </>
+            )}
+          </p>
+        ) : (
+          <p className="small">
+            On Android: open the browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.
+            The full app install is offered when this page is opened over HTTPS or on the computer itself.
+          </p>
+        )}
+        {(data?.mobile?.urls?.length ?? 0) > 0 && (
+          <div className="pwa-urls">
+            <div className="faint small mb8">OPEN THIS ADDRESS ON YOUR PHONE</div>
+            {data!.mobile.urls.map((url) => (
+              <a key={url} className="pwa-url" href={url} target="_blank" rel="noreferrer">{url}</a>
+            ))}
+            {!isLocalBackend() && (
+              <div className="faint small mt8">
+                If the address does not open, allow TCG Life through the computer firewall and check that both devices use the same Wi-Fi.
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="panel mt14">

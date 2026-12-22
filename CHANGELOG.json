@@ -1,14 +1,128 @@
 {
  "entries": [
   {
+   "version": "1.0.11",
+   "date": "2026-12-21",
+   "title": "iPhone updates made easy",
+   "highlights": [
+    "The iPhone home-screen app now checks for a newer version at startup and shows an Update available banner with an Update now button.",
+    "Settings shows your iPhone app version and has a Check for update button that reloads the app when a newer version is out.",
+    "The iPhone install steps are clearer, and the home-screen app loads the new game files and card catalogue when it updates."
+   ],
+   "features": [
+    "The iPhone and iPad home-screen app now has the same update check as the Android app. At launch it reads the hosted version file; when a newer version is out, a banner shows the new version and an Update now button.",
+    "Update now clears the old stored app files, reloads TCG Life, and loads the newest game files and card catalogue. Your save, cards, and settings stay on your device.",
+    "Settings shows the installed app version and a Check for update button. It says when you have the latest version, or shows the newer version with an Update now button.",
+    "The iPhone and iPad install steps now list each tap in order: Share, Add to Home Screen, then Add. If the page is open outside Safari, the steps say to open it in Safari first.",
+    "The home-screen app still installs through Safari Add to Home Screen because Apple does not allow app install from a downloaded file. It plays the full phone-only game with the same cards, cash, progress, and features as the Android app. The check needs an internet connection and stays quiet when the version file cannot be reached. The Android app and desktop game are unchanged."
+   ]
+  },
+  {
+   "version": "1.0.10",
+   "date": "2026-12-21",
+   "title": "Android update check",
+   "highlights": [
+    "The Android app now checks for a newer version at startup and shows an Update available banner with a Download APK link."
+   ],
+   "features": [
+    "When the Android app starts, it reads a small version file from the download site. If that file lists a newer version than the installed app, a banner appears with the new version and a Download APK button.",
+    "The Download APK button opens the hosted TCG-Life-Android.apk in your browser so Android downloads it. Install the new APK over the old app to update and keep your save.",
+    "In Settings, the installed app panel shows the current version and a Check for update button. It says when you have the latest version, or shows the newer version with a Download APK link.",
+    "The check needs an internet connection and keeps running quietly if the version file cannot be reached. The website, iPhone and iPad steps, and desktop game are unchanged."
+   ]
+  },
+  {
+   "version": "1.0.9",
+   "date": "2026-12-21",
+   "title": "One tap for the Android app",
+   "highlights": [
+    "The Android download button on the website now downloads the APK file directly instead of opening the browser install prompt."
+   ],
+   "features": [
+    "On Android phones and tablets, the Download TCG Life banner and the Settings button now link straight to the Android app file. Tapping the button starts the APK download; the browser install prompt is no longer used on Android.",
+    "After the download finishes, open the TCG Life file and allow installs from your browser when Android asks. The app then opens from your home screen with the same phone-only game and save.",
+    "The download sends the APK as an attachment named TCG-Life-Android.apk, so the browser saves the file instead of opening it. The Android app is now version 1.0.9 so its version matches the website, and installing it over 1.0.8 keeps the save.",
+    "iPhone and iPad are unchanged and still show the Safari Add to Home Screen steps. Desktop play is unchanged."
+   ]
+  },
+  {
+   "version": "1.0.8",
+   "date": "2026-12-21",
+   "title": "Install TCG Life for Android",
+   "highlights": [
+    "TCG Life now has a direct Android app download: tap the app link, allow install from this source, and open the game from your home screen."
+   ],
+   "features": [
+    "You can download the Android app file directly on your phone and install it without a computer. Android asks you to allow installs from the browser or file app the first time; after that, the game installs like any other app.",
+    "The Android app is the same phone-only game inside a standard app wrapper. It carries its own card catalogue and starts the game server inside the app, so it opens from the home screen and does not need the website or a desktop server.",
+    "The app has the TCG Life icon and splash screen, opens full screen, and hides the browser download banner and install button because it is already installed. Settings says you are playing in the installed app.",
+    "Your cash, cards and progress are saved in the app on the phone. Installing a newer version over an older one keeps that save. This is a separate save from the desktop game and from the phone browser version.",
+    "Works on Android 5.1 and newer. Card artwork still loads from the online card image service, so card pictures need an internet connection; the card data and game itself stay on the phone.",
+    "iPhone and iPad keep the Safari Add to Home Screen install, because Apple does not allow direct app installation from a web download."
+   ]
+  },
+  {
+   "version": "1.0.7",
+   "date": "2026-12-21",
+   "title": "Download it and play",
+   "highlights": [
+    "TCG Life now installs like an app: open the page on your phone and tap Download app on Android, or follow the Add to Home Screen steps on iPhone."
+   ],
+   "features": [
+    "The phone game now shows a Download TCG Life banner on phones and tablets. On Android, Download app opens the browser's own install prompt and adds TCG Life to your home screen. On iPhone and iPad, the banner shows the Share then Add to Home Screen steps that Safari requires; browsers do not let a web page install itself there.",
+    "Installed TCG Life opens full screen from its home-screen icon with no browser controls, and its save stays in the app on the device. Settings keeps the same Download app button for later.",
+    "The bundled card catalogue is now stored compressed and unpacked on the phone. The first load downloads about 5 MB for the catalogue instead of 30 MB, and the service worker keeps the compressed copy for later launches.",
+    "The phone game still runs its own game server and SQLite save inside the browser worker, with no computer needed after the page is opened. Desktop play is unchanged."
+   ]
+  },
+  {
+   "version": "1.0.6",
+   "date": "2026-12-21",
+   "title": "The whole game, on your phone",
+   "highlights": [
+    "TCG Life can now run fully on your phone: the game server, card catalogue and your save live in the browser or home-screen app, with no computer needed."
+   ],
+   "features": [
+    "The full game now runs inside the phone browser. Card data, prices, packs, decks, TCG Battle, grading, the shop and every other system are served by a built-in copy of the game server, stored on the device with IndexedDB. No computer, account or network connection is needed after the first load.",
+    "The card catalogue downloads once on the first run and is saved with your game so later launches start faster and work offline.",
+    "The game now saves to the phone in the background and when you leave the app. Closing the tab or app keeps your cash, collection and progress.",
+    "When the page is opened from the desktop app, it still uses the desktop save and server as before. When no desktop server answers, it starts the on-device server by itself.",
+    "The phone build leaves out computer-only tasks: automatic catalog and price downloads, desktop updates, and rolling save backups are off. The game uses the bundled card catalogue and simulated market. Foil shine that needs a server image copy falls back to plain card artwork."
+   ]
+  },
+  {
+   "version": "1.0.5",
+   "date": "2026-12-21",
+   "title": "Play on your phone",
+   "highlights": [
+    "TCG Life now fits Android and iPhone screens, with safe-area spacing, larger touch controls and fields that do not zoom on iPhone."
+   ],
+   "features": [
+    "The game has a phone layout for Android and iPhone browsers: safe spacing around notches and home bars, larger touch targets, and 16px form fields so Safari does not zoom in when you tap one.",
+    "TCG Life can be installed to the home screen as a web app. It has its own icon and name, opens full screen, and includes shortcuts to TCG Battle and the Pack Shop. The app shell and static files are cached so the app opens faster; game actions still need the TCG Life server on your computer.",
+    "Settings now has a Play on your phone panel with the local network address to open on a phone on the same Wi-Fi. The computer must stay on and the firewall must allow TCG Life. Browser play works over local Wi-Fi; installing on Android needs a secure HTTPS address, while iPhone can use Safari's Add to Home Screen."
+   ]
+  },
+  {
+   "version": "1.0.4",
+   "date": "2026-12-21",
+   "title": "Decks you can open and play",
+   "highlights": [
+    "Deck products such as Battle Decks, Theme Decks, Rival Battle Decks, Trainer Kits and League Battle Decks now give their full deck when opened."
+   ],
+   "features": [
+    "Deck products now give their full deck when opened: every card in the deck goes into your collection and the deck is saved for TCG Battle. This covers Battle Decks, Theme Decks, Rival Battle Decks, Mega Battle Decks, V Battle Decks, Battle Academy decks, League Battle Decks, the Trainer Kit and promo deck products.",
+    "Two-deck bundles such as the V Battle Deck pairs and the Pokémon GO Mewtwo vs. Melmetal box give both decks, and the Pokémon GO box also gives its additional Trainer cards. The Sun & Moon Trainer Kit combines its two half decks into one playable deck.",
+    "Recorded promo cards that are already part of the deck are not handed out twice. Product descriptions name the saved deck and its source.",
+    "Deck products need room on the shelf for every card in the deck before they open; the shelf overflow policy still applies, so spares can be auto-scrapped under the scrap policy."
+   ]
+  },
+  {
    "version": "1.0.3",
    "date": "2026-12-21",
    "title": "Every promo and pack in the box",
    "highlights": [
-    "Sealed products such as the Eevee Evolutions Premium Collection and the Celebrations Pikachu V-UNION collections now give their promo cards and booster packs when opened.",
-    "Promo collections, tins, blisters and Elite Trainer Boxes now carry their catalogued contents, and the shop lists every promo card inside.",
-    "Where the exact booster mix of a product is not published, a modelled mix is used and stated in the product description.",
-    "Promo products with packs now open with the normal box ceremony, and products without packs stay promo-only."
+    "Sealed products such as the Eevee Evolutions Premium Collection and the Celebrations Pikachu V-UNION collections now give their promo cards and booster packs when opened."
    ],
    "features": [
     "Bug Fixes: Many sealed products sold as promo products gave few or no promos and no booster packs. They now open with their contents: the promo cards they include and the booster packs that come in the box.",

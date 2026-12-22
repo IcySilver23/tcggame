@@ -13,6 +13,7 @@ import { Icon, type IconName } from './ui/icons'
 import { Button, EmptyState, IconButton, ProgressBar, Tooltip } from './ui/components'
 import { ToastStack } from './ui/ToastStack'
 import { ReleaseGift } from './views/ReleaseGift'
+import { AppUpdateBanner, InstallAppBanner } from './ui/InstallPrompt'
 
 // Route-level code splitting (roadmap 16.0): each screen is its own chunk, so
 // the shell, sidebar and day clock paint without waiting on the market, the
@@ -820,6 +821,9 @@ export default function App() {
             </div>
           </div>
         </header>
+
+        {!immersive && <InstallAppBanner />}
+        {!immersive && <AppUpdateBanner />}
 
         {!immersive && activePrimaryDef.sub.length > 0 && (
           <nav className="app-subnav" aria-label={`${activePrimaryDef.label} sections`}>

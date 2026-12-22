@@ -4,6 +4,8 @@ import { valueOf, firstEditionValueOf, round2 } from './market'
 import * as sealed from './sealed'
 import { mixedPackSpec, sealedEvidenceFor } from '../catalog/sealed-evidence'
 import { promoContentsFor } from '../catalog/promo-contents'
+import { preconProductFor } from '../catalog/precon-decks'
+import { listDecks, saveDeck } from './tcgdecks'
 import * as dailydeals from './dailydeals'
 import * as tillgift from './tillgift'
 import * as vault from './vault'
@@ -1325,6 +1327,82 @@ function nameStatesPacks(name: string, packs: number): boolean {
   return new RegExp(`\\b${packs}\\s*-?\\s*packs?\\b`, 'i').test(name)
 }
 
+type DeckAward = { id: number; name: string; cards: number; created: boolean }
+
+// A preconstructed deck product gives away the whole deck, not just its promo
+// card: every card in the saved list goes into the binder and the deck is
+// written to tcg_decks in the same step. The recorded promo card is already
+// part of the deck (or of the box's extra cards), so it is shown on the promo
+// screen but never granted a second time.
+function openDeckProduct(
+  row: { id: number; product_id: string; cost: number; quantity: number },
+  product: { id: string; set_id: string; name: string; kind: string; packs: number | null; release_date: string | null },
+) {
+  const pre = preconProductFor(product.name)
+  if (!pre) throw new Error('No deck is recorded for this product')
+  const promos = promoForProduct(product) ?? []
+  const grantCards = [...pre.decks.flatMap((deck) => deck.cards), ...pre.extras]
+  const have = new Set(grantCards)
+  for (const promo of promos) {
+    if (have.has(promo.cardId)) continue
+    grantCards.push(promo.cardId)
+    have.add(promo.cardId)
+  }
+  if (grantCards.length === 0) throw new Error('No cards are recorded for this product')
+
+  // The whole deck must fit: refuse cleanly (or auto-scrap spares under the
+  // scrap policy) before the stock or the binder changes, so a half-admitted
+  // deck never lands as an unplayable list.
+  const admission = vault.admitRawFor(grantCards.length, 'Deck opening')
+  if (!admission.ok) throw new Error(admission.error)
+
+  const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  const perCardCost = round2(row.cost / grantCards.length)
+  const awards: DeckAward[] = []
+  const tx = db.transaction(() => {
+    if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
+    else db.prepare('DELETE FROM sealed_inventory WHERE id = ?').run(row.id)
+    const add = db.prepare(
+      `INSERT INTO inventory (card_id, variant, condition, quantity, status, acquired_via, cost_basis, acquired_at)
+       VALUES (?, 'normal', 'NM', 1, 'collection', 'deck', ?, ?)`,
+    )
+    for (const cardId of grantCards) add.run(cardId, perCardCost, nowIso())
+    const existing = new Map(listDecks().map((deck) => [deck.name.toLowerCase(), deck]))
+    for (const deck of pre.decks) {
+      const found = existing.get(deck.name.toLowerCase())
+      if (found) {
+        awards.push({ id: found.id, name: found.name, cards: deck.cards.length, created: false })
+        continue
+      }
+      const saved = saveDeck(deck.name, deck.cards, 'unlimited')
+      if (!saved.ok) throw new Error(`Could not save ${deck.name}: ${saved.reasons.join('; ')}`)
+      awards.push({ id: saved.deck.id, name: saved.deck.name, cards: saved.deck.cards.length, created: true })
+      existing.set(saved.deck.name.toLowerCase(), saved.deck)
+    }
+    logActivity(
+      'pack',
+      `Opened ${product.name} — ${awards.length > 1 ? `${awards.length} decks` : 'deck'} saved (${awards.map((a) => a.name).join(', ')}), ${grantCards.length} cards added to your binder`,
+      0,
+    )
+  })
+  tx()
+  const totalValue = round2(grantCards.reduce((sum, cardId) => sum + (Number(valueOf(cardId)) || 0), 0))
+  return {
+    sessionId,
+    sessionIds: [sessionId],
+    cards: [],
+    totalValue,
+    spent: row.cost,
+    packsInBox: 0,
+    packsOpened: 0,
+    perPack: [],
+    promo: promos[0] ?? null,
+    promos,
+    promoOnly: true,
+    decks: awards,
+  }
+}
+
 export function openSealed(productId: string) {
   // Rip the oldest FREE box (loan collateral sits escrowed in the vault —
   // see sealedfutures.ts).
@@ -1343,6 +1421,7 @@ export function openSealed(productId: string) {
   // through the box path below so its wrappers are ripped and its promos are
   // granted in the same ceremony.
   if (product.kind === 'promo' && !product.packs) {
+    if (preconProductFor(product.name)) return openDeckProduct(row, product)
     const promos = grantPromo(product)
     if (promos.length === 0) throw new Error('No promo card is recorded for this product')
     if (row.quantity > 1) db.prepare('UPDATE sealed_inventory SET quantity = quantity - 1 WHERE id = ?').run(row.id)
@@ -1567,6 +1646,7 @@ export function openSealedMany(productId: string, qty: number) {
     perPack: runs.flatMap((r) => r.perPack),
     promo: promos[0] ?? null,
     promos,
+    decks: runs.flatMap((r) => (r as { decks?: DeckAward[] }).decks ?? []),
     units: runs.length,
   }
 }

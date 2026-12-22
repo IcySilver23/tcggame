@@ -11,7 +11,7 @@ import cardBack from '../assets/card-back.png'
 import { takeOpeningHandoff } from '../store'
 import { confirmRip } from '../lib/rip-warning'
 import { flipSwish, hitStinger } from '../audio'
-import type { BoxOpen, BoxPromo, OpenSession, OpenedCard, ProductRow } from '../types'
+import type { BoxOpen, BoxPromo, DeckAward, OpenSession, OpenedCard, ProductRow } from '../types'
 
 type Phase = 'idle' | 'promo' | 'pack' | 'revealing' | 'summary'
 type SummaryPack = { packIndex: number; cards: OpenedCard[] }
@@ -259,7 +259,7 @@ export function PackOpeningView() {
         // unit came with. They are already in the binder by now, so the stage
         // says so before the cards: a promo must never land unannounced.
         const boxPromos = asBox.promos?.length ? asBox.promos : asBox.promo ? [asBox.promo] : []
-        if (boxPromos.length > 0) {
+        if (boxPromos.length > 0 || (asBox.decks?.length ?? 0) > 0) {
           setPreviousBest(prevBest)
           setPrevBestPack(prevPack ?? 0)
           if (!asBox.boxId || !asBox.packsTotal) setBox(null)
@@ -536,6 +536,13 @@ export function PackOpeningView() {
     refreshState()
   }
 
+  // A deck product has already saved its deck server-side; jump straight to
+  // TCG Battle, where the new deck is ready to pick.
+  const playDeckProduct = () => {
+    finishPromoOnly()
+    window.location.hash = '#/tcg'
+  }
+
   // A bulk rip can hand the same promo out of every unit, so the screen counts
   // copies instead of stacking identical cards side by side; the value is the
   // whole group's, which is what actually landed in the binder.
@@ -555,6 +562,15 @@ export function PackOpeningView() {
   const bulkPacks = bulk?.packsOpened ?? 0
   const bulkName = promoThen?.product?.name ?? 'That product'
   const promoOnly = !box && Boolean(promoThen?.s.promoOnly || (promoThen?.product?.kind === 'promo' && !(promoThen.product.packs > 0)))
+  // Saved decks handed over by a deck product. A bulk open repeats the same
+  // deck name once per unit; show each saved deck once.
+  const promoDecks = useMemo(() => {
+    const out: DeckAward[] = []
+    for (const d of promoThen?.s.decks ?? []) {
+      if (!out.some((x) => x.name.toLowerCase() === d.name.toLowerCase())) out.push(d)
+    }
+    return out
+  }, [promoThen])
 
   // Did this session's best beat the pre-session record?
   const sessionBest = useMemo(() => session?.cards.reduce((a, c) => (c.value > a.value ? c : a), session.cards[0]) ?? null, [session])
@@ -939,7 +955,7 @@ export function PackOpeningView() {
         </div>
       )}
 
-      {phase === 'promo' && promo.length > 0 && (
+      {phase === 'promo' && (promo.length > 0 || promoDecks.length > 0) && (
         <div className="po-stage po-stage-summary pk-promo-stage">
           {/* A box hands its promo over before the first wrapper; a bulk rip has
               already opened every wrapper, so the same screen has to say that
@@ -948,7 +964,9 @@ export function PackOpeningView() {
             <Icon name="star" size={16} />
             {box
               ? 'PROMO — SEALED IN THE BOX'
-              : `${promo.length > 1 ? 'PROMOS' : 'PROMO'} — ALREADY IN YOUR BINDER`}
+              : promoDecks.length > 0
+                ? `${promoDecks.length > 1 ? 'DECKS' : 'DECK'} SAVED — READY TO PLAY`
+                : `${promo.length > 1 ? 'PROMOS' : 'PROMO'} — ALREADY IN YOUR BINDER`}
           </div>
           <div className="faint small" style={{ maxWidth: 330, margin: '2px auto 12px', lineHeight: 1.5 }}>
             {box ? (
@@ -959,10 +977,17 @@ export function PackOpeningView() {
                 }
               </>
             ) : promoOnly ? (
-              <>
-                {promoUnits > 1 ? `${bulkName} ×${promoUnits}` : bulkName} holds no packs. Its promo{' '}
-                {promo.length === 1 ? 'card is' : 'cards are'} already in your binder.
-              </>
+              promoDecks.length > 0 ? (
+                <>
+                  {promoUnits > 1 ? `${bulkName} ×${promoUnits}` : bulkName} holds no packs. Every card in the deck is already in your binder and the{' '}
+                  {promoDecks.length > 1 ? ' decks are' : ' deck is'} saved for TCG Battle.
+                </>
+              ) : (
+                <>
+                  {promoUnits > 1 ? `${bulkName} ×${promoUnits}` : bulkName} holds no packs. Its promo{' '}
+                  {promo.length === 1 ? 'card is' : 'cards are'} already in your binder.
+                </>
+              )
             ) : (
               <>
                 {promoUnits > 1 ? `${bulkName} ×${promoUnits}` : bulkName} came with{' '}
@@ -976,9 +1001,30 @@ export function PackOpeningView() {
               <PromoCell key={g.cardId} cardId={g.cardId} value={g.value} count={g.count} />
             ))}
           </div>
+          {promoDecks.length > 0 && (
+            <div className="pk-deck-award">
+              <div className="pk-deck-award-title">
+                <Icon name="swords" size={14} /> {promoDecks.length > 1 ? `${promoDecks.length} DECKS SAVED` : 'DECK SAVED'}
+              </div>
+              {promoDecks.map((d) => (
+                <div className="pk-deck-award-row" key={d.id}>
+                  <b>{d.name}</b>
+                  <span>{d.cards} cards · {d.created ? 'new saved deck' : 'already in your decks'}</span>
+                </div>
+              ))}
+              <div className="faint small">All cards are in your collection. Open TCG Battle to pick the deck and play.</div>
+            </div>
+          )}
           <div className="po-actions">
             {promoOnly ? (
-              <button className="primary" onClick={finishPromoOnly}>DONE</button>
+              promoDecks.length > 0 ? (
+                <>
+                  <button className="primary" onClick={playDeckProduct}>PLAY IN TCG BATTLE</button>
+                  <button className="ghost" onClick={finishPromoOnly}>DONE</button>
+                </>
+              ) : (
+                <button className="primary" onClick={finishPromoOnly}>DONE</button>
+              )
             ) : (
               <button className="primary" onClick={dismissPromo}>
                 {box

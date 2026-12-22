@@ -28,6 +28,7 @@ import { syncTradeOffers } from './notify'
 
 const KEEP = 3
 const DAY_KEY = 'saves:lastBackupDay'
+const MOBILE = process.env.TCGLIFE_MOBILE === '1'
 
 // Same native class as the live connection (db.constructor) — used to open
 // snapshots for conversion and inspection. Inspect opens get a short busy
@@ -77,6 +78,7 @@ function inspectSnapshot(file: string): SnapshotRow {
 }
 
 export function listBackups(): SaveBackup[] {
+  if (MOBILE) return []
   let entries: string[] = []
   try {
     entries = fs.readdirSync(BACKUP_DIR).filter((f) => /^save-\d{8}-\d{6}(\.\d+)?\.db$/.test(f))
@@ -142,6 +144,7 @@ let inFlight: Promise<SaveBackup | null> | null = null
 
 /** True once per game day (first tick batch that crosses a 00:00/12:00 UTC boundary). */
 export function saveBackupTick() {
+  if (MOBILE) return
   if (inFlight) return // one snapshot at a time — the next tick retries
   if (getMeta(DAY_KEY) === dayKeyNow()) return
   // Catalog churn (full sync or the weekly delta) is the one moment a
@@ -158,6 +161,7 @@ export function saveBackupTick() {
  * BEFORE the restore could delete the very snapshot being restored.
  */
 export function snapshot(reason: 'daily' | 'manual', opts: { prune?: boolean } = {}): Promise<SaveBackup | null> {
+  if (MOBILE) return Promise.resolve(null)
   // Serialize onto whatever is already running (the tick guard is the real
   // gate; this just makes a manual/restore safety copy queue behind a daily
   // instead of interleaving two page-by-page backups).
@@ -227,6 +231,7 @@ function dayKeyNow(): string {
  * restore is always itself undoable.
  */
 export async function restoreBackup(file: string): Promise<{ ok: boolean; error?: string; safety?: string }> {
+  if (MOBILE) return { ok: false, error: 'Save backups are not available in the phone-only version' }
   if (!/^save-\d{8}-\d{6}(\.\d+)?\.db$/.test(file)) return { ok: false, error: 'Not a valid snapshot name' }
   const src = path.join(BACKUP_DIR, file)
   if (!fs.existsSync(src)) return { ok: false, error: 'Snapshot not found' }

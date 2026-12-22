@@ -941,6 +941,30 @@
 /* Promo beat */
 .pk-opening .pk-promo-stage { justify-content: flex-start; padding-top: 24px; }
 .pk-opening .pk-promo-stage > .faint.small { color: var(--text-dim); }
+.pk-opening .pk-deck-award {
+  width: 100%;
+  max-width: 420px;
+  margin: 2px auto 14px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: var(--panel2);
+  text-align: left;
+}
+.pk-opening .pk-deck-award-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--green);
+}
+.pk-opening .pk-deck-award-row { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; border-top: 1px solid var(--border-soft); }
+.pk-opening .pk-deck-award-row b { font-size: 13px; color: var(--text); }
+.pk-opening .pk-deck-award-row span { font-size: 11px; color: var(--text-dim); }
+.pk-opening .pk-deck-award > .faint.small { margin-top: 6px; line-height: 1.45; }
 .pk-opening .promo-cell { position: relative; }
 .pk-opening .promo-tag {
   display: inline-flex;

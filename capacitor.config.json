@@ -1,0 +1,12 @@
+{
+  "appId": "com.tcglife.app",
+  "appName": "TCG Life",
+  "webDir": "dist",
+  "backgroundColor": "#101217",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

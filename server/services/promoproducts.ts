@@ -19,6 +19,7 @@
 import { db } from '../lib/db'
 import { promoProductQuote } from '../catalog/promo-product-prices'
 import { promoContentsFor } from '../catalog/promo-contents'
+import { preconProductFor } from '../catalog/precon-decks'
 import { SOLD_PRODUCT_ROUTES } from './acquisitions'
 
 const PRODUCT_PLACE = /\b(box|boxed|tin|tins|blister|blisters|collection|deck|pack|packs|bundle|display|elite trainer|build & battle|premium|poster|set|kit|case|chest|album|upc)\b/i
@@ -165,7 +166,7 @@ export function syncPromoProducts(): { products: number; cards: number; linked: 
       const contents = promoContentsFor(place, lookupSetId)
       const packSet = contents.packSetId ?? promoSet
       if (!packSet) continue
-      const description = contents.description ?? (
+      const description = preconProductFor(place)?.description ?? contents.description ?? (
         contents.packs > 0
           ? `Sealed product with ${contents.packs} booster pack${contents.packs === 1 ? '' : 's'} and the recorded promo cards. ${contents.promoPolicy === 'all' ? 'All recorded promos are handed over.' : contents.promoPolicy === 'draw' ? `${contents.drawPromos ?? 1} recorded promos are handed over at random per box.` : 'One of the recorded promos is handed over.'}`
           : `Promo product recorded from a source (${g.route}). It hands over one of the listed promo cards; no pack count or date is invented.`

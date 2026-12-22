@@ -12,10 +12,19 @@ function selfBase(): string {
   if (process.argv[1] && fs.existsSync(process.argv[1])) return path.resolve(process.argv[1])
   return process.execPath
 }
+type PhoneGlobal = typeof globalThis & {
+  __TCGLIFE_SQLITE_FACTORY__?: () => typeof Database
+  __TCGLIFE_SCHEMA__?: string
+}
+const PHONE = globalThis as PhoneGlobal
+const IS_BROWSER_DB = typeof PHONE.__TCGLIFE_SQLITE_FACTORY__ === 'function'
+
 const SELF_PATH = selfBase()
 const SELF_DIR = path.dirname(SELF_PATH)
 const nodeRequire = createRequire(SELF_PATH)
-const Sqlite = nodeRequire('better-sqlite3') as unknown as typeof Database
+const Sqlite = (IS_BROWSER_DB
+  ? PHONE.__TCGLIFE_SQLITE_FACTORY__!()
+  : nodeRequire('better-sqlite3')) as unknown as typeof Database
 
 const __dirname = SELF_DIR
 // Packaged layouts (SEA/exe): resolve the app root from TCGLIFE_HOME when set,
@@ -54,20 +63,27 @@ function walkForSchema(dir: string): string | null {
   return null
 }
 
-const APP_ROOT = resolveAppRoot()
+const APP_ROOT = IS_BROWSER_DB ? '/app' : resolveAppRoot()
 const DATA_DIR = path.join(APP_ROOT, 'data')
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })
+if (!IS_BROWSER_DB && !fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })
 
-export const db = new Sqlite(path.join(DATA_DIR, 'tcglife.db')) as unknown as ReturnType<typeof Database>
-db.pragma('journal_mode = WAL')
-db.pragma('foreign_keys = ON')
+export const db = (IS_BROWSER_DB
+  ? new Sqlite('/data/tcglife.db')
+  : new Sqlite(path.join(DATA_DIR, 'tcglife.db'))) as unknown as ReturnType<typeof Database>
+if (IS_BROWSER_DB) {
+  // sql.js has no WAL; the worker persists the exported image to IndexedDB.
+  try { db.pragma('foreign_keys = ON') } catch { /* in-memory default */ }
+} else {
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+}
 
 // TCGLIFE_HOME normally holds both the save and the schema (packaged layouts).
 // A bare data folder — a fresh TCGLIFE_HOME, or a save copied somewhere without
 // schema.sql — has no schema of its own, so fall back to the copy beside the
 // running code instead of failing on a missing file before the game can boot.
 const schemaPath = schemaUnder(APP_ROOT) ?? walkForSchema(__dirname) ?? path.join(APP_ROOT, 'schema.sql')
-const schema = fs.readFileSync(schemaPath, 'utf-8')
+const schema = IS_BROWSER_DB ? (PHONE.__TCGLIFE_SCHEMA__ ?? '') : fs.readFileSync(schemaPath, 'utf-8')
 db.exec(schema)
 
 // The interface uses the shared SVG icon set. Server-written feed and

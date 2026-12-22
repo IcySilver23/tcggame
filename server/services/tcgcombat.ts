@@ -13,6 +13,11 @@ export { TCGDEX_SET_MAP }
 // build plays. The importer and the battle loader read the effective text from
 // here so an import cannot put the old wording back into play.
 export const CARD_RULE_OVERRIDES: Record<string, { effect: string; note: string }> = {
+  'me55-128': {
+    effect:
+      'You can use this card only if you discard 2 other cards from your hand.\nSearch your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck.',
+    note: 'The source combat row has no effect text for this 30th Celebration Ultra Ball; the effect text is the same card as printed in the Mega Evolution Series (me1-131).',
+  },
   'me3-87': {
     effect:
       'As long as this card is attached to a Pokémon, it provides {F} Energy.\nThe {F} Pokémon this card is attached to takes 30 less damage from attacks (after applying Weakness and Resistance).',
@@ -272,10 +277,12 @@ function combatReasons(row: CombatCheckRow): string[] {
     if (row.retreat == null) reasons.push('missing retreat')
     if (row.stage && row.stage !== 'Basic' && !row.evolvesFrom) reasons.push('missing evolves-from')
   } else if (row.supertype === 'Trainer') {
-    if (!row.effect || !row.effect.trim()) reasons.push('missing effect')
+    const effect = effectiveCardEffect(row.cardId, row.effect)
+    if (!effect || !effect.trim()) reasons.push('missing effect')
   } else if (row.supertype === 'Energy') {
     const types = jsonArray(row.types)
-    if ((!types || types.length === 0) && (!row.effect || !row.effect.trim())) reasons.push('missing effect or types')
+    const effect = effectiveCardEffect(row.cardId, row.effect)
+    if ((!types || types.length === 0) && (!effect || !effect.trim())) reasons.push('missing effect or types')
   }
   return reasons
 }
