@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   api,
   type AchievementsStatus,
+  type AdventState,
   type CalendarEvent,
   type CalendarResponse,
   type CollectorStats,
@@ -30,6 +31,7 @@ import {
   Tooltip,
 } from '../ui/components'
 import { NotificationList, type NotificationRow } from '../ui/Notifications'
+import { FestiveLights, FestiveSnow } from '../ui/Festive'
 
 // ---------------------------------------------------------------------------
 // Home — the collector room (TCG Life 2.0, Phase 2).
@@ -166,6 +168,7 @@ export function HomePage() {
   const [watch, setWatch] = useState<CardRow[]>([])
   const [conv, setConv] = useState<ConventionSummary | null>(null)
   const [cal, setCal] = useState<CalendarResponse | null>(null)
+  const [advent, setAdvent] = useState<AdventState | null>(null)
   const [nw, setNw] = useState<NetWorthHistory | null>(null)
   const [rec, setRec] = useState<CollectorStats | null>(null)
   const [shopPerf, setShopPerf] = useState<ShopStatsResponse | null>(null)
@@ -203,6 +206,7 @@ export function HomePage() {
       api.sets().then((rows) => setSetsById(Object.fromEntries(rows.map((s) => [s.id, s])))),
       api.conventionSummary().then(setConv),
       api.calendar().then(setCal),
+      api.advent().then(setAdvent).catch(() => {}),
       api.netWorthHistory().then(setNw),
       api.collectorStats().then(setRec),
       api.shopStats().then(setShopPerf),
@@ -251,6 +255,7 @@ export function HomePage() {
       try { setActivity(await api.activity()) } catch { /* ignore */ }
       try { api.conventionSummary().then(setConv).catch(() => {}) } catch { /* ignore */ }
       try { api.calendar().then(setCal).catch(() => {}) } catch { /* ignore */ }
+      try { api.advent().then(setAdvent).catch(() => {}) } catch { /* ignore */ }
       try { api.shopStats().then(setShopPerf).catch(() => {}) } catch { /* ignore */ }
       try { api.marketDigest().then(setDigest).catch(() => {}) } catch { /* ignore */ }
       try { api.psaRush().then(setRush).catch(() => {}) } catch { /* ignore */ }
@@ -536,6 +541,20 @@ export function HomePage() {
 
   const cardsOwned = rec?.cardsOwned ?? state?.progress.cardsOwned ?? 0
   const roomStage = state?.progress.hasShop ? 'master' : cardsOwned >= 500 ? 'seasoned' : 'starter'
+  const isHoliday = new Date().getMonth() === 11
+  const readyAdventDoors = (advent?.doors ?? []).filter((d) => d.unlocked && !d.claimed)
+  const readyDoors = readyAdventDoors.length
+  const nextReadyDoor = readyAdventDoors[0]?.door
+  const adventOpened = advent?.opened ?? 0
+  const adventLine = !advent
+    ? 'Open the calendar to see today’s door.'
+    : readyDoors > 0
+      ? readyDoors === 1
+        ? `Door ${nextReadyDoor} is ready to open.`
+        : `${readyDoors} doors are ready to open, starting with door ${nextReadyDoor}.`
+      : adventOpened >= 24
+        ? 'All 24 doors are open. Catch up through December 31.'
+        : 'You are all caught up. Come back tomorrow for the next door.'
 
   if (status === 'error') {
     return <LoadFailure what="your collector room" sub="None of the widgets answered the local server. Your save was not touched." onRetry={loadDashboard} />
@@ -567,7 +586,7 @@ export function HomePage() {
         : 'No deliveries on the way')
 
   return (
-    <div className="collector-room">
+    <div className={`collector-room${isHoliday ? ' is-holiday' : ''}`}>
       <div className="room-head">
         <div>
           <span className="room-kicker"><Icon name="home" size={13} /> Home · Collector room</span>
@@ -575,11 +594,36 @@ export function HomePage() {
           <p>Your cards, shelves and the rest of the hobby, one click away.</p>
         </div>
         <div className="room-head-meta">
+          {isHoliday && <span className="room-chip is-holiday"><Icon name="gift" size={14} /> Holiday season</span>}
           <span className="room-chip"><Icon name="calendar" size={14} /> Game day {state?.day.number ?? '—'}</span>
           <span className="room-chip"><Icon name="layers" size={14} /> {cardsOwned.toLocaleString()} cards</span>
           {ach && <span className="room-chip"><Icon name="trophy" size={14} /> {ach.unlockedCount}/{ach.total} trophies</span>}
         </div>
       </div>
+
+      {isHoliday && (
+        <section className="home-advent-banner" aria-label="Advent Calendar">
+          <FestiveLights className="home-advent-lights" count={16} />
+          <FestiveSnow className="home-advent-snow" count={14} fall="260px" />
+          <div className="home-advent-copy">
+            <span className="home-advent-kicker"><Icon name="gift" size={14} /> Christmas event</span>
+            <h2>Advent Calendar</h2>
+            <p>{adventLine}</p>
+          </div>
+          <div className="home-advent-side">
+            {advent && (
+              <span className="home-advent-progress">
+                <b>{adventOpened}<span> / 24 doors opened</span></b>
+                <span className="home-advent-bar" aria-hidden><i style={{ width: `${(adventOpened / 24) * 100}%` }} /></span>
+              </span>
+            )}
+            <button type="button" className="home-advent-cta" onClick={() => goHash('#/advent')}>
+              <Icon name="gift" size={16} />
+              {readyDoors > 0 ? (readyDoors === 1 ? 'Open today’s door' : `Open ${readyDoors} ready doors`) : 'Open Advent Calendar'}
+            </button>
+          </div>
+        </section>
+      )}
 
       {state && !syncDone && (
         <div className="room-sync">
@@ -597,6 +641,13 @@ export function HomePage() {
           <div className="room-bg" aria-hidden>
             <img className="room-image" src={`${import.meta.env.BASE_URL}home/collector-room-opt.jpg`} alt="" draggable={false} decoding="async" />
             <span className="room-vignette" />
+            {isHoliday && (
+              <span className="room-holiday" aria-hidden>
+                <FestiveLights className="room-lights" count={20} />
+                <span className="room-wreath" />
+                <FestiveSnow className="room-snow" count={18} fall="860px" />
+              </span>
+            )}
           </div>
 
           <div className="room-hotspots">
@@ -651,15 +702,34 @@ export function HomePage() {
               </Tooltip>
             </div>
 
-            <div className="hotspot-slot hs-calendar">
-              <Tooltip label="Calendar — upcoming events and shows" side="bottom">
-                <button type="button" className="room-hotspot" onClick={() => goHash('#/events/calendar')}
-                  aria-label="Calendar — open events">
-                  <span className="hs-visual" aria-hidden><span className="hs-mobile-thumb" /></span>
-                  <span className="hs-plaque"><Icon name="calendar" size={14} /><span><b>Calendar</b><em>Events</em></span></span>
-                </button>
-              </Tooltip>
-            </div>
+            {isHoliday ? (
+              <div className="hotspot-slot hs-calendar hs-advent">
+                <Tooltip label={readyDoors > 0 ? `Advent Calendar — ${readyDoors} door${readyDoors === 1 ? '' : 's'} ready` : 'Advent Calendar — December event'} side="bottom">
+                  <button type="button" className="room-hotspot is-advent" onClick={() => goHash('#/advent')}
+                    aria-label={`Advent Calendar${readyDoors > 0 ? ` — ${readyDoors} door${readyDoors === 1 ? '' : 's'} ready to open` : advent ? ` — ${advent.opened} of 24 doors opened` : ''}`}>
+                    <span className="hs-visual" aria-hidden><span className="hs-mobile-thumb" /></span>
+                    <span className="hs-plaque">
+                      <Icon name="gift" size={14} />
+                      <span>
+                        <b>Advent Calendar</b>
+                        <em>{readyDoors > 0 ? `${readyDoors} ready` : advent ? `${advent.opened}/24 opened` : 'December event'}</em>
+                      </span>
+                      {readyDoors > 0 && <span className="hs-plaque-count">{readyDoors}</span>}
+                    </span>
+                  </button>
+                </Tooltip>
+              </div>
+            ) : (
+              <div className="hotspot-slot hs-calendar">
+                <Tooltip label="Calendar — upcoming events and shows" side="bottom">
+                  <button type="button" className="room-hotspot" onClick={() => goHash('#/events/calendar')}
+                    aria-label="Calendar — open events">
+                    <span className="hs-visual" aria-hidden><span className="hs-mobile-thumb" /></span>
+                    <span className="hs-plaque"><Icon name="calendar" size={14} /><span><b>Calendar</b><em>Events</em></span></span>
+                  </button>
+                </Tooltip>
+              </div>
+            )}
 
             <div className="hotspot-slot hs-trophy">
               <Tooltip label="Trophy display — achievements" side="bottom">

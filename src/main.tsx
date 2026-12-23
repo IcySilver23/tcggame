@@ -14,6 +14,7 @@ import { initBackend, onMobileBootProgress } from './mobile/backend'
 import './styles.css'
 import './styles/ui.css'
 import './styles/home.css'
+import './styles/home-christmas.css'
 import './styles/collection.css'
 import './styles/packs.css'
 import './styles/grading.css'
@@ -40,6 +41,7 @@ import './styles/pack-battles.css'
 import './styles/stream.css'
 import './styles/release-gift.css'
 import './styles/advent.css'
+import './styles/festive.css'
 
 const BOOT_STYLE: React.CSSProperties = {
   minHeight: '100dvh',

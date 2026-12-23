@@ -1,13 +1,36 @@
 {
  "entries": [
   {
+   "version": "1.4.1",
+   "date": "2026-12-23",
+   "title": "Deck the halls",
+   "highlights": [
+    "The Advent Calendar now has its own top-level menu tab right after Home, a festive banner on Home and a Christmas-themed collector room through December.",
+    "The calendar is dressed for Christmas with red and green present doors, gold trim, twinkling string lights and falling snow.",
+    "Home shows a Christmas banner with the next ready door and a door count, and the room wall calendar opens the Advent Calendar in December."
+   ],
+   "categories": [
+    {
+     "name": "New Content",
+     "items": [
+      "The Advent Calendar moved out of Play → Advent Calendar to its own top-level Advent tab right after Home. In December, the tab shows a badge with the number of ready doors, and Home shows a festive Advent Calendar banner with the next ready door, progress out of 24 and an Open button.",
+      "The Advent Calendar has a Christmas look with red and green present doors, gold numbers and ribbon, glowing ready doors, twinkling string lights across the header, falling snowflakes and a gold-trimmed festive header. Snow disappears and lights stop twinkling when reduced motion is on.",
+      "The collector room is Christmas themed through December with string lights, a wreath, falling snow, a red and gold frame and a Holiday season chip. The wall calendar hotspot opens the Advent Calendar with a ready-door badge; outside December it returns to the events Calendar."
+     ]
+    }
+   ],
+   "features": [
+    "The Advent Calendar moved out of Play → Advent Calendar to its own top-level Advent tab right after Home. In December, the tab shows a badge with the number of ready doors, and Home shows a festive Advent Calendar banner with the next ready door, progress out of 24 and an Open button.",
+    "The Advent Calendar has a Christmas look with red and green present doors, gold numbers and ribbon, glowing ready doors, twinkling string lights across the header, falling snowflakes and a gold-trimmed festive header. Snow disappears and lights stop twinkling when reduced motion is on.",
+    "The collector room is Christmas themed through December with string lights, a wreath, falling snow, a red and gold frame and a Holiday season chip. The wall calendar hotspot opens the Advent Calendar with a ready-door badge; outside December it returns to the events Calendar."
+   ]
+  },
+  {
    "version": "1.4.0",
    "date": "2026-12-22",
    "title": "A gift behind every door",
    "highlights": [
-    "The Advent Calendar opens one door each day from December 1 to 24, with cash, real cards, booster packs, Elite Trainer Boxes and a grand prize behind the doors.",
-    "Doors unlock on the real-world day. Catch up on missed doors through December 31, or use Open ready doors to claim every open door at once.",
-    "Rewards land in your save right away: cash goes to your balance, cards go to Collection → Cards and sealed prizes go to Collection → Inventory → Sealed."
+    "The Advent Calendar opens one door each day from December 1 to 24, with cash, real cards, booster packs, Elite Trainer Boxes and a grand prize behind the doors."
    ],
    "categories": [
     {

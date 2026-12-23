@@ -1,0 +1,284 @@
+/* ===========================================================================
+   TCG Life — Christmas collector room and Home Advent banner
+   Only active in December (`.collector-room.is-holiday`). The banner is shown
+   above the room so the Advent Calendar is one click from Home.
+   =========================================================================== */
+
+/* ---------- Home Advent Calendar banner ---------- */
+.home-advent-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  overflow: hidden;
+  padding: 34px 24px 20px;
+  border: 1.5px solid #f3c75f;
+  border-radius: 20px;
+  background:
+    radial-gradient(560px 200px at 10% -10%, rgba(255, 209, 102, .34), transparent 66%),
+    radial-gradient(480px 240px at 92% 115%, rgba(90, 190, 122, .30), transparent 66%),
+    linear-gradient(135deg, #7c141b 0%, #a32229 44%, #0e4a2c 100%);
+  color: #fff6e3;
+  box-shadow:
+    0 20px 42px -24px rgba(0, 0, 0, .68),
+    inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.home-advent-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .035) 0 10px, transparent 10px 20px);
+}
+.home-advent-lights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 32px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .38));
+}
+.home-advent-lights .fest-bulb { width: 12px; height: 16px; margin-left: -6px; }
+.home-advent-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  opacity: .8;
+}
+.home-advent-copy,
+.home-advent-side {
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+}
+.home-advent-copy { flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px; }
+.home-advent-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: #ffe08a;
+}
+.home-advent-copy h2 {
+  margin: 0;
+  font-family: "Outfit", "Inter", sans-serif;
+  font-size: clamp(22px, 2.5vw, 30px);
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.1;
+  color: #fff6e3;
+  text-shadow: 0 2px 0 rgba(60, 8, 10, .35), 0 0 20px rgba(255, 209, 102, .28);
+}
+.home-advent-copy p {
+  margin: 0;
+  max-width: 56ch;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(255, 246, 227, .9);
+}
+.home-advent-side {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.home-advent-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 132px;
+}
+.home-advent-progress b {
+  font-family: "Outfit", "Inter", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff6e3;
+  white-space: nowrap;
+}
+.home-advent-progress b span {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 246, 227, .78);
+}
+.home-advent-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 246, 227, .18);
+}
+.home-advent-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f3c75f, #ffe9a8);
+  box-shadow: 0 0 8px rgba(255, 209, 102, .65);
+}
+.home-advent-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid #ffe9b0;
+  background: linear-gradient(180deg, #ffe08a, #f0b93f);
+  color: #4a1208;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .55);
+  transition: transform .14s ease, filter .14s ease, box-shadow .14s ease;
+}
+.home-advent-cta .ui-icon { color: inherit; }
+.home-advent-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  border-color: #fff6d6;
+}
+.home-advent-cta:active { transform: translateY(0); }
+.home-advent-cta:focus-visible { outline: 2px solid #fff6e3; outline-offset: 2px; }
+
+/* ---------- Christmas collector room ---------- */
+.room-chip.is-holiday {
+  border-color: rgba(243, 199, 95, .55);
+  background: linear-gradient(135deg, rgba(124, 20, 27, .92), rgba(15, 81, 50, .92));
+  color: #ffe9b0;
+}
+.room-chip.is-holiday .ui-icon { color: #ffe08a; }
+
+.collector-room.is-holiday .room-bg {
+  box-shadow:
+    0 24px 55px -28px rgba(0, 0, 0, .78),
+    0 0 0 2px #f3c75f,
+    0 0 0 5px #a92323,
+    0 0 36px -6px rgba(243, 199, 95, .35);
+}
+.collector-room.is-holiday .room-vignette {
+  background:
+    radial-gradient(120% 92% at 50% 44%, transparent 52%, rgba(70, 8, 12, .30) 100%),
+    linear-gradient(180deg, rgba(120, 16, 20, .16), transparent 22%, transparent 78%, rgba(6, 46, 26, .30));
+}
+.room-holiday {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.room-lights {
+  position: absolute;
+  top: 0;
+  left: 0.5%;
+  right: 0.5%;
+  width: 99%;
+  height: 34px;
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .45));
+}
+.room-lights .fest-bulb {
+  width: 13px;
+  height: 19px;
+  margin-left: -6.5px;
+}
+.room-wreath {
+  position: absolute;
+  left: 50%;
+  top: 1.5%;
+  width: 10%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: clamp(5px, .85vw, 11px) solid #1f6b3c;
+  background:
+    radial-gradient(circle at 50% 10%, #e53935 0 7%, transparent 8%),
+    radial-gradient(circle at 86% 40%, #f3c75f 0 7%, transparent 8%),
+    radial-gradient(circle at 15% 46%, #e53935 0 7%, transparent 8%),
+    radial-gradient(circle at 72% 86%, #f3c75f 0 7%, transparent 8%),
+    radial-gradient(circle at 28% 82%, #e53935 0 7%, transparent 8%);
+  box-shadow:
+    0 0 0 2px #f3c75f,
+    0 10px 18px rgba(0, 0, 0, .45),
+    inset 0 0 0 2px rgba(243, 199, 95, .62),
+    inset 0 0 14px rgba(0, 0, 0, .35);
+}
+.room-wreath::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -22%;
+  width: 48%;
+  height: 26%;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(circle at 26% 50%, #d32f2f 0 44%, transparent 47%),
+    radial-gradient(circle at 74% 50%, #d32f2f 0 44%, transparent 47%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4));
+}
+.room-snow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: .85;
+}
+
+/* December turns the wall calendar hotspot into the Advent Calendar door */
+.hs-advent .room-hotspot {
+  background: radial-gradient(closest-side, rgba(243, 199, 95, .22), rgba(243, 199, 95, .06) 60%, transparent 100%);
+}
+.hs-advent .room-hotspot:hover,
+.hs-advent .room-hotspot:active {
+  background: radial-gradient(closest-side, rgba(255, 224, 138, .38), rgba(243, 199, 95, .12) 62%, transparent 100%);
+}
+.hs-advent .hs-plaque {
+  border-color: #f3c75f;
+  background: linear-gradient(140deg, #8f1d22 0%, #5c1117 45%, #0f4a2a 100%);
+  color: #fff6e3;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .42), 0 0 16px -4px rgba(243, 199, 95, .55), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.hs-advent .hs-plaque .ui-icon { color: #ffe08a; }
+.hs-advent .hs-plaque em { color: rgba(255, 246, 227, .82); }
+.hs-advent .room-hotspot:hover .hs-plaque,
+.hs-advent .room-hotspot:focus-visible .hs-plaque {
+  border-color: #fff0bd;
+  background: linear-gradient(140deg, #a32229 0%, #6c141b 45%, #12603a 100%);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .46), 0 0 22px -2px rgba(255, 209, 102, .65);
+}
+.hs-advent .hs-plaque-count {
+  background: #f3c75f;
+  color: #4a1208;
+  border-color: #7c141b;
+  box-shadow: 0 0 8px rgba(243, 199, 95, .65);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 760px) {
+  .home-advent-banner { padding: 30px 14px 14px; border-radius: 16px; gap: 12px; }
+  .home-advent-side { width: 100%; justify-content: space-between; }
+  .home-advent-cta { flex: 1 1 200px; }
+  .hs-advent .hs-plaque {
+    background: linear-gradient(140deg, #8f1d22, #0f4a2a);
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .home-advent-cta { transition: none !important; }
+  .home-advent-cta:hover,
+  .home-advent-cta:active { transform: none !important; }
+}
+:root[data-reduce-motion="1"] .home-advent-cta { transition: none !important; }
+:root[data-reduce-motion="1"] .home-advent-cta:hover,
+:root[data-reduce-motion="1"] .home-advent-cta:active { transform: none !important; }

@@ -4,6 +4,7 @@ import { fmtUsd } from '../format'
 import { useStore } from '../store'
 import { Button } from '../ui/components'
 import { Icon, type IconName } from '../ui/icons'
+import { FestiveLights, FestiveSnow } from '../ui/Festive'
 
 // The Advent Calendar — a December event. One door opens per local calendar
 // day from December 1 to 24; missed doors stay claimable through December 31.
@@ -113,6 +114,7 @@ export function AdventView() {
       setData(r.state)
       setLastAward({ door, award: r.award })
       toast(`Door ${door}: ${r.award.label}`, 'good')
+      window.dispatchEvent(new Event('tcglife:advent-changed'))
       await refreshState()
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not open that door.'
@@ -148,6 +150,7 @@ export function AdventView() {
       if (last) setLastAward(last)
       if (opened > 0) {
         toast(`Opened ${opened} door${opened === 1 ? '' : 's'} — rewards added.`, 'good')
+        window.dispatchEvent(new Event('tcglife:advent-changed'))
         await refreshState()
       }
       if (opened < readyDoors.length) void load()
@@ -161,7 +164,7 @@ export function AdventView() {
       <div className="adv">
         <div className="adv-hero">
           <div className="adv-hero-copy">
-            <div className="adv-kicker"><Icon name="gift" size={13} /> TCG Life · Holiday event</div>
+            <div className="adv-kicker"><Icon name="gift" size={13} /> TCG Life · Christmas event</div>
             <h1>Advent Calendar</h1>
           </div>
         </div>
@@ -201,9 +204,12 @@ export function AdventView() {
 
   return (
     <div className="adv">
+      <FestiveSnow className="is-viewport" count={28} />
       <header className="adv-hero">
+        <FestiveLights className="adv-lights" count={18} />
+        <span className="adv-hero-ornament" aria-hidden />
         <div className="adv-hero-copy">
-          <div className="adv-kicker"><Icon name="gift" size={13} /> TCG Life · Holiday event</div>
+          <div className="adv-kicker"><Icon name="gift" size={13} /> TCG Life · Christmas event</div>
           <h1>Advent Calendar</h1>
           <p className="adv-lead">{lead}</p>
         </div>

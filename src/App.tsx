@@ -120,7 +120,7 @@ const NAV: NavEntry[] = [
 ]
 
 // ---------------------------------------------------------------------------
-// TCG Life 2.0 primary navigation. Seven compact destinations replace the long
+// TCG Life 2.0 primary navigation. Compact destinations replace the long
 // sidebar; every existing view stays reachable through the contextual sub-nav
 // above the content. Gates still come from NAV (and DEALS' self-gated hub).
 // ---------------------------------------------------------------------------
@@ -138,6 +138,7 @@ type PrimaryDef = { id: string; label: string; icon: IconName; route: ViewId; su
 
 const PRIMARY_NAV: PrimaryDef[] = [
   { id: 'home', label: 'Home', icon: 'home', route: 'home', sub: [] },
+  { id: 'advent', label: 'Advent', icon: 'gift', route: 'advent', sub: [] },
   {
     id: 'town', label: 'Town', icon: 'map', route: 'town',
     sub: [
@@ -212,7 +213,7 @@ const PRIMARY_OF: Record<ViewId, string> = {
   collection: 'collection', portfolio: 'collection', set: 'collection', binder: 'collection',
   market: 'market', deals: 'market', trade: 'market', forum: 'market', packs: 'market', opening: 'market',
   inventory: 'collection', grading: 'business', shop: 'business', resale: 'business', stream: 'business',
-  tcg: 'play', battles: 'play', events: 'play', advent: 'play',
+  tcg: 'play', battles: 'play', events: 'play', advent: 'advent',
   profile: 'profile', settings: 'profile', 'pulls-history': 'profile', achievements: 'profile', academy: 'profile',
   dev: 'dev',
 }
@@ -529,6 +530,27 @@ export default function App() {
   // Dismissing is per version: "Later" on 0.77.68 must not hide 0.78.0.
   const [updateDismissed, setUpdateDismissed] = useState<string | null>(null)
   const [immersive, setImmersive] = useState(false)
+  const [adventReady, setAdventReady] = useState(0)
+
+  // During December, show a badge on the Advent tab while doors are waiting.
+  useEffect(() => {
+    if (new Date().getMonth() !== 11) return
+    let live = true
+    const load = () => {
+      api.advent()
+        .then((s) => { if (live) setAdventReady(s.doors.filter((d) => d.unlocked && !d.claimed).length) })
+        .catch(() => {})
+    }
+    load()
+    const t = window.setInterval(load, 60_000)
+    const onChanged = () => load()
+    window.addEventListener('tcglife:advent-changed', onChanged)
+    return () => {
+      live = false
+      window.clearInterval(t)
+      window.removeEventListener('tcglife:advent-changed', onChanged)
+    }
+  }, [])
 
   // Routing: hash-first (#/view), with path-fallback for packaged mode where
   // the server SPA-serves deep links like /buylist. Path mode re-render comes
@@ -737,6 +759,7 @@ export default function App() {
     ? { id: 'dev', label: 'Dev', icon: 'settings' as IconName, route: 'dev' as ViewId, sub: [] }
     : PRIMARY_NAV.find((p) => p.id === activePrimary) ?? PRIMARY_NAV[0]
   const badgeFor = (id: string) => {
+    if (id === 'advent') return adventReady
     if (id === 'business') return (state?.counters?.authVerdicts ?? 0) + (state?.counters?.gradingReady ?? 0)
     if (id === 'profile') return state?.academyReady ?? 0
     return 0
@@ -782,7 +805,7 @@ export default function App() {
       <div className="sr-only" aria-live="polite" aria-atomic="true">{currentLabel}</div>
       {HoloDebugLauncher && <Suspense fallback={null}><HoloDebugLauncher /></Suspense>}
 
-      {/* Compact primary rail — seven destinations, tooltips on hover. */}
+      {/* Compact primary rail — tooltips on hover. */}
       <aside className="app-rail" aria-label="Primary navigation">
         <Tooltip label="TCG Life — Home" side="right">
           <button type="button" className="rail-brand" onClick={() => nav('home')} aria-label="TCG Life home">
@@ -796,7 +819,7 @@ export default function App() {
               <Tooltip key={p.id} label={p.label} side="right">
                 <button
                   type="button"
-                  className={`rail-btn${activePrimary === p.id ? ' is-active' : ''}`}
+                  className={`rail-btn${activePrimary === p.id ? ' is-active' : ''}${p.id === 'advent' ? ' is-festive' : ''}`}
                   onClick={() => nav(p.route)}
                   aria-current={activePrimary === p.id ? 'page' : undefined}
                 >
@@ -988,7 +1011,7 @@ export default function App() {
               <button
                 key={p.id}
                 type="button"
-                className={`bottom-item${activePrimary === p.id ? ' is-active' : ''}`}
+                className={`bottom-item${activePrimary === p.id ? ' is-active' : ''}${p.id === 'advent' ? ' is-festive' : ''}`}
                 onClick={() => nav(p.route)}
                 aria-current={activePrimary === p.id ? 'page' : undefined}
                 aria-label={p.label}

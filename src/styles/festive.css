@@ -1,0 +1,143 @@
+/* ===========================================================================
+   TCG Life — festive decorations (Christmas lights, falling snow, seasonal nav)
+   Shared by the Advent Calendar and the December collector room.
+   =========================================================================== */
+
+.fest-lights {
+  position: relative;
+  width: 100%;
+  height: 30px;
+  pointer-events: none;
+}
+.fest-lights-wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 30px;
+  overflow: visible;
+}
+.fest-lights-wire path {
+  fill: none;
+  stroke: #173322;
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.fest-bulb {
+  position: absolute;
+  width: 10px;
+  height: 14px;
+  margin-left: -5px;
+  border-radius: 50% 50% 46% 46%;
+  background: #ffd166;
+  transform-origin: 50% 0;
+  animation: fest-twinkle 2.8s ease-in-out infinite;
+}
+.fest-bulb::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 2px;
+  background: #24402f;
+}
+.fest-bulb.is-gold {
+  background: #ffd166;
+  box-shadow: 0 0 10px 2px rgba(255, 209, 102, .78), 0 0 22px 6px rgba(255, 209, 102, .30);
+}
+.fest-bulb.is-red {
+  background: #ff6b5e;
+  box-shadow: 0 0 10px 2px rgba(255, 107, 94, .78), 0 0 22px 6px rgba(255, 107, 94, .28);
+}
+.fest-bulb.is-green {
+  background: #7ee787;
+  box-shadow: 0 0 10px 2px rgba(126, 231, 135, .72), 0 0 22px 6px rgba(126, 231, 135, .26);
+}
+.fest-bulb.is-ice {
+  background: #bde3ff;
+  box-shadow: 0 0 10px 2px rgba(189, 227, 255, .78), 0 0 22px 6px rgba(189, 227, 255, .30);
+}
+@keyframes fest-twinkle {
+  0%, 100% { opacity: 1; transform: scaleY(1); }
+  50% { opacity: .52; transform: scaleY(.94); }
+}
+
+.fest-snow {
+  pointer-events: none;
+  overflow: hidden;
+}
+.fest-snow.is-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+.fest-snow.is-room,
+.fest-snow.is-banner {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.fest-flake {
+  position: absolute;
+  top: -28px;
+  color: #fff;
+  line-height: 1;
+  text-shadow: 0 0 6px rgba(205, 235, 255, .7);
+  user-select: none;
+  animation: fest-fall var(--dur, 11s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  will-change: transform;
+}
+@keyframes fest-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: var(--op, .8); }
+  100% { transform: translate3d(var(--drift, 30px), var(--fall, 105vh), 0) rotate(220deg); opacity: 0; }
+}
+
+/* ---------- Seasonal primary-nav item (Advent) ---------- */
+.app-rail .rail-btn.is-festive {
+  background: linear-gradient(160deg, #7c141b, #0f4a2c);
+  border-color: rgba(243, 199, 95, .55);
+  color: #ffe7a3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 6px 16px -10px rgba(0, 0, 0, .6);
+}
+.app-rail .rail-btn.is-festive:hover {
+  background: linear-gradient(160deg, #961a22, #14603a);
+  border-color: #f3c75f;
+  color: #fff3c9;
+  box-shadow: 0 0 18px -4px rgba(243, 199, 95, .5), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.app-rail .rail-btn.is-festive.is-active {
+  background: linear-gradient(160deg, #a01d25, #12603a);
+  border-color: #f3c75f;
+  color: #fff3c9;
+}
+.app-rail .rail-btn.is-festive .rail-badge {
+  background: #f3c75f;
+  color: #4a1208;
+  box-shadow: 0 0 10px rgba(243, 199, 95, .65);
+}
+.bottom-item.is-festive {
+  background: linear-gradient(160deg, #7c141b, #0f4a2c);
+  border-color: rgba(243, 199, 95, .55);
+  color: #ffe7a3;
+}
+.bottom-item.is-festive.is-active {
+  background: linear-gradient(160deg, #a01d25, #12603a);
+  border-color: #f3c75f;
+  color: #fff3c9;
+}
+.bottom-item.is-festive .bottom-badge {
+  background: #f3c75f;
+  color: #4a1208;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fest-snow { display: none !important; }
+  .fest-bulb { animation: none !important; }
+}
+:root[data-reduce-motion="1"] .fest-snow { display: none !important; }
+:root[data-reduce-motion="1"] .fest-bulb { animation: none !important; }
