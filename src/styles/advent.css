@@ -1,0 +1,434 @@
+/* ===========================================================================
+   TCG Life — Advent Calendar
+   Scoped under .adv. Reads theme tokens so every palette keeps its contrast.
+   =========================================================================== */
+
+.adv {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 980px;
+  min-width: 0;
+  margin: 0 auto;
+  width: 100%;
+}
+.adv h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.adv button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Hero ---------- */
+.adv-hero {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 22px;
+  padding: 22px 24px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ds-accent) 32%, var(--border-soft));
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--ds-accent) 26%, transparent), transparent 46%),
+    radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--green, #22c55e) 14%, transparent), transparent 42%),
+    linear-gradient(180deg, var(--panel-hi), transparent 70%),
+    var(--panel);
+  box-shadow: var(--ds-shadow-soft);
+}
+.adv-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .5;
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--text) 70%, transparent) 0 1.5px, transparent 2px),
+    radial-gradient(circle, color-mix(in srgb, var(--ds-accent) 80%, transparent) 0 1.5px, transparent 2px);
+  background-size: 74px 74px, 118px 118px;
+  background-position: 10px 14px, 44px 36px;
+  mask-image: linear-gradient(115deg, transparent 42%, #000 100%);
+  -webkit-mask-image: linear-gradient(115deg, transparent 42%, #000 100%);
+}
+.adv-hero-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.adv-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--ds-accent-ink);
+}
+.adv-lead {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.adv-progress {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 178px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel2) 82%, transparent);
+}
+.adv-progress-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--text-faint, var(--text-dim));
+}
+.adv-progress strong {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text);
+}
+.adv-progress strong span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.adv-progress-bar {
+  height: 6px;
+  margin: 2px 0;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.adv-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ds-accent), var(--ds-accent-ink));
+  transition: width .3s ease;
+}
+.adv-progress-note {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* ---------- Reveal banner ---------- */
+.adv-reveal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--green, #22c55e) 42%, var(--border-soft));
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--green, #22c55e) 12%, transparent), transparent),
+    var(--panel);
+  box-shadow: var(--ds-shadow-soft);
+  animation: adv-reveal-in .28s ease both;
+}
+.adv-reveal-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ds-accent) 20%, var(--panel2));
+  color: var(--ds-accent-ink);
+}
+.adv-reveal-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.adv-reveal-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--ds-accent-ink);
+}
+.adv-reveal-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.adv-reveal-note {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.adv-reveal-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  background: var(--panel2);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.adv-reveal-close:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+@keyframes adv-reveal-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Toolbar, errors, loading ---------- */
+.adv-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 34px;
+}
+.adv-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.adv-countdown .ui-icon { color: var(--ds-accent-ink); }
+.adv-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--red, #e0644d) 45%, var(--border-soft));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--red, #e0644d) 10%, var(--panel));
+  color: var(--text);
+  font-size: 12.5px;
+}
+.adv-error span { flex: 1; min-width: 0; }
+.adv-error .ui-icon { color: var(--red, #e0644d); flex: none; }
+.adv-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 200px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+/* ---------- Door grid ---------- */
+.adv-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.adv-door {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 92px;
+  padding: 10px 10px 9px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--panel2) 88%, transparent), var(--panel));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease, background-color .14s ease;
+}
+.adv-door::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ds-accent) 10%, transparent), transparent 55%);
+  opacity: 0;
+  transition: opacity .14s ease;
+}
+.adv-door-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+}
+.adv-door-no {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.02em;
+}
+.adv-door-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint, var(--text-dim));
+}
+.adv-door-state {
+  position: relative;
+  z-index: 1;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: .02em;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.adv-door.is-locked {
+  opacity: .56;
+  cursor: not-allowed;
+  background: color-mix(in srgb, var(--panel2) 55%, var(--panel));
+}
+.adv-door.is-locked .adv-door-no { color: var(--text-dim); }
+
+.adv-door.is-ready {
+  border-color: color-mix(in srgb, var(--ds-accent) 58%, var(--border-soft));
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--ds-accent) 22%, var(--panel2)), color-mix(in srgb, var(--ds-accent) 7%, var(--panel)));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ds-accent) 14%, transparent), 0 8px 20px rgba(0, 0, 0, .18);
+}
+.adv-door.is-ready::before { opacity: 1; }
+.adv-door.is-ready .adv-door-mark { color: var(--ds-accent-ink); }
+.adv-door.is-ready .adv-door-state {
+  color: var(--ds-accent-ink);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-size: 10px;
+}
+.adv-door.is-ready:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ds-accent) 28%, transparent), 0 12px 24px rgba(0, 0, 0, .22);
+}
+.adv-door.is-ready:active:not(:disabled) { transform: translateY(0); }
+
+.adv-door.is-claimed {
+  border-color: color-mix(in srgb, var(--green, #22c55e) 32%, var(--border-soft));
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--green, #22c55e) 10%, var(--panel2)), var(--panel));
+  cursor: default;
+}
+.adv-door.is-claimed .adv-door-mark { color: var(--green, #22c55e); }
+.adv-door.is-claimed .adv-door-state {
+  color: var(--text);
+  font-weight: 600;
+}
+.adv-door.is-busy { opacity: .75; }
+
+.adv-door.is-grand {
+  border-color: color-mix(in srgb, var(--ds-accent-ink) 55%, var(--border-soft));
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--ds-accent-ink) 18%, var(--panel2)), var(--panel));
+}
+.adv-door.is-grand.is-ready {
+  border-color: var(--ds-accent-ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ds-accent-ink) 30%, transparent), 0 10px 24px rgba(0, 0, 0, .24);
+}
+.adv-door.is-grand.is-claimed {
+  border-color: color-mix(in srgb, var(--ds-accent-ink) 55%, var(--border-soft));
+}
+.adv-door-ribbon {
+  position: absolute;
+  top: 7px;
+  right: -22px;
+  width: 72px;
+  padding: 2px 0;
+  transform: rotate(38deg);
+  background: var(--ds-accent-ink);
+  color: var(--ds-on-accent, #1a1408);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.adv-door.is-grand .adv-door-mark { margin-right: 8px; }
+
+/* ---------- Footnote ---------- */
+.adv-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.adv-foot .ui-icon { flex: none; margin-top: 2px; color: var(--ds-accent-ink); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 760px) {
+  .adv-hero { padding: 17px 16px; border-radius: 16px; }
+  .adv-progress { width: 100%; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+  .adv-progress strong { font-size: 19px; }
+  .adv-progress-bar { flex: 1 1 120px; margin: 0; }
+  .adv-progress-note { flex-basis: 100%; }
+  .adv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .adv-door { min-height: 86px; padding: 9px 8px 8px; border-radius: 12px; }
+  .adv-door-no { font-size: 20px; }
+  .adv-toolbar .ui-btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 400px) {
+  .adv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .adv-door { min-height: 78px; padding: 8px 7px 7px; }
+  .adv-door-no { font-size: 18px; }
+  .adv-door-state { font-size: 9.5px; }
+  .adv-door.is-ready .adv-door-state { font-size: 9px; }
+  .adv-door-ribbon { font-size: 7px; width: 64px; right: -20px; }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .adv-door,
+  .adv-progress-bar span { transition-duration: .01ms !important; }
+  .adv-door:hover,
+  .adv-door:active { transform: none !important; }
+  .adv-reveal { animation: none !important; }
+}
+:root[data-reduce-motion="1"] .adv-door,
+:root[data-reduce-motion="1"] .adv-progress-bar span { transition-duration: .01ms !important; }
+:root[data-reduce-motion="1"] .adv-door:hover { transform: none !important; }
+:root[data-reduce-motion="1"] .adv-reveal { animation: none !important; }

@@ -39,6 +39,7 @@ import './styles/tcg-battle.css'
 import './styles/pack-battles.css'
 import './styles/stream.css'
 import './styles/release-gift.css'
+import './styles/advent.css'
 
 const BOOT_STYLE: React.CSSProperties = {
   minHeight: '100dvh',

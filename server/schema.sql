@@ -1600,3 +1600,19 @@ CREATE TABLE IF NOT EXISTS yard_sale_cards (
   true_market REAL NOT NULL,
   status TEXT NOT NULL DEFAULT 'available'
 );
+
+-- THE ADVENT CALENDAR — one claim row per door per calendar year. Rewards are
+-- recorded as paid (kind, label, cash, product and quantity), so the saved
+-- calendar never depends on the catalogue changing later.
+CREATE TABLE IF NOT EXISTS advent_claims (
+  year INTEGER NOT NULL,
+  door INTEGER NOT NULL,
+  claimed_at TEXT NOT NULL,
+  reward_kind TEXT NOT NULL,
+  reward_label TEXT NOT NULL,
+  cash REAL NOT NULL DEFAULT 0,
+  product_id TEXT,
+  card_id TEXT,
+  qty INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (year, door)
+);

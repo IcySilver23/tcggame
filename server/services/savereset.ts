@@ -170,6 +170,7 @@ export function resetSave(): void {
     del('achievements')
     del('networth_history')
     del('market_digests')
+    del('advent_claims')
 
     // ---------------- the living world: feeds, events, NPC infrastructure -----
     del('flea_bin_cards')            // child first — no cascades in this chain

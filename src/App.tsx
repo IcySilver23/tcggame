@@ -39,6 +39,7 @@ const TradeView = lazy(() => import('./views/Trade').then((m) => ({ default: m.T
 const ForumView = lazy(() => import('./views/Forum').then((m) => ({ default: m.ForumView })))
 const DealsView = lazy(() => import('./views/Deals').then((m) => ({ default: m.DealsView })))
 const EventsHubView = lazy(() => import('./views/EventsHub').then((m) => ({ default: m.EventsHubView })))
+const AdventView = lazy(() => import('./views/Advent').then((m) => ({ default: m.AdventView })))
 const PackBattlesView = lazy(() => import('./views/PackBattles').then((m) => ({ default: m.PackBattlesView })))
 const TcgView = lazy(() => import('./views/Tcg').then((m) => ({ default: m.TcgView })))
 const StreamView = lazy(() => import('./views/Stream').then((m) => ({ default: m.StreamView })))
@@ -61,7 +62,7 @@ const HoloDebugLauncher = import.meta.env.DEV
   : null
 
 export type ViewId =
-  | 'home' | 'town' | 'profile' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events'  | 'tcg' | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy' | 'dev'
+  | 'home' | 'town' | 'profile' | 'collection' | 'portfolio' | 'set' | 'binder' | 'market' | 'packs' | 'opening' | 'inventory' | 'grading' | 'trade' | 'forum'  | 'events' | 'advent' | 'tcg' | 'battles' | 'stream'  | 'resale' | 'shop' | 'deals' | 'settings' | 'pulls-history' | 'achievements' | 'academy' | 'dev'
 
 type UnlockState = { cash: number; collectionValue: number; inventoryValue: number; netWorth: number; progress: { cardsOwned: number; salesCount: number; followers: number; hasShop: boolean; hasResale: boolean } }
 type NavEntry = { id: ViewId; label: string; icon: string; section: string; /** When set, the view stays locked (shown as a 🔒 hint row) until the predicate fires. */ locked?: (s: UnlockState) => boolean; hint?: string; /** One sentence of the locked screen's own guidance, shown on the lock row. */ note?: string; /** Tie-break for next-unlock sorting when two goals need the same progress. */ goal?: number }
@@ -92,6 +93,7 @@ const NAV: NavEntry[] = [
   // weekends and show windows — and the other two are what you attend. The old
   // #/calendar, #/convention and #/shows hashes normalize into it below.
   { id: 'events', label: 'Events', icon: '🎪', section: 'EVENTS' },
+  { id: 'advent', label: 'Advent Calendar', icon: '🎄', section: 'EVENTS' },
   // Storage & Auctions is a mode of Inventory now (roadmap 11.0) — one door
   // for the cards and the roof over them. The capacity strip and every saved
   // #/storage link still open that mode.
@@ -187,6 +189,7 @@ const PRIMARY_NAV: PrimaryDef[] = [
       { id: 'tcg-tournament', label: 'Tournament', icon: 'trophy', hash: '#/tcg/tournament', view: 'tcg', param: 'tournament' },
       { id: 'pack-battles', label: 'Pack Battles', icon: 'activity', hash: '#/battles', view: 'battles' },
       { id: 'calendar', label: 'Event Calendar', icon: 'calendar', hash: '#/events/calendar', view: 'events', param: 'calendar', aliases: ['calendar', ''] },
+      { id: 'advent', label: 'Advent Calendar', icon: 'gift', hash: '#/advent', view: 'advent' },
       { id: 'conventions', label: 'Conventions', icon: 'building', hash: '#/events/conventions', view: 'events', param: 'conventions' },
       { id: 'shows', label: 'Card Shows', icon: 'star', hash: '#/events/shows', view: 'events', param: 'shows' },
     ],
@@ -209,7 +212,7 @@ const PRIMARY_OF: Record<ViewId, string> = {
   collection: 'collection', portfolio: 'collection', set: 'collection', binder: 'collection',
   market: 'market', deals: 'market', trade: 'market', forum: 'market', packs: 'market', opening: 'market',
   inventory: 'collection', grading: 'business', shop: 'business', resale: 'business', stream: 'business',
-  tcg: 'play', battles: 'play', events: 'play',
+  tcg: 'play', battles: 'play', events: 'play', advent: 'play',
   profile: 'profile', settings: 'profile', 'pulls-history': 'profile', achievements: 'profile', academy: 'profile',
   dev: 'dev',
 }
@@ -960,6 +963,7 @@ export default function App() {
               {view === 'forum' && <ForumView />}
               {view === 'deals' && <DealsView venue={routeParam} />}
               {view === 'events' && <EventsHubView mode={routeParam} />}
+              {view === 'advent' && <AdventView />}
               {view === 'tcg' && <TcgView initialTab={routeParam === 'tournament' ? 'tournament' : routeParam === 'events' ? 'events' : 'battle'} />}
               {view === 'battles' && <PackBattlesView initialTab={routeParam === 'tournament' ? 'tournament' : undefined} />}
               {view === 'stream' && <StreamView />}

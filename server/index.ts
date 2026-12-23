@@ -105,6 +105,7 @@ import * as savebackup from './services/savebackup'
 import * as savereset from './services/savereset'
 import * as academy from './services/academy'
 import * as releaseGift from './services/releaseGift'
+import * as advent from './services/advent'
 import * as updater from './services/updater'
 import * as fleamarket from './services/fleamarket'
 import * as today from './services/today'
@@ -694,6 +695,16 @@ app.post('/api/tutorials/start/replay', (c) => {
 app.get('/api/release-gift', (c) => c.json(releaseGift.releaseGiftState()))
 app.post('/api/release-gift/claim', (c) => {
   const r = releaseGift.claimReleaseGift()
+  if (!r.ok) return c.json(r, 400)
+  return c.json(r)
+})
+
+// The Advent Calendar — 24 December doors, one per real-world day, each paying
+// once per calendar year on this save.
+app.get('/api/advent', (c) => c.json(advent.state()))
+app.post('/api/advent/claim', async (c) => {
+  const body = await c.req.json<{ door?: number }>().catch(() => ({ door: 0 }))
+  const r = advent.claimDoor(Number(body.door))
   if (!r.ok) return c.json(r, 400)
   return c.json(r)
 })

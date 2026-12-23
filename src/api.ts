@@ -628,6 +628,10 @@ export const api = {
   /** The one-time 1.0 beta thank-you gift shown after the game starts. */
   releaseGift: () => req<ReleaseGiftState>('/api/release-gift'),
   claimReleaseGift: () => post<{ ok: true; cash: number; state: ReleaseGiftState }>('/api/release-gift/claim', {}),
+  /** The December Advent Calendar — doors, rewards and claims for this save. */
+  advent: () => req<AdventState>('/api/advent'),
+  claimAdventDoor: (door: number) =>
+    post<{ ok: true; door: number; award: AdventAward; state: AdventState }>('/api/advent/claim', { door }),
   /** The optional Collector's Academy — chapters, progress and the one-time pay. */
   academy: () => req<import('./types').AcademyState>('/api/academy'),
   academyChapter: (id: string) =>
@@ -665,6 +669,37 @@ export type ReleaseGiftState = {
   cash: number
   claimed: boolean
   claimedAt: string | null
+}
+
+// ------------------------------------------------------------- advent calendar
+
+export type AdventAward = {
+  kind: 'cash' | 'pack' | 'etb' | 'display' | 'card'
+  label: string
+  cash: number
+  productId: string | null
+  cardId: string | null
+  qty: number
+}
+
+export type AdventDoor = {
+  door: number
+  unlocked: boolean
+  claimed: boolean
+  claimedAt: string | null
+  award: AdventAward | null
+}
+
+export type AdventState = {
+  year: number
+  month: number
+  today: number
+  inSeason: boolean
+  unlockedThrough: number
+  opened: number
+  doors: AdventDoor[]
+  nextUnlockAt: string | null
+  serverNow: string
 }
 
 export type ChangelogCategory = { name: string; items: string[] }

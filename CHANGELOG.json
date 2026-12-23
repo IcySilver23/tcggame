@@ -1,15 +1,36 @@
 {
  "entries": [
   {
+   "version": "1.4.0",
+   "date": "2026-12-22",
+   "title": "A gift behind every door",
+   "highlights": [
+    "The Advent Calendar opens one door each day from December 1 to 24, with cash, real cards, booster packs, Elite Trainer Boxes and a grand prize behind the doors.",
+    "Doors unlock on the real-world day. Catch up on missed doors through December 31, or use Open ready doors to claim every open door at once.",
+    "Rewards land in your save right away: cash goes to your balance, cards go to Collection → Cards and sealed prizes go to Collection → Inventory → Sealed."
+   ],
+   "categories": [
+    {
+     "name": "New Content",
+     "items": [
+      "The Advent Calendar is a new screen under Play → Advent Calendar. It fills December with 24 doors: each door from December 1 to 24 unlocks on its real-world day and pays cash, a real card, booster packs, an Elite Trainer Box or, on December 24, a booster box, a Special Illustration Rare card and cash. Each door pays once per calendar year on a save, and the rewards are the same every year.",
+      "Card doors hide an Illustration Rare, Ultra Rare or Special Illustration Rare card. Missed doors stay claimable through December 31, and Open ready doors claims every unlocked door in one go. Outside December the calendar shows when the next season opens. Cash is added straight to your balance, cards land in Collection → Cards and sealed prizes land in Collection → Inventory → Sealed at zero cost.",
+      "Prizes come from the real catalogue: booster packs, Elite Trainer Boxes and display boxes are picked from sets the shop sells, and cards are picked by rarity from a market-price band. Modelled for the holiday event: if the catalogue has no card or sealed product to hand out, that part pays its cash value instead."
+     ]
+    }
+   ],
+   "features": [
+    "The Advent Calendar is a new screen under Play → Advent Calendar. It fills December with 24 doors: each door from December 1 to 24 unlocks on its real-world day and pays cash, a real card, booster packs, an Elite Trainer Box or, on December 24, a booster box, a Special Illustration Rare card and cash. Each door pays once per calendar year on a save, and the rewards are the same every year.",
+    "Card doors hide an Illustration Rare, Ultra Rare or Special Illustration Rare card. Missed doors stay claimable through December 31, and Open ready doors claims every unlocked door in one go. Outside December the calendar shows when the next season opens. Cash is added straight to your balance, cards land in Collection → Cards and sealed prizes land in Collection → Inventory → Sealed at zero cost.",
+    "Prizes come from the real catalogue: booster packs, Elite Trainer Boxes and display boxes are picked from sets the shop sells, and cards are picked by rarity from a market-price band. Modelled for the holiday event: if the catalogue has no card or sealed product to hand out, that part pays its cash value instead."
+   ]
+  },
+  {
    "version": "1.3.0",
    "date": "2026-12-22",
    "title": "Look before you buy",
    "highlights": [
-    "Visible raw singles worth $75 or more can be inspected for fakes before you buy, and cards in your collection can be checked by hand with the same mini-game.",
-    "Second-hand singles can now be counterfeit wherever you buy them, so check before you pay; blind lots stay hidden until bought.",
-    "Auction House, BidBay, storage lockers and live bids now use persistent rival bidders with hidden limits and styles instead of dice rolls.",
-    "Card Shop display cases can now hold sealed stock beside your cards, and authentication and grading verdicts now play one after another.",
-    "Cards in a saved TCG deck can no longer be sold, listed or put into shop stock anywhere."
+    "Visible raw singles worth $75 or more can be inspected for fakes before you buy, and cards in your collection can be checked by hand with the same mini-game."
    ],
    "categories": [
     {
